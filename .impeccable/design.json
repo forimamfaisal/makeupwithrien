@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T11:30:30.795Z",
+  "title": "Design System: byriendiaa",
+  "extensions": {
+    "colorMeta": {
+      "wine": {
+        "role": "primary",
+        "displayName": "Wine",
+        "canonical": "#A22041",
+        "tonalRamp": [
+          "oklch(18% 0.0750 12.4)",
+          "oklch(28% 0.1079 12.4)",
+          "oklch(39% 0.1318 12.4)",
+          "oklch(50% 0.1400 12.4)",
+          "oklch(61% 0.1318 12.4)",
+          "oklch(73% 0.1050 12.4)",
+          "oklch(85% 0.0636 12.4)",
+          "oklch(96% 0.0176 12.4)"
+        ]
+      },
+      "wine-deep": {
+        "role": "primary",
+        "displayName": "Wine Deep",
+        "canonical": "#801733",
+        "tonalRamp": [
+          "oklch(18% 0.0633 11.6)",
+          "oklch(28% 0.0910 11.6)",
+          "oklch(39% 0.1112 11.6)",
+          "oklch(50% 0.1181 11.6)",
+          "oklch(61% 0.1112 11.6)",
+          "oklch(73% 0.0886 11.6)",
+          "oklch(85% 0.0536 11.6)",
+          "oklch(96% 0.0148 11.6)"
+        ]
+      },
+      "near-white": {
+        "role": "neutral",
+        "displayName": "Near White",
+        "canonical": "#FBFBFB",
+        "tonalRamp": [
+          "oklch(18% 0.0000 89.9)",
+          "oklch(28% 0.0000 89.9)",
+          "oklch(39% 0.0000 89.9)",
+          "oklch(50% 0.0000 89.9)",
+          "oklch(61% 0.0000 89.9)",
+          "oklch(73% 0.0000 89.9)",
+          "oklch(85% 0.0000 89.9)",
+          "oklch(96% 0.0000 89.9)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(18% 0.0000 89.9)",
+          "oklch(28% 0.0000 89.9)",
+          "oklch(39% 0.0000 89.9)",
+          "oklch(50% 0.0000 89.9)",
+          "oklch(61% 0.0000 89.9)",
+          "oklch(73% 0.0000 89.9)",
+          "oklch(85% 0.0000 89.9)",
+          "oklch(96% 0.0000 89.9)"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "canonical": "#EAE3D9",
+        "tonalRamp": [
+          "oklch(18% 0.0070 77.1)",
+          "oklch(28% 0.0101 77.1)",
+          "oklch(39% 0.0124 77.1)",
+          "oklch(50% 0.0131 77.1)",
+          "oklch(61% 0.0124 77.1)",
+          "oklch(73% 0.0098 77.1)",
+          "oklch(85% 0.0060 77.1)",
+          "oklch(96% 0.0016 77.1)"
+        ]
+      },
+      "stone": {
+        "role": "neutral",
+        "displayName": "Stone",
+        "canonical": "#D3CFC7",
+        "tonalRamp": [
+          "oklch(18% 0.0054 84.6)",
+          "oklch(28% 0.0077 84.6)",
+          "oklch(39% 0.0094 84.6)",
+          "oklch(50% 0.0100 84.6)",
+          "oklch(61% 0.0094 84.6)",
+          "oklch(73% 0.0075 84.6)",
+          "oklch(85% 0.0045 84.6)",
+          "oklch(96% 0.0013 84.6)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#2A211A",
+        "tonalRamp": [
+          "oklch(18% 0.0086 59.7)",
+          "oklch(28% 0.0123 59.7)",
+          "oklch(39% 0.0150 59.7)",
+          "oklch(50% 0.0160 59.7)",
+          "oklch(61% 0.0150 59.7)",
+          "oklch(73% 0.0120 59.7)",
+          "oklch(85% 0.0073 59.7)",
+          "oklch(96% 0.0020 59.7)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#61564D",
+        "tonalRamp": [
+          "oklch(18% 0.0093 61.6)",
+          "oklch(28% 0.0133 61.6)",
+          "oklch(39% 0.0163 61.6)",
+          "oklch(50% 0.0173 61.6)",
+          "oklch(61% 0.0163 61.6)",
+          "oklch(73% 0.0130 61.6)",
+          "oklch(85% 0.0078 61.6)",
+          "oklch(96% 0.0022 61.6)"
+        ]
+      },
+      "control-stone": {
+        "role": "neutral",
+        "displayName": "Control Stone",
+        "canonical": "#81776D",
+        "tonalRamp": [
+          "oklch(18% 0.0089 67.4)",
+          "oklch(28% 0.0127 67.4)",
+          "oklch(39% 0.0156 67.4)",
+          "oklch(50% 0.0165 67.4)",
+          "oklch(61% 0.0156 67.4)",
+          "oklch(73% 0.0124 67.4)",
+          "oklch(85% 0.0075 67.4)",
+          "oklch(96% 0.0021 67.4)"
+        ]
+      },
+      "studio-ground": {
+        "role": "neutral",
+        "displayName": "Studio Ground",
+        "canonical": "#F4F0EB",
+        "tonalRamp": [
+          "oklch(18% 0.0036 73.7)",
+          "oklch(28% 0.0052 73.7)",
+          "oklch(39% 0.0064 73.7)",
+          "oklch(50% 0.0068 73.7)",
+          "oklch(61% 0.0064 73.7)",
+          "oklch(73% 0.0051 73.7)",
+          "oklch(85% 0.0031 73.7)",
+          "oklch(96% 0.0008 73.7)"
+        ]
+      },
+      "ink-surface": {
+        "role": "neutral",
+        "displayName": "Ink Surface",
+        "canonical": "#181716",
+        "tonalRamp": [
+          "oklch(18% 0.0011 67.7)",
+          "oklch(28% 0.0017 67.7)",
+          "oklch(39% 0.0020 67.7)",
+          "oklch(50% 0.0021 67.7)",
+          "oklch(61% 0.0020 67.7)",
+          "oklch(73% 0.0016 67.7)",
+          "oklch(85% 0.0010 67.7)",
+          "oklch(96% 0.0003 67.7)"
+        ]
+      },
+      "ink-border": {
+        "role": "neutral",
+        "displayName": "Ink Border",
+        "canonical": "#2C2A27",
+        "tonalRamp": [
+          "oklch(18% 0.0028 78.2)",
+          "oklch(28% 0.0040 78.2)",
+          "oklch(39% 0.0049 78.2)",
+          "oklch(50% 0.0052 78.2)",
+          "oklch(61% 0.0049 78.2)",
+          "oklch(73% 0.0039 78.2)",
+          "oklch(85% 0.0024 78.2)",
+          "oklch(96% 0.0007 78.2)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#C7C3BC",
+        "tonalRamp": [
+          "oklch(18% 0.0049 81.8)",
+          "oklch(28% 0.0070 81.8)",
+          "oklch(39% 0.0085 81.8)",
+          "oklch(50% 0.0091 81.8)",
+          "oklch(61% 0.0085 81.8)",
+          "oklch(73% 0.0068 81.8)",
+          "oklch(85% 0.0041 81.8)",
+          "oklch(96% 0.0011 81.8)"
+        ]
+      },
+      "ink-text": {
+        "role": "neutral",
+        "displayName": "Ink Text",
+        "canonical": "#FAF9F7",
+        "tonalRamp": [
+          "oklch(18% 0.0013 84.6)",
+          "oklch(28% 0.0019 84.6)",
+          "oklch(39% 0.0023 84.6)",
+          "oklch(50% 0.0024 84.6)",
+          "oklch(61% 0.0023 84.6)",
+          "oklch(73% 0.0018 84.6)",
+          "oklch(85% 0.0011 84.6)",
+          "oklch(96% 0.0003 84.6)"
+        ]
+      },
+      "confirmed": {
+        "role": "semantic",
+        "displayName": "Confirmed",
+        "canonical": "#1F5E3B",
+        "tonalRamp": [
+          "oklch(18% 0.0395 155.5)",
+          "oklch(28% 0.0568 155.5)",
+          "oklch(39% 0.0694 155.5)",
+          "oklch(50% 0.0738 155.5)",
+          "oklch(61% 0.0694 155.5)",
+          "oklch(73% 0.0553 155.5)",
+          "oklch(85% 0.0335 155.5)",
+          "oklch(96% 0.0092 155.5)"
+        ]
+      },
+      "confirmed-tint": {
+        "role": "semantic",
+        "displayName": "Confirmed Tint",
+        "canonical": "#EBF5EE",
+        "tonalRamp": [
+          "oklch(18% 0.0064 155.6)",
+          "oklch(28% 0.0092 155.6)",
+          "oklch(39% 0.0112 155.6)",
+          "oklch(50% 0.0119 155.6)",
+          "oklch(61% 0.0112 155.6)",
+          "oklch(73% 0.0090 155.6)",
+          "oklch(85% 0.0054 155.6)",
+          "oklch(96% 0.0015 155.6)"
+        ]
+      },
+      "pending": {
+        "role": "semantic",
+        "displayName": "Pending",
+        "canonical": "#7A4E0D",
+        "tonalRamp": [
+          "oklch(18% 0.0431 70.0)",
+          "oklch(28% 0.0619 70.0)",
+          "oklch(39% 0.0756 70.0)",
+          "oklch(50% 0.0804 70.0)",
+          "oklch(61% 0.0756 70.0)",
+          "oklch(73% 0.0603 70.0)",
+          "oklch(85% 0.0365 70.0)",
+          "oklch(96% 0.0101 70.0)"
+        ]
+      },
+      "pending-tint": {
+        "role": "semantic",
+        "displayName": "Pending Tint",
+        "canonical": "#FBF3E4",
+        "tonalRamp": [
+          "oklch(18% 0.0098 83.3)",
+          "oklch(28% 0.0141 83.3)",
+          "oklch(39% 0.0173 83.3)",
+          "oklch(50% 0.0184 83.3)",
+          "oklch(61% 0.0173 83.3)",
+          "oklch(73% 0.0138 83.3)",
+          "oklch(85% 0.0083 83.3)",
+          "oklch(96% 0.0023 83.3)"
+        ]
+      },
+      "error": {
+        "role": "semantic",
+        "displayName": "Error",
+        "canonical": "#A31B2E",
+        "tonalRamp": [
+          "oklch(18% 0.0771 20.5)",
+          "oklch(28% 0.1108 20.5)",
+          "oklch(39% 0.1353 20.5)",
+          "oklch(50% 0.1438 20.5)",
+          "oklch(61% 0.1353 20.5)",
+          "oklch(73% 0.1079 20.5)",
+          "oklch(85% 0.0653 20.5)",
+          "oklch(96% 0.0180 20.5)"
+        ]
+      },
+      "error-tint": {
+        "role": "semantic",
+        "displayName": "Error Tint",
+        "canonical": "#FCECEE",
+        "tonalRamp": [
+          "oklch(18% 0.0080 8.8)",
+          "oklch(28% 0.0115 8.8)",
+          "oklch(39% 0.0140 8.8)",
+          "oklch(50% 0.0149 8.8)",
+          "oklch(61% 0.0140 8.8)",
+          "oklch(73% 0.0112 8.8)",
+          "oklch(85% 0.0068 8.8)",
+          "oklch(96% 0.0019 8.8)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "display",
+        "purpose": "Public Neue Montreal headline with selected Editorial New italic emphasis."
+      },
+      "headline": {
+        "displayName": "headline",
+        "purpose": "Neue Montreal public headline role; Studio stays in compact Neue Montreal sans."
+      },
+      "title": {
+        "displayName": "title",
+        "purpose": "Neue Montreal title role."
+      },
+      "body": {
+        "displayName": "body",
+        "purpose": "Neue Montreal body role."
+      },
+      "label": {
+        "displayName": "label",
+        "purpose": "Neue Montreal label role."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 20px 48px rgba(14,13,12,.16)",
+        "purpose": "Floating surfaces."
+      },
+      {
+        "name": "login",
+        "value": "0 16px 48px rgb(42 33 26 / 6%)",
+        "purpose": "Login sheet."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23,1,0.32,1)",
+        "purpose": "Interruptible feedback."
+      },
+      {
+        "name": "press",
+        "value": "140ms",
+        "purpose": "Scale 0.97."
+      },
+      {
+        "name": "release",
+        "value": "100ms",
+        "purpose": "Faster release."
+      },
+      {
+        "name": "mobile-fade",
+        "value": "180ms",
+        "purpose": "Opacity-only mobile arrival."
+      },
+      {
+        "name": "desktop-reveal",
+        "value": "560ms",
+        "purpose": "Once-only desktop tile reveal."
+      },
+      {
+        "name": "hero-arrival",
+        "value": "700ms",
+        "purpose": "Desktop copy."
+      },
+      {
+        "name": "photo-settle",
+        "value": "1200ms",
+        "purpose": "Desktop photograph."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "680px"
+      },
+      {
+        "name": "service-stack",
+        "value": "900px"
+      },
+      {
+        "name": "desktop-motion-min",
+        "value": "1024px"
+      },
+      {
+        "name": "public-menu",
+        "value": "1100px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Rounded action with visible focus and pointer feedback.",
+      "html": "<button class=\"ds-button-0\">Check dates</button>",
+      "css": ".ds-button-0{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #A22041;border-radius:999px;background:#A22041;color:#FBFBFB}.ds-button-0:hover{filter:brightness(.94)}.ds-button-0:active{transform:scale(.97)}.ds-button-0:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Rounded action with visible focus and pointer feedback.",
+      "html": "<button class=\"ds-button-1\">Back</button>",
+      "css": ".ds-button-1{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:transparent;color:#2A211A}.ds-button-1:hover{filter:brightness(.94)}.ds-button-1:active{transform:scale(.97)}.ds-button-1:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+    },
+    {
+      "name": "Hero action",
+      "kind": "button",
+      "refersTo": "button-hero",
+      "description": "Rounded action with visible focus and pointer feedback.",
+      "html": "<button class=\"ds-button-2\">Check dates</button>",
+      "css": ".ds-button-2{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:#FBFBFB;color:#2A211A}.ds-button-2:hover{filter:brightness(.94)}.ds-button-2:active{transform:scale(.97)}.ds-button-2:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labeled white field with a visible boundary.",
+      "html": "<label class=\"ds-field\">Your name<input class=\"ds-input\" placeholder=\"Your full name\"></label>",
+      "css": ".ds-field{font:400 14px/1.6 \"Neue Montreal\",sans-serif;display:grid;gap:6px;color:var(--text,#2A211A)}.ds-input{font:400 14px/1.6 \"Neue Montreal\",sans-serif;min-height:44px;padding:12px 13px;border:1px solid var(--control-border,#81776D);border-radius:12px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-input::placeholder{color:var(--text-muted,#61564D)}.ds-input:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+    },
+    {
+      "name": "Studio navigation",
+      "kind": "nav",
+      "description": "Cream field with a white active item and wine text.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Example Studio sections\"><button>Today</button><button aria-current=\"page\">Bookings</button><button>Invoices</button></nav>",
+      "css": ".ds-nav{display:grid;gap:4px;padding:12px;background:var(--surface-subtle,#EAE3D9);border-radius:20px}.ds-nav button{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-weight:500;min-height:44px;text-align:left;padding:10px 14px;border:0;border-radius:12px;background:transparent;color:var(--text,#2A211A)}.ds-nav button[aria-current],.ds-nav button:hover{background:var(--surface,#fff);color:var(--accent,#A22041)}.ds-nav button:focus-visible{outline:2px solid var(--accent,#A22041)}"
+    },
+    {
+      "name": "Occasion filter",
+      "kind": "chip",
+      "refersTo": "filter-active",
+      "description": "Wine-selected occasion pill.",
+      "html": "<button class=\"ds-filter\" aria-pressed=\"true\">The Bride</button>",
+      "css": ".ds-filter{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:500;min-height:44px;padding:10px 18px;border:1px solid var(--accent,#A22041);border-radius:999px;background:var(--accent,#A22041);color:var(--accent-fg,#FBFBFB)}.ds-filter:hover{background:var(--accent-hover,#801733)}.ds-filter:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+    },
+    {
+      "name": "Service card",
+      "kind": "card",
+      "refersTo": "service-card",
+      "description": "Flat white surface, rounded and readable.",
+      "html": "<article class=\"ds-card\"><h3>The Bride</h3><p>Request an available date. Studio confirms your booking manually.</p></article>",
+      "css": ".ds-card{font:400 14px/1.6 \"Neue Montreal\",sans-serif;padding:28px;border-radius:20px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-card h3{font-size:24px;font-weight:400;line-height:1.15;margin:0 0 16px}.ds-card p{margin:0;color:var(--text-muted,#61564D)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Nova-inspired bridal studio",
+    "overview": "A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Faisal selected Neue Montreal and Editorial New italic for public campaign typography. Studio keeps Neue Montreal sans-only. Mobile navigation starts transparent over the hero with a readability scrim, becomes cream after the hero and while its menu is open, and uses a 160ms transition only without reduced motion.\n\nNova informs the transparent desktop navigation, viewport-filling bride portrait, large editorial introduction, rounded surfaces and pill actions. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.",
+    "keyCharacteristics": [
+      "Real portraits and original package artwork.",
+      "Wine actions on warm, light fields.",
+      "Sans typography with selected italic serif emphasis.",
+      "Rounded, flat surfaces and compact operational layouts.",
+      "Expressive desktop motion with lightweight mobile feedback."
+    ],
+    "rules": [
+      {
+        "name": "The Readable Accent Rule",
+        "body": "Wine marks actions, not every status. Normal text needs 4.5:1 contrast and large text 3:1. Retain sufficient scrims over photographs.",
+        "section": "colors"
+      },
+      {
+        "name": "The Selective Serif Rule",
+        "body": "Italic serif is campaign emphasis or a short package label, not the default face for forms, tables, calendars or Studio headings.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do use the approved wine, cream, stone and near-white palette.",
+      "Do use supplied portraits, original price guides and live catalog amounts.",
+      "Do reserve italic serif for selected campaign emphasis.",
+      "Do keep Studio compact and its input flow unchanged.",
+      "Do retain visible focus, readable contrast and native scrolling.",
+      "Do keep mobile motion lightweight and respect reduced motion."
+    ],
+    "donts": [
+      "Don't reintroduce the superseded red accent or square-edged campaign system.",
+      "Don't invent prices, testimonials or unsupported capabilities.",
+      "Don't replace the sidebar, calendar, booking dialog or invoice table to mimic a marketing template.",
+      "Don't make mobile users download the desktop silk engine.",
+      "Don't animate operational tables or delay keyboard actions."
+    ]
+  }
+}
