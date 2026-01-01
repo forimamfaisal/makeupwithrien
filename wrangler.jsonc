@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "byriendiaa",
+  "main": "worker.js",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // Keep the reminder cron in sync with shared/studio-reminder-schedule.js.
+  "triggers": { "crons": ["*/15 * * * *", "0 19 * * *", "0 12 * * *"] },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "makeup-with-rien",
+      "database_id": "55a2942f-5c96-47d9-b9b7-f2d69071f714"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "344019",
+      "simple": { "limit": 20, "period": 60 }
+    }
+  ]
+}

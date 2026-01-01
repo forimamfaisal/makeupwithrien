@@ -1,0 +1,77 @@
+.tubelight-nav { display: none; }
+
+@media (width < 768px) {
+  .client-app:has(.tubelight-nav) .client-header :is(.mobile-menu, nav, .header-book) { display: none; }
+  .client-app .client-header .header-language { display: flex; }
+  .client-app .client-header .header-language select { min-width: 0; width: min(7.5rem, 42vw); min-height: 44px; }
+  .client-app .client-header .logo { font-size: min(1.375rem, 8vw); }
+  .client-app:has(.tubelight-nav) {
+    --tubelight-offset: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    --tubelight-clearance: calc(max(4.5rem, var(--tubelight-height, 0px) + 12px) + var(--tubelight-offset));
+  }
+  .client-app:has(.tubelight-nav) .bridal-hero { min-height: 100svh; }
+  .client-app:has(.tubelight-nav) .bridal-hero .bridal-hero-content { padding-bottom: var(--tubelight-clearance); }
+  .client-app:has(.tubelight-nav) .footer-band { padding-bottom: calc(var(--tubelight-clearance) + 0.5rem); }
+
+  .tubelight-nav {
+    position: fixed;
+    z-index: 25;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: var(--tubelight-offset);
+    display: grid;
+    grid-auto-columns: minmax(44px, 1fr);
+    grid-auto-flow: column;
+    gap: 0.125rem;
+    max-width: 26rem;
+    margin-inline: auto;
+    padding: 0.25rem;
+    border: 1px solid var(--home-border);
+    border-radius: 999px;
+    background: #FBFBFB;
+    box-shadow: 0 6px 24px rgb(42 33 26 / 16%);
+    color: #2A211A;
+  }
+
+  .tubelight-nav a {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.125rem;
+    min-height: 48px;
+    border-radius: 999px;
+    color: inherit;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    touch-action: manipulation;
+  }
+
+  .tubelight-nav a[aria-current] { color: #A22041; }
+  .tubelight-nav a > span:not(.tubelight-lamp) { text-align: center; overflow-wrap: anywhere; }
+  .tubelight-nav a:focus-visible { outline-offset: 1px; }
+
+  .tubelight-lamp {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(162 32 65 / 9%);
+    pointer-events: none;
+  }
+
+  .tubelight-lamp::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0 auto;
+    width: 1.375rem;
+    height: 3px;
+    margin-inline: auto;
+    border-radius: 999px;
+    background: #A22041;
+    box-shadow: 0 3px 8px rgb(162 32 65 / 35%);
+  }
+}
