@@ -1,0 +1,31 @@
+{
+  "name": "atelier-beauty",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "start": "node server.js",
+    "bench": "node scripts/bench.js",
+    "lint": "oxlint",
+    "test": "npm run build && node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "5.1.0",
+    "helmet": "8.1.0",
+    "motion": "^14.14.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@shadcn/lint": "0.2.5",
+    "oxlint": "1.95.0",
+    "playwright-core": "^1.65.1",
+    "vite": "6.4.6",
+    "wrangler": "4.166.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
