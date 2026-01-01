@@ -1,0 +1,1320 @@
+import express from "express";
+import helmet from "helmet";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { currentBookingNote } from "./shared/catalog.js";
+import { addDays, todayAtStudio } from "./shared/studio-time.js";
+import { allowedPushEndpoint, isPushKey } from "./studio-web-push.js";
+import { reminderSendTime } from "./shared/studio-reminder-schedule.js";
+import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter } from "./shared/booking-calendar.js";
+import { googleCalendar } from "./google-calendar.js";
+import { googleOAuth } from "./google.js";
+import { googleSheets } from "./google-sheets.js";
+import { paymentToConfirm } from "./src/money-alerts.js";
+
+// https://www.google.com/supported_domains
+const googleDomains = new Set(`
+  ad ae al am as at az ba be bf bg bi bj bs bt by ca cat cd cf cg ch ci cl cm cn co.ao
+  co.bw co.ck co.cr co.id co.il co.in co.jp co.ke co.kr co.ls co.ma co.mz co.nz co.th
+  co.tz co.ug co.uk co.uz co.ve co.vi co.za co.zm co.zw com com.af com.ag com.ar com.au
+  com.bd com.bh com.bn com.bo com.br com.bz com.co com.cu com.cy com.do com.ec com.eg
+  com.et com.fj com.gh com.gi com.gt com.hk com.jm com.kh com.kw com.lb com.ly com.mm
+  com.mt com.mx com.my com.na com.ng com.ni com.np com.om com.pa com.pe com.pg com.ph
+  com.pk com.pr com.py com.qa com.sa com.sb com.sg com.sl com.sv com.tj com.tr com.tw
+  com.ua com.uy com.vc com.vn cv cz de dj dk dm dz ee es fi fm fr ga ge gg gl gm gr gy
+  hn hr ht hu ie im iq is it je jo kg ki kz la li lk lt lu lv md me mg mk ml mn mu mv
+  mw ne nl no nr nu pl pn ps pt ro rs ru rw sc se sh si sk sm sn so sr st td tg tl tm
+  tn to tt vu ws
+`.trim().split(/\s+/).map((suffix) => "google." + suffix));
+
+export function createApp({
+  database,
+  ownerSetupHash,
+  testerAccess = () => null,
+  mountAssets,
+  edge,
+  push,
+  previewTesterPush = false,
+  google,
+}) {
+  const db = {
+    prepare(sql) {
+      const query = database.prepare(sql);
+      const bind = (params) => params.length ? query.bind(...params) : query;
+      return {
+        get: (...params) => bind(params).first(),
+        all: async (...params) => (await bind(params).all()).results,
+        run: (...params) => bind(params).run(),
+        bind: (...params) => bind(params),
+      };
+    },
+    batch: (queries) => database.batch(queries),
+  };
+  const app = express();
+  if (!edge) app.set("trust proxy", 1);
+  const settingsQuery = () => db.prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'");
+  const parseSettings = (rows) =>
+    Object.fromEntries(
+      rows.map(({ key, value }) => {
+        const parsed = JSON.parse(value);
+        return [key, key === "bookingNote" ? currentBookingNote(parsed) : parsed];
+      }),
+    );
+  const settings = async () => parseSettings(await settingsQuery().all());
+  const oauth = googleOAuth(db, google, { isolateRequests: Boolean(edge) });
+  const googleSync = googleCalendar(db, settings, oauth);
+  app.locals.syncGoogle = googleSync.sync;
+  const sheets = googleSheets(database, oauth);
+  app.locals.copyToGoogleSheets = sheets.copy;
+  const getPassword = async () =>
+    (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
+  const calendarTokenQuery = () => db.prepare("SELECT value FROM settings WHERE key='auth_calendar_token'");
+  const configured = async () => Boolean(await getPassword());
+  const error = (status, message) =>
+    Object.assign(new Error(message), { status });
+  const string = (value, label, max = 200, required = true) => {
+    if (
+      typeof value !== "string" ||
+      value.length > max ||
+      (required && !value.trim())
+    )
+      throw error(400, `Please enter a valid ${label}.`);
+    return value.trim();
+  };
+  const mapsLink = (value) => {
+    const link = string(value, "Google Maps link", 2000, false);
+    if (!link) return "";
+    const url = URL.parse(link);
+    if (url?.protocol === "https:" && !url.port && !url.username && !url.password) {
+      const { hostname, pathname, searchParams } = url;
+      const isGoogle = googleDomains.has(hostname.replace(/^(www|maps)\./, ""));
+      if (
+        (hostname === "maps.app.goo.gl" && pathname !== "/") ||
+        (hostname === "goo.gl" && pathname.startsWith("/maps/")) ||
+        (isGoogle && /^\/maps(?:\/|$)/.test(pathname)) ||
+        (isGoogle && hostname.startsWith("maps.") && pathname === "/" && searchParams.has("q"))
+      )
+        return url.href;
+    }
+    throw error(400, "Please enter a valid Google Maps link.");
+  };
+  const amount = (value, max = 1000000000) => {
+    if (!Number.isSafeInteger(value) || value <= 0 || value > max)
+      throw error(400, "Enter a valid positive amount.");
+    return value;
+  };
+  const transportAmount = (value) => {
+    if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000)
+      throw error(400, "Enter a valid transport fee of zero or more.");
+    return value;
+  };
+  const invoiceBookingFields = `
+    b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status,
+    CASE WHEN b.transport_fee IS NOT NULL THEN b.address END AS appointment_address
+  `;
+  function createBookingInvoice(id, bookingId, s, update = "") {
+    const today = todayAtStudio(s.timezone);
+    const conflict = update === "package"
+      ? "UPDATE SET description=excluded.description, amount=excluded.amount, transport_fee=excluded.transport_fee WHERE invoices.transport_fee IS NOT NULL"
+      : update === "transport"
+        ? "UPDATE SET amount=invoices.amount-invoices.transport_fee+excluded.transport_fee, transport_fee=excluded.transport_fee WHERE invoices.transport_fee IS NOT NULL"
+        : "NOTHING";
+    return db.prepare(`
+      INSERT INTO invoices (id,booking_id,client,email,description,amount,date,due,phone,token,bank_details,transport_fee)
+      SELECT ?,id,name,email,service_name,price+transport_fee,?,MAX(?,DATE(date,'-7 days')),phone,?,?,transport_fee
+      FROM bookings WHERE id=? AND transport_fee IS NOT NULL AND changes()>0
+      ON CONFLICT(booking_id) DO ${conflict}
+    `).bind(id, today, today, randomBytes(24).toString("hex"), s.bankDetails, bookingId);
+  }
+  const newInvoiceId = () => "INV-" + randomBytes(4).toString("hex").toUpperCase();
+  const validDate = (value) =>
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value;
+  const minutes = (time) => {
+    if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+      throw error(400, "Enter a valid time.");
+    return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  };
+  const timeString = (n) =>
+    `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  const validClock = (value) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  function partyQuote(service, raw) {
+    const size = Number(raw ?? 1);
+    if (!Number.isInteger(size) || size < 1 || size > 8)
+      throw error(400, "Choose an exact group size from one to eight people. Larger groups need a studio quote.");
+    if (size > 1 && service.duration !== 120)
+      throw error(400, "Groups with retouch or custom durations require a studio quote.");
+    return { size, duration: service.duration * size, price: service.price * size };
+  }
+  const nowAtStudio = (timezone) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date());
+  const intervalDuration = (time, ready) => {
+    const duration = minutes(ready) - minutes(time);
+    if (duration <= 0) throw error(400, "Start time must be before Ready by.");
+    return duration;
+  };
+  const googleBusyForDates = async (first, last, s, formatter) => {
+    const busy = await googleSync.busyBetween(
+      studioInstant(first, 0, formatter) - s.bufferMinutes * 60000,
+      studioInstant(last, 1440, formatter) + s.bufferMinutes * 60000,
+      s.timezone, formatter,
+    );
+    if (busy === null) throw error(503, "Could not check Google Calendar availability. Try again.");
+    return busy;
+  };
+  async function availability(date, duration, s, ready = "", excludeId = "", options = {}) {
+    const { ignoreGoogle = false, allowElapsed = false, exactTime = "", allowPast = false, calendarBusy } = options;
+    const today = todayAtStudio(s.timezone);
+    if (!validDate(date)) return { slots: [] };
+    if (!allowPast && date < today) return { slots: [], reason: "This date has passed." };
+    if (!s.openDays.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
+      return { slots: [], reason: "The studio is closed on this weekday." };
+    if (await db.prepare("SELECT date FROM blocked_dates WHERE date=?").get(date))
+      return { slots: [], reason: "The studio is unavailable on this date." };
+    if (
+      ready &&
+      minutes(s.hoursStart) + duration <= minutes(s.hoursEnd) &&
+      minutes(s.hoursStart) + duration > minutes(ready)
+    ) {
+      const withoutDeadline = await availability(date, duration, s, "", excludeId, options);
+      if (!withoutDeadline.slots.length) return withoutDeadline;
+      return {
+        slots: [],
+        reasonCode: "ready_by_too_early",
+        reason: "This ready-by time does not allow the appointment to fit within studio hours. Choose a later ready-by time or contact the studio.",
+      };
+    }
+    const bookings = await db
+      .prepare(
+        "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed') AND id != ?",
+      )
+      .all(date, excludeId);
+    const result = [];
+    const cutoff = date === today && !allowElapsed && !allowPast ? minutes(nowAtStudio(s.timezone)) : -1;
+    const buffer = s.bufferMinutes * 60000;
+    const formatter = !ignoreGoogle && googleSync.configured ? studioOffsetFormatter(s.timezone) : null;
+    const busy = formatter ? calendarBusy ?? await googleBusyForDates(date, date, s, formatter) : [];
+    const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
+    const open = minutes(s.hoursStart);
+    const first = exactTime ? minutes(exactTime) : open;
+    for (
+      let start = first;
+      start >= open && start + duration <= end && (!exactTime || start === first);
+      start += 30
+    ) {
+      if (start <= cutoff) continue;
+      if (busy.length) {
+        const [from, until] = studioInterval(date, start, duration, formatter);
+        if (busy.some((block) => block.start_ms < until + buffer && block.end_ms > from - buffer)) continue;
+      }
+      if (
+        !bookings.some(
+          (b) =>
+          start < minutes(b.time) + b.duration + s.bufferMinutes &&
+          start + duration + s.bufferMinutes > minutes(b.time),
+        )
+      )
+        result.push(timeString(start));
+    }
+    return {
+      slots: result,
+      reason: result.length ? "" : date === today
+        ? "No appointment fits the remaining studio hours today."
+        : "No times remain for this service. Try a nearby date.",
+    };
+  }
+  const slotStillAvailable = `
+    NOT EXISTS (SELECT 1 FROM blocked_dates WHERE date=?)
+    AND NOT EXISTS (
+      SELECT 1 FROM settings JOIN json_each(?) AS snapshot USING (key)
+      WHERE settings.value != snapshot.value
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM bookings
+      WHERE date=? AND status IN ('confirmed','completed') AND id != ?
+      AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
+      AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
+    )
+    ${googleSync.configured ? `AND NOT EXISTS (
+      SELECT 1 FROM google_calendar_busy WHERE start_ms < ? AND end_ms > ?
+    )` : ""}
+  `;
+  function slotCheckParams(date, time, duration, s, excludeId = "") {
+    const schedule = Object.fromEntries(
+      ["timezone", "hoursStart", "hoursEnd", "openDays", "bufferMinutes"]
+        .map((key) => [key, JSON.stringify(s[key])]),
+    );
+    const start = minutes(time);
+    const args = [date, JSON.stringify(schedule), date, excludeId, start + duration + s.bufferMinutes, s.bufferMinutes, start];
+    if (googleSync.configured) {
+      const [from, until] = studioInterval(date, start, duration, studioOffsetFormatter(s.timezone));
+      const buffer = s.bufferMinutes * 60000;
+      args.push(until + buffer, from - buffer);
+    }
+    return args;
+  }
+  const canRequestChange = (b, s) =>
+    ["pending", "confirmed"].includes(b.status) &&
+    (b.date > todayAtStudio(s.timezone) ||
+      (b.date === todayAtStudio(s.timezone) && b.time > nowAtStudio(s.timezone)));
+  const bookingForToken = async (token) => {
+    const booking = await db.prepare(
+      "SELECT id, service_name, date, time, duration, price, status, party_size, ready_by FROM bookings WHERE token=?",
+    ).get(token);
+    if (!booking) throw error(404, "Booking link not found.");
+    return booking;
+  };
+  const latestChange = (bookingId) => db.prepare(
+    "SELECT id, kind, proposed_date, proposed_time, note, status FROM booking_change_requests WHERE booking_id=? ORDER BY rowid DESC LIMIT 1",
+  ).get(bookingId);
+  async function changeAvailability(booking, date, s) {
+    if (!validDate(date)) throw error(400, "Choose a valid date.");
+    const result = await availability(date, booking.duration, s, booking.ready_by, booking.id);
+    if (date === booking.date) result.slots = result.slots.filter((time) => time !== booking.time);
+    return result;
+  }
+  const changeSlotUnavailable = "That time is no longer available. Please choose another time.";
+  const changeIneligible = "This booking is no longer eligible for changes.";
+  async function newSession(res, req, tester = false) {
+    const token = randomBytes(32).toString("hex");
+    const maxAge = tester ? 2 * 3600000 : 7 * 86400000;
+    await db.batch([
+      db.prepare("DELETE FROM sessions WHERE expires < ?").bind(Date.now()),
+      db.prepare("INSERT INTO sessions (hash, expires, is_tester) VALUES (?, ?, ?)").bind(
+        createHash("sha256").update(token).digest("hex"),
+        Date.now() + maxAge,
+        tester ? 1 : 0,
+      ),
+    ]);
+    res.cookie("atelier_session", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+      maxAge,
+      path: "/",
+    });
+  }
+  async function studioSession(req) {
+    const token = req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("atelier_session="))
+      ?.split("=")[1];
+    if (!token) return null;
+    const session = await db
+      .prepare("SELECT * FROM sessions WHERE hash=? AND expires>?")
+      .get(createHash("sha256").update(token).digest("hex"), Date.now());
+    return session && (!session.is_tester || testerAccess()) ? session : null;
+  }
+  const isAdmin = async (req) => Boolean(await studioSession(req));
+  const auth = async (req, res, next) => {
+    const session = await studioSession(req);
+    if (!session) return next(error(401, "Please sign in to your studio."));
+    res.locals.studioSession = session;
+    next();
+  };
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+          fontSrc: ["'self'", "https://fonts.gstatic.com"],
+          imgSrc: ["'self'", "data:"],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: edge ? ["'self'"] : ["'self'", "https://*.devin.ai"],
+          upgradeInsecureRequests: null,
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+  app.use(express.json({ limit: "32kb" }));
+  app.use("/api", async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const hosts = edge
+      ? [`${req.get("x-forwarded-proto")}://${req.get("host")}`]
+      : [
+          `${req.protocol}://${req.get("host")}`,
+          `${req.get("x-forwarded-proto") || req.protocol}://${req.get("x-forwarded-host") || req.get("host")}`,
+        ];
+    if (!["GET", "HEAD"].includes(req.method) && req.get("origin") && !hosts.includes(req.get("origin")))
+      return next(error(403, "Request origin not allowed."));
+    await db.prepare(
+      "UPDATE bookings SET status='cancelled', notes=notes || '\nDibatalkan otomatis: belum ada konfirmasi studio dalam 24 jam.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')",
+    ).run();
+    next();
+  });
+  const attempts = new Map();
+  async function limitBy(key, next) {
+    if (edge) {
+      if (!(await edge.rateLimiter.limit({ key })).success)
+        throw error(429, "Too many attempts. Please try again in a minute.");
+      return next();
+    }
+    const record = attempts.get(key) || {
+      count: 0,
+      until: Date.now() + 15 * 60000,
+    };
+    if (record.until < Date.now()) {
+      record.count = 0;
+      record.until = Date.now() + 15 * 60000;
+    }
+    record.count++;
+    attempts.set(key, record);
+    if (attempts.size > 10000)
+      for (const [k, v] of attempts) if (v.until < Date.now()) attempts.delete(k);
+    if (record.count > 20)
+      return next(
+        error(429, "Too many attempts. Please try again in 15 minutes."),
+      );
+    next();
+  }
+  const clientIp = (req) =>
+    edge ? req.get("cf-connecting-ip") || "local" : req.socket.remoteAddress;
+  const limit = (req, res, next) =>
+    limitBy(clientIp(req) + ":" + req.route.path, next);
+  const cookieValue = (req, name) =>
+    req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(name + "="))
+      ?.slice(name.length + 1);
+  const deviceSignature = (id, stored) =>
+    createHmac("sha256", stored).update("studio-device:" + id).digest("hex");
+  async function trustedDevice(req) {
+    const [id, signature] = (cookieValue(req, "atelier_device") || "").split(".");
+    const stored = await getPassword();
+    if (!stored || !/^[a-f\d]{32}$/.test(id || "") || !/^[a-f\d]{64}$/.test(signature || ""))
+      return null;
+    return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(deviceSignature(id, stored), "hex"))
+      ? id
+      : null;
+  }
+  async function rememberDevice(req, res) {
+    const stored = await getPassword();
+    const id = (await trustedDevice(req)) || randomBytes(16).toString("hex");
+    res.cookie("atelier_device", id + "." + deviceSignature(id, stored), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+      maxAge: 365 * 86400000,
+      path: "/api",
+    });
+  }
+  // A device that has signed in before gets its own login budget, so failed
+  // guesses from a shared IP (carrier NAT, office Wi-Fi) cannot lock it out.
+  const loginLimit = async (req, res, next) => {
+    const device = await trustedDevice(req);
+    return limitBy(
+      (device ? "device:" + device : clientIp(req)) + ":" + req.route.path,
+      next,
+    );
+  };
+  app.get("/api/public", async (req, res) => {
+    const { bankDetails, ...publicSettings } = await settings();
+    res.json({
+      settings: publicSettings,
+      services: await db.prepare("SELECT * FROM services WHERE active=1").all(),
+      today: todayAtStudio(publicSettings.timezone),
+    });
+  });
+  app.get("/api/auth", async (req, res) =>
+    res.json({ configured: await configured(), authenticated: await isAdmin(req) }),
+  );
+  const digest = (value) => createHash("sha256").update(value).digest();
+  function passwordHash(password, salt) {
+    if (!edge) return scryptSync(password, salt, 64);
+    if (!edge.passwordPepper) throw error(503, "Studio access is not configured on this server.");
+    const keyedPassword = createHmac("sha256", edge.passwordPepper).update(password).digest();
+    return scryptSync(keyedPassword, salt, 64, { N: 2048 });
+  }
+  app.post("/api/setup", limit, async (req, res) => {
+    const alreadyConfigured = "Studio access is already set up. Please sign in.";
+    if (await configured())
+      throw error(409, alreadyConfigured);
+    const expected = edge
+      ? edge.setupKey && digest(edge.setupKey).toString("hex")
+      : ownerSetupHash();
+    const supplied = digest(typeof req.body?.setupKey === "string" ? req.body.setupKey : "");
+    if (!expected || !/^[a-f\d]{64}$/i.test(expected) || !timingSafeEqual(Buffer.from(expected, "hex"), supplied))
+      throw error(403, "A valid one-time owner setup key is required. Ask the app manager for your setup key.");
+    const password = string(req.body.password, "password", 200);
+    if (password.length < 8)
+      throw error(400, "Choose a password with at least 8 characters.");
+    const salt = randomBytes(16).toString("hex");
+    const setup = await db.prepare("INSERT INTO settings VALUES ('auth_password', ?) ON CONFLICT(key) DO NOTHING").run(
+      salt + ":" + passwordHash(password, salt).toString("hex"),
+    );
+    if (!setup.meta.changes) throw error(409, alreadyConfigured);
+    await newSession(res, req);
+    await rememberDevice(req, res);
+    res.json({ ok: true });
+  });
+  app.post("/api/login", loginLimit, async (req, res) => {
+    const password = string(req.body.password, "password", 200);
+    const stored = await getPassword();
+    if (!stored) throw error(400, "Set up your studio first.");
+    const [salt, hash] = stored.split(":");
+    if (
+      !timingSafeEqual(Buffer.from(hash, "hex"), passwordHash(password, salt))
+    )
+      throw error(401, "That password is not correct. Please try again.");
+    await newSession(res, req);
+    await rememberDevice(req, res);
+    res.json({ ok: true });
+  });
+  app.post("/api/tester-login", limit, async (req, res) => {
+    const access = testerAccess();
+    if (!access) throw error(404, "Temporary tester access is not available.");
+    const password = string(req.body.password, "tester password", 200);
+    if (
+      !timingSafeEqual(
+        Buffer.from(access.hash, "hex"),
+        scryptSync(password, access.salt, 64),
+      )
+    )
+      throw error(401, "That tester password is not correct.");
+    await newSession(res, req, true);
+    res.json({ ok: true });
+  });
+  app.post("/api/logout", async (req, res) => {
+    const token = req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("atelier_session="))
+      ?.split("=")[1];
+    if (token)
+      await db.prepare("DELETE FROM sessions WHERE hash=?").run(
+        createHash("sha256").update(token).digest("hex"),
+      );
+    res.clearCookie("atelier_session", { path: "/" });
+    res.json({ ok: true });
+  });
+  app.get("/api/availability", async (req, res) => {
+    const service = await db
+      .prepare("SELECT * FROM services WHERE id=? AND active=1")
+      .get(Number(req.query.service));
+    if (!service) throw error(404, "Service not found.");
+    if (!validDate(req.query.date)) throw error(400, "Choose a valid date.");
+    const quote = partyQuote(service, req.query.party_size);
+    const ready = req.query.ready_by || "";
+    if (ready && !validClock(ready)) throw error(400, "Choose a valid ready-by time.");
+    const s = await settings();
+    if (req.query.days !== undefined) {
+      const count = Number(req.query.days);
+      if (!Number.isInteger(count) || count < 1 || count > 14) {
+        throw error(400, "Choose between 1 and 14 days.");
+      }
+      await googleSync.refreshIfStale(s);
+      const dates = Array.from({ length: count }, (_, i) => addDays(req.query.date, i));
+      const calendarBusy = googleSync.configured
+        ? await googleBusyForDates(dates[0], dates.at(-1), s, studioOffsetFormatter(s.timezone))
+        : [];
+      const entries = await Promise.all(
+        dates.map(async (date) => [date, await availability(date, quote.duration, s, ready, "", { calendarBusy })]),
+      );
+      res.json({ days: Object.fromEntries(entries) });
+      return;
+    }
+    await googleSync.refreshIfStale(s);
+    res.json(await availability(req.query.date, quote.duration, s, ready));
+  });
+  async function createBooking(req, res) {
+    const b = req.body;
+    const studio = Boolean(res.locals.studioSession);
+    const transport = studio ? transportAmount(b.transport_fee ?? 0) : null;
+    const service = await db
+      .prepare("SELECT * FROM services WHERE id=? AND active=1")
+      .get(Number(b.service_id));
+    if (!service) throw error(404, "Service not found.");
+    const name = string(b.name, "name", 100),
+      phone = string(b.phone, "phone number", 40),
+      email = string(b.email || "", "email address", 200, false),
+      notes = string(b.notes || "", "notes", 2000, false);
+    const quote = partyQuote(service, b.party_size);
+    if (studio) amount(quote.price + transport);
+    const ready = string(b.ready_by || "", "ready-by time", 5, false);
+    const exact = studio && Boolean(ready);
+    if (!exact && (
+      (quote.size > 1 && !ready) ||
+      (ready && (!validClock(ready) || minutes(b.time) + quote.duration > minutes(ready)))
+    ))
+      throw error(400, "Choose a ready-by time that allows two hours per person after the selected start.");
+    const duration = exact ? intervalDuration(b.time, ready) : quote.duration;
+    if (Number(b.quoted_price) !== quote.price)
+      throw error(409, "The service price changed. Please review the current price and request again.");
+    if (!/^[+\d()\s-]{7,40}$/.test(phone))
+      throw error(400, "Please enter a valid phone number.");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw error(400, "Please enter a valid email address.");
+    const address = string(b.address ?? "", "makeup address", 500, false);
+    const patokan = string(b.patokan ?? "", "patokan", 500, false);
+    const mapsUrl = mapsLink(b.maps_url ?? "");
+    if (!address && !mapsUrl && !(await isAdmin(req)))
+      throw error(400, "Enter a makeup address or a Google Maps link.");
+    const unavailable = "That time is no longer available. Please choose another time.";
+    const s = await settings();
+    if (exact) await googleSync.refreshIfStale(s);
+    if (!(await availability(b.date, duration, s, "", "", { exactTime: exact ? b.time : "" })).slots.includes(b.time))
+      throw error(409, unavailable);
+    const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
+    const token = randomBytes(24).toString("hex");
+    const serviceName = service.name + (quote.size > 1 ? " · " + quote.size + " people" : "");
+    const insert = db.prepare(`
+      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by,patokan,maps_url,transport_fee)
+      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+      FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
+      AND ${slotStillAvailable}
+    `).bind(
+      id, serviceName, quote.price, duration, b.date, b.time,
+      name, phone, email, notes, token, address, quote.size, ready, patokan, mapsUrl, transport,
+      service.id, service.name, service.price, service.duration,
+      ...slotCheckParams(b.date, b.time, duration, s),
+    );
+    const invoiceId = studio ? newInvoiceId() : null;
+    const [inserted] = await db.batch(studio ? [insert, createBookingInvoice(invoiceId, id, s)] : [insert]);
+    if (!inserted.meta.changes) throw error(409, unavailable);
+    res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token, ...(studio ? { invoice_id: invoiceId } : {}) });
+  }
+  app.post("/api/bookings", limit, createBooking);
+  app.post("/api/studio/bookings", auth, createBooking);
+  app.get("/api/booking/:token", async (req, res) => {
+    const [{ ready_by, ...booking }, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    const { businessName, phone, timezone, currency } = s;
+    const changeRequest = await latestChange(booking.id);
+    res.json({
+      booking, changeRequest, canRequestChange: canRequestChange(booking, s) && changeRequest?.status !== "pending",
+      today: todayAtStudio(timezone), settings: { businessName, phone, timezone, currency },
+    });
+  });
+  app.get("/api/booking/:token/change-availability", async (req, res) => {
+    const [booking, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
+    res.json(await changeAvailability(booking, req.query.date, s));
+  });
+  app.post("/api/booking/:token/change-requests", limit, async (req, res) => {
+    const [booking, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
+    const pending = "A change request is already awaiting studio review.";
+    if ((await latestChange(booking.id))?.status === "pending") throw error(409, pending);
+    const { kind, note: rawNote = "", date, time } = req.body ?? {};
+    if (!["cancel", "reschedule"].includes(kind)) throw error(400, "Choose a valid change request.");
+    const note = string(rawNote, "note", 500, false);
+    const reschedule = kind === "reschedule";
+    if (reschedule) {
+      minutes(time);
+      if (!(await changeAvailability(booking, date, s)).slots.includes(time))
+        throw error(409, changeSlotUnavailable);
+    }
+    const id = randomBytes(16).toString("hex");
+    const inserted = await db.prepare(`
+      INSERT INTO booking_change_requests (id, booking_id, kind, proposed_date, proposed_time, note)
+      SELECT ?, id, ?, ?, ?, ? FROM bookings
+      WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?
+      ${reschedule ? `AND ${slotStillAvailable}` : ""}
+      ON CONFLICT(booking_id) WHERE status='pending' DO NOTHING
+    `).run(
+      id, kind, reschedule ? date : null, reschedule ? time : null, note,
+      booking.id, booking.date, booking.time,
+      ...(reschedule ? slotCheckParams(date, time, booking.duration, s, booking.id) : []),
+    );
+    if (!inserted.meta.changes) {
+      if ((await latestChange(booking.id))?.status === "pending") throw error(409, pending);
+      throw error(409, reschedule ? changeSlotUnavailable : changeIneligible);
+    }
+    res.status(201).json({ id, kind, proposed_date: reschedule ? date : null, proposed_time: reschedule ? time : null, note, status: "pending" });
+  });
+  app.get("/api/calendar/:token.ics", async (req, res) => {
+    const { token } = req.params;
+    const active = /^[a-f0-9]{48}$/.test(token) && (await calendarTokenQuery().get())?.value;
+    if (!active || !timingSafeEqual(Buffer.from(token), Buffer.from(active)))
+      throw error(404, "Calendar link not found.");
+    const [rows, bookings] = (await db.batch([
+      settingsQuery().bind(),
+      db.prepare(`SELECT id, date, time, duration, service_name, name, notes, status, address, patokan, party_size, ready_by,
+        maps_url, created_at, calendar_sequence, calendar_modified_at FROM bookings ORDER BY date,time,id`).bind(),
+    ])).map(({ results }) => results);
+    res.type("text/calendar").send(bookingCalendar(bookings, parseSettings(rows)));
+  });
+  app.post("/api/studio/calendar", auth, async (req, res) => {
+    if (res.locals.studioSession.is_tester)
+      throw error(403, "Only the studio owner can manage the calendar subscription.");
+    await db.prepare(`INSERT INTO settings VALUES ('auth_calendar_token', ?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(randomBytes(24).toString("hex"));
+    res.json({ ok: true });
+  });
+  const canManagePush = (res) => !res.locals.studioSession.is_tester || previewTesterPush;
+  const pushOwner = (req, res, next) => {
+    if (!canManagePush(res))
+      return next(error(403, "Only the Studio owner can manage reminder notifications."));
+    next();
+  };
+  function pushEndpoint(body) {
+    const endpoint = string(body?.endpoint, "notification endpoint", 2048);
+    const url = URL.parse(endpoint);
+    if (!url || url.protocol !== "https:" || url.username || url.password || url.hash)
+      throw error(400, "Invalid notification endpoint.");
+    return endpoint;
+  }
+  app.get("/api/studio/push", auth, (req, res) => {
+    const allowed = canManagePush(res);
+    res.json({ allowed, publicKey: allowed ? push?.publicKey ?? null : null, sendTime: reminderSendTime });
+  });
+  app.post("/api/studio/push/status", auth, pushOwner, async (req, res) => {
+    const row = await db.prepare("SELECT 1 FROM studio_push_subscriptions WHERE endpoint=?")
+      .get(pushEndpoint(req.body));
+    res.json({ saved: Boolean(row) });
+  });
+  app.put("/api/studio/push", auth, pushOwner, async (req, res) => {
+    if (!push) throw error(503, "Studio notifications aren't configured.");
+    const endpoint = pushEndpoint(req.body);
+    if (!allowedPushEndpoint(endpoint)) throw error(400, "This browser's notification service isn't supported.");
+    const keys = req.body?.keys;
+    if (!isPushKey(keys?.p256dh) || typeof keys.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth))
+      throw error(400, "Invalid notification subscription keys.");
+    await db.prepare(`INSERT INTO studio_push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth`)
+      .run(endpoint, keys.p256dh, keys.auth);
+    res.json({ saved: true });
+  });
+  app.delete("/api/studio/push", auth, pushOwner, async (req, res) => {
+    await db.prepare("DELETE FROM studio_push_subscriptions WHERE endpoint=?").run(pushEndpoint(req.body));
+    res.json({ saved: false });
+  });
+  app.post("/api/studio/push/test", auth, pushOwner, async (req, res) => {
+    if (!push) throw error(503, "Studio notifications aren't configured.");
+    const device = await db.prepare("SELECT * FROM studio_push_subscriptions WHERE endpoint=?").get(pushEndpoint(req.body));
+    if (!device) return res.json({ sent: false });
+    const result = await push.send(database, device, {
+      title: "Tes notifikasi Studio",
+      body: "Notifikasi Studio sudah aktif di perangkat ini.",
+      tag: "studio-test",
+    }).catch(() => "failed");
+    if (result === "expired") return res.json({ sent: false });
+    if (result !== "accepted") throw error(502, "Couldn't send the test notification. Try again.");
+    res.json({ sent: true });
+  });
+  const googleOwner = oauth.mount(app, auth, (req) =>
+    `${edge ? req.get("x-forwarded-proto") : req.protocol}://${req.get("host")}/api/google/callback`);
+  app.post("/api/google/sync", auth, googleOwner, async (req, res) => {
+    if (!(await googleSync.status(false)).connected) throw error(409, "Connect Google Calendar first.");
+    if (!(await googleSync.sync())) throw error(502, "Google Calendar could not sync. Try again.");
+    res.json({ ok: true });
+  });
+  app.post("/api/google/sheets/copy", auth, googleOwner, async (req, res) => {
+    if (!(await sheets.status()).connected) throw error(409, "Connect Google to allow the Sheets copy first.");
+    if (!(await sheets.copy())) throw error(502, "Google Sheets didn’t accept the copy. Try again in a few minutes.");
+    res.json({ ok: true });
+  });
+  app.get("/api/studio", auth, async (req, res) => {
+    const isOwner = !res.locals.studioSession.is_tester;
+    const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, changeRequests, calendar] =
+      (await db.batch([
+        settingsQuery().bind(),
+        db.prepare(`SELECT id, service_id, service_name, price, duration, date, time, name, phone, email, notes,
+          status, address, patokan, maps_url, party_size, ready_by, transport_fee
+          FROM bookings ORDER BY date,time`).bind(),
+        db.prepare(`SELECT i.*, ${invoiceBookingFields} FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC`).bind(),
+        db.prepare("SELECT * FROM payments ORDER BY date DESC").bind(),
+        db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
+        db.prepare("SELECT * FROM services").bind(),
+        db.prepare("SELECT date FROM blocked_dates ORDER BY date").bind(),
+        db.prepare("SELECT * FROM booking_change_requests WHERE status='pending'").bind(),
+        ...(isOwner ? [calendarTokenQuery().bind()] : []),
+      ])).map(({ results }) => results);
+    const s = parseSettings(rows);
+    const changesByBooking = new Map(changeRequests.map((request) => [request.booking_id, request]));
+    res.json({
+      bookings: bookings.map((booking) => ({ ...booking, changeRequest: changesByBooking.get(booking.id) || null })),
+      invoices,
+      payments: paymentHistory.filter((p) => p.voided_at === null),
+      paymentHistory,
+      expenses,
+      services,
+      blockedDates: blockedDates.map((x) => x.date),
+      settings: s,
+      google: await googleSync.status(isOwner),
+      ...(isOwner ? { googleBusy: await googleSync.localBusy(s), googleSheets: await sheets.status() } : {}),
+      ...(isOwner ? { calendarPath: calendar[0] ? `/api/calendar/${calendar[0].value}.ics` : null } : {}),
+      today: todayAtStudio(s.timezone),
+      now: nowAtStudio(s.timezone),
+    });
+  });
+  app.patch("/api/bookings/:id/change-requests/:requestId", auth, async (req, res) => {
+    const { status } = req.body ?? {};
+    if (!["approved", "declined"].includes(status)) throw error(400, "Choose whether to approve or decline the request.");
+    const request = await db.prepare("SELECT * FROM booking_change_requests WHERE booking_id=? AND id=?")
+      .get(req.params.id, req.params.requestId);
+    if (!request) throw error(404, "Change request not found.");
+    const alreadyReviewed = "This change request is no longer pending.";
+    if (request.status !== "pending") throw error(409, alreadyReviewed);
+    if (status === "declined") {
+      const result = await db.prepare("UPDATE booking_change_requests SET status='declined' WHERE id=? AND status='pending'")
+        .run(request.id);
+      if (!result.meta.changes) throw error(409, alreadyReviewed);
+      return res.json({ ok: true });
+    }
+    const [booking, s] = await Promise.all([
+      db.prepare("SELECT * FROM bookings WHERE id=?").get(request.booking_id),
+      settings(),
+    ]);
+    if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
+    const { proposed_date: date, proposed_time: time } = request;
+    const reschedule = request.kind === "reschedule";
+    if (reschedule && !(await changeAvailability(booking, date, s)).slots.includes(time))
+      throw error(409, changeSlotUnavailable);
+    const result = await db.prepare(`
+      UPDATE booking_change_requests SET status='approved'
+      WHERE id=? AND status='pending'
+        AND EXISTS (
+          SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?
+          ${reschedule ? "AND duration=? AND ready_by=?" : ""}
+        )
+        ${reschedule ? `AND ${slotStillAvailable}` : ""}
+    `).run(
+      request.id, booking.id, booking.date, booking.time,
+      ...(reschedule ? [booking.duration, booking.ready_by, ...slotCheckParams(date, time, booking.duration, s, booking.id)] : []),
+    );
+    if (!result.meta.changes) {
+      const current = await db.prepare("SELECT status FROM booking_change_requests WHERE id=?").get(request.id);
+      if (current?.status !== "pending") throw error(409, alreadyReviewed);
+      throw error(409, reschedule ? changeSlotUnavailable : changeIneligible);
+    }
+    await googleSync.syncBooking(booking.id);
+    res.json({ ok: true });
+  });
+  app.patch("/api/bookings/:id/address", auth, async (req, res) => {
+    const booking = await db.prepare("SELECT address, patokan, maps_url FROM bookings WHERE id=?").get(req.params.id);
+    if (!booking)
+      throw error(404, "Booking not found.");
+    const address = string(req.body.address ?? booking.address, "makeup address", 500, false);
+    const patokan = string(req.body.patokan ?? booking.patokan, "patokan", 500, false);
+    const mapsUrl = mapsLink(req.body.maps_url ?? booking.maps_url);
+    await db.prepare("UPDATE bookings SET address=?, patokan=?, maps_url=? WHERE id=?")
+      .run(address, patokan, mapsUrl, req.params.id);
+    await googleSync.syncBooking(req.params.id);
+    res.json({ ok: true });
+  });
+  app.patch("/api/studio/bookings/:id", auth, async (req, res) => {
+    const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
+    if (!b) throw error(404, "Booking not found.");
+    const body = req.body;
+    const serviceId = body.service_id === undefined ? b.service_id : Number(body.service_id);
+    const party = Number(body.party_size ?? b.party_size);
+    const ready = string(body.ready_by ?? b.ready_by, "ready-by time", 5, false);
+    const timeProvided = body.time !== undefined;
+    let time = timeProvided ? body.time : b.time;
+    const transport = body.transport_fee === undefined ? b.transport_fee : transportAmount(body.transport_fee);
+    const address = string(body.address ?? b.address, "makeup address", 500, false);
+    const patokan = string(body.patokan ?? b.patokan, "patokan", 500, false);
+    const mapsUrl = mapsLink(body.maps_url ?? b.maps_url);
+    const packageChanged = serviceId !== b.service_id || party !== b.party_size;
+    const suggestStart = packageChanged && !timeProvided && ready === b.ready_by &&
+      validClock(ready) && minutes(b.time) + b.duration === minutes(ready);
+    const exact = timeProvided || suggestStart;
+    const transportChanged = transport !== b.transport_fee;
+    const pricingChanged = packageChanged || transportChanged;
+    const s = await settings();
+    let { duration, price, service_name: serviceName } = b;
+    const completed = b.status === "completed";
+    if (timeProvided) duration = intervalDuration(time, ready);
+    const scheduleChanged = packageChanged || ready !== b.ready_by || time !== b.time || duration !== b.duration;
+    const today = todayAtStudio(s.timezone);
+    const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
+    const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
+    if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
+      throw error(409, paidMessage);
+    if ((pricingChanged || scheduleChanged) && !["pending", "confirmed", "completed"].includes(b.status))
+      throw error(409, "This booking's quote cannot be changed.");
+    if (packageChanged) {
+      const service = await db.prepare("SELECT * FROM services WHERE id=? AND (active=1 OR id=?)").get(serviceId, b.service_id);
+      if (!service) throw error(404, "Service not found.");
+      const quote = partyQuote(service, party);
+      price = quote.price;
+      if (!timeProvided) duration = quote.duration;
+      if (suggestStart) {
+        const start = minutes(ready) - duration;
+        if (start < 0) throw error(409, "The new package and pax do not fit before Ready by.");
+        time = timeString(start);
+      }
+      serviceName = service.name + (party > 1 ? " · " + party + " people" : "");
+    }
+    if (transport !== null) amount(price + transport);
+    if (!packageChanged && transportChanged) {
+      const invoice = await db.prepare("SELECT amount, transport_fee FROM invoices WHERE booking_id=?").get(b.id);
+      if (invoice?.transport_fee != null) amount(invoice.amount - invoice.transport_fee + transport);
+    }
+    if (!exact && scheduleChanged && ((party > 1 && !ready) ||
+      (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
+      throw error(400, "Choose a ready-by time that allows the appointment to finish.");
+    const intervalChanged = time !== b.time || duration !== b.duration;
+    const checkSlot = scheduleChanged && (!completed || b.date >= today || (exact && intervalChanged));
+    if (checkSlot && exact) await googleSync.refreshIfStale(s);
+    if (checkSlot && !(await availability(b.date, duration, s, exact ? "" : ready, b.id, {
+      allowElapsed: completed,
+      exactTime: exact ? time : "",
+      allowPast: exact && (completed || b.date < today),
+    })).slots.includes(time))
+      throw error(409, exact ? "That appointment time is no longer available." : "The new package and pax do not fit the current appointment time.");
+    const statements = [db.prepare(`
+      UPDATE bookings SET service_id=?, service_name=?, party_size=?, price=?, time=?, duration=?, ready_by=?,
+        address=?, patokan=?, maps_url=?, transport_fee=?
+      WHERE id=? AND status=? AND date=? AND time=? AND service_id IS ? AND price=?
+        AND party_size=? AND duration=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
+        ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
+        ${!packageChanged && transportChanged ? `AND NOT EXISTS (
+          SELECT 1 FROM invoices WHERE booking_id=bookings.id AND amount-transport_fee+?>1000000000
+        )` : ""}
+        ${checkSlot ? `AND ${slotStillAvailable}` : ""}
+    `).bind(
+      serviceId, serviceName, party, price, time, duration, ready, address, patokan, mapsUrl, transport,
+      b.id, b.status, b.date, b.time, b.service_id, b.price, b.party_size, b.duration, b.ready_by, b.transport_fee,
+      b.address, b.patokan, b.maps_url,
+      ...(!packageChanged && transportChanged ? [transport] : []),
+      ...(checkSlot ? slotCheckParams(b.date, time, duration, s, b.id) : []),
+    )];
+    if (transport !== null && (b.status === "confirmed" || completed))
+      statements.push(createBookingInvoice(newInvoiceId(), b.id, s, packageChanged ? "package" : transportChanged ? "transport" : ""));
+    else if (pricingChanged)
+      statements.push(packageChanged
+        ? db.prepare("UPDATE invoices SET description=?, amount=?, transport_fee=? WHERE booking_id=? AND changes()>0 AND transport_fee IS NOT NULL")
+          .bind(serviceName, price + (transport ?? 0), transport, b.id)
+        : db.prepare("UPDATE invoices SET amount=amount-transport_fee+?, transport_fee=? WHERE booking_id=? AND changes()>0 AND transport_fee IS NOT NULL")
+          .bind(transport, transport, b.id));
+    const [updated] = await db.batch(statements);
+    if (!updated.meta.changes) {
+      if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
+        throw error(409, paidMessage);
+      throw error(409, "The booking or its availability changed. Refresh and try again.");
+    }
+    await googleSync.syncBooking(b.id);
+    res.json({ ok: true });
+  });
+  async function confirmBooking(b, transport = b.transport_fee) {
+    if (transport !== null) amount(b.price + transport);
+    const s = await settings();
+    await googleSync.refreshIfStale(s);
+    const available = () => availability(b.date, b.duration, s, "", "", { exactTime: b.time });
+    const googleConflict = async () => googleSync.configured &&
+      (await availability(b.date, b.duration, s, "", "", { ignoreGoogle: true, exactTime: b.time })).slots.includes(b.time) &&
+      !(await available()).slots.includes(b.time);
+    const googleMessage = "Rien's Google Calendar shows her busy then.";
+    if (!(await available()).slots.includes(b.time))
+      throw error(
+        409,
+        await googleConflict() ? googleMessage :
+          "This time is no longer available. Contact the client to agree on another time before confirming.",
+      );
+    const [confirmed] = await db.batch([db.prepare(`
+      UPDATE bookings SET status='confirmed', transport_fee=?
+      WHERE id=? AND status=? AND date=? AND time=? AND transport_fee IS ? AND duration=? AND price=?
+        ${transport !== b.transport_fee ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
+        AND ${slotStillAvailable}
+    `).bind(transport, b.id, b.status, b.date, b.time, b.transport_fee, b.duration, b.price,
+      ...slotCheckParams(b.date, b.time, b.duration, s)),
+    createBookingInvoice(newInvoiceId(), b.id, s)]);
+    if (!confirmed.meta.changes)
+      throw error(
+        409,
+        await googleConflict() ? googleMessage :
+          "Another appointment now occupies this time. Contact the client before confirming.",
+      );
+    await googleSync.syncBooking(b.id);
+  }
+  app.patch("/api/bookings/:id", auth, async (req, res) => {
+    const { status, date, time, transport_fee } = req.body;
+    if (!["confirmed", "completed", "cancelled"].includes(status))
+      throw error(400, "Invalid booking status.");
+    const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
+    if (!b) throw error(404, "Booking not found.");
+    if (b.status === "cancelled")
+      throw error(
+        400,
+        "Cancelled bookings cannot be reopened. Create a new booking.",
+      );
+    if (b.status === "completed" && status !== "completed")
+      throw error(400, "Completed appointments cannot be changed.");
+    if (status === "confirmed" && (date !== undefined || time !== undefined) &&
+        (date !== b.date || time !== b.time))
+      throw error(409, "The appointment time changed. Refresh Bookings and review the new time before confirming.");
+    if (status === "confirmed" && b.status !== "confirmed") {
+      const transport = b.transport_fee === null && transport_fee !== undefined ? transportAmount(transport_fee) : b.transport_fee;
+      await confirmBooking(b, transport);
+      return res.json({ ok: true });
+    }
+    const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
+      status,
+      b.id,
+      b.status,
+    );
+    if (!updated.meta.changes) throw error(409, "Booking status changed. Please try again.");
+    await googleSync.syncBooking(b.id);
+    res.json({ ok: true });
+  });
+  app.delete("/api/bookings/:id", auth, async (req, res) => {
+    if (res.locals.studioSession.is_tester)
+      throw error(403, "Only the studio owner can delete bookings.");
+    const { expectedPaid, expectedPaymentCount } = req.body ?? {};
+    if (![expectedPaid, expectedPaymentCount].every((n) => Number.isSafeInteger(n) && n >= 0))
+      throw error(400, "Confirm the booking and its payment records before deleting.");
+    const { id } = req.params;
+    const { meta } = await db.prepare(`
+      DELETE FROM bookings WHERE id=?
+        AND COALESCE((SELECT paid FROM invoices WHERE booking_id=bookings.id), 0)=?
+        AND (SELECT COUNT(*) FROM payments JOIN invoices ON invoices.id=payments.invoice_id
+          WHERE invoices.booking_id=bookings.id)=?
+    `).run(id, expectedPaid, expectedPaymentCount);
+    if (!meta.changes) {
+      if (!await db.prepare("SELECT id FROM bookings WHERE id=?").get(id))
+        throw error(404, "Booking not found.");
+      throw error(409, "Payment records changed. Refresh Studio and review them before deleting.");
+    }
+    await googleSync.syncDeletedBooking(id);
+    res.json({ ok: true });
+  });
+  app.post("/api/invoices", auth, async (req, res) => {
+    const b = req.body;
+    const client = string(b.client, "client name", 100),
+      email = string(b.email || "", "email", 200, false),
+      description = string(b.description, "description", 1000);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw error(400, "Please enter a valid email address.");
+    const total = amount(b.amount),
+      paid = b.paid ?? 0;
+    if (!Number.isSafeInteger(paid) || paid < 0 || paid > total)
+      throw error(400, "Payment must be between zero and the invoice total.");
+    const bookingId = b.booking_id || null;
+    const defaultDue = bookingId && b.due === undefined;
+    if (!validDate(b.date) || (!defaultDue && (!validDate(b.due) || b.due < b.date)))
+      throw error(400, "Choose a due date on or after the invoice date.");
+    if (
+      bookingId &&
+      !await db.prepare("SELECT id FROM bookings WHERE id=?").get(bookingId)
+    )
+      throw error(400, "Booking not found.");
+    if (
+      bookingId &&
+      await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(bookingId)
+    )
+      throw error(409, "This booking already has an invoice.");
+    const id = newInvoiceId();
+    const phone = string(b.phone || "", "phone number", 40, false);
+    if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone))
+      throw error(400, "Please enter a valid phone number.");
+    const { bankDetails } = await settings();
+    const statements = [
+      db.prepare(`
+        INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details)
+        SELECT ?,?,?,?,?,?,?,?,COALESCE(MIN(?,cap),cap,?),?,?,?
+        FROM (SELECT (SELECT MAX(?, DATE(date, '-7 days')) FROM bookings WHERE id=?) AS cap)
+        WHERE 1
+        ON CONFLICT(booking_id) DO NOTHING
+      `).bind(
+        id,
+        bookingId,
+        client,
+        email,
+        description,
+        total,
+        paid,
+        b.date,
+        b.due ?? null,
+        b.due ?? null,
+        phone,
+        randomBytes(24).toString("hex"),
+        bankDetails,
+        b.date,
+        bookingId,
+      ),
+    ];
+    if (paid > 0)
+      statements.push(
+        db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=?").bind(
+          "PAY-" + randomBytes(6).toString("hex"), paid, b.date, id,
+        ),
+      );
+    const [inserted] = await db.batch(statements);
+    if (!inserted.meta.changes) throw error(409, "This booking already has an invoice.");
+    res.status(201).json({ id });
+  });
+  app.post("/api/payments/:id/void", auth, async (req, res) => {
+    const payment = await db
+      .prepare("SELECT * FROM payments WHERE id=? AND voided_at IS NULL")
+      .get(req.params.id);
+    if (!payment) throw error(404, "Active payment not found.");
+    const reason = string(req.body.reason, "correction reason", 200);
+    if (reason.length < 4) throw error(400, "Please explain the correction.");
+    const [, voided] = await db.batch([
+      db.prepare(
+        "UPDATE invoices SET paid=paid-? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=? AND voided_at IS NULL)",
+      ).bind(payment.amount, payment.invoice_id, payment.id),
+      db.prepare(
+        "UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=? AND voided_at IS NULL",
+      ).bind(reason, payment.id),
+    ]);
+    if (!voided.meta.changes) throw error(404, "Active payment not found.");
+    res.json({ ok: true });
+  });
+  app.post("/api/invoices/:id/share", auth, async (req, res) => {
+    const row = await db
+      .prepare("SELECT * FROM invoices WHERE id=?")
+      .get(req.params.id);
+    if (!row) throw error(404, "Invoice not found.");
+    await db.prepare("UPDATE invoices SET shared_at=? WHERE id=?").run(
+      new Date().toISOString(),
+      row.id,
+    );
+    res.json({ ok: true });
+  });
+  app.get("/api/invoice/:token", async (req, res) => {
+    const row = await db.prepare(`
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.transport_fee,
+        CASE WHEN b.status='cancelled' THEN NULL ELSE i.bank_details END AS bank_details,
+        ${invoiceBookingFields},
+        (
+          SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
+          FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL
+        ) AS payment_history
+      FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?
+    `).get(req.params.token);
+    if (!row) throw error(404, "This invoice link is not valid.");
+    const { payment_history, ...invoice } = row;
+    const s = await settings();
+    res.json({
+      invoice,
+      payments: JSON.parse(payment_history),
+      settings: {
+        businessName: s.businessName,
+        location: s.location,
+        email: s.email,
+        phone: s.phone,
+        currency: s.currency,
+        timezone: s.timezone,
+      },
+    });
+  });
+  app.patch("/api/invoices/:id/payment", auth, async (req, res) => {
+    const invoice = await db
+      .prepare("SELECT * FROM invoices WHERE id=?")
+      .get(req.params.id);
+    if (!invoice) throw error(404, "Invoice not found.");
+    const payment = amount(req.body.amount);
+    if (invoice.paid + payment > invoice.amount)
+      throw error(400, "Payment exceeds the remaining balance.");
+    const date = req.body.date || todayAtStudio((await settings()).timezone);
+    if (!validDate(date)) throw error(400, "Choose a valid payment date.");
+    const paymentId = "PAY-" + randomBytes(6).toString("hex");
+    const [inserted] = await db.batch([
+      db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=? AND paid+?<=amount")
+        .bind(paymentId, payment, date, invoice.id, payment),
+      db.prepare("UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=?)")
+        .bind(payment, invoice.id, paymentId),
+    ]);
+    if (!inserted.meta.changes) throw error(400, "Payment exceeds the remaining balance.");
+    try {
+      const b = invoice.booking_id &&
+        (await db.prepare("SELECT * FROM bookings WHERE id=? AND status='pending'").get(invoice.booking_id));
+      if (!b) return res.json({ ok: true, confirmed: false });
+      const paid = (await db.prepare("SELECT paid, amount FROM invoices WHERE id=?").get(invoice.id));
+      const today = todayAtStudio((await settings()).timezone);
+      if (paid.paid < paymentToConfirm(paid.amount, b.date, today))
+        return res.json({ ok: true, confirmed: false });
+      await confirmBooking(b);
+    } catch (e) {
+      if (e.status !== 409 && e.status !== 400) console.error(e);
+      return res.json({
+        ok: true,
+        confirmed: false,
+        confirmError: e.status === 409 || e.status === 400 ? e.message :
+          "Payment recorded, but the booking could not be confirmed. Confirm it from Bookings.",
+      });
+    }
+    res.json({ ok: true, confirmed: true });
+  });
+  app.post("/api/expenses", auth, async (req, res) => {
+    const b = req.body,
+      description = string(b.description, "expense description", 500),
+      category = string(b.category, "expense category", 50),
+      total = amount(b.amount);
+    if (
+      !["Products", "Transport", "Tools & equipment", "Other"].includes(category)
+    )
+      throw error(400, "Choose an expense category.");
+    if (!validDate(b.date)) throw error(400, "Choose a valid expense date.");
+    const id = "EXP-" + randomBytes(6).toString("hex").toUpperCase();
+    await db.prepare("INSERT INTO expenses VALUES (?,?,?,?,?)").run(
+      id,
+      description,
+      category,
+      total,
+      b.date,
+    );
+    res.status(201).json({ id });
+  });
+  app.delete("/api/expenses/:id", auth, async (req, res) => {
+    const row = await db
+      .prepare("SELECT id FROM expenses WHERE id=?")
+      .get(req.params.id);
+    if (!row) throw error(404, "Expense not found.");
+    await db.prepare("DELETE FROM expenses WHERE id=?").run(req.params.id);
+    res.json({ ok: true });
+  });
+  app.patch("/api/expenses/:id", auth, async (req, res) => {
+    if (!(await db.prepare("SELECT id FROM expenses WHERE id=?").get(req.params.id)))
+      throw error(404, "Expense not found.");
+    const b = req.body,
+      description = string(b.description, "description", 500),
+      category = string(b.category, "category", 40);
+    if (!["Products", "Transport", "Tools & equipment", "Other"].includes(category))
+      throw error(400, "Choose a valid expense category.");
+    if (!validDate(b.date)) throw error(400, "Choose a valid expense date.");
+    const updated = await db.prepare(
+      "UPDATE expenses SET description=?,category=?,amount=?,date=? WHERE id=?",
+    ).run(description, category, amount(b.amount), b.date, req.params.id);
+    if (!updated.meta.changes) throw error(404, "Expense not found.");
+    res.json({ ok: true });
+  });
+  app.put("/api/services/:id", auth, async (req, res) => {
+    const b = req.body;
+    const name = string(b.name, "service name", 100),
+      category = string(b.category, "category", 50),
+      description = string(b.description, "description", 1000);
+    const price = amount(b.price),
+      duration = amount(b.duration, 480);
+    if (duration % 30)
+      throw error(400, "Duration must be a multiple of 30 minutes.");
+    if (req.params.id === "new")
+      await db.prepare(
+        "INSERT INTO services (name,category,description,price,duration) VALUES (?,?,?,?,?)",
+      ).run(name, category, description, price, duration);
+    else {
+      if (
+        !await db
+          .prepare("SELECT id FROM services WHERE id=?")
+          .get(Number(req.params.id))
+      )
+        throw error(404, "Service not found.");
+      await db.prepare(
+        "UPDATE services SET name=?,category=?,description=?,price=?,duration=?,active=? WHERE id=?",
+      ).run(
+        name,
+        category,
+        description,
+        price,
+        duration,
+        b.active === false || b.active === 0 ? 0 : 1,
+        Number(req.params.id),
+      );
+    }
+    res.json({ ok: true });
+  });
+  async function saveSettings(req, res) {
+    const patch = req.method === "PATCH";
+    const b = patch ? { ...await settings(), ...req.body } : req.body;
+    const next = {
+      businessName: string(b.businessName, "business name", 80),
+      tagline: string(b.tagline, "tagline", 150),
+      location: string(b.location, "location", 150),
+      phone: string(b.phone || "", "phone", 40, false),
+      email: string(b.email || "", "email", 200, false),
+      bankDetails: string(b.bankDetails || "", "bank details", 1000, false),
+      bookingNote: string(b.bookingNote || "", "booking note", 500, false),
+      currency: string(b.currency, "currency", 3),
+      timezone: string(b.timezone, "timezone", 100),
+      hoursStart: b.hoursStart,
+      hoursEnd: b.hoursEnd,
+      openDays: b.openDays,
+      bufferMinutes: b.bufferMinutes === undefined
+        ? (await settings()).bufferMinutes
+        : Number(b.bufferMinutes),
+    };
+    if (!Number.isInteger(next.bufferMinutes) || next.bufferMinutes < 0 || next.bufferMinutes > 180)
+      throw error(400, "Choose a booking gap from 0 to 180 minutes.");
+    if (
+      !["IDR", "USD", "SGD", "MYR", "AUD", "GBP", "EUR"].includes(next.currency)
+    )
+      throw error(400, "Choose a supported currency.");
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: next.timezone }).format();
+    } catch {
+      throw error(400, "Choose a valid timezone.");
+    }
+    const start = !patch || Object.hasOwn(req.body, "hoursStart") ? minutes(next.hoursStart) : null;
+    const end = !patch || Object.hasOwn(req.body, "hoursEnd") ? minutes(next.hoursEnd) : null;
+    const invalidHours = () => error(400, "Closing time must be after opening time.");
+    if (start !== null && end !== null && end <= start) throw invalidHours();
+    if (
+      !Array.isArray(next.openDays) ||
+      !next.openDays.length ||
+      !next.openDays.every((n) => Number.isInteger(n) && n >= 0 && n <= 6)
+    )
+      throw error(400, "Choose at least one working day.");
+    const encoded = Object.fromEntries(Object.entries(next)
+      .filter(([key]) => !patch || Object.hasOwn(req.body, key))
+      .map(([key, value]) => [key, JSON.stringify(value)]));
+    if (!Object.keys(encoded).length) return res.json({ ok: true });
+    const compareStoredHours = (start === null) !== (end === null);
+    const { results: updated } = await db.prepare(`
+      UPDATE settings SET value=changes.value
+      FROM json_each(?) AS changes WHERE settings.key=changes.key
+      AND (
+        ? IS NULL OR (? AND settings.key <> 'currency')
+        OR (SELECT value FROM settings WHERE key='currency') = ?
+        OR (
+          NOT EXISTS (SELECT 1 FROM bookings) AND NOT EXISTS (SELECT 1 FROM invoices)
+          AND NOT EXISTS (SELECT 1 FROM expenses)
+        )
+      )
+      ${compareStoredHours ? `AND COALESCE(?, (
+        SELECT json_extract(value, '$') FROM settings WHERE key='hoursStart'
+      )) < COALESCE(?, (
+        SELECT json_extract(value, '$') FROM settings WHERE key='hoursEnd'
+      ))` : ""}
+      RETURNING key
+    `).bind(
+      JSON.stringify(encoded), encoded.currency ?? null, Number(patch), encoded.currency ?? null,
+      ...(compareStoredHours ? [start === null ? null : next.hoursStart, end === null ? null : next.hoursEnd] : []),
+    ).all();
+    if (compareStoredHours && !updated.length) throw invalidHours();
+    if (!patch && !updated.length)
+      throw error(
+        400,
+        "Currency cannot change once bookings or financial records exist. This keeps your income records consistent.",
+      );
+    const currencyLocked = patch && Object.hasOwn(encoded, "currency") && !updated.some(({ key }) => key === "currency");
+    res.json(currencyLocked ? { ok: true, currencyLocked } : { ok: true });
+  }
+  app.put("/api/settings", auth, saveSettings);
+  app.patch("/api/settings", auth, saveSettings);
+  app.post("/api/blocked-dates", auth, async (req, res) => {
+    if (!validDate(req.body.date) || req.body.date < todayAtStudio((await settings()).timezone))
+      throw error(400, "Choose today or a future date.");
+    await db.prepare("INSERT OR IGNORE INTO blocked_dates VALUES (?)").run(
+      req.body.date,
+    );
+    res.json({ ok: true });
+  });
+  app.delete("/api/blocked-dates/:date", auth, async (req, res) => {
+    await db.prepare("DELETE FROM blocked_dates WHERE date=?").run(req.params.date);
+    res.json({ ok: true });
+  });
+  app.use("/api", async (req, res) => res.status(404).json({ error: "Not found." }));
+  mountAssets?.(app);
+  app.use((err, req, res, next) => {
+    if (!err.status) console.error(err.message);
+    res.status(err.status || 500).json({
+      error: err.status ? err.message : "Something went wrong. Please try again.",
+    });
+  });
+  return app;
+}

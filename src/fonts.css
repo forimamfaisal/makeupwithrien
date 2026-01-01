@@ -1,0 +1,43 @@
+/* Self-hosted WOFF2 fonts. Neue Montreal and Editorial New supplied by Faisal. */
+@font-face {
+  font-family: "Neue Montreal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/NeueMontreal-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Neue Montreal";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/NeueMontreal-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Neue Montreal";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/NeueMontreal-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Neue Montreal";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/NeueMontreal-Italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Editorial New";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/EditorialNew-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Editorial New";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/EditorialNew-Italic.woff2") format("woff2");
+}
