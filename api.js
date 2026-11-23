@@ -1,0 +1,778 @@
+import express from "express";
+import helmet from "helmet";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+
+export function createApp({
+  database,
+  ownerSetupHash,
+  testerAccess = () => null,
+  mountAssets,
+  edge,
+}) {
+  const db = {
+    prepare(sql) {
+      const query = database.prepare(sql);
+      const bind = (params) => params.length ? query.bind(...params) : query;
+      return {
+        get: (...params) => bind(params).first(),
+        all: async (...params) => (await bind(params).all()).results,
+        run: (...params) => bind(params).run(),
+        bind: (...params) => bind(params),
+      };
+    },
+    batch: (queries) => database.batch(queries),
+  };
+  const app = express();
+  if (!edge) app.set("trust proxy", 1);
+  const settings = async () =>
+    Object.fromEntries(
+      (await db
+        .prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'")
+        .all())
+        .map((row) => [row.key, JSON.parse(row.value)]),
+    );
+  const getPassword = async () =>
+    (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
+  const configured = async () => Boolean(await getPassword());
+  const error = (status, message) =>
+    Object.assign(new Error(message), { status });
+  const string = (value, label, max = 200, required = true) => {
+    if (
+      typeof value !== "string" ||
+      value.length > max ||
+      (required && !value.trim())
+    )
+      throw error(400, `Please enter a valid ${label}.`);
+    return value.trim();
+  };
+  const amount = (value, max = 1000000000) => {
+    if (!Number.isSafeInteger(value) || value <= 0 || value > max)
+      throw error(400, "Enter a valid positive amount.");
+    return value;
+  };
+  const validDate = (value) =>
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value;
+  const minutes = (time) => {
+    if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
+      throw error(400, "Enter a valid time.");
+    return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  };
+  const timeString = (n) =>
+    `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  const validClock = (value) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  function partyQuote(service, raw) {
+    const size = Number(raw ?? 1);
+    if (!Number.isInteger(size) || size < 1 || size > 8)
+      throw error(400, "Choose an exact group size from one to eight people. Larger groups need a studio quote.");
+    if (size > 1 && service.duration !== 120)
+      throw error(400, "Groups with retouch or custom durations require a studio quote.");
+    return { size, duration: service.duration * size, price: service.price * size };
+  }
+  const todayAtStudio = (timezone) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  const nowAtStudio = (timezone) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date());
+  async function availability(date, duration, s, ready = "") {
+    const today = todayAtStudio(s.timezone);
+    if (!validDate(date)) return { slots: [] };
+    if (date < today) return { slots: [], reason: "This date has passed." };
+    if (date > new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10))
+      return { slots: [], reason: "Bookings open up to 90 days ahead." };
+    if (!s.openDays.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
+      return { slots: [], reason: "The studio is closed on this weekday." };
+    if (await db.prepare("SELECT date FROM blocked_dates WHERE date=?").get(date))
+      return { slots: [], reason: "The studio is unavailable on this date." };
+    const bookings = await db
+      .prepare(
+        "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed')",
+      )
+      .all(date);
+    const result = [];
+    const cutoff = date === today ? minutes(nowAtStudio(s.timezone)) : -1;
+    const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
+    for (
+      let start = minutes(s.hoursStart);
+      start + duration <= end;
+      start += 30
+    ) {
+      if (start <= cutoff) continue;
+      if (
+        !bookings.some(
+          (b) =>
+          start < minutes(b.time) + b.duration + s.bufferMinutes &&
+          start + duration + s.bufferMinutes > minutes(b.time),
+        )
+      )
+        result.push(timeString(start));
+    }
+    return {
+      slots: result,
+      reason: result.length ? "" : date === today
+        ? "No appointment fits the remaining studio hours today."
+        : "No times remain for this service. Try a nearby date.",
+    };
+  }
+  const slotStillAvailable = `
+    NOT EXISTS (SELECT 1 FROM blocked_dates WHERE date=?)
+    AND NOT EXISTS (
+      SELECT 1 FROM settings JOIN json_each(?) AS snapshot USING (key)
+      WHERE settings.value != snapshot.value
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM bookings
+      WHERE date=? AND status IN ('confirmed','completed')
+      AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
+      AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
+    )
+  `;
+  function slotCheckParams(date, time, duration, s) {
+    const schedule = Object.fromEntries(
+      ["timezone", "hoursStart", "hoursEnd", "openDays", "bufferMinutes"]
+        .map((key) => [key, JSON.stringify(s[key])]),
+    );
+    const start = minutes(time);
+    return [date, JSON.stringify(schedule), date, start + duration + s.bufferMinutes, s.bufferMinutes, start];
+  }
+  async function newSession(res, req, tester = false) {
+    const token = randomBytes(32).toString("hex");
+    const maxAge = tester ? 2 * 3600000 : 7 * 86400000;
+    await db.batch([
+      db.prepare("DELETE FROM sessions WHERE expires < ?").bind(Date.now()),
+      db.prepare("INSERT INTO sessions (hash, expires, is_tester) VALUES (?, ?, ?)").bind(
+        createHash("sha256").update(token).digest("hex"),
+        Date.now() + maxAge,
+        tester ? 1 : 0,
+      ),
+    ]);
+    res.cookie("atelier_session", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+      maxAge,
+      path: "/",
+    });
+  }
+  async function isAdmin(req) {
+    const token = req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("atelier_session="))
+      ?.split("=")[1];
+    if (!token) return false;
+    const session = await db
+      .prepare("SELECT * FROM sessions WHERE hash=? AND expires>?")
+      .get(createHash("sha256").update(token).digest("hex"), Date.now());
+    return !!session && (!session.is_tester || !!testerAccess());
+  }
+  const auth = async (req, res, next) =>
+    await isAdmin(req) ? next() : next(error(401, "Please sign in to your studio."));
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+          fontSrc: ["'self'", "https://fonts.gstatic.com"],
+          imgSrc: ["'self'", "data:"],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: edge ? ["'self'"] : ["'self'", "https://*.devin.ai"],
+          upgradeInsecureRequests: null,
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+  app.use(express.json({ limit: "32kb" }));
+  app.use("/api", async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    const hosts = edge
+      ? [`${req.get("x-forwarded-proto")}://${req.get("host")}`]
+      : [
+          `${req.protocol}://${req.get("host")}`,
+          `${req.get("x-forwarded-proto") || req.protocol}://${req.get("x-forwarded-host") || req.get("host")}`,
+        ];
+    if (!["GET", "HEAD"].includes(req.method) && req.get("origin") && !hosts.includes(req.get("origin")))
+      return next(error(403, "Request origin not allowed."));
+    await db.prepare(
+      "UPDATE bookings SET status='cancelled', notes=notes || '\nAutomatically cancelled: no studio confirmation within 24 hours.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')",
+    ).run();
+    next();
+  });
+  const attempts = new Map();
+  async function limitBy(key, next) {
+    if (edge) {
+      if (!(await edge.rateLimiter.limit({ key })).success)
+        throw error(429, "Too many attempts. Please try again in a minute.");
+      return next();
+    }
+    const record = attempts.get(key) || {
+      count: 0,
+      until: Date.now() + 15 * 60000,
+    };
+    if (record.until < Date.now()) {
+      record.count = 0;
+      record.until = Date.now() + 15 * 60000;
+    }
+    record.count++;
+    attempts.set(key, record);
+    if (attempts.size > 10000)
+      for (const [k, v] of attempts) if (v.until < Date.now()) attempts.delete(k);
+    if (record.count > 20)
+      return next(
+        error(429, "Too many attempts. Please try again in 15 minutes."),
+      );
+    next();
+  }
+  const clientIp = (req) =>
+    edge ? req.get("cf-connecting-ip") || "local" : req.socket.remoteAddress;
+  const limit = (req, res, next) =>
+    limitBy(clientIp(req) + ":" + req.route.path, next);
+  const cookieValue = (req, name) =>
+    req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(name + "="))
+      ?.slice(name.length + 1);
+  const deviceSignature = (id, stored) =>
+    createHmac("sha256", stored).update("studio-device:" + id).digest("hex");
+  async function trustedDevice(req) {
+    const [id, signature] = (cookieValue(req, "atelier_device") || "").split(".");
+    const stored = await getPassword();
+    if (!stored || !/^[a-f\d]{32}$/.test(id || "") || !/^[a-f\d]{64}$/.test(signature || ""))
+      return null;
+    return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(deviceSignature(id, stored), "hex"))
+      ? id
+      : null;
+  }
+  async function rememberDevice(req, res) {
+    const stored = await getPassword();
+    const id = (await trustedDevice(req)) || randomBytes(16).toString("hex");
+    res.cookie("atelier_device", id + "." + deviceSignature(id, stored), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+      maxAge: 365 * 86400000,
+      path: "/api",
+    });
+  }
+  // A device that has signed in before gets its own login budget, so failed
+  // guesses from a shared IP (carrier NAT, office Wi-Fi) cannot lock it out.
+  const loginLimit = async (req, res, next) => {
+    const device = await trustedDevice(req);
+    return limitBy(
+      (device ? "device:" + device : clientIp(req)) + ":" + req.route.path,
+      next,
+    );
+  };
+  app.get("/api/public", async (req, res) => {
+    const { bankDetails, ...publicSettings } = await settings();
+    res.json({
+      settings: publicSettings,
+      services: await db.prepare("SELECT * FROM services WHERE active=1").all(),
+      today: todayAtStudio(publicSettings.timezone),
+    });
+  });
+  app.get("/api/auth", async (req, res) =>
+    res.json({ configured: await configured(), authenticated: await isAdmin(req) }),
+  );
+  const digest = (value) => createHash("sha256").update(value).digest();
+  function passwordHash(password, salt) {
+    if (!edge) return scryptSync(password, salt, 64);
+    if (!edge.passwordPepper) throw error(503, "Studio access is not configured on this server.");
+    const keyedPassword = createHmac("sha256", edge.passwordPepper).update(password).digest();
+    return scryptSync(keyedPassword, salt, 64, { N: 2048 });
+  }
+  app.post("/api/setup", limit, async (req, res) => {
+    const alreadyConfigured = "Studio access is already set up. Please sign in.";
+    if (await configured())
+      throw error(409, alreadyConfigured);
+    const expected = edge
+      ? edge.setupKey && digest(edge.setupKey).toString("hex")
+      : ownerSetupHash();
+    const supplied = digest(typeof req.body?.setupKey === "string" ? req.body.setupKey : "");
+    if (!expected || !/^[a-f\d]{64}$/i.test(expected) || !timingSafeEqual(Buffer.from(expected, "hex"), supplied))
+      throw error(403, "A valid one-time owner setup key is required. Ask the app manager for your setup key.");
+    const password = string(req.body.password, "password", 200);
+    if (password.length < 8)
+      throw error(400, "Choose a password with at least 8 characters.");
+    const salt = randomBytes(16).toString("hex");
+    const setup = await db.prepare("INSERT INTO settings VALUES ('auth_password', ?) ON CONFLICT(key) DO NOTHING").run(
+      salt + ":" + passwordHash(password, salt).toString("hex"),
+    );
+    if (!setup.meta.changes) throw error(409, alreadyConfigured);
+    await newSession(res, req);
+    await rememberDevice(req, res);
+    res.json({ ok: true });
+  });
+  app.post("/api/login", loginLimit, async (req, res) => {
+    const password = string(req.body.password, "password", 200);
+    const stored = await getPassword();
+    if (!stored) throw error(400, "Set up your studio first.");
+    const [salt, hash] = stored.split(":");
+    if (
+      !timingSafeEqual(Buffer.from(hash, "hex"), passwordHash(password, salt))
+    )
+      throw error(401, "That password is not correct. Please try again.");
+    await newSession(res, req);
+    await rememberDevice(req, res);
+    res.json({ ok: true });
+  });
+  app.post("/api/tester-login", limit, async (req, res) => {
+    const access = testerAccess();
+    if (!access) throw error(404, "Temporary tester access is not available.");
+    const password = string(req.body.password, "tester password", 200);
+    if (
+      !timingSafeEqual(
+        Buffer.from(access.hash, "hex"),
+        scryptSync(password, access.salt, 64),
+      )
+    )
+      throw error(401, "That tester password is not correct.");
+    await newSession(res, req, true);
+    res.json({ ok: true });
+  });
+  app.post("/api/logout", async (req, res) => {
+    const token = req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("atelier_session="))
+      ?.split("=")[1];
+    if (token)
+      await db.prepare("DELETE FROM sessions WHERE hash=?").run(
+        createHash("sha256").update(token).digest("hex"),
+      );
+    res.clearCookie("atelier_session", { path: "/" });
+    res.json({ ok: true });
+  });
+  app.get("/api/availability", async (req, res) => {
+    const service = await db
+      .prepare("SELECT * FROM services WHERE id=? AND active=1")
+      .get(Number(req.query.service));
+    if (!service) throw error(404, "Service not found.");
+    if (!validDate(req.query.date)) throw error(400, "Choose a valid date.");
+    const quote = partyQuote(service, req.query.party_size);
+    const ready = req.query.ready_by || "";
+    if (ready && !validClock(ready)) throw error(400, "Choose a valid ready-by time.");
+    res.json(await availability(req.query.date, quote.duration, await settings(), ready));
+  });
+  app.post("/api/bookings", limit, async (req, res) => {
+    const b = req.body;
+    const service = await db
+      .prepare("SELECT * FROM services WHERE id=? AND active=1")
+      .get(Number(b.service_id));
+    if (!service) throw error(404, "Service not found.");
+    const name = string(b.name, "name", 100),
+      phone = string(b.phone, "phone number", 40),
+      email = string(b.email || "", "email address", 200, false),
+      notes = string(b.notes || "", "notes", 2000, false);
+    const quote = partyQuote(service, b.party_size);
+    const ready = string(b.ready_by || "", "ready-by time", 5, false);
+    if (
+      (quote.size > 1 && !ready) ||
+      (ready && (!validClock(ready) || minutes(b.time) + quote.duration > minutes(ready)))
+    )
+      throw error(400, "Choose a ready-by time that allows two hours per person after the selected start.");
+    if (Number(b.quoted_price) !== quote.price)
+      throw error(409, "The service price changed. Please review the current price and request again.");
+    if (!/^[+\d()\s-]{7,40}$/.test(phone))
+      throw error(400, "Please enter a valid phone number.");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw error(400, "Please enter a valid email address.");
+    const unavailable = "That time is no longer available. Please choose another time.";
+    const s = await settings();
+    if (!(await availability(b.date, quote.duration, s)).slots.includes(b.time))
+      throw error(409, unavailable);
+    const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
+    const token = randomBytes(24).toString("hex");
+    const address = string(b.address || "", "makeup address", 500, false);
+    const serviceName = service.name + (quote.size > 1 ? " · " + quote.size + " people" : "");
+    const inserted = await db.prepare(`
+      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by)
+      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?
+      FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
+      AND ${slotStillAvailable}
+    `).run(
+      id, serviceName, quote.price, quote.duration, b.date, b.time,
+      name, phone, email, notes, token, address, quote.size, ready,
+      service.id, service.name, service.price, service.duration,
+      ...slotCheckParams(b.date, b.time, quote.duration, s),
+    );
+    if (!inserted.meta.changes) throw error(409, unavailable);
+    res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token });
+  });
+  app.get("/api/booking/:token", async (req, res) => {
+    const booking = await db.prepare(
+      "SELECT id, service_name, date, time, duration, price, status, party_size FROM bookings WHERE token=?",
+    ).get(req.params.token);
+    if (!booking) throw error(404, "Booking link not found.");
+    const { businessName, phone, timezone, currency } = await settings();
+    res.json({ booking, settings: { businessName, phone, timezone, currency } });
+  });
+  app.get("/api/studio", auth, async (req, res) => {
+    const s = await settings();
+    res.json({
+      bookings: await db.prepare("SELECT * FROM bookings ORDER BY date,time").all(),
+      invoices: await db
+        .prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC")
+        .all(),
+      payments: await db.prepare("SELECT * FROM payments WHERE voided_at IS NULL ORDER BY date DESC").all(),
+      paymentHistory: await db.prepare("SELECT * FROM payments ORDER BY date DESC").all(),
+      expenses: await db.prepare("SELECT * FROM expenses ORDER BY date DESC").all(),
+      services: await db.prepare("SELECT * FROM services").all(),
+      blockedDates: (await db
+        .prepare("SELECT date FROM blocked_dates ORDER BY date")
+        .all())
+        .map((x) => x.date),
+      settings: s,
+      today: todayAtStudio(s.timezone),
+      now: nowAtStudio(s.timezone),
+    });
+  });
+  app.patch("/api/bookings/:id/address", auth, async (req, res) => {
+    if (!(await db.prepare("SELECT id FROM bookings WHERE id=?").get(req.params.id)))
+      throw error(404, "Booking not found.");
+    const address = string(req.body.address, "makeup address", 500);
+    await db.prepare("UPDATE bookings SET address=? WHERE id=?").run(address, req.params.id);
+    res.json({ ok: true });
+  });
+  app.patch("/api/bookings/:id", auth, async (req, res) => {
+    if (!["confirmed", "completed", "cancelled"].includes(req.body.status))
+      throw error(400, "Invalid booking status.");
+    const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
+    if (!b) throw error(404, "Booking not found.");
+    if (b.status === "cancelled")
+      throw error(
+        400,
+        "Cancelled bookings cannot be reopened. Create a new booking.",
+      );
+    if (b.status === "completed" && req.body.status !== "completed")
+      throw error(400, "Completed appointments cannot be changed.");
+    if (req.body.status === "confirmed" && b.status !== "confirmed") {
+      const s = await settings();
+      if (!(await availability(b.date, b.duration, s)).slots.includes(b.time))
+        throw error(
+          409,
+          "This time is no longer available. Contact the client to agree on another time before confirming.",
+        );
+      const confirmed = await db.prepare(`
+        UPDATE bookings SET status='confirmed'
+        WHERE id=? AND status=? AND ${slotStillAvailable}
+      `).run(b.id, b.status, ...slotCheckParams(b.date, b.time, b.duration, s));
+      if (!confirmed.meta.changes)
+        throw error(
+          409,
+          "Another appointment now occupies this time. Contact the client before confirming.",
+        );
+      return res.json({ ok: true });
+    }
+    const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
+      req.body.status,
+      b.id,
+      b.status,
+    );
+    if (!updated.meta.changes) throw error(409, "Booking status changed. Please try again.");
+    res.json({ ok: true });
+  });
+  app.post("/api/invoices", auth, async (req, res) => {
+    const b = req.body;
+    const client = string(b.client, "client name", 100),
+      email = string(b.email || "", "email", 200, false),
+      description = string(b.description, "description", 1000);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw error(400, "Please enter a valid email address.");
+    const total = amount(b.amount),
+      paid = b.paid ?? 0;
+    if (!Number.isSafeInteger(paid) || paid < 0 || paid > total)
+      throw error(400, "Payment must be between zero and the invoice total.");
+    if (!validDate(b.date) || !validDate(b.due) || b.due < b.date)
+      throw error(400, "Choose a due date on or after the invoice date.");
+    if (
+      b.booking_id &&
+      !await db.prepare("SELECT id FROM bookings WHERE id=?").get(b.booking_id)
+    )
+      throw error(400, "Booking not found.");
+    if (
+      b.booking_id &&
+      await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(b.booking_id)
+    )
+      throw error(409, "This booking already has an invoice.");
+    const id = "INV-" + randomBytes(4).toString("hex").toUpperCase();
+    const phone = string(b.phone || "", "phone number", 40, false);
+    if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone))
+      throw error(400, "Please enter a valid phone number.");
+    const { bankDetails } = await settings();
+    const statements = [
+      db.prepare(
+        "INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(booking_id) DO NOTHING",
+      ).bind(
+        id,
+        b.booking_id || null,
+        client,
+        email,
+        description,
+        total,
+        paid,
+        b.date,
+        b.due,
+        phone,
+        randomBytes(24).toString("hex"),
+        bankDetails,
+      ),
+    ];
+    if (paid > 0)
+      statements.push(
+        db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=?").bind(
+          "PAY-" + randomBytes(6).toString("hex"), paid, b.date, id,
+        ),
+      );
+    const [inserted] = await db.batch(statements);
+    if (!inserted.meta.changes) throw error(409, "This booking already has an invoice.");
+    res.status(201).json({ id });
+  });
+  app.post("/api/payments/:id/void", auth, async (req, res) => {
+    const payment = await db
+      .prepare("SELECT * FROM payments WHERE id=? AND voided_at IS NULL")
+      .get(req.params.id);
+    if (!payment) throw error(404, "Active payment not found.");
+    const reason = string(req.body.reason, "correction reason", 200);
+    if (reason.length < 4) throw error(400, "Please explain the correction.");
+    const [, voided] = await db.batch([
+      db.prepare(
+        "UPDATE invoices SET paid=paid-? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=? AND voided_at IS NULL)",
+      ).bind(payment.amount, payment.invoice_id, payment.id),
+      db.prepare(
+        "UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=? AND voided_at IS NULL",
+      ).bind(reason, payment.id),
+    ]);
+    if (!voided.meta.changes) throw error(404, "Active payment not found.");
+    res.json({ ok: true });
+  });
+  app.post("/api/invoices/:id/share", auth, async (req, res) => {
+    const row = await db
+      .prepare("SELECT * FROM invoices WHERE id=?")
+      .get(req.params.id);
+    if (!row) throw error(404, "Invoice not found.");
+    await db.prepare("UPDATE invoices SET shared_at=? WHERE id=?").run(
+      new Date().toISOString(),
+      row.id,
+    );
+    res.json({ ok: true });
+  });
+  app.get("/api/invoice/:token", async (req, res) => {
+    const row = await db.prepare(`
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,
+        b.date AS appointment_date,b.time AS appointment_time,
+        (
+          SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
+          FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL
+        ) AS payment_history
+      FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?
+    `).get(req.params.token);
+    if (!row) throw error(404, "This invoice link is not valid.");
+    const { payment_history, ...invoice } = row;
+    const s = await settings();
+    res.json({
+      invoice,
+      payments: JSON.parse(payment_history),
+      settings: {
+        businessName: s.businessName,
+        location: s.location,
+        email: s.email,
+        phone: s.phone,
+        currency: s.currency,
+        timezone: s.timezone,
+      },
+    });
+  });
+  app.patch("/api/invoices/:id/payment", auth, async (req, res) => {
+    const invoice = await db
+      .prepare("SELECT * FROM invoices WHERE id=?")
+      .get(req.params.id);
+    if (!invoice) throw error(404, "Invoice not found.");
+    const payment = amount(req.body.amount);
+    if (invoice.paid + payment > invoice.amount)
+      throw error(400, "Payment exceeds the remaining balance.");
+    const date = req.body.date || todayAtStudio((await settings()).timezone);
+    if (!validDate(date)) throw error(400, "Choose a valid payment date.");
+    const paymentId = "PAY-" + randomBytes(6).toString("hex");
+    const [inserted] = await db.batch([
+      db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=? AND paid+?<=amount")
+        .bind(paymentId, payment, date, invoice.id, payment),
+      db.prepare("UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=?)")
+        .bind(payment, invoice.id, paymentId),
+    ]);
+    if (!inserted.meta.changes) throw error(400, "Payment exceeds the remaining balance.");
+    res.json({ ok: true });
+  });
+  app.post("/api/expenses", auth, async (req, res) => {
+    const b = req.body,
+      description = string(b.description, "expense description", 500),
+      category = string(b.category, "expense category", 50),
+      total = amount(b.amount);
+    if (
+      !["Products", "Transport", "Tools & equipment", "Other"].includes(category)
+    )
+      throw error(400, "Choose an expense category.");
+    if (!validDate(b.date)) throw error(400, "Choose a valid expense date.");
+    const id = "EXP-" + randomBytes(6).toString("hex").toUpperCase();
+    await db.prepare("INSERT INTO expenses VALUES (?,?,?,?,?)").run(
+      id,
+      description,
+      category,
+      total,
+      b.date,
+    );
+    res.status(201).json({ id });
+  });
+  app.delete("/api/expenses/:id", auth, async (req, res) => {
+    const row = await db
+      .prepare("SELECT id FROM expenses WHERE id=?")
+      .get(req.params.id);
+    if (!row) throw error(404, "Expense not found.");
+    await db.prepare("DELETE FROM expenses WHERE id=?").run(req.params.id);
+    res.json({ ok: true });
+  });
+  app.patch("/api/expenses/:id", auth, async (req, res) => {
+    if (!(await db.prepare("SELECT id FROM expenses WHERE id=?").get(req.params.id)))
+      throw error(404, "Expense not found.");
+    const b = req.body,
+      description = string(b.description, "description", 500),
+      category = string(b.category, "category", 40);
+    if (!["Products", "Transport", "Tools & equipment", "Other"].includes(category))
+      throw error(400, "Choose a valid expense category.");
+    if (!validDate(b.date)) throw error(400, "Choose a valid expense date.");
+    const updated = await db.prepare(
+      "UPDATE expenses SET description=?,category=?,amount=?,date=? WHERE id=?",
+    ).run(description, category, amount(b.amount), b.date, req.params.id);
+    if (!updated.meta.changes) throw error(404, "Expense not found.");
+    res.json({ ok: true });
+  });
+  app.put("/api/services/:id", auth, async (req, res) => {
+    const b = req.body;
+    const name = string(b.name, "service name", 100),
+      category = string(b.category, "category", 50),
+      description = string(b.description, "description", 1000);
+    const price = amount(b.price),
+      duration = amount(b.duration, 480);
+    if (duration % 30)
+      throw error(400, "Duration must be a multiple of 30 minutes.");
+    if (req.params.id === "new")
+      await db.prepare(
+        "INSERT INTO services (name,category,description,price,duration) VALUES (?,?,?,?,?)",
+      ).run(name, category, description, price, duration);
+    else {
+      if (
+        !await db
+          .prepare("SELECT id FROM services WHERE id=?")
+          .get(Number(req.params.id))
+      )
+        throw error(404, "Service not found.");
+      await db.prepare(
+        "UPDATE services SET name=?,category=?,description=?,price=?,duration=?,active=? WHERE id=?",
+      ).run(
+        name,
+        category,
+        description,
+        price,
+        duration,
+        b.active === false || b.active === 0 ? 0 : 1,
+        Number(req.params.id),
+      );
+    }
+    res.json({ ok: true });
+  });
+  app.put("/api/settings", auth, async (req, res) => {
+    const b = req.body;
+    const next = {
+      businessName: string(b.businessName, "business name", 80),
+      tagline: string(b.tagline, "tagline", 150),
+      location: string(b.location, "location", 150),
+      phone: string(b.phone || "", "phone", 40, false),
+      email: string(b.email || "", "email", 200, false),
+      bankDetails: string(b.bankDetails || "", "bank details", 1000, false),
+      bookingNote: string(b.bookingNote || "", "booking note", 500, false),
+      currency: string(b.currency, "currency", 3),
+      timezone: string(b.timezone, "timezone", 100),
+      hoursStart: b.hoursStart,
+      hoursEnd: b.hoursEnd,
+      openDays: b.openDays,
+      bufferMinutes: b.bufferMinutes === undefined
+        ? (await settings()).bufferMinutes
+        : Number(b.bufferMinutes),
+    };
+    if (!Number.isInteger(next.bufferMinutes) || next.bufferMinutes < 0 || next.bufferMinutes > 180)
+      throw error(400, "Choose a booking gap from 0 to 180 minutes.");
+    if (
+      !["IDR", "USD", "SGD", "MYR", "AUD", "GBP", "EUR"].includes(next.currency)
+    )
+      throw error(400, "Choose a supported currency.");
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: next.timezone }).format();
+    } catch {
+      throw error(400, "Choose a valid timezone.");
+    }
+    if (minutes(next.hoursEnd) <= minutes(next.hoursStart))
+      throw error(400, "Closing time must be after opening time.");
+    if (
+      !Array.isArray(next.openDays) ||
+      !next.openDays.length ||
+      !next.openDays.every((n) => Number.isInteger(n) && n >= 0 && n <= 6)
+    )
+      throw error(400, "Choose at least one working day.");
+    const encoded = Object.fromEntries(Object.entries(next).map(([key, value]) => [key, JSON.stringify(value)]));
+    const result = await db.prepare(`
+      UPDATE settings SET value=changes.value
+      FROM json_each(?) AS changes WHERE settings.key=changes.key
+      AND (
+        (SELECT value FROM settings WHERE key='currency') = ?
+        OR (
+          NOT EXISTS (SELECT 1 FROM bookings) AND NOT EXISTS (SELECT 1 FROM invoices)
+          AND NOT EXISTS (SELECT 1 FROM expenses)
+        )
+      )
+    `).run(JSON.stringify(encoded), encoded.currency);
+    if (!result.meta.changes)
+      throw error(
+        400,
+        "Currency cannot change once bookings or financial records exist. This keeps your income records consistent.",
+      );
+    res.json({ ok: true });
+  });
+  app.post("/api/blocked-dates", auth, async (req, res) => {
+    if (!validDate(req.body.date) || req.body.date < todayAtStudio((await settings()).timezone))
+      throw error(400, "Choose today or a future date.");
+    await db.prepare("INSERT OR IGNORE INTO blocked_dates VALUES (?)").run(
+      req.body.date,
+    );
+    res.json({ ok: true });
+  });
+  app.delete("/api/blocked-dates/:date", auth, async (req, res) => {
+    await db.prepare("DELETE FROM blocked_dates WHERE date=?").run(req.params.date);
+    res.json({ ok: true });
+  });
+  app.use("/api", async (req, res) => res.status(404).json({ error: "Not found." }));
+  mountAssets?.(app);
+  app.use((err, req, res, next) => {
+    if (!err.status) console.error(err.message);
+    res.status(err.status || 500).json({
+      error: err.status ? err.message : "Something went wrong. Please try again.",
+    });
+  });
+  return app;
+}

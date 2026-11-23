@@ -1,0 +1,26 @@
+{
+  "name": "atelier-beauty",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "start": "node server.js",
+    "test": "npm run build && node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "express": "5.1.0",
+    "helmet": "8.1.0",
+    "lucide-react": "0.468.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.6",
+    "wrangler": "4.166.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

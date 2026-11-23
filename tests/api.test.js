@@ -1,0 +1,1053 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { randomBytes, scryptSync, createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
+
+let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
+const testWorker = process.env.TEST_WORKER === "1";
+const port = 3189;
+const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
+const passwordPepper = randomBytes(32).toString("hex");
+async function request(path, body, method = "POST", owner = true) {
+  const headers = { "Content-Type": "application/json" };
+  if (owner && cookie) headers.Cookie = cookie;
+  const res = await fetch(
+    base + "/api" + path,
+    body === undefined
+      ? { headers }
+      : { method, headers, body: JSON.stringify(body) },
+  );
+  return { res, data: await res.json() };
+}
+const tomorrow = (n = 1) => {
+  const date = new Date(Date.now() + n * 86400000);
+  return date.toISOString().slice(0, 10);
+};
+async function startServer() {
+  if (testWorker) {
+    const { unstable_dev } = await import("wrangler");
+    worker = await unstable_dev("worker.js", {
+      port: 0,
+      local: true,
+      persistTo: dir,
+      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper },
+      logLevel: "error",
+      experimental: { watch: false, disableExperimentalWarning: true, disableDevRegistry: true },
+    });
+    base = `http://${worker.address}:${worker.port}`;
+    return;
+  }
+  base = `http://127.0.0.1:${port}`;
+  proc = spawn(process.execPath, ["server.js"], {
+    env: { ...process.env, PORT: String(port), DATA_DIR: dir },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  await new Promise((resolve, reject) => {
+    const t = setTimeout(
+      () => reject(new Error("Server startup timed out")),
+      10000,
+    );
+    proc.stdout.on("data", (b) => {
+      if (b.toString().includes("serving")) {
+        clearTimeout(t);
+        resolve();
+      }
+    });
+    proc.on("exit", (code) => {
+      clearTimeout(t);
+      reject(new Error("Server exited: " + code));
+    });
+  });
+}
+async function stopServer() {
+  if (worker) {
+    await worker.stop();
+    worker = undefined;
+  }
+  if (proc && proc.exitCode === null) {
+    proc.kill("SIGTERM");
+    await once(proc, "exit");
+  }
+}
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), "atelier-test-"));
+  if (testWorker) runLocalD1("migrations", "apply", "makeup-with-rien");
+  else await writeFile(
+    join(dir, "owner-setup.hash"),
+    createHash("sha256").update(setupKey).digest("hex"),
+  );
+  await startServer();
+});
+after(async () => {
+  await stopServer();
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+function runLocalD1(...args) {
+  execFileSync(process.execPath, [
+    "node_modules/wrangler/bin/wrangler.js",
+    "d1", ...args, "--local", "--persist-to", dir,
+  ], { stdio: "pipe" });
+}
+
+test("temporary tester access preserves owner setup and is immediately revocable", { skip: testWorker }, async () => {
+  const password = randomBytes(24).toString("hex"),
+    salt = randomBytes(16).toString("hex");
+  const access = {
+    salt,
+    hash: scryptSync(password, salt, 64).toString("hex"),
+    expires: Date.now() + 3600000,
+  };
+  const path = join(dir, "tester-access.json");
+  assert.equal((await request("/tester-login", { password })).res.status, 404);
+  await writeFile(path, JSON.stringify(access));
+  assert.equal(
+    (await request("/tester-login", { password: "incorrect" })).res.status,
+    401,
+  );
+  const login = await request("/tester-login", { password });
+  assert.equal(login.res.status, 200);
+  const testerCookie = login.res.headers.get("set-cookie").split(";")[0];
+  const get = (endpoint) =>
+    fetch(base + "/api" + endpoint, { headers: { Cookie: testerCookie } });
+  assert.equal((await get("/studio")).status, 200);
+  assert.equal((await (await get("/auth")).json()).configured, false);
+  await writeFile(path, JSON.stringify({ ...access, expires: Date.now() - 1 }));
+  assert.equal((await get("/studio")).status, 401);
+  assert.equal((await request("/tester-login", { password })).res.status, 404);
+  await writeFile(path, JSON.stringify(access));
+  await rm(path);
+  assert.equal((await get("/studio")).status, 401);
+});
+
+test("Worker serves public SPA routes and requires the owner setup key", { skip: !testWorker }, async () => {
+  const frameAncestors = (res) =>
+    res.headers.get("content-security-policy")?.split(";").map((part) => part.trim()).find((part) => part.startsWith("frame-ancestors "));
+  for (const path of ["/", "/studio", "/booking/example", "/invoice/example"]) {
+    const res = await fetch(base + path);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type"), /text\/html/);
+    assert.match(await res.text(), /id="root"/);
+    assert.equal(frameAncestors(res), "frame-ancestors 'self'", path);
+  }
+  const api = await request("/public");
+  assert.equal(api.res.status, 200);
+  assert.equal(frameAncestors(api.res), "frame-ancestors 'self'");
+  assert.equal((await request("/tester-login", { password: "does-not-exist" })).res.status, 404);
+  assert.equal((await request("/setup", { password: "a-long-enough-password" })).res.status, 403);
+  assert.equal((await request("/setup", { password: "a-long-enough-password", setupKey: "incorrect" })).res.status, 403);
+  assert.equal((await request("/auth")).data.configured, false);
+});
+
+test("a fresh catalog matches Rien's packages and public studio defaults", async () => {
+  const { settings, services } = (await request("/public")).data;
+  assert.deepEqual(
+    services.map(({ name, category, description, price, duration }) =>
+      ({ name, category, description, price, duration }),
+    ),
+    rienCatalog,
+  );
+  assert.equal(settings.bookingNote, bookingPolicy);
+  assert.equal(settings.hoursStart, "04:00");
+  assert.equal(settings.hoursEnd, "20:00");
+  assert.deepEqual(settings.openDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.ok(settings.phone);
+  assert.equal(settings.bankDetails, undefined);
+});
+
+test("private workspace requires authentication and setup cannot be overwritten", async () => {
+  assert.equal((await request("/studio")).res.status, 401);
+  assert.equal(
+    (await request("/setup", { password: "valid-password-123" })).res.status,
+    403,
+  );
+  assert.equal(
+    (await request("/setup", { password: "short", setupKey })).res.status,
+    400,
+  );
+  const setup = await request("/setup", {
+    password: "test-password-only-123",
+    setupKey,
+  });
+  assert.equal(setup.res.status, 200);
+  cookie = setup.res.headers.get("set-cookie").split(";")[0];
+  assert.ok(setup.res.headers.get("set-cookie").includes("HttpOnly"));
+  assert.equal(
+    (await request("/setup", { password: "another-password" })).res.status,
+    409,
+  );
+  assert.equal((await request("/studio")).res.status, 200);
+  const fixtureSettings = (await request("/studio")).data.settings;
+  assert.equal(
+    (
+      await request(
+        "/settings",
+        {
+          ...fixtureSettings,
+          hoursStart: "09:00",
+          hoursEnd: "17:00",
+          openDays: [1, 2, 3, 4, 5, 6],
+        },
+        "PUT",
+      )
+    ).res.status,
+    200,
+  );
+  publicData = (await request("/public", undefined, undefined, false)).data;
+  assert.ok(!JSON.stringify(publicData).includes("auth_password"));
+});
+
+test("completed appointments retain their packing and travel buffer", async () => {
+  const date = "2027-01-19";
+  const service = publicData.services[0];
+  const created = await request(
+    "/bookings",
+    {
+      service_id: service.id,
+      quoted_price: service.price,
+      date,
+      time: "09:00",
+      name: "TEST completed buffer",
+      phone: "+620000000000",
+    },
+    "POST",
+    false,
+  );
+  assert.equal(created.res.status, 201);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "completed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  const times = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(!times.includes("11:00"));
+  assert.ok(times.includes("11:30"));
+});
+test("availability respects business hours, non-blocking requests, overlap and cancellation", async () => {
+  let date;
+  for (let n = 1; n < 8; n++) {
+    const candidate = tomorrow(n);
+    if (new Date(candidate).getUTCDay() !== 0) {
+      date = candidate;
+      break;
+    }
+  }
+  const service = publicData.services[0];
+  const slots = (
+    await request(
+      `/availability?service=${service.id}&date=${date}`,
+      undefined,
+      undefined,
+      false,
+    )
+  ).data.slots;
+  assert.equal(slots[0], "09:00");
+  assert.equal(slots.at(-1), "15:00");
+  assert.deepEqual(
+    (await request(`/availability?service=${service.id}&date=2020-01-01`)).data
+      .slots,
+    [],
+  );
+  assert.equal(
+    (await request(`/availability?service=${service.id}&date=2026-02-31`)).res
+      .status,
+    400,
+  );
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time: "09:00",
+    name: "Test Client",
+    phone: "+628123456789",
+    email: "test@example.com",
+    notes: "Natural look",
+  };
+  const created = await request("/bookings", payload, "POST", false);
+  assert.equal(created.res.status, 201);
+  booking = { ...payload, id: created.data.id };
+  const tentative = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(
+    tentative.includes("09:00"),
+    "anonymous requests must not hold the calendar",
+  );
+  assert.equal(
+    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+      .res.status,
+    200,
+  );
+  const reduced = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(!reduced.includes("09:00"));
+  assert.ok(!reduced.includes("10:00"));
+  assert.ok(!reduced.includes("10:30"));
+  assert.ok(!reduced.includes("11:00"));
+  assert.ok(reduced.includes("11:30"));
+  assert.equal(
+    (await request("/bookings", payload, "POST", false)).res.status,
+    409,
+  );
+  const bridal = publicData.services.find((s) => s.duration === 300);
+  assert.equal(
+    (
+      await request(
+        "/bookings",
+        {
+          ...payload,
+          service_id: bridal.id,
+          quoted_price: bridal.price,
+          time: "09:30",
+        },
+        "POST",
+        false,
+      )
+    ).res.status,
+    409,
+  );
+  const attempts = await Promise.all([
+    request("/bookings", { ...payload, time: "11:30" }, "POST", false),
+    request("/bookings", { ...payload, time: "11:30" }, "POST", false),
+  ]);
+  assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 201]);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + attempts[0].data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + attempts[1].data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    409,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + booking.id,
+        { status: "confirmed" },
+        "PATCH",
+        false,
+      )
+    ).res.status,
+    401,
+  );
+  assert.equal(
+    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+      .res.status,
+    200,
+  );
+  assert.equal(
+    (await request("/bookings/" + booking.id, { status: "cancelled" }, "PATCH"))
+      .res.status,
+    200,
+  );
+  assert.ok(
+    (
+      await request(`/availability?service=${service.id}&date=${date}`)
+    ).data.slots.includes("09:00"),
+  );
+  assert.equal(
+    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+      .res.status,
+    400,
+  );
+});
+
+test("blocked dates, closed weekdays, duration and price validation", async () => {
+  const day = tomorrow(10),
+    service = publicData.services[0];
+  await request("/blocked-dates", { date: day });
+  assert.deepEqual(
+    (await request(`/availability?service=${service.id}&date=${day}`)).data
+      .slots,
+    [],
+  );
+  await request("/blocked-dates/" + day, {}, "DELETE");
+  let sunday;
+  for (let n = 1; n < 8; n++)
+    if (new Date(tomorrow(n)).getUTCDay() === 0) sunday = tomorrow(n);
+  assert.deepEqual(
+    (await request(`/availability?service=${service.id}&date=${sunday}`)).data
+      .slots,
+    [],
+  );
+  assert.equal(
+    (
+      await request(
+        "/services/" + service.id,
+        { ...service, duration: 35 },
+        "PUT",
+      )
+    ).res.status,
+    400,
+  );
+  assert.equal(
+    (await request("/services/" + service.id, { ...service, price: -1 }, "PUT"))
+      .res.status,
+    400,
+  );
+});
+
+test("concurrent confirmations cannot both reserve a requested time", async () => {
+  const service = publicData.services[0];
+  let date, time;
+  for (let n = 14; n < 21 && !time; n++) {
+    date = tomorrow(n);
+    time = (await request(`/availability?service=${service.id}&date=${date}`))
+      .data.slots[0];
+  }
+  assert.ok(time);
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time,
+    name: "Synthetic Client",
+    phone: "+6200000000",
+  };
+  const pending = await Promise.all([
+    request("/bookings", payload, "POST", false),
+    request("/bookings", payload, "POST", false),
+  ]);
+  assert.deepEqual(pending.map(({ res }) => res.status), [201, 201]);
+  const results = await Promise.all(
+    pending.map(({ data }) =>
+      request(`/bookings/${data.id}`, { status: "confirmed" }, "PATCH"),
+    ),
+  );
+  assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
+});
+
+test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
+  const settings = {
+    ...publicData.settings,
+    bankDetails: "Sample Bank\n123456\nTest Studio",
+  };
+  assert.equal((await request("/settings", settings, "PUT")).res.status, 200);
+  assert.equal("bankDetails" in (await request("/public", undefined, undefined, false)).data.settings, false);
+  const body = {
+    client: "Invoice Client",
+    phone: "+628123456789",
+    email: "private@example.com",
+    description: "Signature glam\nTravel included",
+    amount: 650000,
+    paid: 100000,
+    date: tomorrow(),
+    due: tomorrow(7),
+    booking_id: booking.id,
+  };
+  assert.equal(
+    (await request("/invoices", { ...body, paid: 700000 })).res.status,
+    400,
+  );
+  const created = await request("/invoices", body);
+  assert.equal(created.res.status, 201);
+  assert.equal((await request("/invoices", body)).res.status, 409);
+  const studio = (await request("/studio")).data;
+  invoice = studio.invoices.find((i) => i.id === created.data.id);
+  assert.ok(invoice.token.length >= 40);
+  assert.equal(invoice.paid, 100000);
+  assert.equal(
+    (
+      await request(
+        "/invoices/" + invoice.id + "/payment",
+        { amount: 550001 },
+        "PATCH",
+      )
+    ).res.status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        "/invoices/" + invoice.id + "/payment",
+        { amount: 550000 },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/invoices/" + invoice.id + "/payment",
+        { amount: -1 },
+        "PATCH",
+      )
+    ).res.status,
+    400,
+  );
+  assert.equal(
+    (await request("/invoices/" + invoice.id + "/share", {})).res.status,
+    200,
+  );
+  const shared = (
+    await request("/invoice/" + invoice.token, undefined, undefined, false)
+  ).data;
+  assert.equal(shared.invoice.paid, 650000);
+  assert.equal(shared.payments.length, 2);
+  assert.equal(shared.payments.reduce((total, payment) => total + payment.amount, 0), shared.invoice.paid);
+  assert.equal(shared.invoice.bank_details, settings.bankDetails);
+  assert.ok(!("email" in shared.invoice));
+  assert.ok(!("phone" in shared.invoice));
+  assert.ok(!("token" in shared.invoice));
+  const ledger = (await request("/studio")).data.payments;
+  assert.equal(ledger.length, 2);
+  assert.equal(
+    ledger.reduce((n, p) => n + p.amount, 0),
+    650000,
+  );
+  assert.equal(ledger.find((p) => p.amount === 100000).date, body.date);
+  assert.equal(
+    (await request("/invoice/invalid", undefined, undefined, false)).res.status,
+    404,
+  );
+  assert.equal(
+    (await request("/settings", { ...settings, currency: "USD" }, "PUT")).res
+      .status,
+    400,
+  );
+});
+
+test("expenses require owner access, validate money and persist for profit totals", async () => {
+  const expense = {
+    description: "Foundation restock",
+    category: "Products",
+    amount: 150000,
+    date: tomorrow(),
+  };
+  assert.equal(
+    (await request("/expenses", expense, "POST", false)).res.status,
+    401,
+  );
+  assert.equal(
+    (await request("/expenses", { ...expense, amount: -1 })).res.status,
+    400,
+  );
+  assert.equal(
+    (await request("/expenses", { ...expense, amount: 1.5 })).res.status,
+    400,
+  );
+  assert.equal(
+    (await request("/expenses", { ...expense, category: "Unknown" })).res
+      .status,
+    400,
+  );
+  assert.equal(
+    (await request("/expenses", { ...expense, date: "2026-02-31" })).res.status,
+    400,
+  );
+  const a = await request("/expenses", expense);
+  assert.equal(a.res.status, 201);
+  const b = await request("/expenses", {
+    ...expense,
+    description: "Taxi to client",
+    category: "Transport",
+    amount: 50000,
+  });
+  let data = (await request("/studio")).data;
+  assert.equal(
+    data.expenses.reduce((n, e) => n + e.amount, 0),
+    200000,
+  );
+  assert.equal(
+    data.payments.reduce((n, p) => n + p.amount, 0) -
+      data.expenses.reduce((n, e) => n + e.amount, 0),
+    450000,
+  );
+  assert.ok(
+    !JSON.stringify(
+      (await request("/public", undefined, undefined, false)).data,
+    ).includes("Foundation restock"),
+  );
+  assert.equal(
+    (await request("/expenses/" + b.data.id, {}, "DELETE", false)).res.status,
+    401,
+  );
+  assert.equal(
+    (await request("/expenses/" + b.data.id, {}, "DELETE")).res.status,
+    200,
+  );
+  assert.equal((await request("/studio")).data.expenses.length, 1);
+});
+
+test("origin checks, logout, and persistence across process restart", async () => {
+  const res = await fetch(base + "/api/logout", {
+    method: "POST",
+    headers: {
+      Origin: "https://evil.example",
+      Cookie: cookie,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  });
+  assert.equal(res.status, 403);
+  await request("/logout", {});
+  assert.equal((await request("/studio")).res.status, 401);
+  await stopServer();
+  await startServer();
+  const login = await request("/login", { password: "test-password-only-123" });
+  assert.equal(login.res.status, 200);
+  cookie = login.res.headers.get("set-cookie").split(";")[0];
+  deviceCookie = login.res.headers.getSetCookie().find((c) => c.startsWith("atelier_device=")).split(";")[0];
+  const data = (await request("/studio")).data;
+  assert.equal(data.invoices.length, 1);
+  assert.equal(data.invoices[0].paid, 650000);
+  assert.ok(data.invoices[0].shared_at);
+  assert.equal(data.payments.length, 2);
+  assert.equal(data.expenses.length, 1);
+  assert.ok(data.bookings.length >= 2);
+});
+
+test("booking links are private, group slots require a quote, stale quotes are rejected and old holds expire", async () => {
+  const d = (await request("/public")).data,
+    service = d.services[0];
+  assert.equal(d.settings.bankDetails, undefined);
+  let date, time;
+  for (let day = 2; day < 12; day++) {
+    const candidate = new Date(d.today + "T12:00:00Z");
+    candidate.setUTCDate(candidate.getUTCDate() + day);
+    const next = candidate.toISOString().slice(0, 10);
+    const slots = (
+      await request(`/availability?service=${service.id}&date=${next}`)
+    ).data.slots;
+    if (slots.length) {
+      date = next;
+      time = slots[0];
+      break;
+    }
+  }
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time,
+    name: "Private status client",
+    phone: "08123456789",
+    email: "private@example.com",
+    notes: "Private notes",
+  };
+  assert.equal(
+    (await request("/bookings", { ...payload, party_size: 9 })).res.status,
+    400,
+  );
+  assert.equal(
+    (
+      await request("/bookings", {
+        ...payload,
+        quoted_price: service.price + 1,
+      })
+    ).res.status,
+    409,
+  );
+  const booked = (await request("/bookings", payload)).data;
+  assert.equal(booked.token.length, 48);
+  let status = (await request("/booking/" + booked.token)).data.booking;
+  assert.equal(status.status, "pending");
+  assert.equal(status.phone, undefined);
+  assert.equal(status.email, undefined);
+  assert.equal(status.notes, undefined);
+  assert.equal((await request("/booking/" + booked.id)).res.status, 404);
+  if (testWorker) {
+    assert.match(booked.id, /^BK-[A-F0-9]{8}$/);
+    runLocalD1(
+      "execute", "makeup-with-rien", "--command",
+      `UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id='${booked.id}'`,
+    );
+  } else {
+    const connection = new DatabaseSync(join(dir, "studio.sqlite"));
+    connection
+      .prepare(
+        "UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id=?",
+      )
+      .run(booked.id);
+    connection.close();
+  }
+  status = (await request("/booking/" + booked.token)).data.booking;
+  assert.equal(status.status, "cancelled");
+  assert.ok(
+    (
+      await request(`/availability?service=${service.id}&date=${date}`)
+    ).data.slots.includes(time),
+  );
+});
+
+test("groups reserve two consecutive hours per person and keep addresses private", async () => {
+  const service = publicData.services[0],
+    date = "2027-01-20";
+  const availability = (
+    await request(
+      `/availability?service=${service.id}&date=${date}&party_size=4&ready_by=17:00`,
+    )
+  ).data;
+  assert.deepEqual(availability.slots, ["09:00"]);
+  const created = await request(
+    "/bookings",
+    {
+      service_id: service.id,
+      quoted_price: service.price * 4,
+      party_size: 4,
+      ready_by: "17:00",
+      date,
+      time: "09:00",
+      name: "TEST four guests",
+      phone: "+620000000000",
+      address: "TEST private venue",
+    },
+    "POST",
+    false,
+  );
+  assert.equal(created.res.status, 201);
+  const status = (await request("/booking/" + created.data.token)).data.booking;
+  assert.equal(status.duration, 480);
+  assert.equal(status.price, service.price * 4);
+  assert.equal(status.party_size, 4);
+  assert.equal(status.address, undefined);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.deepEqual(
+    (await request(`/availability?service=${service.id}&date=${date}`)).data
+      .slots,
+    [],
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id + "/address",
+        { address: "TEST changed venue" },
+        "PATCH",
+        false,
+      )
+    ).res.status,
+    401,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id + "/address",
+        { address: "TEST changed venue" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+});
+test("payment corrections retain an audit trail and restore the invoice balance", async () => {
+  const before = (await request("/studio", undefined, true)).data;
+  const payment = before.payments.find((p) => p.invoice_id === invoice.id);
+  assert.equal(
+    (
+      await request(
+        "/payments/" + payment.id + "/void",
+        {
+          reason: "Wrong amount",
+        },
+        "POST",
+        false,
+      )
+    ).res.status,
+    401,
+  );
+  assert.equal(
+    (
+      await request(
+        "/payments/" + payment.id + "/void",
+        { reason: "Wrong amount" },
+        "POST",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/payments/" + payment.id + "/void",
+        { reason: "Wrong amount" },
+        "POST",
+      )
+    ).res.status,
+    404,
+  );
+  const after = (await request("/studio", undefined, true)).data;
+  assert.equal(
+    after.invoices.find((i) => i.id === invoice.id).paid,
+    before.invoices.find((i) => i.id === invoice.id).paid - payment.amount,
+  );
+  assert.ok(!after.payments.some((p) => p.id === payment.id));
+  assert.equal(
+    after.paymentHistory.find((p) => p.id === payment.id).void_reason,
+    "Wrong amount",
+  );
+});
+
+test("expense entries can be corrected without losing the selected record", async () => {
+  const expense = (await request("/studio", undefined, true)).data.expenses[0];
+  const update = {
+    ...expense,
+    amount: 125000,
+    description: "Corrected transport cost",
+    date: "2026-10-12",
+  };
+  assert.equal(
+    (await request("/expenses/" + expense.id, update, "PATCH", false)).res
+      .status,
+    401,
+  );
+  assert.equal(
+    (await request("/expenses/" + expense.id, update, "PATCH", true)).res
+      .status,
+    200,
+  );
+  const saved = (await request("/studio", undefined, true)).data.expenses.find(
+    (e) => e.id === expense.id,
+  );
+  assert.equal(saved.amount, 125000);
+  assert.equal(saved.date, "2026-10-12");
+});
+
+test("catalog upgrades preserve saved bank/schedule settings and customized descriptions or visibility", { skip: testWorker }, async () => {
+  const legacy = [
+    [
+      "Signature soft glam",
+      "Occasion",
+      650000,
+      90,
+      "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.",
+    ],
+    [
+      "The bridal experience",
+      "Bridal",
+      2500000,
+      180,
+      "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.",
+    ],
+    [
+      "Graduation glow",
+      "Occasion",
+      550000,
+      90,
+      "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.",
+    ],
+    [
+      "Everyday elegance",
+      "Everyday",
+      400000,
+      60,
+      "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.",
+    ],
+  ];
+  for (const customization of ["none", "description", "visibility"]) {
+    const fixture = await mkdtemp(join(tmpdir(), "rien-upgrade-"));
+    const conn = new DatabaseSync(join(fixture, "studio.sqlite"));
+    conn.exec(
+      "CREATE TABLE services(id INTEGER PRIMARY KEY,name TEXT,category TEXT,price INTEGER,duration INTEGER,description TEXT,active INTEGER DEFAULT 1); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);",
+    );
+    for (const row of legacy)
+      conn
+        .prepare(
+          "INSERT INTO services(name,category,price,duration,description) VALUES(?,?,?,?,?)",
+        )
+        .run(...row);
+    if (customization === "description")
+      conn.exec(
+        "UPDATE services SET description='TEST owner inclusion' WHERE id=1",
+      );
+    if (customization === "visibility")
+      conn.exec("UPDATE services SET active=0 WHERE id=1");
+    for (const [key, value] of Object.entries({
+      phone: "+620000000099",
+      bankDetails: "TEST saved bank",
+      hoursStart: "10:00",
+      hoursEnd: "15:00",
+      openDays: [2, 4],
+    }))
+      conn
+        .prepare("INSERT INTO settings VALUES(?,?)")
+        .run(key, JSON.stringify(value));
+    conn.close();
+    let child;
+    try {
+      child = spawn(process.execPath, ["server.js"], {
+        env: { ...process.env, DATA_DIR: fixture, PORT: String(port + 1) },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(Error("Upgrade startup timed out")),
+          5000,
+        );
+        child.stdout.on("data", (b) => {
+          if (b.toString().includes("serving")) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        child.once("exit", () => {
+          clearTimeout(timer);
+          reject(Error("Upgrade exited"));
+        });
+      });
+      const saved = new DatabaseSync(join(fixture, "studio.sqlite"));
+      assert.equal(
+        JSON.parse(
+          saved
+            .prepare("SELECT value FROM settings WHERE key='bankDetails'")
+            .get().value,
+        ),
+        "TEST saved bank",
+      );
+      const visible = await (
+        await fetch(`http://127.0.0.1:${port + 1}/api/public`)
+      ).json();
+      assert.equal(visible.settings.phone, "+620000000099");
+      assert.equal(visible.settings.hoursStart, "10:00");
+      assert.equal(visible.settings.hoursEnd, "15:00");
+      assert.deepEqual(visible.settings.openDays, [2, 4]);
+      assert.equal(
+        saved.prepare("SELECT count(*) AS n FROM services").get().n,
+        customization === "none" ? 26 : 4,
+      );
+      if (customization === "description")
+        assert.equal(
+          saved.prepare("SELECT description FROM services WHERE id=1").get()
+            .description,
+          "TEST owner inclusion",
+        );
+      if (customization === "visibility")
+        assert.equal(
+          saved.prepare("SELECT active FROM services WHERE id=1").get().active,
+          0,
+        );
+      saved.close();
+    } finally {
+      if (child?.exitCode === null) {
+        child.kill("SIGTERM");
+        await once(child, "exit");
+      }
+      await rm(fixture, { recursive: true, force: true });
+    }
+  }
+});
+
+test("reapplying D1 migrations preserves saved Studio settings", { skip: !testWorker }, async () => {
+  const { settings } = (await request("/studio")).data;
+  const saved = {
+    phone: "+620000000099",
+    email: "studio@example.test",
+    bankDetails: "TEST saved bank",
+    hoursStart: "10:00",
+    hoursEnd: "15:00",
+    openDays: [2, 4],
+  };
+  assert.equal((await request("/settings", { ...settings, ...saved }, "PUT")).res.status, 200);
+  await stopServer();
+  runLocalD1("migrations", "apply", "makeup-with-rien");
+  await startServer();
+
+  const result = await request("/studio");
+  assert.equal(result.res.status, 200);
+  for (const [key, value] of Object.entries(saved))
+    assert.deepEqual(result.data.settings[key], value, key);
+});
+
+test("legacy paid invoices without ledger rows survive the expanded payment schema on restart", { skip: testWorker }, async () => {
+  await stopServer();
+  const connection = new DatabaseSync(join(dir, "studio.sqlite"));
+  connection
+    .prepare(
+      "INSERT INTO invoices(id,client,email,description,amount,paid,date,due) VALUES(?,?,?,?,?,?,?,?)",
+    )
+    .run(
+      "INV-LEGACY",
+      "Legacy client",
+      "",
+      "Legacy deposit",
+      100000,
+      50000,
+      "2026-10-01",
+      "2026-10-10",
+    );
+  connection.close();
+  await startServer();
+  const data = (await request("/studio")).data;
+  assert.equal(data.invoices.find((i) => i.id === "INV-LEGACY").paid, 50000);
+  assert.equal(
+    data.payments
+      .filter((p) => p.invoice_id === "INV-LEGACY")
+      .reduce((sum, p) => sum + p.amount, 0),
+    50000,
+  );
+});
+
+test("login rate limit cannot be bypassed with path case or trailing slash", async () => {
+  const statuses = [];
+  for (const path of ["/login", "/Login", "/LOGIN", "/login/", "/lOgIn/"])
+    for (let i = 0; i < 5; i++)
+      statuses.push((await request(path, { password: "wrong-password" }, "POST", false)).res.status);
+  const limited = statuses.indexOf(429);
+  assert.ok(limited > 0 && limited <= 20);
+  assert.ok(statuses.slice(0, limited).every((status) => status === 401));
+  assert.ok(statuses.slice(limited).every((status) => status === 429));
+});
+
+test("a device that signed in before is not locked out by failed logins from its shared IP", async () => {
+  const login = (password, deviceCookie) =>
+    fetch(base + "/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(deviceCookie && { Cookie: deviceCookie }) },
+      body: JSON.stringify({ password }),
+    });
+  const device = deviceCookie;
+  let status;
+  for (let i = 0; i < 25 && status !== 429; i++)
+    status = (await login("wrong-password")).status;
+  assert.equal(status, 429);
+  const forged = "atelier_device=" + "a".repeat(32) + "." + "b".repeat(64);
+  assert.equal((await login("test-password-only-123", forged)).status, 429);
+  assert.equal((await login("wrong-password", device)).status, 401);
+  const owner = await login("test-password-only-123", device);
+  assert.equal(owner.status, 200);
+  assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
+});

@@ -1,55 +1,92 @@
-# Atelier Beauty
+# Makeup with Rien
 
 A mobile-friendly first version of a makeup artist booking and studio-management app.
 
-## Run
+## Run locally on Cloudflare Workers
 
-Requires Node.js 24 or later (uses built-in `node:sqlite`).
+Requires Node.js 24 or later.
 
 ```sh
 npm ci
+npx wrangler d1 migrations apply makeup-with-rien --local
 npm run build
-DATA_DIR=/absolute/persistent/studio-data PORT=3000 npm start
+npx wrangler dev
 ```
 
-Open `/` for the client service menu and booking flow. Open `/studio` to create the initial owner password, then manage the business. Initial setup is available only until the first password is set; set it before any public launch. The default deployment is behind Devin organization authentication.
+Open the URL printed by Wrangler for the client service menu and booking flow. `/studio` requires the one-time owner setup key to set a password on first use and only the password after that. For manual local setup, define synthetic local-only values for `RIEN_OWNER_SETUP_KEY` and `STUDIO_PASSWORD_PEPPER` in the gitignored `.dev.vars`. Never use the deployment secrets for manual local development.
 
-For development, start `npm start` for the API and `npm run dev` for Vite. Run `npm test` for API integration tests with an isolated temporary database.
+Run `npm test` for API integration tests with isolated databases. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the isolated tester workflow in [TESTING.md](TESTING.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
+
+## Deploy on the Cloudflare free plan
+
+1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
+2. This repository is configured to use the existing `makeup-with-rien` D1 database. If deploying to a different account, create a new database once and set its `database_id` in `wrangler.jsonc`:
+
+   ```sh
+   npx wrangler d1 create makeup-with-rien
+   ```
+
+3. Apply the migration to D1, build the site, and deploy the Worker:
+
+   ```sh
+   npx wrangler d1 migrations apply makeup-with-rien --remote
+   npm run build
+   npx wrangler deploy
+   ```
+
+4. Store the password pepper (generate only once and keep a secure backup) and the owner's key as Cloudflare Worker secrets. Paste the key at Wrangler's prompt; never put it in the config, a command argument, or a committed file. Until both secrets are set, Studio setup fails closed.
+
+   ```sh
+   openssl rand -hex 32 | npx wrangler secret put STUDIO_PASSWORD_PEPPER
+   npx wrangler secret put RIEN_OWNER_SETUP_KEY
+   ```
+
+5. Open the `https://makeup-with-rien.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
 
 ## First setup
 
-1. Create your private studio password and save it securely.
+1. Use the one-time owner setup key to create a private studio password and save it securely.
 2. Set the business name, contact number, timezone, working hours, bank details, and currency in Settings.
-3. Replace the sample services and prices. The temporary brand is **Atelier Beauty**; default prices are examples in IDR, and the timezone defaults to Asia/Makassar.
-4. Remove or replace the sample-prices notice once pricing is ready.
-5. Test a booking, confirm it, then create an invoice from it.
+3. Review Rien’s supplied package prices and durations in Services; defaults use IDR and Asia/Makassar.
+4. Review booking terms, manual transport quotes, contact and payment details before sharing with clients.
+5. Test a synthetic booking in a local environment, confirm it, then create an invoice from it.
 
-The currency locks after the first invoice to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
+The currency locks after the first booking or financial record to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
 
 ## Included
 
 - Service catalog, categories, editable prices and durations.
-- Live availability in the studio timezone, 30-minute start increments, 90-day booking window, weekly hours, and blocked dates.
-- Client requests with name, phone, email, notes, and a booking reference.
-- Conflict prevention across all services, including pending requests. Cancellations reopen availability. Completed bookings cannot be reopened.
+- Live availability in the studio timezone, 30-minute start increments, a configurable booking gap (15 minutes by default), a 90-day booking window, weekly hours, and blocked dates.
+- Client requests with name, phone, email, notes, a booking reference and a private status link. Recent links are kept on the same device; no public lookup by name or reference is provided. Clients contact the studio to correct/cancel a request.
+- Rien’s 22 editable package variants use the supplied pricelists, with burgundy/olive/champagne glass styling and her own bridal photograph. Designed PDFs are available on the client page; the unfinished Additional clause is omitted from the published terms pages. Source attachments are unchanged.
+- Client requests for 2–4 people in the same two-hour package reserve a consecutive two-hour block per person only after owner confirmation. A ready-by deadline filters starts and the total is per-person price × headcount. Public 5+ and retouch/custom-duration groups go to WhatsApp for an exact quote. Studio intake supports exact groups up to eight; there are no parallel artists.
+- Studio can enter WhatsApp bookings directly, edit their location, confirm, invoice, record deposits and open a WhatsApp reminder containing the date, time, address and on-the-day checklist. Sending remains manual; there is no automated reminder service.
+- New studios default to 04:00–20:00 daily in Asia/Makassar. Hours, days off, booking gap, services and payment details remain editable. Linked invoices default to H-7 (today when inside seven days). Terms require 50% DP before confirmation and full payment for bookings inside seven days; the owner checks receipt before manually confirming. Transport is calculated manually and can be included in the editable invoice total and description.
+- Standard makeup duration is two hours per person. Solo retouch packages conservatively reserve up to five hours including the three-hour retouch window; the owner can change service durations. Group retouch schedules require a separate studio quote.
+- Only owner-confirmed appointments reserve calendar time. Anonymous requests never hold slots, preventing fake requests from blocking availability. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Unconfirmed requests expire after 24 hours. Cancellations reopen availability. Completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
 - Booking confirmation, cancellation, completion, and invoice creation.
 - One-tap **Add to Google Calendar** on confirmed bookings. This opens a prefilled event for the owner to save. It is not two-way synchronization; subsequent changes and cancellations do not update Google Calendar.
-- Invoice creation, deposits, additional payment recording, balance tracking, share links, printable PDF-friendly invoice pages, and invoice-month income totals / CSV export.
+- Invoice creation, deposits, additional payment recording with dates, booking-level DP and balance tracking, share links, and printable PDF-friendly invoice pages.
+- Product, transport, equipment, and other expenses, monthly income and estimated profit, and payment / expense CSV export. Expense entries can be edited. Incorrect payments can be voided with a reason and re-entered, retaining an audit history; this is not a refund feature.
 - **Open in WhatsApp** with client, invoice items, total, recorded payments, due date, bank details, and the invoice link. The owner still taps Send inside WhatsApp. The app records when WhatsApp is opened; it cannot confirm that a message was sent, delivered, or read.
 - Optional client-side **Notify studio on WhatsApp** after a booking request, using the studio WhatsApp number in Settings. This is not an automatic notification.
 - Home-screen manifest and PNG icons. No service worker or offline capability.
 
 ## Data and hosting
 
-SQLite is stored in `DATA_DIR`, outside the build directory; default is `../../atelier-data` relative to the project. Keep this directory on a persistent disk. Back up `studio.sqlite` with SQLite's online backup API or stop the process and copy the database along with its WAL files. Do not commit the database, credentials, or session cookies.
+D1 stores settings, bookings, invoices, payments, expenses, and Studio sessions. The initial migration seeds Rien's packages and Studio defaults; it does not import private SQLite preview data. [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) has a seven-day restore window on the free plan. Do not commit databases, credentials, or session cookies.
+
+Catalog upgrades belong in new D1 migrations, not edits to the initial seed. Leave existing settings and customized packages unchanged; use `INSERT OR IGNORE` for missing setting defaults.
 
 Invoices are accessible by unguessable bearer links. Anyone who has a link can see that invoice, so share only with the intended recipient. The public endpoint excludes client contact details. Client service and booking endpoints do not expose the owner workspace.
 
-**Devin App URLs require organization access.** This deployment is a private first-version preview for the owner, not a public customer launch. Client booking and invoice links need public hosting before being sent to customers outside the organization. A persistent Node host with a durable disk is the simplest fit for this SQLite version; serverless hosting requires moving the database to a managed service.
+The Worker does not require Cloudflare or Devin authentication for client pages. The Studio API requires the owner's password session. Temporary tester login is not enabled on the Worker.
 
-Payments are manually recorded; no money is collected in the app. The income view groups recorded payments by the invoice issue month, not the payment date, and is not a cash-flow or tax report. The first version does not include automated WhatsApp notifications, two-way calendar synchronization, password recovery email, or public customer accounts.
+Public hosting must terminate HTTPS at a trusted reverse proxy and prevent direct external access to Node's HTTP port. Direct HTTP is for localhost development only; never send studio passwords or session cookies over an unencrypted network. Initialize the owner account before allowing other visitors.
+
+Payments are manually recorded; no money is collected in the app. Monthly income uses the recorded payment date and expenses use their expense date. The initial deposit on a new invoice uses its invoice date. Estimated profit is received payments minus recorded expenses; it excludes unrecorded costs and taxes and is not a tax report. The first version does not include automated WhatsApp notifications, two-way calendar synchronization, password recovery email, or public customer accounts.
 
 ## Assets
 
-Hero portrait: [Unsplash](https://unsplash.com/photos/5cebf100ffc2), downloaded from `images.unsplash.com/photo-1487412947147-5cebf100ffc2`. Fonts: DM Sans and DM Serif Display from Google Fonts with system fallbacks. Icons: Lucide. App icon: original SVG.
+Hero portrait and designed pricelists: supplied by Rien. Typography uses local system fallbacks (no render-blocking external font requests). Icons: Lucide. App icon: original SVG.
