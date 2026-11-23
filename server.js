@@ -203,7 +203,7 @@ function slots(date, duration) {
     return [];
   const bookings = db
     .prepare(
-      "SELECT time, duration FROM bookings WHERE date=? AND status='confirmed'",
+      "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed')",
     )
     .all(date);
   const result = [];
@@ -549,7 +549,7 @@ app.patch("/api/bookings/:id", auth, (req, res) => {
       buffer = settings().bufferMinutes;
     const updated = db
       .prepare(
-        "UPDATE bookings SET status='confirmed' WHERE id=? AND NOT EXISTS(SELECT 1 FROM bookings other WHERE other.date=? AND other.id<>? AND other.status='confirmed' AND ? < CAST(substr(other.time,1,2) AS INTEGER)*60+CAST(substr(other.time,4,2) AS INTEGER)+other.duration+? AND ?+?+? > CAST(substr(other.time,1,2) AS INTEGER)*60+CAST(substr(other.time,4,2) AS INTEGER))",
+        "UPDATE bookings SET status='confirmed' WHERE id=? AND NOT EXISTS(SELECT 1 FROM bookings other WHERE other.date=? AND other.id<>? AND other.status IN ('confirmed','completed') AND ? < CAST(substr(other.time,1,2) AS INTEGER)*60+CAST(substr(other.time,4,2) AS INTEGER)+other.duration+? AND ?+?+? > CAST(substr(other.time,1,2) AS INTEGER)*60+CAST(substr(other.time,4,2) AS INTEGER))",
       )
       .run(b.id, b.date, b.id, start, buffer, start, b.duration, buffer);
     if (!updated.changes)

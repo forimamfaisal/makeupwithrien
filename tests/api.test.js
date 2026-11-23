@@ -118,7 +118,16 @@ test("private workspace requires authentication and setup cannot be overwritten"
   assert.ok(!JSON.stringify(publicData).includes("auth_password"));
 });
 
-test("availability respects business hours, pending holds, overlap and cancellation", async () => {
+test('completed appointments retain their packing and travel buffer',async()=>{
+  const date='2027-01-19';const service=publicData.services[0];
+  const created=await request('/bookings',{service_id:service.id,quoted_price:service.price,date,time:'09:00',name:'TEST completed buffer',phone:'+620000000000'},'POST',false);
+  assert.equal(created.res.status,201);
+  assert.equal((await request('/bookings/'+created.data.id,{status:'confirmed'},'PATCH')).res.status,200);
+  assert.equal((await request('/bookings/'+created.data.id,{status:'completed'},'PATCH')).res.status,200);
+  const times=(await request(`/availability?service=${service.id}&date=${date}`)).data.slots;
+  assert.ok(!times.includes('11:00'));assert.ok(times.includes('11:30'));
+});
+test("availability respects business hours, non-blocking requests, overlap and cancellation", async () => {
   let date;
   for (let n = 1; n < 8; n++) {
     const candidate = tomorrow(n);
