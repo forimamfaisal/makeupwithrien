@@ -683,7 +683,7 @@ function Client({ data, navigate }) {
               Let’s talk about your day, your vision, and your perfect look.
             </p>
           </div>
-          {s.phone ? (
+          {validWhatsApp(s.phone) ? (
             <a
               className="button secondary"
               href={"https://wa.me/" + whatsapp(s.phone)}
