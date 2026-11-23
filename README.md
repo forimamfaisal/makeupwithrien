@@ -24,7 +24,7 @@ For development, start `npm start` for the API and `npm run dev` for Vite. Run `
 4. Remove or replace the sample-prices notice once pricing is ready.
 5. Test a booking, confirm it, then create an invoice from it.
 
-The currency locks after the first invoice to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
+The currency locks after the first booking or financial record to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
 
 ## Included
 
@@ -35,7 +35,8 @@ The currency locks after the first invoice to avoid mixing currencies in income 
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
 - Booking confirmation, cancellation, completion, and invoice creation.
 - One-tap **Add to Google Calendar** on confirmed bookings. This opens a prefilled event for the owner to save. It is not two-way synchronization; subsequent changes and cancellations do not update Google Calendar.
-- Invoice creation, deposits, additional payment recording, balance tracking, share links, printable PDF-friendly invoice pages, and invoice-month income totals / CSV export.
+- Invoice creation, deposits, additional payment recording with dates, booking-level DP and balance tracking, share links, and printable PDF-friendly invoice pages.
+- Product, transport, equipment, and other expenses, monthly income and estimated profit, and payment / expense CSV export.
 - **Open in WhatsApp** with client, invoice items, total, recorded payments, due date, bank details, and the invoice link. The owner still taps Send inside WhatsApp. The app records when WhatsApp is opened; it cannot confirm that a message was sent, delivered, or read.
 - Optional client-side **Notify studio on WhatsApp** after a booking request, using the studio WhatsApp number in Settings. This is not an automatic notification.
 - Home-screen manifest and PNG icons. No service worker or offline capability.
@@ -48,7 +49,7 @@ Invoices are accessible by unguessable bearer links. Anyone who has a link can s
 
 **Devin App URLs require organization access.** This deployment is a private first-version preview for the owner, not a public customer launch. Client booking and invoice links need public hosting before being sent to customers outside the organization. A persistent Node host with a durable disk is the simplest fit for this SQLite version; serverless hosting requires moving the database to a managed service.
 
-Payments are manually recorded; no money is collected in the app. The income view groups recorded payments by the invoice issue month, not the payment date, and is not a cash-flow or tax report. The first version does not include automated WhatsApp notifications, two-way calendar synchronization, password recovery email, or public customer accounts.
+Payments are manually recorded; no money is collected in the app. Monthly income uses the recorded payment date and expenses use their expense date. The initial deposit on a new invoice uses its invoice date. Estimated profit is received payments minus recorded expenses; it excludes unrecorded costs and taxes and is not a tax report. The first version does not include automated WhatsApp notifications, two-way calendar synchronization, password recovery email, or public customer accounts.
 
 ## Assets
 
