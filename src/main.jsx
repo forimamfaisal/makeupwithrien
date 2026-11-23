@@ -798,7 +798,7 @@ function BookingModal({
                 <option value="2">2 people — group inquiry</option>
                 <option value="3">3 people — group inquiry</option>
                 <option value="4">4 people — group inquiry</option>
-                <option value="5">5+ people — group inquiry</option>
+                <option value="5+">5+ people — group inquiry</option>
               </select>
             </Field>
             {partySize !== "1" && (
