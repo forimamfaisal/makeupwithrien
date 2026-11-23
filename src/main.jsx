@@ -109,7 +109,7 @@ function calendarLink(booking, settings) {
     dates: `${format(start)}/${format(end)}`,
     ctz: settings.timezone,
     details: `Booking ${booking.id}\nClient: ${booking.name}\nPhone: ${booking.phone}\n${booking.email ? "Email: " + booking.email + "\n" : ""}${booking.notes || ""}\n\nAdded from ${settings.businessName}. Changes and cancellations do not sync automatically.`,
-    location: settings.location,
+    location: booking.address || settings.location,
   });
   return `https://calendar.google.com/calendar/render?${params}`;
 }
