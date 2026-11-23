@@ -1,6 +1,6 @@
 // Creates isolated synthetic fixtures. Never point DATA_DIR at a real studio.
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { once } from "node:events";
@@ -16,6 +16,7 @@ if (!dir.toLowerCase().includes("test") && !dir.toLowerCase().includes("demo"))
     "DATA_DIR must contain test or demo to prevent seeding a real studio.",
   );
 mkdirSync(dir, { recursive: true });
+if (readdirSync(dir).length) throw new Error('Refusing to modify a nonempty data directory. Use a new empty test DATA_DIR.');
 const salt = randomBytes(16).toString("hex");
 writeFileSync(
   join(dir, "tester-access.json"),
