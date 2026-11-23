@@ -33,8 +33,8 @@ import {
 } from "lucide-react";
 import "./styles.css";
 import { localize, LanguagePicker, clientLocale, t } from "./i18n.jsx";
-import {parseWholeMoney} from './money.js';
-import {getStored,setStored} from './storage.js';
+import { parseWholeMoney } from "./money.js";
+import { getStored, setStored } from "./storage.js";
 
 const sessionUrl =
   "https://app.devin.ai/sessions/4ee9e170c28f489b8cb57cd229561d1d";
@@ -148,26 +148,37 @@ function Field({ label, children, ...props }) {
   );
 }
 function MoneyField({ value, onChange, currency = "IDR", ...props }) {
-  const [entryError,setEntryError] = useState('');
+  const [entryError, setEntryError] = useState("");
   return (
-    <div className="money-field"><Field
-      {...props}
-      type="text"
-      inputMode="numeric"
-      value={
-        value === ""
-          ? ""
-          : new Intl.NumberFormat(
-              currency === "IDR" ? "id-ID" : "en-US",
-            ).format(Number(value))
-      }
-      onChange={(e) => {
-        const parsed = parseWholeMoney(e.target.value,currency);
-        const error = parsed === null ? `Enter whole ${currency} only (${currency === 'IDR' ? '150.000 or Rp 150.000,00' : '150,000 or 150,000.00'}). Fractional amounts are not supported.` : '';
-        e.target.setCustomValidity(error);setEntryError(error);
-        if (parsed !== null) onChange({ target: { value: parsed } });
-      }}
-    />{entryError && <p className="error small-copy" role="alert">{entryError}</p>}</div>
+    <div className="money-field">
+      <Field
+        {...props}
+        type="text"
+        inputMode="numeric"
+        value={
+          value === ""
+            ? ""
+            : new Intl.NumberFormat(
+                currency === "IDR" ? "id-ID" : "en-US",
+              ).format(Number(value))
+        }
+        onChange={(e) => {
+          const parsed = parseWholeMoney(e.target.value, currency);
+          const error =
+            parsed === null
+              ? `Enter whole ${currency} only (${currency === "IDR" ? "150.000 or Rp 150.000,00" : "150,000 or 150,000.00"}). Fractional amounts are not supported.`
+              : "";
+          e.target.setCustomValidity(error);
+          setEntryError(error);
+          if (parsed !== null) onChange({ target: { value: parsed } });
+        }}
+      />
+      {entryError && (
+        <p className="error small-copy" role="alert">
+          {entryError}
+        </p>
+      )}
+    </div>
   );
 }
 function Badge({ status }) {
@@ -789,52 +800,58 @@ function BookingModal({
         </div>
         <span className="step-indicator">{step + 1} / 2</span>
       </div>
-            <Field label="How many people?">
-              <select
-                value={partySize}
-                onChange={(e) => setPartySize(e.target.value)}
-              >
-                <option value="1">1 person — online appointment</option>
-                <option value="2">2 people — group inquiry</option>
-                <option value="3">3 people — group inquiry</option>
-                <option value="4">4 people — group inquiry</option>
-                <option value="5+">5+ people — group inquiry</option>
-              </select>
-            </Field>
-            {partySize !== "1" && (
-              <div className="summary-box">
-                <strong>Group quote required — no slot will be booked.</strong>
-                <p>
-                  Listed prices and durations are per person. Multiple artists,
-                  travel, discounts and your ready-by deadline must be confirmed
-                  by the studio.
-                </p>
-                <Field label="Event date" type="date" min={today} max={addDays(today,90)} value={date} onChange={e => setDate(e.target.value)}/>
-                <Field
-                  label="Everyone ready by"
-                  type="time"
-                  value={readyBy}
-                  onChange={(e) => setReadyBy(e.target.value)}
-                />
-                {s.phone ? (
-                  <a
-                    className="button secondary"
-                    target="_blank"
-                    rel="noreferrer"
-                    href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Please quote a feasible schedule, location and total price.`)}`}
-                  >
-                    Ask for a group quote
-                  </a>
-                ) : (
-                  <p>
-                    Contact the studio directly for a group quote before
-                    requesting.
-                  </p>
-                )}
-              </div>
-            )}
+      <Field label="How many people?">
+        <select
+          value={partySize}
+          onChange={(e) => setPartySize(e.target.value)}
+        >
+          <option value="1">1 person — online appointment</option>
+          <option value="2">2 people — group inquiry</option>
+          <option value="3">3 people — group inquiry</option>
+          <option value="4">4 people — group inquiry</option>
+          <option value="5+">5+ people — group inquiry</option>
+        </select>
+      </Field>
+      {partySize !== "1" && (
+        <div className="summary-box">
+          <strong>Group quote required — no slot will be booked.</strong>
+          <p>
+            Listed prices and durations are per person. Multiple artists,
+            travel, discounts and your ready-by deadline must be confirmed by
+            the studio.
+          </p>
+          <Field
+            label="Event date"
+            type="date"
+            min={today}
+            max={addDays(today, 90)}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <Field
+            label="Everyone ready by"
+            type="time"
+            value={readyBy}
+            onChange={(e) => setReadyBy(e.target.value)}
+          />
+          {s.phone ? (
+            <a
+              className="button secondary"
+              target="_blank"
+              rel="noreferrer"
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Please quote a feasible schedule, location and total price.`)}`}
+            >
+              Ask for a group quote
+            </a>
+          ) : (
+            <p>
+              Contact the studio directly for a group quote before requesting.
+            </p>
+          )}
+        </div>
+      )}
       <form
-        hidden={partySize !== '1'}
+        hidden={partySize !== "1"}
         onSubmit={
           step === 0
             ? (e) => {
@@ -1048,8 +1065,8 @@ function BookingModal({
 function Studio({ publicData, refreshPublic, navigate }) {
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
-    [page, setPage] = useState(
-      () => getStored('sessionStorage','rien-studio-page','Overview'),
+    [page, setPage] = useState(() =>
+      getStored("sessionStorage", "rien-studio-page", "Overview"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
@@ -1057,7 +1074,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
   useEffect(() => {
-    setStored('sessionStorage',"rien-studio-page", page);
+    setStored("sessionStorage", "rien-studio-page", page);
   }, [page]);
   async function load() {
     try {
@@ -1695,7 +1712,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
               <span className="small-copy">
                 <a
                   className="text-button"
-                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Hi ${b.name}, about your ${b.service_name} appointment on ${b.date} at ${b.time} ${timezoneLabel(data.settings.timezone)} (${b.id}): ${({confirmed:"your appointment is confirmed.",pending:"your request is awaiting studio confirmation.",completed:"your appointment is marked completed. Thank you.",cancelled:"this appointment is cancelled."})[b.status] || "please contact the studio about your appointment."}`)}`}
+                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Hi ${b.name}, about your ${b.service_name} appointment on ${b.date} at ${b.time} ${timezoneLabel(data.settings.timezone)} (${b.id}): ${{ confirmed: "your appointment is confirmed.", pending: "your request is awaiting studio confirmation.", completed: "your appointment is marked completed. Thank you.", cancelled: "this appointment is cancelled." }[b.status] || "please contact the studio about your appointment."}`)}`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -1763,7 +1780,14 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     <CalendarDays size={13} /> Add to Google Calendar
                   </a>
                 )}
-                {!invoice && b.status !== 'cancelled' && <button className="text-button" onClick={() => invoiceFromBooking(b)}>Create invoice <ReceiptText size={14}/></button>}
+                {!invoice && b.status !== "cancelled" && (
+                  <button
+                    className="text-button"
+                    onClick={() => invoiceFromBooking(b)}
+                  >
+                    Create invoice <ReceiptText size={14} />
+                  </button>
+                )}
                 {(b.status !== "cancelled" || invoice) && (
                   <button
                     className="text-button"
