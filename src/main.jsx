@@ -1034,6 +1034,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
               setPage={setPage}
               action={action}
               invoiceFromBooking={invoiceFromBooking}
+              onViewInvoice={setViewInvoice}
             />
           )}
           {page === "Bookings" && (
@@ -1311,7 +1312,7 @@ function Overview({ data, setPage, action, invoiceFromBooking }) {
   const upcoming = data.bookings
     .filter(
       (b) =>
-        b.date >= data.today && ["pending", "confirmed"].includes(b.status),
+        (b.date > data.today || (b.date === data.today && b.time >= data.now)) && ["pending", "confirmed"].includes(b.status),
     )
     .slice(0, 5);
   return (

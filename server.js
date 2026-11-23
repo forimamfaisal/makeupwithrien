@@ -433,6 +433,7 @@ app.get("/api/studio", auth, (req, res) =>
       .map((x) => x.date),
     settings: settings(),
     today: todayAtStudio(),
+    now: nowAtStudio(),
   }),
 );
 app.patch("/api/bookings/:id", auth, (req, res) => {
