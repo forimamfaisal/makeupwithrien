@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import "./styles.css";
 import { localize, LanguagePicker, clientLocale, t } from "./i18n.jsx";
+import {parseWholeMoney} from './money.js';
 
 const sessionUrl =
   "https://app.devin.ai/sessions/4ee9e170c28f489b8cb57cd229561d1d";
@@ -146,8 +147,9 @@ function Field({ label, children, ...props }) {
   );
 }
 function MoneyField({ value, onChange, currency = "IDR", ...props }) {
+  const [entryError,setEntryError] = useState('');
   return (
-    <Field
+    <div className="money-field"><Field
       {...props}
       type="text"
       inputMode="numeric"
@@ -159,10 +161,12 @@ function MoneyField({ value, onChange, currency = "IDR", ...props }) {
             ).format(Number(value))
       }
       onChange={(e) => {
-        const digits = e.target.value.replace(/\D/g, "");
-        onChange({ target: { value: digits ? String(Number(digits)) : "" } });
+        const parsed = parseWholeMoney(e.target.value,currency);
+        const error = parsed === null ? `Enter whole ${currency} only (${currency === 'IDR' ? '150.000 or Rp 150.000,00' : '150,000 or 150,000.00'}). Fractional amounts are not supported.` : '';
+        e.target.setCustomValidity(error);setEntryError(error);
+        if (parsed !== null) onChange({ target: { value: parsed } });
       }}
-    />
+    />{entryError && <p className="error small-copy" role="alert">{entryError}</p>}</div>
   );
 }
 function Badge({ status }) {
