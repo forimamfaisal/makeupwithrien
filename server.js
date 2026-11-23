@@ -381,6 +381,7 @@ app.post("/api/bookings", limit, (req, res) => {
     phone = string(b.phone, "phone number", 40),
     email = string(b.email || "", "email address", 200, false),
     notes = string(b.notes || "", "notes", 2000, false);
+  if (Number(b.quoted_price) !== service.price) throw error(409, 'The service price changed. Please review the current price and request again.');
   if (!/^[+\d()\s-]{7,40}$/.test(phone))
     throw error(400, "Please enter a valid phone number.");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))

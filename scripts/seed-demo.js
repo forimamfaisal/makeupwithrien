@@ -112,6 +112,7 @@ try {
     );
     const booking = await call("/bookings", {
       service_id: service.id,
+      quoted_price: service.price,
       name: names[index],
       phone: "+620000000000",
       email: "test@example.com",

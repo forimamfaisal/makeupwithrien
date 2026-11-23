@@ -137,6 +137,7 @@ test("availability respects business hours, pending holds, overlap and cancellat
   );
   const payload = {
     service_id: service.id,
+    quoted_price: service.price,
     date,
     time: "09:00",
     name: "Test Client",
@@ -162,7 +163,7 @@ test("availability respects business hours, pending holds, overlap and cancellat
     (
       await request(
         "/bookings",
-        { ...payload, service_id: bridal.id, time: "09:30" },
+        { ...payload, service_id: bridal.id, quoted_price: bridal.price, time: "09:30" },
         "POST",
         false,
       )

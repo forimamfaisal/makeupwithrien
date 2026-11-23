@@ -521,7 +521,8 @@ function Client({ data, navigate }) {
   );
 }
 
-function BookingModal({ service, settings: s, today, onClose }) {
+function BookingModal({ service: initialService, settings: s, today, onClose }) {
+  const [service, setService] = useState(initialService);
   const [date, setDate] = useState(today),
     [time, setTime] = useState(""),
     [slots, setSlots] = useState([]),
@@ -563,6 +564,7 @@ function BookingModal({ service, settings: s, today, onClose }) {
       setResult(
         await api("/bookings", {
           service_id: service.id,
+          quoted_price: service.price,
           date,
           time,
           ...details,
@@ -570,6 +572,11 @@ function BookingModal({ service, settings: s, today, onClose }) {
       );
     } catch (e) {
       setError(e.message);
+      if (e.message.includes('price changed')) {
+        const latest = await api('/public');
+        const updated = latest.services.find(item => item.id === service.id);
+        if (updated) setService(updated);
+      }
       if (e.message.includes("no longer")) {
         setStep(0);
         setTime("");
