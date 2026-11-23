@@ -815,7 +815,7 @@ function BookingModal({
         ...details,
       });
       setResult(result);
-      try {
+      if(!ownerMode) try {
         const saved = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
         localStorage.setItem(
           "rien-bookings",
