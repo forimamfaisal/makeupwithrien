@@ -7,9 +7,11 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
+import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
 
 let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
 const testWorker = process.env.TEST_WORKER === "1";
+const port = 3189;
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
 async function request(path, body, method = "POST", owner = true) {
@@ -41,7 +43,6 @@ async function startServer() {
     base = `http://${worker.address}:${worker.port}`;
     return;
   }
-  const port = 3189;
   base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, ["server.js"], {
     env: { ...process.env, PORT: String(port), DATA_DIR: dir },
@@ -138,6 +139,22 @@ test("Worker serves public SPA routes and requires the owner setup key", { skip:
   assert.equal((await request("/auth")).data.configured, false);
 });
 
+test("a fresh catalog matches Rien's packages and public studio defaults", async () => {
+  const { settings, services } = (await request("/public")).data;
+  assert.deepEqual(
+    services.map(({ name, category, description, price, duration }) =>
+      ({ name, category, description, price, duration }),
+    ),
+    rienCatalog,
+  );
+  assert.equal(settings.bookingNote, bookingPolicy);
+  assert.equal(settings.hoursStart, "04:00");
+  assert.equal(settings.hoursEnd, "20:00");
+  assert.deepEqual(settings.openDays, [0, 1, 2, 3, 4, 5, 6]);
+  assert.ok(settings.phone);
+  assert.equal(settings.bankDetails, undefined);
+});
+
 test("private workspace requires authentication and setup cannot be overwritten", async () => {
   assert.equal((await request("/studio")).res.status, 401);
   assert.equal(
@@ -160,11 +177,70 @@ test("private workspace requires authentication and setup cannot be overwritten"
     409,
   );
   assert.equal((await request("/studio")).res.status, 200);
+  const fixtureSettings = (await request("/studio")).data.settings;
+  assert.equal(
+    (
+      await request(
+        "/settings",
+        {
+          ...fixtureSettings,
+          hoursStart: "09:00",
+          hoursEnd: "17:00",
+          openDays: [1, 2, 3, 4, 5, 6],
+        },
+        "PUT",
+      )
+    ).res.status,
+    200,
+  );
   publicData = (await request("/public", undefined, undefined, false)).data;
   assert.ok(!JSON.stringify(publicData).includes("auth_password"));
 });
 
-test("availability respects business hours, pending holds, overlap and cancellation", async () => {
+test("completed appointments retain their packing and travel buffer", async () => {
+  const date = "2027-01-19";
+  const service = publicData.services[0];
+  const created = await request(
+    "/bookings",
+    {
+      service_id: service.id,
+      quoted_price: service.price,
+      date,
+      time: "09:00",
+      name: "TEST completed buffer",
+      phone: "+620000000000",
+    },
+    "POST",
+    false,
+  );
+  assert.equal(created.res.status, 201);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "completed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  const times = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(!times.includes("11:00"));
+  assert.ok(times.includes("11:30"));
+});
+test("availability respects business hours, non-blocking requests, overlap and cancellation", async () => {
   let date;
   for (let n = 1; n < 8; n++) {
     const candidate = tomorrow(n);
@@ -183,7 +259,7 @@ test("availability respects business hours, pending holds, overlap and cancellat
     )
   ).data.slots;
   assert.equal(slots[0], "09:00");
-  assert.equal(slots.at(-1), "15:30");
+  assert.equal(slots.at(-1), "15:00");
   assert.deepEqual(
     (await request(`/availability?service=${service.id}&date=2020-01-01`)).data
       .slots,
@@ -225,12 +301,13 @@ test("availability respects business hours, pending holds, overlap and cancellat
   assert.ok(!reduced.includes("09:00"));
   assert.ok(!reduced.includes("10:00"));
   assert.ok(!reduced.includes("10:30"));
-  assert.ok(reduced.includes("11:00"));
+  assert.ok(!reduced.includes("11:00"));
+  assert.ok(reduced.includes("11:30"));
   assert.equal(
     (await request("/bookings", payload, "POST", false)).res.status,
     409,
   );
-  const bridal = publicData.services.find((s) => s.duration === 180);
+  const bridal = publicData.services.find((s) => s.duration === 300);
   assert.equal(
     (
       await request(
@@ -248,8 +325,8 @@ test("availability respects business hours, pending holds, overlap and cancellat
     409,
   );
   const attempts = await Promise.all([
-    request("/bookings", { ...payload, time: "11:00" }, "POST", false),
-    request("/bookings", { ...payload, time: "11:00" }, "POST", false),
+    request("/bookings", { ...payload, time: "11:30" }, "POST", false),
+    request("/bookings", { ...payload, time: "11:30" }, "POST", false),
   ]);
   assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 201]);
   assert.equal(
@@ -580,7 +657,7 @@ test("booking links are private, group slots require a quote, stale quotes are r
     notes: "Private notes",
   };
   assert.equal(
-    (await request("/bookings", { ...payload, party_size: 4 })).res.status,
+    (await request("/bookings", { ...payload, party_size: 9 })).res.status,
     400,
   );
   assert.equal(
@@ -624,6 +701,74 @@ test("booking links are private, group slots require a quote, stale quotes are r
   );
 });
 
+test("groups reserve two consecutive hours per person and keep addresses private", async () => {
+  const service = publicData.services[0],
+    date = "2027-01-20";
+  const availability = (
+    await request(
+      `/availability?service=${service.id}&date=${date}&party_size=4&ready_by=17:00`,
+    )
+  ).data;
+  assert.deepEqual(availability.slots, ["09:00"]);
+  const created = await request(
+    "/bookings",
+    {
+      service_id: service.id,
+      quoted_price: service.price * 4,
+      party_size: 4,
+      ready_by: "17:00",
+      date,
+      time: "09:00",
+      name: "TEST four guests",
+      phone: "+620000000000",
+      address: "TEST private venue",
+    },
+    "POST",
+    false,
+  );
+  assert.equal(created.res.status, 201);
+  const status = (await request("/booking/" + created.data.token)).data.booking;
+  assert.equal(status.duration, 480);
+  assert.equal(status.price, service.price * 4);
+  assert.equal(status.party_size, 4);
+  assert.equal(status.address, undefined);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.deepEqual(
+    (await request(`/availability?service=${service.id}&date=${date}`)).data
+      .slots,
+    [],
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id + "/address",
+        { address: "TEST changed venue" },
+        "PATCH",
+        false,
+      )
+    ).res.status,
+    401,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id + "/address",
+        { address: "TEST changed venue" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+});
 test("payment corrections retain an audit trail and restore the invoice balance", async () => {
   const before = (await request("/studio", undefined, true)).data;
   const payment = before.payments.find((p) => p.invoice_id === invoice.id);
@@ -695,6 +840,151 @@ test("expense entries can be corrected without losing the selected record", asyn
   );
   assert.equal(saved.amount, 125000);
   assert.equal(saved.date, "2026-10-12");
+});
+
+test("catalog upgrades preserve saved bank/schedule settings and customized descriptions or visibility", { skip: testWorker }, async () => {
+  const legacy = [
+    [
+      "Signature soft glam",
+      "Occasion",
+      650000,
+      90,
+      "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.",
+    ],
+    [
+      "The bridal experience",
+      "Bridal",
+      2500000,
+      180,
+      "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.",
+    ],
+    [
+      "Graduation glow",
+      "Occasion",
+      550000,
+      90,
+      "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.",
+    ],
+    [
+      "Everyday elegance",
+      "Everyday",
+      400000,
+      60,
+      "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.",
+    ],
+  ];
+  for (const customization of ["none", "description", "visibility"]) {
+    const fixture = await mkdtemp(join(tmpdir(), "rien-upgrade-"));
+    const conn = new DatabaseSync(join(fixture, "studio.sqlite"));
+    conn.exec(
+      "CREATE TABLE services(id INTEGER PRIMARY KEY,name TEXT,category TEXT,price INTEGER,duration INTEGER,description TEXT,active INTEGER DEFAULT 1); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);",
+    );
+    for (const row of legacy)
+      conn
+        .prepare(
+          "INSERT INTO services(name,category,price,duration,description) VALUES(?,?,?,?,?)",
+        )
+        .run(...row);
+    if (customization === "description")
+      conn.exec(
+        "UPDATE services SET description='TEST owner inclusion' WHERE id=1",
+      );
+    if (customization === "visibility")
+      conn.exec("UPDATE services SET active=0 WHERE id=1");
+    for (const [key, value] of Object.entries({
+      phone: "+620000000099",
+      bankDetails: "TEST saved bank",
+      hoursStart: "10:00",
+      hoursEnd: "15:00",
+      openDays: [2, 4],
+    }))
+      conn
+        .prepare("INSERT INTO settings VALUES(?,?)")
+        .run(key, JSON.stringify(value));
+    conn.close();
+    let child;
+    try {
+      child = spawn(process.execPath, ["server.js"], {
+        env: { ...process.env, DATA_DIR: fixture, PORT: String(port + 1) },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(Error("Upgrade startup timed out")),
+          5000,
+        );
+        child.stdout.on("data", (b) => {
+          if (b.toString().includes("serving")) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+        child.once("exit", () => {
+          clearTimeout(timer);
+          reject(Error("Upgrade exited"));
+        });
+      });
+      const saved = new DatabaseSync(join(fixture, "studio.sqlite"));
+      assert.equal(
+        JSON.parse(
+          saved
+            .prepare("SELECT value FROM settings WHERE key='bankDetails'")
+            .get().value,
+        ),
+        "TEST saved bank",
+      );
+      const visible = await (
+        await fetch(`http://127.0.0.1:${port + 1}/api/public`)
+      ).json();
+      assert.equal(visible.settings.phone, "+620000000099");
+      assert.equal(visible.settings.hoursStart, "10:00");
+      assert.equal(visible.settings.hoursEnd, "15:00");
+      assert.deepEqual(visible.settings.openDays, [2, 4]);
+      assert.equal(
+        saved.prepare("SELECT count(*) AS n FROM services").get().n,
+        customization === "none" ? 26 : 4,
+      );
+      if (customization === "description")
+        assert.equal(
+          saved.prepare("SELECT description FROM services WHERE id=1").get()
+            .description,
+          "TEST owner inclusion",
+        );
+      if (customization === "visibility")
+        assert.equal(
+          saved.prepare("SELECT active FROM services WHERE id=1").get().active,
+          0,
+        );
+      saved.close();
+    } finally {
+      if (child?.exitCode === null) {
+        child.kill("SIGTERM");
+        await once(child, "exit");
+      }
+      await rm(fixture, { recursive: true, force: true });
+    }
+  }
+});
+
+test("reapplying D1 migrations preserves saved Studio settings", { skip: !testWorker }, async () => {
+  const { settings } = (await request("/studio")).data;
+  const saved = {
+    phone: "+620000000099",
+    email: "studio@example.test",
+    bankDetails: "TEST saved bank",
+    hoursStart: "10:00",
+    hoursEnd: "15:00",
+    openDays: [2, 4],
+  };
+  assert.equal((await request("/settings", { ...settings, ...saved }, "PUT")).res.status, 200);
+  await stopServer();
+  runLocalD1("migrations", "apply", "makeup-with-rien");
+  await startServer();
+
+  const result = await request("/studio");
+  assert.equal(result.res.status, 200);
+  for (const [key, value] of Object.entries(saved))
+    assert.deepEqual(result.data.settings[key], value, key);
 });
 
 test("legacy paid invoices without ledger rows survive the expanded payment schema on restart", { skip: testWorker }, async () => {

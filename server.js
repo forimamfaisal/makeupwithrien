@@ -1,4 +1,6 @@
 import express from "express";
+import { rienCatalog, bookingPolicy } from "./shared/catalog.js";
+import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -41,6 +43,24 @@ if (
   db.exec(
     "ALTER TABLE payments ADD COLUMN voided_at TEXT; ALTER TABLE payments ADD COLUMN void_reason TEXT",
   );
+if (
+  !db
+    .prepare("PRAGMA table_info(bookings)")
+    .all()
+    .some((column) => column.name === "address")
+)
+  db.exec("ALTER TABLE bookings ADD COLUMN address TEXT NOT NULL DEFAULT ''");
+for (const [name, type] of [
+  ["party_size", "INTEGER NOT NULL DEFAULT 1"],
+  ["ready_by", "TEXT NOT NULL DEFAULT ''"],
+])
+  if (
+    !db
+      .prepare("PRAGMA table_info(bookings)")
+      .all()
+      .some((column) => column.name === name)
+  )
+    db.exec("ALTER TABLE bookings ADD COLUMN " + name + " " + type);
 function testerAccess() {
   try {
     const access = JSON.parse(
@@ -98,15 +118,14 @@ const initial = {
   location: "By appointment · Studio & on-location",
   currency: "IDR",
   timezone: "Asia/Makassar",
-  phone: "",
+  phone: "081779902804",
   email: "",
-  bankDetails: "",
-  hoursStart: "09:00",
-  hoursEnd: "17:00",
-  openDays: [1, 2, 3, 4, 5, 6],
+  bankDetails: "BCA\nNama pemilik: RIENDIA\nNomor rekening: 081289041956",
+  hoursStart: "04:00",
+  hoursEnd: "20:00",
+  openDays: [0, 1, 2, 3, 4, 5, 6],
   bufferMinutes: 15,
-  bookingNote:
-    "Sample services and prices. Customize these in Studio settings before sharing with clients.",
+  bookingNote: bookingPolicy,
 };
 for (const [key, value] of Object.entries(initial))
   db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)").run(
@@ -116,38 +135,71 @@ for (const [key, value] of Object.entries(initial))
 db.prepare(
   "UPDATE settings SET value=? WHERE key='businessName' AND value=?",
 ).run(JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
-if (!db.prepare("SELECT id FROM services LIMIT 1").get()) {
-  const stmt = db.prepare(
-    "INSERT INTO services (name, category, description, price, duration) VALUES (?, ?, ?, ?, ?)",
-  );
-  stmt.run(
+// Preserve all booking/invoice snapshots and never overwrite a customized menu.
+const currentServices = db.prepare("SELECT * FROM services").all();
+const placeholders = [
+  [
     "Signature soft glam",
     "Occasion",
-    "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.",
     650000,
     90,
-  );
-  stmt.run(
+    "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.",
+  ],
+  [
     "The bridal experience",
     "Bridal",
-    "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.",
     2500000,
     180,
-  );
-  stmt.run(
+    "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.",
+  ],
+  [
     "Graduation glow",
     "Occasion",
-    "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.",
     550000,
     90,
-  );
-  stmt.run(
+    "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.",
+  ],
+  [
     "Everyday elegance",
     "Everyday",
-    "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.",
     400000,
     60,
+    "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.",
+  ],
+];
+const untouchedSampleMenu =
+  currentServices.length === 4 &&
+  currentServices.every((service) =>
+    placeholders.some(
+      ([name, category, price, duration, description]) =>
+        service.name === name &&
+        service.category === category &&
+        service.price === price &&
+        service.duration === duration &&
+        service.description === description &&
+        service.active === 1,
+    ),
   );
+if (!currentServices.length || untouchedSampleMenu) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    if (untouchedSampleMenu) db.exec("UPDATE services SET active=0");
+    const insert = db.prepare(
+      "INSERT INTO services(name,category,description,price,duration) VALUES(?,?,?,?,?)",
+    );
+    for (const service of rienCatalog)
+      insert.run(
+        service.name,
+        service.category,
+        service.description,
+        service.price,
+        service.duration,
+      );
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 const port = Number(process.env.PORT || 3000);
 createApp({

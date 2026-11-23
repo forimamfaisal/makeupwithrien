@@ -8,6 +8,31 @@ const language = preferred === "en" ? "en" : "id";
 export const clientLocale = language === "id" ? "id-ID" : "en-GB";
 document.documentElement.lang = language;
 const id = {
+  "One artist. Two hours per person, back to back.":
+    "Satu MUA. Dua jam per orang, dikerjakan berurutan.",
+  "The total shown covers everyone in the same package. Transport is quoted separately.":
+    "Total mencakup semua orang dengan paket yang sama. Transport dihitung terpisah.",
+  "Contact Rien to agree on the exact headcount, package and schedule.":
+    "Hubungi Rien untuk menyepakati jumlah orang, paket dan jadwal.",
+  "2 people — 4 hours": "2 orang — 4 jam",
+  "3 people — 6 hours": "3 orang — 6 jam",
+  "4 people — 8 hours": "4 orang — 8 jam",
+  person: "orang",
+  people: "orang",
+  ". Your booking request is in. Wait for the studio to confirm your date and final quote before making plans or paying.":
+    ". Pengajuan Anda sudah diterima. Tunggu konfirmasi jadwal dan harga akhir dari studio sebelum melakukan pembayaran.",
+  Pricelists: "Pricelist",
+  From: "Mulai",
+  "Choose your package": "Pilih paket Anda",
+  "The original pricelists.": "Pricelist asli Rien.",
+  "Open pricelist PDF": "Buka pricelist PDF",
+  "Explore every package, preparation guide and booking term in Rien’s own designs.":
+    "Lihat seluruh paket, panduan persiapan dan ketentuan booking dalam desain asli Rien.",
+  "DP 50%. Payment due seven days before the appointment; bookings within seven days require full payment. Transport is quoted manually by Rien and is not included in these prices. Read the PDF for cancellation and preparation terms.":
+    "DP 50%. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport dihitung manual oleh Rien dan belum termasuk harga ini. Baca ketentuan pembatalan dan persiapan dalam PDF.",
+  "Makeup location / address": "Lokasi / alamat makeup",
+  "Studio, venue or home address": "Studio, lokasi acara atau alamat rumah",
+  "Client name": "Nama klien",
   "Requests do not reserve a time. The studio confirms only after checking the schedule and receiving the required deposit.":
     "Pengajuan belum mengunci jadwal. Studio mengonfirmasi setelah memeriksa jadwal dan menerima DP yang diwajibkan.",
   "Times shown in": "Waktu dalam",

@@ -62,6 +62,15 @@ export function createApp({
   };
   const timeString = (n) =>
     `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  const validClock = (value) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  function partyQuote(service, raw) {
+    const size = Number(raw ?? 1);
+    if (!Number.isInteger(size) || size < 1 || size > 8)
+      throw error(400, "Choose an exact group size from one to eight people. Larger groups need a studio quote.");
+    if (size > 1 && service.duration !== 120)
+      throw error(400, "Groups with retouch or custom durations require a studio quote.");
+    return { size, duration: service.duration * size, price: service.price * size };
+  }
   const todayAtStudio = (timezone) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
@@ -76,7 +85,7 @@ export function createApp({
       minute: "2-digit",
       hourCycle: "h23",
     }).format(new Date());
-  async function availability(date, duration, s) {
+  async function availability(date, duration, s, ready = "") {
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
     if (date < today) return { slots: [], reason: "This date has passed." };
@@ -88,14 +97,15 @@ export function createApp({
       return { slots: [], reason: "The studio is unavailable on this date." };
     const bookings = await db
       .prepare(
-        "SELECT time, duration FROM bookings WHERE date=? AND status='confirmed'",
+        "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed')",
       )
       .all(date);
     const result = [];
     const cutoff = date === today ? minutes(nowAtStudio(s.timezone)) : -1;
+    const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
     for (
       let start = minutes(s.hoursStart);
-      start + duration <= minutes(s.hoursEnd);
+      start + duration <= end;
       start += 30
     ) {
       if (start <= cutoff) continue;
@@ -123,7 +133,7 @@ export function createApp({
     )
     AND NOT EXISTS (
       SELECT 1 FROM bookings
-      WHERE date=? AND status='confirmed'
+      WHERE date=? AND status IN ('confirmed','completed')
       AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
       AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
     )
@@ -356,7 +366,10 @@ export function createApp({
       .get(Number(req.query.service));
     if (!service) throw error(404, "Service not found.");
     if (!validDate(req.query.date)) throw error(400, "Choose a valid date.");
-    res.json(await availability(req.query.date, service.duration, await settings()));
+    const quote = partyQuote(service, req.query.party_size);
+    const ready = req.query.ready_by || "";
+    if (ready && !validClock(ready)) throw error(400, "Choose a valid ready-by time.");
+    res.json(await availability(req.query.date, quote.duration, await settings(), ready));
   });
   app.post("/api/bookings", limit, async (req, res) => {
     const b = req.body;
@@ -368,9 +381,14 @@ export function createApp({
       phone = string(b.phone, "phone number", 40),
       email = string(b.email || "", "email address", 200, false),
       notes = string(b.notes || "", "notes", 2000, false);
-    if (Number(b.party_size || 1) !== 1)
-      throw error(400, "Online slots are for one person. Contact the studio for a group quote and schedule.");
-    if (Number(b.quoted_price) !== service.price)
+    const quote = partyQuote(service, b.party_size);
+    const ready = string(b.ready_by || "", "ready-by time", 5, false);
+    if (
+      (quote.size > 1 && !ready) ||
+      (ready && (!validClock(ready) || minutes(b.time) + quote.duration > minutes(ready)))
+    )
+      throw error(400, "Choose a ready-by time that allows two hours per person after the selected start.");
+    if (Number(b.quoted_price) !== quote.price)
       throw error(409, "The service price changed. Please review the current price and request again.");
     if (!/^[+\d()\s-]{7,40}$/.test(phone))
       throw error(400, "Please enter a valid phone number.");
@@ -378,26 +396,29 @@ export function createApp({
       throw error(400, "Please enter a valid email address.");
     const unavailable = "That time is no longer available. Please choose another time.";
     const s = await settings();
-    if (!(await availability(b.date, service.duration, s)).slots.includes(b.time))
+    if (!(await availability(b.date, quote.duration, s)).slots.includes(b.time))
       throw error(409, unavailable);
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
+    const address = string(b.address || "", "makeup address", 500, false);
+    const serviceName = service.name + (quote.size > 1 ? " · " + quote.size + " people" : "");
     const inserted = await db.prepare(`
-      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token)
-      SELECT ?,s.id,s.name,s.price,s.duration,?,?,?,?,?,?,?
+      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by)
+      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?
       FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
       AND ${slotStillAvailable}
     `).run(
-      id, b.date, b.time, name, phone, email, notes, token,
+      id, serviceName, quote.price, quote.duration, b.date, b.time,
+      name, phone, email, notes, token, address, quote.size, ready,
       service.id, service.name, service.price, service.duration,
-      ...slotCheckParams(b.date, b.time, service.duration, s),
+      ...slotCheckParams(b.date, b.time, quote.duration, s),
     );
     if (!inserted.meta.changes) throw error(409, unavailable);
     res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token });
   });
   app.get("/api/booking/:token", async (req, res) => {
     const booking = await db.prepare(
-      "SELECT id, service_name, date, time, duration, price, status FROM bookings WHERE token=?",
+      "SELECT id, service_name, date, time, duration, price, status, party_size FROM bookings WHERE token=?",
     ).get(req.params.token);
     if (!booking) throw error(404, "Booking link not found.");
     const { businessName, phone, timezone, currency } = await settings();
@@ -422,6 +443,13 @@ export function createApp({
       today: todayAtStudio(s.timezone),
       now: nowAtStudio(s.timezone),
     });
+  });
+  app.patch("/api/bookings/:id/address", auth, async (req, res) => {
+    if (!(await db.prepare("SELECT id FROM bookings WHERE id=?").get(req.params.id)))
+      throw error(404, "Booking not found.");
+    const address = string(req.body.address, "makeup address", 500);
+    await db.prepare("UPDATE bookings SET address=? WHERE id=?").run(address, req.params.id);
+    res.json({ ok: true });
   });
   app.patch("/api/bookings/:id", auth, async (req, res) => {
     if (!["confirmed", "completed", "cancelled"].includes(req.body.status))
