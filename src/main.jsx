@@ -1308,7 +1308,7 @@ function Stats({ data }) {
     </div>
   );
 }
-function Overview({ data, setPage, action, invoiceFromBooking }) {
+function Overview({ data, setPage, action, invoiceFromBooking, onViewInvoice }) {
   const upcoming = data.bookings
     .filter(
       (b) =>
@@ -1385,7 +1385,7 @@ function Overview({ data, setPage, action, invoiceFromBooking }) {
           <InvoiceTable
             rows={data.invoices.slice(0, 4)}
             currency={data.settings.currency}
-            onView={() => setPage("Invoices")}
+            onView={onViewInvoice}
             today={data.today}
           />
         ) : (
