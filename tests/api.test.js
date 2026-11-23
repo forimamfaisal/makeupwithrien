@@ -746,6 +746,35 @@ test("expense entries can be corrected without losing the selected record", asyn
   assert.equal(saved.date, "2026-10-12");
 });
 
+test('catalog upgrades preserve saved bank/schedule settings and customized descriptions or visibility',async()=>{
+ const legacy=[
+ ['Signature soft glam','Occasion',650000,90,'A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.'],
+ ['The bridal experience','Bridal',2500000,180,'Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.'],
+ ['Graduation glow','Occasion',550000,90,'Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.'],
+ ['Everyday elegance','Everyday',400000,60,'A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.']];
+ for(const customization of ['none','description','visibility']){
+  const fixture=await mkdtemp(join(tmpdir(),'rien-upgrade-'));
+  const conn=new DatabaseSync(join(fixture,'studio.sqlite'));
+  conn.exec('CREATE TABLE services(id INTEGER PRIMARY KEY,name TEXT,category TEXT,price INTEGER,duration INTEGER,description TEXT,active INTEGER DEFAULT 1); CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);');
+  for(const row of legacy)conn.prepare('INSERT INTO services(name,category,price,duration,description) VALUES(?,?,?,?,?)').run(...row);
+  if(customization==='description')conn.exec("UPDATE services SET description='TEST owner inclusion' WHERE id=1");
+  if(customization==='visibility')conn.exec('UPDATE services SET active=0 WHERE id=1');
+  for(const [key,value]of Object.entries({phone:'+620000000099',bankDetails:'TEST saved bank',hoursStart:'10:00',hoursEnd:'15:00',openDays:[2,4]})) conn.prepare('INSERT INTO settings VALUES(?,?)').run(key,JSON.stringify(value));
+  conn.close();let child;
+  try{
+   child=spawn(process.execPath,['server.js'],{env:{...process.env,DATA_DIR:fixture,PORT:String(port+1)},stdio:['ignore','pipe','pipe']});
+   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Upgrade startup timed out')),5000);child.stdout.on('data',b=>{if(b.toString().includes('serving')){clearTimeout(timer);resolve();}});child.once('exit',()=>{clearTimeout(timer);reject(Error('Upgrade exited'));});});
+   const saved=new DatabaseSync(join(fixture,'studio.sqlite'));
+   assert.equal(JSON.parse(saved.prepare("SELECT value FROM settings WHERE key='bankDetails'").get().value),'TEST saved bank');
+   const visible=(await (await fetch(`http://127.0.0.1:${port+1}/api/public`)).json());
+   assert.equal(visible.settings.phone,'+620000000099');assert.equal(visible.settings.hoursStart,'10:00');assert.equal(visible.settings.hoursEnd,'15:00');assert.deepEqual(visible.settings.openDays,[2,4]);
+   assert.equal(saved.prepare('SELECT count(*) AS n FROM services').get().n,customization==='none'?26:4);
+   if(customization==='description')assert.equal(saved.prepare('SELECT description FROM services WHERE id=1').get().description,'TEST owner inclusion');
+   if(customization==='visibility')assert.equal(saved.prepare('SELECT active FROM services WHERE id=1').get().active,0);
+   saved.close();
+  }finally{if(child?.exitCode===null){child.kill('SIGTERM');await once(child,'exit');}await rm(fixture,{recursive:true,force:true});}
+ }
+});
 test("legacy paid invoices without ledger rows survive the expanded payment schema on restart", async () => {
   proc.kill("SIGTERM");
   await once(proc, "exit");

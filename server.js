@@ -140,39 +140,26 @@ db.prepare(
 // Preserve all booking/invoice snapshots and never overwrite a customized menu.
 const currentServices = db.prepare("SELECT * FROM services").all();
 const placeholders = [
-  ["Signature soft glam", "Occasion", 650000, 90],
-  ["The bridal experience", "Bridal", 2500000, 180],
-  ["Graduation glow", "Occasion", 550000, 90],
-  ["Everyday elegance", "Everyday", 400000, 60],
+  ["Signature soft glam", "Occasion", 650000, 90, "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between."],
+  ["The bridal experience", "Bridal", 2500000, 180, "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes."],
+  ["Graduation glow", "Occasion", 550000, 90, "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit."],
+  ["Everyday elegance", "Everyday", 400000, 60, "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence."],
 ];
 const untouchedSampleMenu =
   currentServices.length === 4 &&
   currentServices.every((service) =>
     placeholders.some(
-      ([name, category, price, duration]) =>
+      ([name, category, price, duration,description]) =>
         service.name === name &&
         service.category === category &&
         service.price === price &&
-        service.duration === duration,
+        service.duration === duration && service.description===description && service.active===1,
     ),
   );
 if (!currentServices.length || untouchedSampleMenu) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (untouchedSampleMenu) {
-      db.exec("UPDATE services SET active=0");
-      for (const key of [
-        "hoursStart",
-        "hoursEnd",
-        "openDays",
-        "phone",
-        "bankDetails",
-      ])
-        db.prepare("UPDATE settings SET value=? WHERE key=?").run(
-          JSON.stringify(initial[key]),
-          key,
-        );
-    }
+    if (untouchedSampleMenu) db.exec("UPDATE services SET active=0");
     const insert = db.prepare(
       "INSERT INTO services(name,category,description,price,duration) VALUES(?,?,?,?,?)",
     );
