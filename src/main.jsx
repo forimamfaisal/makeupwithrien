@@ -99,6 +99,11 @@ const whatsapp = (phone) => {
   const p = phone.replace(/[^0-9]/g, "");
   return p.startsWith("0") ? "62" + p.slice(1) : p;
 };
+const validWhatsApp = (phone) => /^[1-9]\d{6,14}$/.test(whatsapp(phone || ""));
+const messageText = (template, values) =>
+  t(template).replace(/\{(\w+)\}/g, (match, key) =>
+    Object.hasOwn(values, key) ? String(values[key]) : match,
+  );
 function calendarLink(booking, settings) {
   const start = new Date(`${booking.date}T${booking.time}:00Z`);
   const end = new Date(start.getTime() + booking.duration * 60000);
@@ -901,10 +906,10 @@ function BookingModal({
             the WhatsApp draft for privacy. If you have not heard back, contact
             the studio before requesting again.
           </p>
-          {s.phone && (
+          {validWhatsApp(s.phone) && (
             <a
               className="button full"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, I have requested ${service.name} on ${date} at ${time} ${timezoneLabel(s.timezone)}. My name is ${details.name}. Booking reference: ${result.id}. Please confirm my appointment and final quote. My request details and notes are saved in the studio.`)}`}
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, I have requested {service} on {date} at {time} {zone}. My name is {name}. Booking reference: {ref}. Please confirm my appointment and final quote. My request details and notes are saved in the studio.", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
               target="_blank"
               rel="noreferrer"
             >
@@ -961,7 +966,11 @@ function BookingModal({
           >
             {variants.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · {money(item.price, s.currency)}
+                {ownerMode
+                  ? item.name
+                  : item.name.split(" — ").slice(1).join(" — ") ||
+                    item.name}{" "}
+                · {money(item.price, s.currency)}
               </option>
             ))}
           </select>
@@ -1025,12 +1034,12 @@ function BookingModal({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
-              {whatsapp(s.phone || "").length >= 7 ? (
+              {validWhatsApp(s.phone) ? (
                 <a
                   className="button secondary"
                   target="_blank"
                   rel="noreferrer"
-                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.`)}`}
+                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready} {zone}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.", { studio: s.businessName, count: partySize, service: t(service.name), date, ready: readyBy || t("(please discuss)"), zone: timezoneLabel(s.timezone) }))}`}
                 >
                   Ask for a group quote
                 </a>
@@ -1138,9 +1147,7 @@ function BookingModal({
             />
             <div className="form-section-title">
               <h3>Available times</h3>
-              <span>
-                {durationLabel(service.duration * partyCount)} appointment
-              </span>
+              <span>{durationLabel(service.duration * partyCount)}</span>
             </div>
             {loading ? (
               <p className="muted">Checking availability…</p>
@@ -2044,7 +2051,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
               <span className="small-copy">
                 <a
                   className="text-button"
-                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Hi ${b.name}, about your ${b.service_name} appointment on ${b.date} at ${b.time} ${timezoneLabel(data.settings.timezone)} (${b.id}): ${{ confirmed: "your appointment is confirmed.", pending: "your request is awaiting studio confirmation.", completed: "your appointment is marked completed. Thank you.", cancelled: "this appointment is cancelled." }[b.status] || "please contact the studio about your appointment."}`)}`}
+                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(messageText("Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}", { client: b.name, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(data.settings.timezone), ref: b.id, status: t({ confirmed: "your appointment is confirmed.", pending: "your request is awaiting studio confirmation.", completed: "your appointment is marked completed. Thank you.", cancelled: "this appointment is cancelled." }[b.status] || "please contact the studio about your appointment.") }))}`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -2550,7 +2557,30 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
     [busy, setBusy] = useState(false);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
-  const message = `Hi ${i.client}, here is your invoice from ${s.businessName}.\n\n${i.id}\n${i.description}\n${i.appointment_date ? "Appointment: " + i.appointment_date + " " + i.appointment_time + " " + timezoneLabel(s.timezone) + "\n" : ""}\nTotal: ${money(i.amount, s.currency)}\nPaid: ${money(i.paid, s.currency)}\nBalance due: ${money(i.amount - i.paid, s.currency)}\nDue: ${dateLabel(i.due, { year: "numeric" })}\n${i.bank_details ? "\nBank details:\n" + i.bank_details + "\n" : ""}\nView your invoice and save as PDF:\n${url}\n\nThank you!`;
+  const message = messageText(
+    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
+    {
+      client: i.client,
+      studio: s.businessName,
+      ref: i.id,
+      items: t(i.description),
+      appointment: i.appointment_date
+        ? messageText("Appointment: {date} {time} {zone}", {
+            date: i.appointment_date,
+            time: i.appointment_time,
+            zone: timezoneLabel(s.timezone),
+          })
+        : "",
+      total: money(i.amount, s.currency),
+      paid: money(i.paid, s.currency),
+      balance: money(i.amount - i.paid, s.currency),
+      due: dateLabel(i.due, { year: "numeric" }),
+      bank: i.bank_details
+        ? messageText("Bank details:\n{bank}", { bank: i.bank_details })
+        : "",
+      url,
+    },
+  );
   async function share() {
     setError("");
     const win = window.open(
@@ -2666,8 +2696,8 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
           {i.shared_at
             ? `WhatsApp opened ${new Date(i.shared_at).toLocaleString()}. `
             : ""}
-          You still tap Send in WhatsApp. Delivery is not tracked. This
-          preview’s invoice links require Devin organization access.
+          You still tap Send in WhatsApp. Delivery is not tracked. These invoice
+          links are private. Share them only with the intended client.
         </p>
       </div>
       {i.paid < i.amount && (
@@ -2781,12 +2811,12 @@ function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
             studio. Payments are checked and recorded manually; the balance
             updates after the studio records your payment.
           </p>
-          {s.phone && (
+          {validWhatsApp(s.phone) && (
             <a
               className="button secondary small no-print"
               target="_blank"
               rel="noreferrer"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, I would like to send a transfer receipt for invoice ${i.id}. Please check and confirm my payment.`)}`}
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.", { studio: s.businessName, ref: i.id }))}`}
             >
               <MessageCircle size={15} /> Contact studio about payment
             </a>
@@ -2923,12 +2953,12 @@ function PublicBooking({ token }) {
           To correct details, change the time, or cancel, contact the studio
           using this reference. Keep this link private.
         </p>
-        {s.phone && (
+        {validWhatsApp(s.phone) && (
           <a
             className="button"
             target="_blank"
             rel="noreferrer"
-            href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, about booking ${b.id} for ${b.service_name} on ${b.date} at ${b.time} ${timezoneLabel(s.timezone)}: I need help with my request.`)}`}
+            href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
           >
             Contact studio <MessageCircle size={16} />
           </a>

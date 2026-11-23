@@ -20,8 +20,8 @@ For development, start `npm start` for the API and `npm run dev` for Vite. Run `
 
 1. Before first setup, run `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js`. Read the private `owner-setup.key` in that directory, open `/studio`, and enter the key with your new password. Store the key securely and remove its plaintext file afterward; never commit it or put it in a URL. The server uses only the SHA-256 hash in `owner-setup.hash`. The managed preview's key is already provisioned separately.
 2. Set the business name, contact number, timezone, working hours, bank details, and currency in Settings.
-3. Replace the sample services and prices for **Makeup with Rien**; default prices are examples in IDR, and the timezone defaults to Asia/Makassar.
-4. Remove or replace the sample-prices notice once pricing is ready.
+3. Review Rien’s supplied package prices and durations in Services; defaults use IDR and Asia/Makassar.
+4. Review booking terms, manual transport quotes, contact and payment details before sharing with clients.
 5. Test a booking, confirm it, then create an invoice from it.
 
 The currency locks after the first booking or financial record to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
@@ -60,4 +60,4 @@ Payments are manually recorded; no money is collected in the app. Monthly income
 
 ## Assets
 
-Hero portrait: [Unsplash](https://unsplash.com/photos/5cebf100ffc2), downloaded from `images.unsplash.com/photo-1487412947147-5cebf100ffc2`. Typography uses local system fallbacks (no render-blocking external font requests). Icons: Lucide. App icon: original SVG.
+Hero portrait and designed pricelists: supplied by Rien. Typography uses local system fallbacks (no render-blocking external font requests). Icons: Lucide. App icon: original SVG.
