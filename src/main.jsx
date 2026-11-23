@@ -1025,14 +1025,21 @@ function BookingModal({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
-              <a
-                className="button secondary"
-                target="_blank"
-                rel="noreferrer"
-                href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.`)}`}
-              >
-                Ask for a group quote
-              </a>
+              {whatsapp(s.phone || "").length >= 7 ? (
+                <a
+                  className="button secondary"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.`)}`}
+                >
+                  Ask for a group quote
+                </a>
+              ) : (
+                <p>
+                  Contact the studio directly for a group quote before
+                  requesting.
+                </p>
+              )}
             </>
           )}
         </div>
