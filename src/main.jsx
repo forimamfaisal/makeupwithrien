@@ -1760,6 +1760,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     <CalendarDays size={13} /> Add to Google Calendar
                   </a>
                 )}
+                {!invoice && b.status !== 'cancelled' && <button className="text-button" onClick={() => invoiceFromBooking(b)}>Create invoice <ReceiptText size={14}/></button>}
                 {(b.status !== "cancelled" || invoice) && (
                   <button
                     className="text-button"
