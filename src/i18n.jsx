@@ -1,6 +1,8 @@
 import React from "react";
+import {getStored,setStored} from './storage.js';
 
-const language = localStorage.getItem("rien-language") || "id";
+const preferred = new URLSearchParams(location.search).get('lang') || getStored('localStorage','rien-language','id');
+const language = preferred === 'en' ? 'en' : 'id';
 export const clientLocale = language === "id" ? "id-ID" : "en-GB";
 document.documentElement.lang = language;
 const id = {
@@ -258,8 +260,8 @@ export function LanguagePicker() {
         aria-label="Bahasa / Language"
         value={language}
         onChange={(e) => {
-          localStorage.setItem("rien-language", e.target.value);
-          location.reload();
+          setStored('localStorage',"rien-language", e.target.value);
+          const next=new URL(location.href);next.searchParams.set('lang',e.target.value);location.assign(next);
         }}
       >
         <option value="id">Indonesia</option>

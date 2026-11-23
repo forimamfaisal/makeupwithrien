@@ -34,6 +34,7 @@ import {
 import "./styles.css";
 import { localize, LanguagePicker, clientLocale, t } from "./i18n.jsx";
 import {parseWholeMoney} from './money.js';
+import {getStored,setStored} from './storage.js';
 
 const sessionUrl =
   "https://app.devin.ai/sessions/4ee9e170c28f489b8cb57cd229561d1d";
@@ -1046,7 +1047,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(
-      () => sessionStorage.getItem("rien-studio-page") || "Overview",
+      () => getStored('sessionStorage','rien-studio-page','Overview'),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
@@ -1054,7 +1055,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
   useEffect(() => {
-    sessionStorage.setItem("rien-studio-page", page);
+    setStored('sessionStorage',"rien-studio-page", page);
   }, [page]);
   async function load() {
     try {
