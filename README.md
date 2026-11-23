@@ -49,6 +49,8 @@ Invoices are accessible by unguessable bearer links. Anyone who has a link can s
 
 **Devin App URLs require organization access.** This deployment is a private first-version preview for the owner, not a public customer launch. Client booking and invoice links need public hosting before being sent to customers outside the organization. A persistent Node host with a durable disk is the simplest fit for this SQLite version; serverless hosting requires moving the database to a managed service.
 
+Public hosting must terminate HTTPS at a trusted reverse proxy and prevent direct external access to Node's HTTP port. Direct HTTP is for localhost development only; never send studio passwords or session cookies over an unencrypted network. Initialize the owner account before allowing other visitors.
+
 Payments are manually recorded; no money is collected in the app. Monthly income uses the recorded payment date and expenses use their expense date. The initial deposit on a new invoice uses its invoice date. Estimated profit is received payments minus recorded expenses; it excludes unrecorded costs and taxes and is not a tax report. The first version does not include automated WhatsApp notifications, two-way calendar synchronization, password recovery email, or public customer accounts.
 
 ## Assets

@@ -280,7 +280,8 @@ app.use("/api", (req, res, next) => {
 });
 const attempts = new Map();
 function limit(req, res, next) {
-  const key = req.ip + ":" + req.path;
+  // Auth throttles must not depend on caller-supplied forwarded IP headers.
+  const key = (req.path === '/bookings' ? req.ip : req.socket.remoteAddress) + ":" + req.path;
   const record = attempts.get(key) || {
     count: 0,
     until: Date.now() + 15 * 60000,
