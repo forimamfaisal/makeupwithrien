@@ -551,7 +551,9 @@ function Client({ data, navigate }) {
                       <button
                         className="button secondary small"
                         onClick={() => setSelected(service)}
-                        aria-label={"Check dates for " + service.name}
+                        aria-label={messageText("Check dates for {service}", {
+                          service: t(service.name),
+                        })}
                       >
                         Check dates <ArrowUpRight size={16} />
                       </button>
