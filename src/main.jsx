@@ -29,8 +29,10 @@ import {
   ExternalLink,
   Settings2,
   Sparkles,
+  Pencil,
 } from "lucide-react";
 import "./styles.css";
+import { localize, LanguagePicker, clientLocale, t } from "./i18n.jsx";
 
 const sessionUrl =
   "https://app.devin.ai/sessions/4ee9e170c28f489b8cb57cd229561d1d";
@@ -51,7 +53,7 @@ async function api(path, body, method = "POST") {
   return data;
 }
 const money = (value, currency = "IDR") =>
-  new Intl.NumberFormat("en-US", {
+  new Intl.NumberFormat(currency === "IDR" ? "id-ID" : "en-US", {
     style: "currency",
     currency,
     maximumFractionDigits: 0,
@@ -59,11 +61,17 @@ const money = (value, currency = "IDR") =>
     .format(value)
     .replace("IDR", "Rp");
 const dateLabel = (date, options = {}) =>
-  new Date(date + "T12:00:00").toLocaleDateString("en-GB", {
+  new Date(date + "T12:00:00").toLocaleDateString(clientLocale, {
     day: "numeric",
     month: "short",
     ...options,
   });
+const timezoneLabel = (timezone) =>
+  ({
+    "Asia/Makassar": "WITA (Makassar)",
+    "Asia/Jakarta": "WIB (Jakarta)",
+    "Asia/Jayapura": "WIT (Jayapura)",
+  })[timezone] || timezone.replaceAll("_", " ");
 const dateISO = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (date, n) => {
@@ -111,7 +119,7 @@ function Logo({ name, light = false }) {
         <Flower2 size={26} strokeWidth={1.3} />
       </span>
       <span>
-        {name || "Atelier Beauty"}
+        {name || "Makeup with Rien"}
         <small>MAKEUP & MOMENTS</small>
       </span>
     </span>
@@ -133,6 +141,26 @@ function Field({ label, children, ...props }) {
       <span>{label}</span>
       {children || <input {...props} />}
     </label>
+  );
+}
+function MoneyField({ value, onChange, currency = "IDR", ...props }) {
+  return (
+    <Field
+      {...props}
+      type="text"
+      inputMode="numeric"
+      value={
+        value === ""
+          ? ""
+          : new Intl.NumberFormat(
+              currency === "IDR" ? "id-ID" : "en-US",
+            ).format(Number(value))
+      }
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, "");
+        onChange({ target: { value: digits ? String(Number(digits)) : "" } });
+      }}
+    />
   );
 }
 function Badge({ status }) {
@@ -180,7 +208,7 @@ function Modal({ children, title, onClose, wide = false }) {
     >
       <div className="modal-head">
         <div>
-          <span className="eyebrow">ATELIER · BEAUTIFULLY ORGANIZED</span>
+          <span className="eyebrow">MAKEUP WITH RIEN · YOUR STUDIO</span>
           <h2>{title}</h2>
         </div>
         <button
@@ -214,7 +242,8 @@ function App() {
     try {
       const d = await api("/public");
       setData(d);
-      document.title = d.settings.businessName + " — Makeup & moments";
+      if (!location.pathname.startsWith("/invoice/"))
+        document.title = d.settings.businessName + " — Makeup & moments";
     } catch (e) {
       setError(e.message);
     }
@@ -224,6 +253,8 @@ function App() {
   }, []);
   if (path.startsWith("/invoice/"))
     return <PublicInvoice token={path.split("/")[2]} />;
+  if (path.startsWith("/booking/"))
+    return <PublicBooking token={path.split("/")[2]} />;
   if (error)
     return (
       <div className="loading">
@@ -256,7 +287,7 @@ function Client({ data, navigate }) {
     "All services",
     ...new Set(services.map((x) => x.category)),
   ];
-  return (
+  return localize(
     <div className="client-app">
       <div className="top-note">
         A little time for yourself. A look you’ll love.
@@ -283,6 +314,7 @@ function Client({ data, navigate }) {
             Studio login <ArrowUpRight size={15} />
           </button>
         </nav>
+        <LanguagePicker />
         <a href="#services" className="button small header-book">
           Book your moment <ArrowUpRight size={16} />
         </a>
@@ -420,11 +452,11 @@ function Client({ data, navigate }) {
                     <div className="service-bottom">
                       <strong>{money(service.price, s.currency)}</strong>
                       <button
-                        className="round-button"
+                        className="button secondary small"
                         onClick={() => setSelected(service)}
-                        aria-label={"Book " + service.name}
+                        aria-label={"Check dates for " + service.name}
                       >
-                        <ArrowUpRight size={20} />
+                        Check dates <ArrowUpRight size={16} />
                       </button>
                     </div>
                   </div>
@@ -478,6 +510,30 @@ function Client({ data, navigate }) {
             </div>
           </div>
         </section>
+        <section className="container recent-bookings">
+          <h2>Your recent requests on this device</h2>
+          <p className="muted">
+            Keep your private status link to check a request or contact the
+            studio about changes.
+          </p>
+          {(() => {
+            try {
+              return JSON.parse(
+                localStorage.getItem("rien-bookings") || "[]",
+              ).map((b) => (
+                <a
+                  className="button secondary small"
+                  key={b.token}
+                  href={"/booking/" + b.token}
+                >
+                  {b.service} · {dateLabel(b.date)} · {b.id}
+                </a>
+              ));
+            } catch {
+              return null;
+            }
+          })()}
+        </section>
         <section className="contact-band container">
           <Flower2 size={48} strokeWidth={0.8} />
           <div>
@@ -505,8 +561,14 @@ function Client({ data, navigate }) {
       <footer className="client-footer container">
         <Logo name={s.businessName} />
         <span>Made with care. Worn with confidence.</span>
-        <a href={sessionUrl} target="_blank" rel="noreferrer">
-          Request changes <ArrowUpRight size={13} />
+        <a
+          href="/studio"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate("/studio");
+          }}
+        >
+          Studio login <LockKeyhole size={13} />
         </a>
       </footer>
       {selected && (
@@ -517,12 +579,22 @@ function Client({ data, navigate }) {
           onClose={() => setSelected(null)}
         />
       )}
-    </div>
+    </div>,
   );
 }
 
-function BookingModal({ service: initialService, settings: s, today, onClose }) {
+function BookingModal({
+  service: initialService,
+  settings: s,
+  today,
+  onClose,
+}) {
   const [service, setService] = useState(initialService);
+  const [weekStart, setWeekStart] = useState(today),
+    [availability, setAvailability] = useState({});
+  const [noSlotsReason, setNoSlotsReason] = useState(""),
+    [partySize, setPartySize] = useState("1"),
+    [readyBy, setReadyBy] = useState("");
   const [date, setDate] = useState(today),
     [time, setTime] = useState(""),
     [slots, setSlots] = useState([]),
@@ -539,12 +611,35 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
   });
   useEffect(() => {
     let active = true;
+    setAvailability({});
+    Promise.all(
+      Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
+        async (d) => [
+          d,
+          (await api(`/availability?service=${service.id}&date=${d}`)).slots
+            .length,
+        ],
+      ),
+    )
+      .then((rows) => {
+        if (active) setAvailability(Object.fromEntries(rows));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [weekStart, service.id]);
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setTime("");
     setError("");
     api(`/availability?service=${service.id}&date=${date}`)
       .then((d) => {
-        if (active) setSlots(d.slots);
+        if (active) {
+          setSlots(d.slots);
+          setNoSlotsReason(d.reason);
+        }
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -561,20 +656,37 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
     setBusy(true);
     setError("");
     try {
-      setResult(
-        await api("/bookings", {
-          service_id: service.id,
-          quoted_price: service.price,
-          date,
-          time,
-          ...details,
-        }),
-      );
+      const result = await api("/bookings", {
+        service_id: service.id,
+        quoted_price: service.price,
+        date,
+        time,
+        ...details,
+      });
+      setResult(result);
+      try {
+        const saved = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
+        localStorage.setItem(
+          "rien-bookings",
+          JSON.stringify(
+            [
+              {
+                id: result.id,
+                token: result.token,
+                service: service.name,
+                date,
+                time,
+              },
+              ...saved,
+            ].slice(0, 5),
+          ),
+        );
+      } catch {}
     } catch (e) {
       setError(e.message);
-      if (e.message.includes('price changed')) {
-        const latest = await api('/public');
-        const updated = latest.services.find(item => item.id === service.id);
+      if (e.message.includes("price changed")) {
+        const latest = await api("/public");
+        const updated = latest.services.find((item) => item.id === service.id);
         if (updated) setService(updated);
       }
       if (e.message.includes("no longer")) {
@@ -588,20 +700,22 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
     }
   }
   if (result)
-    return (
-      <Modal title="Your moment is reserved." onClose={onClose}>
+    return localize(
+      <Modal title="Request received — not confirmed yet." onClose={onClose}>
         <div className="booking-success">
           <span className="success-icon">
-            <Check size={32} />
+            <Clock3 size={32} />
           </span>
           <p>
             Thank you, {details.name.split(" ")[0]}. Your booking request is in.
-            The studio will contact you to confirm the details.
+            Wait for the studio to confirm your date and final quote before
+            making plans or paying.
           </p>
           <div className="summary-box">
             <strong>{service.name}</strong>
             <span>
-              {dateLabel(date, { weekday: "long", year: "numeric" })} · {time}
+              {dateLabel(date, { weekday: "long", year: "numeric" })} · {time}{" "}
+              {timezoneLabel(s.timezone)}
             </span>
             <span>
               {money(service.price, s.currency)} ·{" "}
@@ -610,28 +724,45 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
             <small>Reference: {result.id}</small>
           </div>
           <p className="muted small-copy">
-            No payment has been taken. Your appointment is awaiting studio
-            confirmation.
+            No payment has been taken. Unconfirmed requests expire after 24
+            hours. Your notes are saved in the studio; they are not included in
+            the WhatsApp draft for privacy. If you have not heard back, contact
+            the studio before requesting again.
           </p>
           {s.phone && (
             <a
               className="button full"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, I have requested ${service.name} on ${date} at ${time}. My name is ${details.name}. Booking reference: ${result.id}. Please confirm my appointment.`)}`}
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, I have requested ${service.name} on ${date} at ${time} ${timezoneLabel(s.timezone)}. My name is ${details.name}. Booking reference: ${result.id}. Please confirm my appointment and final quote. My request details and notes are saved in the studio.`)}`}
               target="_blank"
               rel="noreferrer"
             >
-              <MessageCircle size={18} /> Notify studio on WhatsApp
+              <MessageCircle size={18} /> Optional: message the studio
             </a>
           )}
           <Button secondary onClick={onClose} className="full">
             Back to services
           </Button>
+          <a
+            className="button secondary full"
+            href={"/booking/" + result.token}
+          >
+            Save / view booking status
+          </a>
+          <p className="small-copy muted">
+            Keep this private status link. To correct or cancel your request,
+            contact the studio with reference {result.id}; do not submit a
+            duplicate request.
+          </p>
         </div>
-      </Modal>
+      </Modal>,
     );
-  return (
+  return localize(
     <Modal
-      title={step === 0 ? "Make it a date." : "A few details, then you’re in."}
+      title={
+        step === 0
+          ? "Choose a date to request."
+          : "Your details for the request."
+      }
       onClose={onClose}
     >
       <div className="booking-service">
@@ -659,31 +790,65 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
           <>
             <div className="form-section-title">
               <h3>Choose your date</h3>
-              <span>{s.timezone.replace("_", " ")}</span>
+              <span>{timezoneLabel(s.timezone)}</span>
+            </div>
+            <div className="date-week-controls">
+              <button
+                type="button"
+                className="text-button"
+                disabled={weekStart <= today}
+                onClick={() =>
+                  setWeekStart(
+                    addDays(weekStart, -7) < today
+                      ? today
+                      : addDays(weekStart, -7),
+                  )
+                }
+              >
+                <ChevronLeft size={16} /> Earlier dates
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                disabled={weekStart >= addDays(today, 84)}
+                onClick={() => setWeekStart(addDays(weekStart, 7))}
+              >
+                Later dates <ChevronRight size={16} />
+              </button>
             </div>
             <div className="date-grid">
-              {Array.from({ length: 7 }, (_, i) =>
-                addDays(date < today ? today : date, i),
-              ).map((d, i) => (
-                <button
-                  type="button"
-                  key={d}
-                  className={"date-button " + (d === date ? "selected" : "")}
-                  onClick={() => setDate(d)}
-                >
-                  <span>
-                    {
-                      dateLabel(d, { weekday: "short" })
-                        .split(",")[0]
-                        .split(" ")[0]
-                    }
-                  </span>
-                  <strong>{new Date(d + "T12:00").getDate()}</strong>
-                  <small>
-                    {dateLabel(d, { month: "short", day: undefined })}
-                  </small>
-                </button>
-              ))}
+              {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
+                (d, i) => (
+                  <button
+                    type="button"
+                    key={d}
+                    className={"date-button " + (d === date ? "selected" : "")}
+                    onClick={() => setDate(d)}
+                    disabled={d > addDays(today, 90)}
+                  >
+                    <span>
+                      {
+                        dateLabel(d, { weekday: "short" })
+                          .split(",")[0]
+                          .split(" ")[0]
+                      }
+                    </span>
+                    <strong>{new Date(d + "T12:00").getDate()}</strong>
+                    <small>
+                      {dateLabel(d, { month: "short", day: undefined })}
+                    </small>
+                    <small
+                      className={availability[d] ? "day-open" : "day-full"}
+                    >
+                      {availability[d] === undefined
+                        ? "…"
+                        : availability[d]
+                          ? "Open"
+                          : "No slots"}
+                    </small>
+                  </button>
+                ),
+              )}
             </div>
             <Field
               label="Or choose another date"
@@ -691,7 +856,14 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
               value={date}
               min={today}
               max={addDays(today, 90)}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
+              onChange={(e) => {
+                const d = e.target.value;
+                if (d) {
+                  setDate(d);
+                  if (d < weekStart || d > addDays(weekStart, 6))
+                    setWeekStart(d);
+                }
+              }}
               required
             />
             <div className="form-section-title">
@@ -715,19 +887,63 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
               </div>
             ) : (
               <div className="inline-empty">
-                No times available on this date. Try another day.
+                {noSlotsReason ||
+                  "No times available on this date. Try another day."}
               </div>
             )}
             <p className="muted small-copy">
-              Times shown in the studio’s local timezone. Request now, and the
+              Times shown in {timezoneLabel(s.timezone)}. Request now, and the
               studio will confirm your appointment.
             </p>
           </>
         ) : (
           <>
+            <Field label="How many people?">
+              <select
+                value={partySize}
+                onChange={(e) => setPartySize(e.target.value)}
+              >
+                <option value="1">1 person — online appointment</option>
+                <option value="2">2 people — group inquiry</option>
+                <option value="3">3 people — group inquiry</option>
+                <option value="4">4 people — group inquiry</option>
+                <option value="5">5+ people — group inquiry</option>
+              </select>
+            </Field>
+            {partySize !== "1" && (
+              <div className="summary-box">
+                <strong>Group quote required — no slot will be booked.</strong>
+                <p>
+                  Listed prices and durations are per person. Multiple artists,
+                  travel, discounts and your ready-by deadline must be confirmed
+                  by the studio.
+                </p>
+                <Field
+                  label="Everyone ready by"
+                  type="time"
+                  value={readyBy}
+                  onChange={(e) => setReadyBy(e.target.value)}
+                />
+                {s.phone ? (
+                  <a
+                    className="button secondary"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Please quote a feasible schedule, location and total price.`)}`}
+                  >
+                    Ask for a group quote
+                  </a>
+                ) : (
+                  <p>
+                    Contact the studio directly for a group quote before
+                    requesting.
+                  </p>
+                )}
+              </div>
+            )}
             <div className="selected-date">
               <CalendarDays size={17} /> {dateLabel(date, { weekday: "short" })}{" "}
-              at {time}
+              at {time} {timezoneLabel(s.timezone)}
               <button
                 type="button"
                 className="text-button"
@@ -782,6 +998,12 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
               By requesting an appointment, you agree to be contacted by the
               studio about your booking. No payment is taken here.
             </p>
+            <p className="small-copy">
+              Before confirming, ask the studio about travel, on-location and
+              early-start fees, and the required deposit. These are not
+              automatically included in the listed service price unless stated
+              in the description.
+            </p>
           </>
         )}
         {error && (
@@ -792,29 +1014,36 @@ function BookingModal({ service: initialService, settings: s, today, onClose }) 
         <Button
           type="submit"
           className="full"
-          disabled={busy || loading || (step === 0 && !time)}
+          disabled={
+            busy || loading || (step === 0 && !time) || partySize !== "1"
+          }
         >
           {busy
-            ? "Reserving your time…"
+            ? "Sending your request…"
             : step === 0
               ? "Continue to your details"
               : "Request appointment"}{" "}
           <ArrowRight size={17} />
         </Button>
       </form>
-    </Modal>
+    </Modal>,
   );
 }
 
 function Studio({ publicData, refreshPublic, navigate }) {
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
-    [page, setPage] = useState("Overview"),
+    [page, setPage] = useState(
+      () => sessionStorage.getItem("rien-studio-page") || "Overview",
+    ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
     [invoice, setInvoice] = useState(null),
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
+  useEffect(() => {
+    sessionStorage.setItem("rien-studio-page", page);
+  }, [page]);
   async function load() {
     try {
       const a = await api("/auth");
@@ -913,6 +1142,8 @@ function Studio({ publicData, refreshPublic, navigate }) {
       description: b.service_name,
       amount: String(b.price),
       booking_id: b.id,
+      due: b.date > today ? b.date : today,
+      quick: !!b.quick,
     });
   }
   return (
@@ -1076,7 +1307,11 @@ function Studio({ publicData, refreshPublic, navigate }) {
             </div>
           )}
           {page === "Availability" && (
-            <Availability data={data} action={action} />
+            <Availability
+              data={data}
+              action={action}
+              onSettings={() => setPage("Settings")}
+            />
           )}
           {page === "Settings" && (
             <Settings
@@ -1135,6 +1370,9 @@ function Studio({ publicData, refreshPublic, navigate }) {
         <InvoiceDetail
           invoice={data.invoices.find((i) => i.id === viewInvoice)}
           settings={s}
+          payments={(data.paymentHistory || data.payments).filter(
+            (p) => p.invoice_id === viewInvoice,
+          )}
           onClose={() => setViewInvoice(null)}
           action={action}
         />
@@ -1147,6 +1385,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
   const tester = new URLSearchParams(location.search).get("tester") === "1";
   const signingIn = tester || auth.configured;
   const [password, setPassword] = useState(""),
+    [setupKey, setSetupKey] = useState(""),
     [confirm, setConfirm] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -1161,7 +1400,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
     try {
       await api(
         tester ? "/tester-login" : auth.configured ? "/login" : "/setup",
-        { password },
+        { password, setupKey },
       );
       await onLogin();
     } catch (e) {
@@ -1209,6 +1448,16 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
               : "Choose a password to protect your bookings, invoices, and income. You only need to do this once."}
         </p>
         <form onSubmit={submit}>
+          {!signingIn && (
+            <Field
+              label="One-time owner setup key"
+              type="password"
+              autoComplete="one-time-code"
+              value={setupKey}
+              onChange={(e) => setSetupKey(e.target.value)}
+              required
+            />
+          )}
           <Field
             label={signingIn ? "Studio password" : "Create a studio password"}
             type="password"
@@ -1273,19 +1522,20 @@ function Stats({ data }) {
         ],
         [
           ReceiptText,
-          "Outstanding balance",
+          "Unpaid invoice balance",
           money(
             invoices.reduce((n, i) => n + i.amount - i.paid, 0),
             s.currency,
           ),
-          `${invoices.filter((i) => i.paid < i.amount).length} unpaid or part-paid invoices`,
+          `${invoices.filter((i) => i.paid < i.amount).length} unpaid or part-paid invoices; excludes uninvoiced bookings`,
         ],
         [
           CalendarDays,
-          "Upcoming appointments",
+          "Confirmed appointments",
           bookings.filter(
             (b) =>
-              b.date >= today && ["pending", "confirmed"].includes(b.status),
+              (b.date > today || (b.date === today && b.time >= data.now)) &&
+              b.status === "confirmed",
           ).length,
           "A little beauty to look forward to",
         ],
@@ -1308,11 +1558,19 @@ function Stats({ data }) {
     </div>
   );
 }
-function Overview({ data, setPage, action, invoiceFromBooking, onViewInvoice }) {
+function Overview({
+  data,
+  setPage,
+  action,
+  invoiceFromBooking,
+  onViewInvoice,
+}) {
   const upcoming = data.bookings
     .filter(
       (b) =>
-        (b.date > data.today || (b.date === data.today && b.time >= data.now)) && ["pending", "confirmed"].includes(b.status),
+        (b.date > data.today ||
+          (b.date === data.today && b.time >= data.now)) &&
+        b.status === 'confirmed',
     )
     .slice(0, 5);
   return (
@@ -1420,7 +1678,14 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                 {b.service_name} · {b.time} · {durationLabel(b.duration)}
               </span>
               <span className="small-copy">
-                {b.phone}
+                <a
+                  className="text-button"
+                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Hi ${b.name}, about your ${b.service_name} appointment on ${b.date} at ${b.time} ${timezoneLabel(data.settings.timezone)} (${b.id}): ${b.status === "confirmed" ? "your appointment is confirmed." : "the studio will confirm your request shortly."}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle size={14} /> {b.phone}
+                </a>
                 {b.email && ` · ${b.email}`}
               </span>
               {b.notes && <p>{b.notes}</p>}
@@ -1444,6 +1709,9 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                   <button
                     className="text-button"
                     onClick={() =>
+                      confirm(
+                        `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time}? This does not message the client.`,
+                      ) &&
                       action(
                         "/bookings/" + b.id,
                         { status: "confirmed" },
@@ -1483,9 +1751,11 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                 {(b.status !== "cancelled" || invoice) && (
                   <button
                     className="text-button"
-                    onClick={() => invoiceFromBooking(b)}
+                    onClick={() =>
+                      invoiceFromBooking({ ...b, quick: !invoice })
+                    }
                   >
-                    {invoice ? "View DP / invoice" : "Record DP / invoice"}{" "}
+                    {invoice ? "View DP / invoice" : "Record DP"}{" "}
                     <ReceiptText size={14} />
                   </button>
                 )}
@@ -1495,7 +1765,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     onClick={() => {
                       if (
                         confirm(
-                          "Cancel this appointment? The time will become available again. Any existing invoice and payment record will remain unchanged.",
+                          `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, data.settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
                         )
                       )
                         action(
@@ -1719,6 +1989,46 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
       setBusy(false);
     }
   }
+  if (initial.quick)
+    return (
+      <Modal title="Record a down payment." onClose={onClose}>
+        <p>
+          {values.client} · {values.description}
+        </p>
+        <p className="muted small-copy">
+          A linked invoice is created automatically for this payment. You can
+          view or share it later. Total:{" "}
+          {money(Number(values.amount), currency)}.
+        </p>
+        <form onSubmit={submit}>
+          <MoneyField
+            label={`Down payment (${currency})`}
+            currency={currency}
+            value={values.paid}
+            onChange={(e) => change("paid", e.target.value)}
+            required
+          />
+          <Field
+            label="Payment / invoice date"
+            type="date"
+            value={values.date}
+            onChange={(e) => {
+              change("date", e.target.value);
+              if (e.target.value > values.due) change("due", e.target.value);
+            }}
+            required
+          />
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy || Number(values.paid) <= 0}>
+            {busy ? "Saving…" : "Save down payment"}
+          </Button>
+        </form>
+      </Modal>
+    );
   return (
     <Modal title="A new invoice." onClose={onClose}>
       <form onSubmit={submit}>
@@ -1758,8 +2068,9 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
           />
         </Field>
         <div className="form-grid">
-          <Field
+          <MoneyField
             label={`Invoice total (${currency})`}
+            currency={currency}
             type="number"
             min="1"
             step="1"
@@ -1768,8 +2079,9 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
             required
             onChange={(e) => change("amount", e.target.value)}
           />
-          <Field
+          <MoneyField
             label={`Already paid (${currency})`}
+            currency={currency}
             type="number"
             min="0"
             step="1"
@@ -1822,7 +2134,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     </Modal>
   );
 }
-function InvoiceDetail({ invoice: i, settings: s, onClose, action }) {
+function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
   const [payment, setPayment] = useState(""),
     [paymentDate, setPaymentDate] = useState(
       new Intl.DateTimeFormat("en-CA", {
@@ -1837,7 +2149,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action }) {
     [busy, setBusy] = useState(false);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
-  const message = `Hi ${i.client}, here is your invoice from ${s.businessName}.\n\n${i.id}\n${i.description}\n\nTotal: ${money(i.amount, s.currency)}\nPaid: ${money(i.paid, s.currency)}\nBalance due: ${money(i.amount - i.paid, s.currency)}\nDue: ${dateLabel(i.due, { year: "numeric" })}\n${i.bank_details ? "\nBank details:\n" + i.bank_details + "\n" : ""}\nView your invoice and save as PDF:\n${url}\n\nThank you!`;
+  const message = `Hi ${i.client}, here is your invoice from ${s.businessName}.\n\n${i.id}\n${i.description}\n${i.appointment_date ? "Appointment: " + i.appointment_date + " " + i.appointment_time + " " + timezoneLabel(s.timezone) + "\n" : ""}\nTotal: ${money(i.amount, s.currency)}\nPaid: ${money(i.paid, s.currency)}\nBalance due: ${money(i.amount - i.paid, s.currency)}\nDue: ${dateLabel(i.due, { year: "numeric" })}\n${i.bank_details ? "\nBank details:\n" + i.bank_details + "\n" : ""}\nView your invoice and save as PDF:\n${url}\n\nThank you!`;
   async function share() {
     setError("");
     const win = window.open(
@@ -1886,7 +2198,28 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action }) {
   }
   return (
     <Modal title="Invoice details." onClose={onClose} wide>
-      <InvoicePaper invoice={i} settings={s} />
+      <InvoicePaper
+        invoice={i}
+        settings={s}
+        payments={payments}
+        onVoid={(p) => {
+          const reason = prompt(
+            "Correct this payment entry (not a refund). Explain what was wrong; the original entry remains in the audit history. After correction, record the correct payment below.",
+          );
+          if (
+            reason &&
+            confirm(
+              `Remove ${money(p.amount, s.currency)} from received income and reopen the invoice balance? This does NOT refund money.`,
+            )
+          )
+            action(
+              "/payments/" + p.id + "/void",
+              { reason },
+              "POST",
+              "Payment entry corrected. Record the correct amount/date below.",
+            );
+        }}
+      />
       <div className="invoice-share">
         <h3>Send it with a personal touch.</h3>
         <p>
@@ -1938,8 +2271,9 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action }) {
       </div>
       {i.paid < i.amount && (
         <form className="payment-form" onSubmit={pay}>
-          <Field
+          <MoneyField
             label={`Record payment (${s.currency})`}
+            currency={s.currency}
             type="number"
             min="1"
             step="1"
@@ -1969,8 +2303,9 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action }) {
     </Modal>
   );
 }
-function InvoicePaper({ invoice: i, settings: s }) {
-  return (
+function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
+  const [copyState, setCopyState] = useState("Copy payment details");
+  return localize(
     <article className="invoice-paper">
       <div className="invoice-paper-top">
         <Logo name={s.businessName} />
@@ -1982,6 +2317,18 @@ function InvoicePaper({ invoice: i, settings: s }) {
         <div>
           <span className="eyebrow">BILLED TO</span>
           <h3>{i.client}</h3>
+          <Badge
+            status={
+              i.paid === i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"
+            }
+          />
+          {i.appointment_date && (
+            <p>
+              Appointment: {dateLabel(i.appointment_date, { year: "numeric" })}{" "}
+              · {i.appointment_time}{" "}
+              {timezoneLabel(s.timezone || "Asia/Makassar")}
+            </p>
+          )}
         </div>
         <div>
           <p>Issued {dateLabel(i.date, { year: "numeric" })}</p>
@@ -2014,13 +2361,69 @@ function InvoicePaper({ invoice: i, settings: s }) {
         <div className="bank-details">
           <span className="eyebrow">PAYMENT DETAILS</span>
           <p>{i.bank_details}</p>
+          <button
+            className="text-button no-print"
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(i.bank_details);
+                setCopyState("Payment details copied");
+              } catch {
+                setCopyState("Select the payment details above to copy");
+              }
+            }}
+          >
+            <Copy size={15} /> {copyState}
+          </button>
+          <p className="small-copy">
+            After transferring, send your receipt with invoice {i.id} to the
+            studio. Payments are checked and recorded manually; the balance
+            updates after the studio records your payment.
+          </p>
+          {s.phone && (
+            <a
+              className="button secondary small no-print"
+              target="_blank"
+              rel="noreferrer"
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, I would like to send a transfer receipt for invoice ${i.id}. Please check and confirm my payment.`)}`}
+            >
+              <MessageCircle size={15} /> Contact studio about payment
+            </a>
+          )}
+        </div>
+      )}
+      {!!payments.length && (
+        <div className="payment-history">
+          <h3>Payment history</h3>
+          {payments.map((p, index) => (
+            <div key={p.id || index}>
+              <p>
+                <span>
+                  {dateLabel(p.date, { year: "numeric" })}
+                  {p.voided_at ? " · Corrected / voided" : ""}
+                </span>
+                <strong>{money(p.amount, s.currency)}</strong>
+                {onVoid && !p.voided_at && (
+                  <button
+                    className="text-button no-print"
+                    onClick={() => onVoid(p)}
+                  >
+                    Correct entry
+                  </button>
+                )}
+              </p>
+              {p.voided_at && (
+                <p className="muted small-copy">{p.void_reason}</p>
+              )}
+            </div>
+          ))}
         </div>
       )}
       <div className="invoice-thanks">
         Thank you for choosing {s.businessName}.<br />
         <small>{s.email || s.phone || s.location}</small>
       </div>
-    </article>
+    </article>,
   );
 }
 function PublicInvoice({ token }) {
@@ -2028,10 +2431,13 @@ function PublicInvoice({ token }) {
     [error, setError] = useState("");
   useEffect(() => {
     api("/invoice/" + token)
-      .then(setData)
+      .then((d) => {
+        setData(d);
+        document.title = `${d.settings.businessName} - ${d.invoice.id} - ${d.invoice.date}`;
+      })
       .catch((e) => setError(e.message));
   }, [token]);
-  return (
+  return localize(
     <main className="public-invoice">
       {error ? (
         <Empty
@@ -2044,25 +2450,96 @@ function PublicInvoice({ token }) {
       ) : (
         <>
           <div className="print-toolbar">
+            <LanguagePicker />
             <span>Your invoice, all in one place.</span>
             <Button onClick={() => window.print()}>
               <Download size={17} /> Print / save as PDF
             </Button>
           </div>
-          <InvoicePaper invoice={data.invoice} settings={data.settings} />
+          <InvoicePaper
+            invoice={data.invoice}
+            settings={data.settings}
+            payments={data.payments}
+          />
+          <a className="button secondary no-print" href="/#services">
+            Book again / browse services <ArrowRight size={16} />
+          </a>
           <p className="muted small-copy no-print">
             To save a copy, choose “Save as PDF” in your print options. On a
-            phone, use your browser’s print or share menu.
+            phone, use your browser’s print or share menu. Turn off “Headers and
+            footers” in print settings to omit the private invoice link from the
+            PDF. Anyone with the link can view this invoice.
           </p>
         </>
       )}
-    </main>
+    </main>,
   );
 }
 
+function PublicBooking({ token }) {
+  const [data, setData] = useState(null),
+    [error, setError] = useState("");
+  useEffect(() => {
+    api("/booking/" + token)
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, [token]);
+  if (!data)
+    return localize(
+      <main className="public-invoice">
+        <p>{error || "Loading your private booking status…"}</p>
+        <a href="/">Back to services</a>
+      </main>,
+    );
+  const { booking: b, settings: s } = data;
+  return localize(
+    <main className="public-invoice">
+      <Logo name={s.businessName} />
+      <section className="panel padded">
+        <h1>Your booking request</h1>
+        <Badge status={b.status} />
+        <h2>{b.service_name}</h2>
+        <p>
+          {dateLabel(b.date, { year: "numeric" })} · {b.time}{" "}
+          {timezoneLabel(s.timezone)}
+        </p>
+        <p>
+          {money(b.price, s.currency)} · {durationLabel(b.duration)} · 1 person
+        </p>
+        <p>Reference: {b.id}</p>
+        <p>
+          {b.status === "pending"
+            ? "Not confirmed yet. Unconfirmed requests expire after 24 hours."
+            : b.status === "cancelled"
+              ? "This request is cancelled or expired. Contact the studio before submitting a new request."
+              : b.status === "confirmed"
+                ? "Your appointment is confirmed by the studio."
+                : "Appointment completed."}
+        </p>
+        <p>
+          To correct details, change the time, or cancel, contact the studio
+          using this reference. Keep this link private.
+        </p>
+        {s.phone && (
+          <a
+            className="button"
+            target="_blank"
+            rel="noreferrer"
+            href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, about booking ${b.id} for ${b.service_name} on ${b.date} at ${b.time} ${timezoneLabel(s.timezone)}: I need help with my request.`)}`}
+          >
+            Contact studio <MessageCircle size={16} />
+          </a>
+        )}
+      </section>
+      <a className="button secondary" href="/#services">
+        Book again / browse services
+      </a>
+    </main>,
+  );
+}
 function Income({ data, onView, action }) {
   const [month, setMonth] = useState(data.today.slice(0, 7));
-  const [expenseForm, setExpenseForm] = useState(false);
+  const [expenseForm, setExpenseForm] = useState(null);
   const rows = data.invoices.filter((i) => i.date.startsWith(month));
   const expenses = data.expenses.filter((e) => e.date.startsWith(month));
   const payments = data.payments.filter((p) => p.date.startsWith(month));
@@ -2131,7 +2608,7 @@ function Income({ data, onView, action }) {
           <Button secondary onClick={exportCSV}>
             <Download size={16} /> Export CSV
           </Button>
-          <Button onClick={() => setExpenseForm(true)}>
+          <Button onClick={() => setExpenseForm({})}>
             <Plus size={16} /> Add expense
           </Button>
         </div>
@@ -2176,6 +2653,13 @@ function Income({ data, onView, action }) {
                 <strong>{money(e.amount, data.settings.currency)}</strong>
                 <button
                   className="icon-button"
+                  aria-label={"Edit expense " + e.description}
+                  onClick={() => setExpenseForm(e)}
+                >
+                  <Pencil size={15} />
+                </button>
+                <button
+                  className="icon-button"
                   aria-label={"Delete expense " + e.description}
                   onClick={() => {
                     if (
@@ -2202,7 +2686,7 @@ function Income({ data, onView, action }) {
             title="Little costs count, too."
             description="Record products, transport, tools, and other business costs to see what you really earn."
             action={
-              <Button secondary onClick={() => setExpenseForm(true)}>
+              <Button secondary onClick={() => setExpenseForm({})}>
                 <Plus size={16} /> Record an expense
               </Button>
             }
@@ -2238,14 +2722,15 @@ function Income({ data, onView, action }) {
       </section>
       {expenseForm && (
         <ExpenseForm
-          today={data.today}
+          today={month === data.today.slice(0, 7) ? data.today : month + "-01"}
+          initial={expenseForm}
           currency={data.settings.currency}
           onClose={() => setExpenseForm(false)}
           onSave={async (values) => {
             const ok = await action(
-              "/expenses",
+              expenseForm.id ? "/expenses/" + expenseForm.id : "/expenses",
               values,
-              "POST",
+              expenseForm.id ? "PATCH" : "POST",
               "Expense recorded",
             );
             if (ok) setExpenseForm(false);
@@ -2259,12 +2744,13 @@ function Income({ data, onView, action }) {
     </>
   );
 }
-function ExpenseForm({ today, currency, onClose, onSave }) {
+function ExpenseForm({ today, currency, onClose, onSave, initial = {} }) {
   const [v, setV] = useState({
       description: "",
       category: "Products",
       amount: "",
       date: today,
+      ...initial,
     }),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -2310,8 +2796,9 @@ function ExpenseForm({ today, currency, onClose, onSave }) {
           </select>
         </Field>
         <div className="form-grid">
-          <Field
+          <MoneyField
             label={`Amount (${currency})`}
+            currency={currency}
             type="number"
             min="1"
             step="1"
@@ -2445,13 +2932,16 @@ function ServiceForm({ initial, currency, onClose, onSave }) {
     </Modal>
   );
 }
-function Availability({ data, action }) {
+function Availability({ data, action, onSettings }) {
   const [date, setDate] = useState("");
   return (
     <div className="settings-grid">
       <section className="panel padded">
         <span className="eyebrow">YOUR WEEKLY RHYTHM</span>
         <h2>Working hours</h2>
+        <Button secondary onClick={onSettings}>
+          Edit working days / hours <ArrowUpRight size={16} />
+        </Button>
         <p className="muted">
           Appointments fit entirely within these hours, in{" "}
           {data.settings.timezone}.
@@ -2652,6 +3142,19 @@ function Settings({ data, action }) {
             <p className="field-hint">
               Currency locks after the first booking or financial record. Prices
               are entered in whole currency units.
+            </p>
+            <Field
+              label="Gap between appointments (minutes)"
+              type="number"
+              min="0"
+              max="180"
+              step="1"
+              value={v.bufferMinutes}
+              onChange={(e) => change("bufferMinutes", Number(e.target.value))}
+            />
+            <p className="field-hint">
+              A 15-minute gap is set by default for packing and travel. Increase
+              it for on-location work; existing bookings do not move.
             </p>
             <Field label="Bank / payment details">
               <textarea

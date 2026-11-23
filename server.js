@@ -35,6 +35,15 @@ if (
   db.exec(
     "ALTER TABLE sessions ADD COLUMN is_tester INTEGER NOT NULL DEFAULT 0",
   );
+if (
+  !db
+    .prepare("PRAGMA table_info(payments)")
+    .all()
+    .some((column) => column.name === "voided_at")
+)
+  db.exec(
+    "ALTER TABLE payments ADD COLUMN voided_at TEXT; ALTER TABLE payments ADD COLUMN void_reason TEXT",
+  );
 function testerAccess() {
   try {
     const access = JSON.parse(
@@ -45,6 +54,20 @@ function testerAccess() {
     return null;
   }
 }
+if (
+  !db
+    .prepare("PRAGMA table_info(bookings)")
+    .all()
+    .some((column) => column.name === "token")
+)
+  db.exec("ALTER TABLE bookings ADD COLUMN token TEXT");
+for (const row of db
+  .prepare("SELECT id FROM bookings WHERE token IS NULL")
+  .all())
+  db.prepare("UPDATE bookings SET token=? WHERE id=?").run(
+    randomBytes(24).toString("hex"),
+    row.id,
+  );
 const columns = db
   .prepare("PRAGMA table_info(invoices)")
   .all()
@@ -71,7 +94,7 @@ for (const invoice of db
   );
 }
 const initial = {
-  businessName: "Atelier Beauty",
+  businessName: "Makeup with Rien",
   tagline: "Your moment, beautifully made.",
   location: "By appointment · Studio & on-location",
   currency: "IDR",
@@ -82,6 +105,7 @@ const initial = {
   hoursStart: "09:00",
   hoursEnd: "17:00",
   openDays: [1, 2, 3, 4, 5, 6],
+  bufferMinutes: 15,
   bookingNote:
     "Sample services and prices. Customize these in Studio settings before sharing with clients.",
 };
@@ -90,6 +114,9 @@ for (const [key, value] of Object.entries(initial))
     key,
     JSON.stringify(value),
   );
+db.prepare(
+  "UPDATE settings SET value=? WHERE key='businessName' AND value=?",
+).run(JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
 if (!db.prepare("SELECT id FROM services LIMIT 1").get()) {
   const stmt = db.prepare(
     "INSERT INTO services (name, category, description, price, duration) VALUES (?, ?, ?, ?, ?)",
@@ -205,8 +232,8 @@ function slots(date, duration) {
     if (
       !bookings.some(
         (b) =>
-          start < minutes(b.time) + b.duration &&
-          start + duration > minutes(b.time),
+          start < minutes(b.time) + b.duration + s.bufferMinutes &&
+          start + duration + s.bufferMinutes > minutes(b.time),
       )
     )
       result.push(timeString(start));
@@ -268,7 +295,9 @@ app.use(
 app.use(express.json({ limit: "32kb" }));
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
-  db.prepare("UPDATE bookings SET status='cancelled', notes=notes || '\nAutomatically cancelled: no studio confirmation within 24 hours.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')").run();
+  db.prepare(
+    "UPDATE bookings SET status='cancelled', notes=notes || '\nAutomatically cancelled: no studio confirmation within 24 hours.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')",
+  ).run();
   if (
     !["GET", "HEAD"].includes(req.method) &&
     req.headers.origin &&
@@ -282,7 +311,10 @@ app.use("/api", (req, res, next) => {
 const attempts = new Map();
 function limit(req, res, next) {
   // Auth throttles must not depend on caller-supplied forwarded IP headers.
-  const key = (req.path === '/bookings' ? req.ip : req.socket.remoteAddress) + ":" + req.path;
+  const key =
+    (req.path === "/bookings" ? req.ip : req.socket.remoteAddress) +
+    ":" +
+    req.path;
   const record = attempts.get(key) || {
     count: 0,
     until: Date.now() + 15 * 60000,
@@ -303,7 +335,9 @@ function limit(req, res, next) {
 }
 app.get("/api/public", (req, res) =>
   res.json({
-    settings: Object.fromEntries(Object.entries(settings()).filter(([key]) => key !== 'bankDetails')),
+    settings: Object.fromEntries(
+      Object.entries(settings()).filter(([key]) => key !== "bankDetails"),
+    ),
     services: db.prepare("SELECT * FROM services WHERE active=1").all(),
     today: todayAtStudio(),
   }),
@@ -314,6 +348,22 @@ app.get("/api/auth", (req, res) =>
 app.post("/api/setup", limit, (req, res) => {
   if (configured())
     throw error(409, "Studio access is already set up. Please sign in.");
+  let expected;
+  try {
+    expected = readFileSync(join(dataDir, "owner-setup.hash"), "utf8").trim();
+  } catch {}
+  const supplied = createHash("sha256")
+    .update(typeof req.body.setupKey === "string" ? req.body.setupKey : "")
+    .digest();
+  if (
+    !expected ||
+    !/^[a-f\d]{64}$/i.test(expected) ||
+    !timingSafeEqual(Buffer.from(expected, "hex"), supplied)
+  )
+    throw error(
+      403,
+      "A valid one-time owner setup key is required. Ask the app manager for your setup key.",
+    );
   const password = string(req.body.password, "password", 200);
   if (password.length < 8)
     throw error(400, "Choose a password with at least 8 characters.");
@@ -369,7 +419,23 @@ app.get("/api/availability", (req, res) => {
     .get(Number(req.query.service));
   if (!service) throw error(404, "Service not found.");
   if (!validDate(req.query.date)) throw error(400, "Choose a valid date.");
-  res.json({ slots: slots(req.query.date, service.duration) });
+  const date = req.query.date,
+    s = settings();
+  const available = slots(date, service.duration);
+  const reason = available.length
+    ? ""
+    : date < todayAtStudio()
+      ? "This date has passed."
+      : date > new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)
+        ? "Bookings open up to 90 days ahead."
+        : !s.openDays.includes(new Date(date + "T12:00:00Z").getUTCDay())
+          ? "The studio is closed on this weekday."
+          : db.prepare("SELECT date FROM blocked_dates WHERE date=?").get(date)
+            ? "The studio is unavailable on this date."
+            : date === todayAtStudio()
+              ? "No appointment fits the remaining studio hours today."
+              : "No times remain for this service. Try a nearby date.";
+  res.json({ slots: available, reason });
 });
 app.post("/api/bookings", limit, (req, res) => {
   const b = req.body;
@@ -381,7 +447,16 @@ app.post("/api/bookings", limit, (req, res) => {
     phone = string(b.phone, "phone number", 40),
     email = string(b.email || "", "email address", 200, false),
     notes = string(b.notes || "", "notes", 2000, false);
-  if (Number(b.quoted_price) !== service.price) throw error(409, 'The service price changed. Please review the current price and request again.');
+  if (Number(b.party_size || 1) !== 1)
+    throw error(
+      400,
+      "Online slots are for one person. Contact the studio for a group quote and schedule.",
+    );
+  if (Number(b.quoted_price) !== service.price)
+    throw error(
+      409,
+      "The service price changed. Please review the current price and request again.",
+    );
   if (!/^[+\d()\s-]{7,40}$/.test(phone))
     throw error(400, "Please enter a valid phone number.");
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
@@ -395,7 +470,7 @@ app.post("/api/bookings", limit, (req, res) => {
       );
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     db.prepare(
-      "INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       id,
       service.id,
@@ -408,23 +483,55 @@ app.post("/api/bookings", limit, (req, res) => {
       phone,
       email,
       notes,
+      randomBytes(24).toString("hex"),
     );
     db.exec("COMMIT");
-    res
-      .status(201)
-      .json({ id, date: b.date, time: b.time, service: service.name });
+    res.status(201).json({
+      id,
+      date: b.date,
+      time: b.time,
+      service: service.name,
+      token: db.prepare("SELECT token FROM bookings WHERE id=?").get(id).token,
+    });
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
 });
+app.get("/api/booking/:token", (req, res) => {
+  const booking = db
+    .prepare(
+      "SELECT id, service_name, date, time, duration, price, status FROM bookings WHERE token=?",
+    )
+    .get(req.params.token);
+  if (!booking) throw error(404, "Booking link not found.");
+  const s = settings();
+  res.json({
+    booking,
+    settings: {
+      businessName: s.businessName,
+      phone: s.phone,
+      timezone: s.timezone,
+      currency: s.currency,
+    },
+  });
+});
 app.get("/api/studio", auth, (req, res) =>
   res.json({
     bookings: db.prepare("SELECT * FROM bookings ORDER BY date,time").all(),
     invoices: db
-      .prepare("SELECT * FROM invoices ORDER BY date DESC,created_at DESC")
+      .prepare(
+        "SELECT i.*, b.date AS appointment_date, b.time AS appointment_time FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC",
+      )
       .all(),
-    payments: db.prepare("SELECT * FROM payments ORDER BY date DESC").all(),
+    payments: db
+      .prepare(
+        "SELECT * FROM payments WHERE voided_at IS NULL ORDER BY date DESC",
+      )
+      .all(),
+    paymentHistory: db
+      .prepare("SELECT * FROM payments ORDER BY date DESC")
+      .all(),
     expenses: db.prepare("SELECT * FROM expenses ORDER BY date DESC").all(),
     services: db.prepare("SELECT * FROM services").all(),
     blockedDates: db
@@ -500,18 +607,38 @@ app.post("/api/invoices", auth, (req, res) => {
       settings().bankDetails,
     );
     if (paid > 0)
-      db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(
-        "PAY-" + randomBytes(6).toString("hex"),
-        id,
-        paid,
-        b.date,
-      );
+      db.prepare(
+        "INSERT INTO payments (id,invoice_id,amount,date) VALUES (?,?,?,?)",
+      ).run("PAY-" + randomBytes(6).toString("hex"), id, paid, b.date);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
   res.status(201).json({ id });
+});
+app.post("/api/payments/:id/void", auth, (req, res) => {
+  const payment = db
+    .prepare("SELECT * FROM payments WHERE id=? AND voided_at IS NULL")
+    .get(req.params.id);
+  if (!payment) throw error(404, "Active payment not found.");
+  const reason = string(req.body.reason, "correction reason", 200);
+  if (reason.length < 4) throw error(400, "Please explain the correction.");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare("UPDATE invoices SET paid=paid-? WHERE id=?").run(
+      payment.amount,
+      payment.invoice_id,
+    );
+    db.prepare(
+      "UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=?",
+    ).run(reason, payment.id);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  res.json({ ok: true });
 });
 app.post("/api/invoices/:id/share", auth, (req, res) => {
   const row = db
@@ -527,19 +654,25 @@ app.post("/api/invoices/:id/share", auth, (req, res) => {
 app.get("/api/invoice/:token", (req, res) => {
   const invoice = db
     .prepare(
-      "SELECT id,client,description,amount,paid,date,due,bank_details FROM invoices WHERE token=?",
+      "SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,b.date AS appointment_date,b.time AS appointment_time FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?",
     )
     .get(req.params.token);
   if (!invoice) throw error(404, "This invoice link is not valid.");
   const s = settings();
   res.json({
     invoice,
+    payments: db
+      .prepare(
+        "SELECT amount,date FROM payments WHERE invoice_id=? AND voided_at IS NULL ORDER BY date",
+      )
+      .all(invoice.id),
     settings: {
       businessName: s.businessName,
       location: s.location,
       email: s.email,
       phone: s.phone,
       currency: s.currency,
+      timezone: s.timezone,
     },
   });
 });
@@ -559,12 +692,9 @@ app.patch("/api/invoices/:id/payment", auth, (req, res) => {
       payment,
       invoice.id,
     );
-    db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(
-      "PAY-" + randomBytes(6).toString("hex"),
-      invoice.id,
-      payment,
-      date,
-    );
+    db.prepare(
+      "INSERT INTO payments (id,invoice_id,amount,date) VALUES (?,?,?,?)",
+    ).run("PAY-" + randomBytes(6).toString("hex"), invoice.id, payment, date);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
@@ -598,6 +728,22 @@ app.delete("/api/expenses/:id", auth, (req, res) => {
     .get(req.params.id);
   if (!row) throw error(404, "Expense not found.");
   db.prepare("DELETE FROM expenses WHERE id=?").run(req.params.id);
+  res.json({ ok: true });
+});
+app.patch("/api/expenses/:id", auth, (req, res) => {
+  if (!db.prepare("SELECT id FROM expenses WHERE id=?").get(req.params.id))
+    throw error(404, "Expense not found.");
+  const b = req.body,
+    description = string(b.description, "description", 500),
+    category = string(b.category, "category", 40);
+  if (
+    !["Products", "Transport", "Tools & equipment", "Other"].includes(category)
+  )
+    throw error(400, "Choose a valid expense category.");
+  if (!validDate(b.date)) throw error(400, "Choose a valid expense date.");
+  db.prepare(
+    "UPDATE expenses SET description=?,category=?,amount=?,date=? WHERE id=?",
+  ).run(description, category, amount(b.amount), b.date, req.params.id);
   res.json({ ok: true });
 });
 app.put("/api/services/:id", auth, (req, res) => {
@@ -649,7 +795,17 @@ app.put("/api/settings", auth, (req, res) => {
     hoursStart: b.hoursStart,
     hoursEnd: b.hoursEnd,
     openDays: b.openDays,
+    bufferMinutes:
+      b.bufferMinutes === undefined
+        ? settings().bufferMinutes
+        : Number(b.bufferMinutes),
   };
+  if (
+    !Number.isInteger(next.bufferMinutes) ||
+    next.bufferMinutes < 0 ||
+    next.bufferMinutes > 180
+  )
+    throw error(400, "Choose a booking gap from 0 to 180 minutes.");
   if (
     !["IDR", "USD", "SGD", "MYR", "AUD", "GBP", "EUR"].includes(next.currency)
   )
@@ -716,5 +872,5 @@ app.use((err, req, res, next) => {
 });
 const port = Number(process.env.PORT || 3000);
 app.listen(port, "0.0.0.0", () =>
-  console.log(`Atelier Beauty is serving on port ${port}`),
+  console.log(`Makeup with Rien is serving on port ${port}`),
 );

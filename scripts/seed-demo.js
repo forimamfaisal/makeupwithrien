@@ -16,7 +16,10 @@ if (!dir.toLowerCase().includes("test") && !dir.toLowerCase().includes("demo"))
     "DATA_DIR must contain test or demo to prevent seeding a real studio.",
   );
 mkdirSync(dir, { recursive: true });
-if (readdirSync(dir).length) throw new Error('Refusing to modify a nonempty data directory. Use a new empty test DATA_DIR.');
+if (readdirSync(dir).length)
+  throw new Error(
+    "Refusing to modify a nonempty data directory. Use a new empty test DATA_DIR.",
+  );
 const salt = randomBytes(16).toString("hex");
 writeFileSync(
   join(dir, "tester-access.json"),

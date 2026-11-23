@@ -2,12 +2,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { randomBytes, scryptSync } from "node:crypto";
+import { randomBytes, scryptSync, createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 
 let proc, dir, cookie, publicData, booking, invoice;
+const setupKey = randomBytes(24).toString("hex");
 const port = 3189,
   base = `http://127.0.0.1:${port}`;
 async function request(path, body, method = "POST", owner = true) {
@@ -27,6 +29,10 @@ const tomorrow = (n = 1) => {
 };
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), "atelier-test-"));
+  await writeFile(
+    join(dir, "owner-setup.hash"),
+    createHash("sha256").update(setupKey).digest("hex"),
+  );
   proc = spawn(process.execPath, ["server.js"], {
     env: { ...process.env, PORT: String(port), DATA_DIR: dir },
     stdio: ["ignore", "pipe", "pipe"],
@@ -89,10 +95,17 @@ test("temporary tester access preserves owner setup and is immediately revocable
 test("private workspace requires authentication and setup cannot be overwritten", async () => {
   assert.equal((await request("/studio")).res.status, 401);
   assert.equal(
-    (await request("/setup", { password: "short" })).res.status,
+    (await request("/setup", { password: "valid-password-123" })).res.status,
+    403,
+  );
+  assert.equal(
+    (await request("/setup", { password: "short", setupKey })).res.status,
     400,
   );
-  const setup = await request("/setup", { password: "test-password-only-123" });
+  const setup = await request("/setup", {
+    password: "test-password-only-123",
+    setupKey,
+  });
   assert.equal(setup.res.status, 200);
   cookie = setup.res.headers.get("set-cookie").split(";")[0];
   assert.ok(setup.res.headers.get("set-cookie").includes("HttpOnly"));
@@ -153,7 +166,8 @@ test("availability respects business hours, pending holds, overlap and cancellat
   ).data.slots;
   assert.ok(!reduced.includes("09:00"));
   assert.ok(!reduced.includes("10:00"));
-  assert.ok(reduced.includes("10:30"));
+  assert.ok(!reduced.includes("10:30"));
+  assert.ok(reduced.includes("11:00"));
   assert.equal(
     (await request("/bookings", payload, "POST", false)).res.status,
     409,
@@ -163,7 +177,12 @@ test("availability respects business hours, pending holds, overlap and cancellat
     (
       await request(
         "/bookings",
-        { ...payload, service_id: bridal.id, quoted_price: bridal.price, time: "09:30" },
+        {
+          ...payload,
+          service_id: bridal.id,
+          quoted_price: bridal.price,
+          time: "09:30",
+        },
         "POST",
         false,
       )
@@ -427,4 +446,137 @@ test("origin checks, logout, and persistence across process restart", async () =
   assert.equal(data.payments.length, 2);
   assert.equal(data.expenses.length, 1);
   assert.ok(data.bookings.length >= 2);
+});
+
+test("booking links are private, group slots require a quote, stale quotes are rejected and old holds expire", async () => {
+  const d = (await request("/public")).data,
+    service = d.services[0];
+  assert.equal(d.settings.bankDetails, undefined);
+  let date, time;
+  for (let day = 2; day < 12; day++) {
+    const candidate = new Date(d.today + "T12:00:00Z");
+    candidate.setUTCDate(candidate.getUTCDate() + day);
+    const next = candidate.toISOString().slice(0, 10);
+    const slots = (
+      await request(`/availability?service=${service.id}&date=${next}`)
+    ).data.slots;
+    if (slots.length) {
+      date = next;
+      time = slots[0];
+      break;
+    }
+  }
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time,
+    name: "Private status client",
+    phone: "08123456789",
+    email: "private@example.com",
+    notes: "Private notes",
+  };
+  assert.equal(
+    (await request("/bookings", { ...payload, party_size: 4 })).res.status,
+    400,
+  );
+  assert.equal(
+    (
+      await request("/bookings", {
+        ...payload,
+        quoted_price: service.price + 1,
+      })
+    ).res.status,
+    409,
+  );
+  const booked = (await request("/bookings", payload)).data;
+  assert.equal(booked.token.length, 48);
+  let status = (await request("/booking/" + booked.token)).data.booking;
+  assert.equal(status.status, "pending");
+  assert.equal(status.phone, undefined);
+  assert.equal(status.email, undefined);
+  assert.equal(status.notes, undefined);
+  assert.equal((await request("/booking/" + booked.id)).res.status, 404);
+  const connection = new DatabaseSync(join(dir, "studio.sqlite"));
+  connection
+    .prepare(
+      "UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id=?",
+    )
+    .run(booked.id);
+  connection.close();
+  status = (await request("/booking/" + booked.token)).data.booking;
+  assert.equal(status.status, "cancelled");
+  assert.ok(
+    (
+      await request(`/availability?service=${service.id}&date=${date}`)
+    ).data.slots.includes(time),
+  );
+});
+
+test("payment corrections retain an audit trail and restore the invoice balance", async () => {
+  const before = (await request("/studio", undefined, true)).data;
+  const payment = before.payments.find((p) => p.invoice_id === invoice.id);
+  assert.equal(
+    (
+      await request("/payments/" + payment.id + "/void", {
+        reason: "Wrong amount",
+      }, 'POST', false)
+    ).res.status,
+    401,
+  );
+  assert.equal(
+    (
+      await request(
+        "/payments/" + payment.id + "/void",
+        { reason: "Wrong amount" },
+        'POST',
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/payments/" + payment.id + "/void",
+        { reason: "Wrong amount" },
+        'POST',
+      )
+    ).res.status,
+    404,
+  );
+  const after = (await request("/studio", undefined, true)).data;
+  assert.equal(
+    after.invoices.find((i) => i.id === invoice.id).paid,
+    before.invoices.find((i) => i.id === invoice.id).paid - payment.amount,
+  );
+  assert.ok(!after.payments.some((p) => p.id === payment.id));
+  assert.equal(
+    after.paymentHistory.find((p) => p.id === payment.id).void_reason,
+    "Wrong amount",
+  );
+});
+
+test("expense entries can be corrected without losing the selected record", async () => {
+  const expense = (await request("/studio", undefined, true)).data.expenses[0];
+  const update = {
+    ...expense,
+    amount: 125000,
+    description: "Corrected transport cost",
+    date: "2026-10-12",
+  };
+  assert.equal(
+    (await request("/expenses/" + expense.id, update, 'PATCH', false)).res
+      .status,
+    401,
+  );
+  assert.equal(
+    (await request("/expenses/" + expense.id, update, 'PATCH', true)).res
+      .status,
+    200,
+  );
+  const saved = (await request("/studio", undefined, true)).data.expenses.find(
+    (e) => e.id === expense.id,
+  );
+  assert.equal(saved.amount, 125000);
+  assert.equal(saved.date, "2026-10-12");
 });

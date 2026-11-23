@@ -1,0 +1,199 @@
+import React from "react";
+
+const language = localStorage.getItem("rien-language") || "id";
+export const clientLocale = language === "id" ? "id-ID" : "en-GB";
+document.documentElement.lang = language;
+const id = {
+  'A little time for yourself. A look you’ll love.':'Waktu untuk diri sendiri. Riasan yang Anda sukai.',
+  'Our services':'Layanan kami', 'The experience':'Cara pemesanan', 'Toggle navigation':'Buka menu', 'Home':'Beranda',
+  'A LITTLE GLOW, A LOT OF YOU':'SEDIKIT GLOW, TETAP DIRI ANDA', 'Your moment,':'Momen Anda,', 'beautifully':'dirias', 'made.':'sepenuh hati.',
+  'Makeup that celebrates you. From life’s biggest days to just-because moments, find your look and leave the rest to us.':'Riasan yang merayakan diri Anda. Untuk hari istimewa maupun momen sederhana, pilih tampilan Anda dan percayakan sisanya pada kami.',
+  'Thoughtful artistry.':'Sentuhan penuh perhatian.', 'Effortless confidence.':'Percaya diri tanpa ribet.', 'THE ART OF FEELING LIKE YOU':'SENI MENJADI DIRI SENDIRI',
+  'A beautiful look.':'Tampilan menawan.', 'An even better feeling.':'Perasaan lebih istimewa.', 'YOUR BEAUTY, NEVER A FORMULA':'KECANTIKAN ANDA, BUKAN RUMUS',
+  'Personalized to you':'Sesuai karakter Anda', 'Premium products':'Produk premium', 'Made for your moment':'Untuk momen Anda',
+  'THE SERVICE MENU':'PILIHAN LAYANAN', 'A look for':'Riasan untuk', 'every occasion.':'setiap acara.',
+  'Find your perfect fit. Choose a service,':'Temukan yang sesuai. Pilih layanan,', 'pick a time, and we’ll take it from there.':'pilih waktu, dan kami bantu selanjutnya.', 'Prices in':'Harga dalam',
+  'LESS PLANNING. MORE LOOKING FORWARD.':'LEBIH SEDERHANA. LEBIH DINANTIKAN.', 'Your next glow,':'Pesona Anda berikutnya,', 'in three little steps.':'dalam tiga langkah.',
+  'We believe booking your makeup should feel as good as the finished look.':'Memesan riasan seharusnya senyaman hasil riasannya.', 'Find your look':'Pilih tampilan Anda',
+  'Explore the menu and choose the service that feels right for your occasion.':'Lihat menu dan pilih layanan yang sesuai dengan acara Anda.', 'Make it a date':'Pilih tanggal',
+  'See live availability and request the time that works for you.':'Lihat jadwal tersedia dan ajukan waktu yang sesuai.', 'Leave it to us':'Tunggu konfirmasi',
+  'We’ll confirm your appointment. All you need to do is look forward to it.':'Kami akan mengonfirmasi pengajuan Anda. Tunggu kabar dari studio sebelum membuat rencana.',
+  'Have something special in mind?':'Punya rencana istimewa?', 'LET’S MAKE IT YOURS':'WUJUDKAN TAMPILAN ANDA', 'Say hello on WhatsApp':'Sapa melalui WhatsApp',
+  'Bridal, group bookings, or a little question — we’re here to help you find your perfect fit.':'Untuk pengantin, grup, atau pertanyaan lain, kami siap membantu Anda.',
+  'By appointment · Studio & on-location':'Dengan janji · Studio & lokasi Anda',
+  'Sample services and prices. Customize these in Studio settings before sharing with clients.':'Contoh layanan dan harga. Perbarui melalui Pengaturan Studio sebelum dibagikan kepada klien.',
+  'Occasion':'Acara', 'BRIDAL':'PENGANTIN', 'OCCASION':'ACARA', 'EVERYDAY':'HARIAN',
+  'pending':'Menunggu konfirmasi', 'confirmed':'Dikonfirmasi', 'completed':'Selesai', 'cancelled':'Dibatalkan', 'paid':'Lunas', 'part paid':'Dibayar sebagian', 'unpaid':'Belum dibayar',
+  'Appointment:':'Jadwal:', 'Issued':'Diterbitkan', 'Due':'Jatuh tempo', 'Reference:':'Referensi:', 'Thank you for choosing':'Terima kasih telah memilih',
+  'Select the payment details above to copy':'Pilih detail pembayaran di atas untuk menyalin',
+  'After transferring, send your receipt with invoice':'Setelah transfer, kirim bukti pembayaran beserta nomor tagihan',
+  'to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.':'ke studio. Pembayaran diperiksa dan dicatat secara manual; sisa tagihan berubah setelah studio mencatat pembayaran Anda.',
+  "All services": "Semua layanan",
+  Services: "Layanan",
+  "How it works": "Cara pesan",
+  "Studio login": "Masuk studio",
+  "Book your moment": "Pesan jadwal",
+  "Explore services": "Lihat layanan",
+  "Find your service": "Pilih layanan",
+  "Check dates": "Cek jadwal",
+  "Your beauty menu.": "Pilihan riasan Anda.",
+  "Find your look.": "Temukan riasan Anda.",
+  Occasion: "Acara",
+  Bridal: "Pengantin",
+  Everyday: "Harian",
+  "Signature soft glam": "Riasan soft glam",
+  "The bridal experience": "Riasan pengantin",
+  "Graduation glow": "Riasan wisuda",
+  "Everyday elegance": "Riasan natural harian",
+  "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.":
+    "Riasan kulit bercahaya dan mata lembut untuk pesta, makan malam, dan momen istimewa.",
+  "Your moment deserves something extraordinary. A personalized bridal look with premium lashes, skin preparation, and a consultation to bring your vision to life.":
+    "Riasan pengantin personal dengan bulu mata premium, persiapan kulit, dan konsultasi untuk mewujudkan tampilan Anda.",
+  "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.":
+    "Riasan segar siap kamera untuk wisuda. Termasuk bulu mata dan perlengkapan touch-up.",
+  "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.":
+    "Riasan natural ringan yang menonjolkan kecantikan Anda untuk tampil percaya diri.",
+  "Choose a date to request.": "Pilih tanggal pengajuan.",
+  "Your details for the request.": "Data untuk pengajuan Anda.",
+  "Choose your date": "Pilih tanggal",
+  "Earlier dates": "Tanggal sebelumnya",
+  "Later dates": "Tanggal berikutnya",
+  Open: "Tersedia",
+  "No slots": "Penuh/tutup",
+  "Or choose another date": "Atau pilih tanggal lain",
+  "Available times": "Jam tersedia",
+  "Checking availability…": "Memeriksa jadwal…",
+  "No times available on this date. Try another day.":
+    "Tidak ada jam tersedia. Silakan pilih tanggal lain.",
+  "This date has passed.": "Tanggal ini sudah lewat.",
+  "Bookings open up to 90 days ahead.":
+    "Pemesanan dibuka sampai 90 hari ke depan.",
+  "The studio is closed on this weekday.": "Studio tutup pada hari ini.",
+  "The studio is unavailable on this date.":
+    "Studio tidak tersedia pada tanggal ini.",
+  "No appointment fits the remaining studio hours today.":
+    "Sisa jam kerja hari ini tidak cukup. Silakan pilih hari lain.",
+  "No times remain for this service. Try a nearby date.":
+    "Tidak ada jam tersisa untuk layanan ini. Coba tanggal terdekat.",
+  "Continue to your details": "Lanjutkan ke data diri",
+  "Your name": "Nama Anda",
+  "WhatsApp / phone": "WhatsApp / telepon",
+  "Email (optional)": "Email (opsional)",
+  "Anything you’d like us to know? (optional)":
+    "Catatan acara, alamat, atau kebutuhan lain (opsional)",
+  "Your occasion, preferred look, or on-location address…":
+    "Acara, tampilan yang diinginkan, atau alamat layanan…",
+  "Request appointment": "Ajukan jadwal",
+  "Sending your request…": "Mengirim pengajuan…",
+  Change: "Ubah",
+  "Request received — not confirmed yet.":
+    "Pengajuan diterima — belum dikonfirmasi.",
+  "Wait for the studio to confirm your date and final quote before making plans or paying.":
+    "Tunggu konfirmasi tanggal dan harga akhir dari studio sebelum membuat rencana atau membayar.",
+  "No payment has been taken. Unconfirmed requests expire after 24 hours. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
+    "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
+  "Optional: message the studio": "Opsional: hubungi studio",
+  "Back to services": "Kembali ke layanan",
+  "Save / view booking status": "Simpan / lihat status pengajuan",
+  "How many people?": "Untuk berapa orang?",
+  "1 person — online appointment": "1 orang — pesan daring",
+  "2 people — group inquiry": "2 orang — tanya grup",
+  "3 people — group inquiry": "3 orang — tanya grup",
+  "4 people — group inquiry": "4 orang — tanya grup",
+  "5+ people — group inquiry": "5+ orang — tanya grup",
+  "Everyone ready by": "Semua harus siap pukul",
+  "Group quote required — no slot will be booked.":
+    "Grup perlu penawaran khusus — jadwal belum dipesan.",
+  "Listed prices and durations are per person. Multiple artists, travel, discounts and your ready-by deadline must be confirmed by the studio.":
+    "Harga dan durasi berlaku per orang. Jumlah perias, perjalanan, diskon, dan batas waktu selesai harus dikonfirmasi studio.",
+  "Ask for a group quote": "Minta penawaran grup",
+  "Contact the studio directly for a group quote before requesting.":
+    "Hubungi studio untuk penawaran grup sebelum mengajukan.",
+  "By requesting an appointment, you agree to be contacted by the studio about your booking. No payment is taken here.":
+    "Dengan mengajukan jadwal, Anda setuju dihubungi studio mengenai pesanan. Tidak ada pembayaran di sini.",
+  "Before confirming, ask the studio about travel, on-location and early-start fees, and the required deposit. These are not automatically included in the listed service price unless stated in the description.":
+    "Sebelum konfirmasi, tanyakan biaya perjalanan, layanan di lokasi, jam dini hari, dan DP. Biaya tersebut belum termasuk harga layanan kecuali tertulis pada deskripsi.",
+  "Your invoice, all in one place.": "Rincian tagihan Anda.",
+  "Print / save as PDF": "Cetak / simpan PDF",
+  "Book again / browse services": "Pesan lagi / lihat layanan",
+  "BILLED TO": "DITAGIHKAN KEPADA",
+  INVOICE: "TAGIHAN",
+  Description: "Keterangan",
+  Amount: "Jumlah",
+  Total: "Total",
+  "Payment received": "Pembayaran diterima",
+  "Balance due": "Sisa tagihan",
+  "PAYMENT DETAILS": "DETAIL PEMBAYARAN",
+  "Payment history": "Riwayat pembayaran",
+  "Copy payment details": "Salin detail pembayaran",
+  "Payment details copied": "Detail pembayaran disalin",
+  "Contact studio about payment": "Hubungi studio soal pembayaran",
+  "Invoice not found.": "Tagihan tidak ditemukan.",
+  "Opening your invoice…": "Membuka tagihan…",
+  "Your recent requests on this device": "Pengajuan terakhir di perangkat ini",
+  "Keep your private status link to check a request or contact the studio about changes.":
+    "Simpan tautan pribadi untuk melihat status atau menghubungi studio tentang perubahan.",
+  "Your booking request": "Pengajuan jadwal Anda",
+  "Not confirmed yet. Unconfirmed requests expire after 24 hours.":
+    "Belum dikonfirmasi. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam.",
+  "Your appointment is confirmed by the studio.":
+    "Jadwal Anda sudah dikonfirmasi studio.",
+  "Appointment completed.": "Layanan selesai.",
+  "This request is cancelled or expired. Contact the studio before submitting a new request.":
+    "Pengajuan dibatalkan atau kedaluwarsa. Hubungi studio sebelum mengajukan ulang.",
+  "To correct details, change the time, or cancel, contact the studio using this reference. Keep this link private.":
+    "Untuk mengoreksi data, mengubah jam, atau membatalkan, hubungi studio dengan nomor referensi ini. Jaga kerahasiaan tautan.",
+  "Contact studio": "Hubungi studio",
+  "Close dialog": "Tutup dialog",
+  "Thank you,": "Terima kasih,",
+  "Your booking request is in.": "Pengajuan Anda sudah diterima.",
+  "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":
+    "Pilih “Simpan sebagai PDF” pada menu cetak atau berbagi browser. Matikan “Header dan footer” agar tautan pribadi tagihan tidak ikut dicetak. Siapa pun yang memiliki tautan dapat melihat tagihan ini.",
+};
+export function t(value) {
+  if (language !== "id" || typeof value !== "string") return value;
+  const translated = id[value.trim().replace(/\s+/g, " ")];
+  return translated
+    ? value.match(/^\s*/)[0] + translated + value.match(/\s*$/)[0]
+    : value;
+}
+export function localize(node) {
+  if (typeof node === "string") return t(node);
+  if (Array.isArray(node))
+    return node.map((child, index) =>
+      React.isValidElement(child)
+        ? React.cloneElement(localize(child), { key: child.key || index })
+        : localize(child),
+    );
+  if (!React.isValidElement(node)) return node;
+  const props = {};
+  for (const attr of [
+    "title",
+    "label",
+    "placeholder",
+    "aria-label",
+    "description",
+  ])
+    if (typeof node.props[attr] === "string") props[attr] = t(node.props[attr]);
+  if (node.props.children !== undefined)
+    props.children = React.Children.map(node.props.children, localize);
+  return React.cloneElement(node, props);
+}
+export function LanguagePicker() {
+  return (
+    <label className="language-picker">
+      <span>Bahasa / Language</span>
+      <select
+        aria-label="Bahasa / Language"
+        value={language}
+        onChange={(e) => {
+          localStorage.setItem("rien-language", e.target.value);
+          location.reload();
+        }}
+      >
+        <option value="id">Indonesia</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  );
+}
