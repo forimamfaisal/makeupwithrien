@@ -17,5 +17,9 @@ test("whole-rupiah entry preserves Indonesian grouping and zero decimals", () =>
   ])
     assert.equal(parseWholeMoney(value), null);
   assert.equal(parseWholeMoney("$150,000.00", "USD"), "150000");
+  assert.equal(parseWholeMoney('£150','GBP'),'150');
+  assert.equal(parseWholeMoney('A$150','AUD'),'150');
+  assert.equal(parseWholeMoney('USD 150','IDR'),null);
+  assert.equal(parseWholeMoney('Rp 150','USD'),null);
   assert.equal(parseWholeMoney(""), "");
 });

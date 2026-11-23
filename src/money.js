@@ -1,10 +1,11 @@
 // The ledger stores whole currency units. Locale decimals are accepted only
 // when they are zero; ambiguous or fractional values must not inflate amounts.
 export function parseWholeMoney(raw, currency = "IDR") {
-  const value = raw
-    .trim()
-    .replace(/^(?:Rp\.?|IDR|USD|SGD|AUD|EUR|\$|€)\s*/i, "")
-    .replace(/[\s\u00a0]/g, "");
+  const symbols = {IDR:['IDR','Rp.','Rp'],USD:['USD','US$','$'],SGD:['SGD','S$'],AUD:['AUD','A$'],GBP:['GBP','£'],EUR:['EUR','€']};
+  let text=raw.trim();
+  const symbol=(symbols[currency] || [currency]).find(prefix=>text.toLowerCase().startsWith(prefix.toLowerCase()));
+  if(symbol) text=text.slice(symbol.length);
+  const value=text.replace(/[\s\u00a0]/g,'');
   if (!value) return "";
   const [group, decimal] = currency === "IDR" ? [".", ","] : [",", "."];
   const parts = value.split(decimal);
