@@ -631,3 +631,14 @@ test("expense entries can be corrected without losing the selected record", asyn
   assert.equal(saved.amount, 125000);
   assert.equal(saved.date, "2026-10-12");
 });
+
+test("login rate limit cannot be bypassed with path case or trailing slash", async () => {
+  const statuses = [];
+  for (const path of ["/login", "/Login", "/LOGIN", "/login/", "/lOgIn/"])
+    for (let i = 0; i < 5; i++)
+      statuses.push((await request(path, { password: "wrong-password" }, "POST", false)).res.status);
+  const limited = statuses.indexOf(429);
+  assert.ok(limited > 0 && limited <= 20);
+  assert.ok(statuses.slice(0, limited).every((status) => status === 401));
+  assert.ok(statuses.slice(limited).every((status) => status === 429));
+});

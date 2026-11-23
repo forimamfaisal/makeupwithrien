@@ -160,7 +160,7 @@ export function createApp({
           imgSrc: ["'self'", "data:"],
           connectSrc: ["'self'"],
           objectSrc: ["'none'"],
-          frameAncestors: ["'self'", "https://*.devin.ai"],
+          frameAncestors: edge ? ["'self'"] : ["'self'", "https://*.devin.ai"],
           upgradeInsecureRequests: null,
         },
       },
@@ -186,15 +186,12 @@ export function createApp({
   const attempts = new Map();
   async function limit(req, res, next) {
     if (edge) {
-      const key = (req.get("cf-connecting-ip") || "local") + ":" + req.path;
+      const key = (req.get("cf-connecting-ip") || "local") + ":" + req.route.path;
       if (!(await edge.rateLimiter.limit({ key })).success)
         throw error(429, "Too many attempts. Please try again in a minute.");
       return next();
     }
-    const key =
-      (req.path === "/bookings" ? req.ip : req.socket.remoteAddress) +
-      ":" +
-      req.path;
+    const key = req.socket.remoteAddress + ":" + req.route.path;
     const record = attempts.get(key) || {
       count: 0,
       until: Date.now() + 15 * 60000,
