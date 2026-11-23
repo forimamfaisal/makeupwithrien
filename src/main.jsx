@@ -736,6 +736,9 @@ function BookingModal({
   onClose,
 }) {
   const [service, setService] = useState(initialService);
+  const variantPrefix = `${service.category} — `;
+  const compactVariantLabels =
+    !ownerMode && variants.every((item) => item.name.startsWith(variantPrefix));
   const [weekStart, setWeekStart] = useState(today),
     [availability, setAvailability] = useState({});
   const [noSlotsReason, setNoSlotsReason] = useState(""),
@@ -966,10 +969,9 @@ function BookingModal({
           >
             {variants.map((item) => (
               <option key={item.id} value={item.id}>
-                {ownerMode
-                  ? item.name
-                  : item.name.split(" — ").slice(1).join(" — ") ||
-                    item.name}{" "}
+                {compactVariantLabels
+                  ? item.name.slice(variantPrefix.length)
+                  : item.name}{" "}
                 · {money(item.price, s.currency)}
               </option>
             ))}
