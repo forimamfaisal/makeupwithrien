@@ -1,4 +1,5 @@
 import express from "express";
+import {rienCatalog,bookingPolicy} from './shared/catalog.js';
 import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -109,7 +110,7 @@ const initial = {
   openDays: [1, 2, 3, 4, 5, 6],
   bufferMinutes: 15,
   bookingNote:
-    "Sample services and prices. Customize these in Studio settings before sharing with clients.",
+    bookingPolicy,
 };
 for (const [key, value] of Object.entries(initial))
   db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)").run(
@@ -119,39 +120,20 @@ for (const [key, value] of Object.entries(initial))
 db.prepare(
   "UPDATE settings SET value=? WHERE key='businessName' AND value=?",
 ).run(JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
-if (!db.prepare("SELECT id FROM services LIMIT 1").get()) {
-  const stmt = db.prepare(
-    "INSERT INTO services (name, category, description, price, duration) VALUES (?, ?, ?, ?, ?)",
-  );
-  stmt.run(
-    "Signature soft glam",
-    "Occasion",
-    "A luminous complexion, softly defined eyes, and a look that feels like you. For celebrations, dinners, and everything in between.",
-    650000,
-    90,
-  );
-  stmt.run(
-    "The bridal experience",
-    "Bridal",
-    "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.",
-    2500000,
-    180,
-  );
-  stmt.run(
-    "Graduation glow",
-    "Occasion",
-    "Camera-ready, fresh-faced makeup to celebrate your next chapter. Includes lashes and a finishing touch-up kit.",
-    550000,
-    90,
-  );
-  stmt.run(
-    "Everyday elegance",
-    "Everyday",
-    "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.",
-    400000,
-    60,
-  );
+// Preserve all booking/invoice snapshots and never overwrite a customized menu.
+const currentServices=db.prepare('SELECT * FROM services').all();
+const placeholders=[['Signature soft glam','Occasion',650000,90],['The bridal experience','Bridal',2500000,180],['Graduation glow','Occasion',550000,90],['Everyday elegance','Everyday',400000,60]];
+const untouchedSampleMenu=currentServices.length===4 && currentServices.every(service=>placeholders.some(([name,category,price,duration])=>service.name===name && service.category===category && service.price===price && service.duration===duration));
+if (!currentServices.length || untouchedSampleMenu) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if(untouchedSampleMenu) db.exec('UPDATE services SET active=0');
+    const insert=db.prepare('INSERT INTO services(name,category,description,price,duration) VALUES(?,?,?,?,?)');
+    for(const service of rienCatalog) insert.run(service.name,service.category,service.description,service.price,service.duration);
+    db.exec('COMMIT');
+  } catch(error) {db.exec('ROLLBACK');throw error;}
 }
+db.prepare("UPDATE settings SET value=? WHERE key='bookingNote' AND value=?").run(JSON.stringify(bookingPolicy),JSON.stringify('Sample services and prices. Customize these in Studio settings before sharing with clients.'));
 const settings = () =>
   Object.fromEntries(
     db

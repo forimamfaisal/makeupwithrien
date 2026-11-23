@@ -137,7 +137,7 @@ test("availability respects business hours, pending holds, overlap and cancellat
     )
   ).data.slots;
   assert.equal(slots[0], "09:00");
-  assert.equal(slots.at(-1), "15:30");
+  assert.equal(slots.at(-1), "15:00");
   assert.deepEqual(
     (await request(`/availability?service=${service.id}&date=2020-01-01`)).data
       .slots,
@@ -179,12 +179,13 @@ test("availability respects business hours, pending holds, overlap and cancellat
   assert.ok(!reduced.includes("09:00"));
   assert.ok(!reduced.includes("10:00"));
   assert.ok(!reduced.includes("10:30"));
-  assert.ok(reduced.includes("11:00"));
+  assert.ok(!reduced.includes("11:00"));
+  assert.ok(reduced.includes("11:30"));
   assert.equal(
     (await request("/bookings", payload, "POST", false)).res.status,
     409,
   );
-  const bridal = publicData.services.find((s) => s.duration === 180);
+  const bridal = publicData.services.find((s) => s.duration === 300);
   assert.equal(
     (
       await request(
@@ -202,8 +203,8 @@ test("availability respects business hours, pending holds, overlap and cancellat
     409,
   );
   const attempts = await Promise.all([
-    request("/bookings", { ...payload, time: "11:00" }, "POST", false),
-    request("/bookings", { ...payload, time: "11:00" }, "POST", false),
+    request("/bookings", { ...payload, time: "11:30" }, "POST", false),
+    request("/bookings", { ...payload, time: "11:30" }, "POST", false),
   ]);
   assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 201]);
   assert.equal(
