@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
 
-let proc, dir, cookie, publicData, booking, invoice, worker, base;
+let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
 const testWorker = process.env.TEST_WORKER === "1";
 const port = 3189;
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
@@ -126,13 +126,18 @@ test("temporary tester access preserves owner setup and is immediately revocable
 });
 
 test("Worker serves public SPA routes and requires the owner setup key", { skip: !testWorker }, async () => {
+  const frameAncestors = (res) =>
+    res.headers.get("content-security-policy")?.split(";").map((part) => part.trim()).find((part) => part.startsWith("frame-ancestors "));
   for (const path of ["/", "/studio", "/booking/example", "/invoice/example"]) {
     const res = await fetch(base + path);
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type"), /text\/html/);
     assert.match(await res.text(), /id="root"/);
+    assert.equal(frameAncestors(res), "frame-ancestors 'self'", path);
   }
-  assert.equal((await request("/public")).res.status, 200);
+  const api = await request("/public");
+  assert.equal(api.res.status, 200);
+  assert.equal(frameAncestors(api.res), "frame-ancestors 'self'");
   assert.equal((await request("/tester-login", { password: "does-not-exist" })).res.status, 404);
   assert.equal((await request("/setup", { password: "a-long-enough-password" })).res.status, 403);
   assert.equal((await request("/setup", { password: "a-long-enough-password", setupKey: "incorrect" })).res.status, 403);
@@ -618,6 +623,7 @@ test("origin checks, logout, and persistence across process restart", async () =
   const login = await request("/login", { password: "test-password-only-123" });
   assert.equal(login.res.status, 200);
   cookie = login.res.headers.get("set-cookie").split(";")[0];
+  deviceCookie = login.res.headers.getSetCookie().find((c) => c.startsWith("atelier_device=")).split(";")[0];
   const data = (await request("/studio")).data;
   assert.equal(data.invoices.length, 1);
   assert.equal(data.invoices[0].paid, 650000);
@@ -1013,4 +1019,35 @@ test("legacy paid invoices without ledger rows survive the expanded payment sche
       .reduce((sum, p) => sum + p.amount, 0),
     50000,
   );
+});
+
+test("login rate limit cannot be bypassed with path case or trailing slash", async () => {
+  const statuses = [];
+  for (const path of ["/login", "/Login", "/LOGIN", "/login/", "/lOgIn/"])
+    for (let i = 0; i < 5; i++)
+      statuses.push((await request(path, { password: "wrong-password" }, "POST", false)).res.status);
+  const limited = statuses.indexOf(429);
+  assert.ok(limited > 0 && limited <= 20);
+  assert.ok(statuses.slice(0, limited).every((status) => status === 401));
+  assert.ok(statuses.slice(limited).every((status) => status === 429));
+});
+
+test("a device that signed in before is not locked out by failed logins from its shared IP", async () => {
+  const login = (password, deviceCookie) =>
+    fetch(base + "/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(deviceCookie && { Cookie: deviceCookie }) },
+      body: JSON.stringify({ password }),
+    });
+  const device = deviceCookie;
+  let status;
+  for (let i = 0; i < 25 && status !== 429; i++)
+    status = (await login("wrong-password")).status;
+  assert.equal(status, 429);
+  const forged = "atelier_device=" + "a".repeat(32) + "." + "b".repeat(64);
+  assert.equal((await login("test-password-only-123", forged)).status, 429);
+  assert.equal((await login("wrong-password", device)).status, 401);
+  const owner = await login("test-password-only-123", device);
+  assert.equal(owner.status, 200);
+  assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
 });
