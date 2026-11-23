@@ -114,18 +114,68 @@ test("private workspace requires authentication and setup cannot be overwritten"
     409,
   );
   assert.equal((await request("/studio")).res.status, 200);
+  const fixtureSettings = (await request("/studio")).data.settings;
+  assert.equal(
+    (
+      await request(
+        "/settings",
+        {
+          ...fixtureSettings,
+          hoursStart: "09:00",
+          hoursEnd: "17:00",
+          openDays: [1, 2, 3, 4, 5, 6],
+        },
+        "PUT",
+      )
+    ).res.status,
+    200,
+  );
   publicData = (await request("/public", undefined, undefined, false)).data;
   assert.ok(!JSON.stringify(publicData).includes("auth_password"));
 });
 
-test('completed appointments retain their packing and travel buffer',async()=>{
-  const date='2027-01-19';const service=publicData.services[0];
-  const created=await request('/bookings',{service_id:service.id,quoted_price:service.price,date,time:'09:00',name:'TEST completed buffer',phone:'+620000000000'},'POST',false);
-  assert.equal(created.res.status,201);
-  assert.equal((await request('/bookings/'+created.data.id,{status:'confirmed'},'PATCH')).res.status,200);
-  assert.equal((await request('/bookings/'+created.data.id,{status:'completed'},'PATCH')).res.status,200);
-  const times=(await request(`/availability?service=${service.id}&date=${date}`)).data.slots;
-  assert.ok(!times.includes('11:00'));assert.ok(times.includes('11:30'));
+test("completed appointments retain their packing and travel buffer", async () => {
+  const date = "2027-01-19";
+  const service = publicData.services[0];
+  const created = await request(
+    "/bookings",
+    {
+      service_id: service.id,
+      quoted_price: service.price,
+      date,
+      time: "09:00",
+      name: "TEST completed buffer",
+      phone: "+620000000000",
+    },
+    "POST",
+    false,
+  );
+  assert.equal(created.res.status, 201);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "completed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  const times = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(!times.includes("11:00"));
+  assert.ok(times.includes("11:30"));
 });
 test("availability respects business hours, non-blocking requests, overlap and cancellation", async () => {
   let date;
@@ -519,7 +569,7 @@ test("booking links are private, group slots require a quote, stale quotes are r
     notes: "Private notes",
   };
   assert.equal(
-    (await request("/bookings", { ...payload, party_size: 4 })).res.status,
+    (await request("/bookings", { ...payload, party_size: 9 })).res.status,
     400,
   );
   assert.equal(
@@ -555,6 +605,74 @@ test("booking links are private, group slots require a quote, stale quotes are r
   );
 });
 
+test("groups reserve two consecutive hours per person and keep addresses private", async () => {
+  const service = publicData.services[0],
+    date = "2027-01-20";
+  const availability = (
+    await request(
+      `/availability?service=${service.id}&date=${date}&party_size=4&ready_by=17:00`,
+    )
+  ).data;
+  assert.deepEqual(availability.slots, ["09:00"]);
+  const created = await request(
+    "/bookings",
+    {
+      service_id: service.id,
+      quoted_price: service.price * 4,
+      party_size: 4,
+      ready_by: "17:00",
+      date,
+      time: "09:00",
+      name: "TEST four guests",
+      phone: "+620000000000",
+      address: "TEST private venue",
+    },
+    "POST",
+    false,
+  );
+  assert.equal(created.res.status, 201);
+  const status = (await request("/booking/" + created.data.token)).data.booking;
+  assert.equal(status.duration, 480);
+  assert.equal(status.price, service.price * 4);
+  assert.equal(status.party_size, 4);
+  assert.equal(status.address, undefined);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.deepEqual(
+    (await request(`/availability?service=${service.id}&date=${date}`)).data
+      .slots,
+    [],
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id + "/address",
+        { address: "TEST changed venue" },
+        "PATCH",
+        false,
+      )
+    ).res.status,
+    401,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + created.data.id + "/address",
+        { address: "TEST changed venue" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+});
 test("payment corrections retain an audit trail and restore the invoice balance", async () => {
   const before = (await request("/studio", undefined, true)).data;
   const payment = before.payments.find((p) => p.invoice_id === invoice.id);

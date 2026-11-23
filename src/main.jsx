@@ -146,15 +146,17 @@ function Field({ label, children, ...props }) {
   );
 }
 function MoneyField({ value, onChange, currency = "IDR", ...props }) {
-  const inputRef=useRef(null);
+  const inputRef = useRef(null);
   const [entryError, setEntryError] = useState("");
   const [editing, setEditing] = useState(false),
     [draft, setDraft] = useState("");
-  useEffect(()=>{
-    if(String(value)!==parseWholeMoney(draft,currency)) {
-      setDraft(String(value));setEntryError('');inputRef.current?.setCustomValidity('');
+  useEffect(() => {
+    if (String(value) !== parseWholeMoney(draft, currency)) {
+      setDraft(String(value));
+      setEntryError("");
+      inputRef.current?.setCustomValidity("");
     }
-  },[value,currency]);
+  }, [value, currency]);
   return (
     <div className="money-field">
       <Field
@@ -319,11 +321,36 @@ function App() {
   );
 }
 
+const priceGuides = [
+  { key: "bride", title: "Bride, Engagement & Family" },
+  { key: "graduation", title: "The Graduation & Companion" },
+  { key: "guest", title: "The Guest" },
+  { key: "moment", title: "The Moments" },
+];
+const guideFor = (category) =>
+  ({
+    "The Bride": "bride",
+    "Engagement & Family": "bride",
+    "The Graduate": "graduation",
+    "The Companion": "graduation",
+    "The Guest": "guest",
+    "The Moments": "moment",
+  })[category];
 function Client({ data, navigate }) {
   const { settings: s, services, today } = data;
   const [category, setCategory] = useState("All services"),
     [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
+  const grouped = Object.values(
+    services.reduce((groups, service) => {
+      if (
+        !groups[service.category] ||
+        service.price < groups[service.category].price
+      )
+        groups[service.category] = service;
+      return groups;
+    }, {}),
+  );
   const categories = [
     "All services",
     ...new Set(services.map((x) => x.category)),
@@ -351,6 +378,9 @@ function Client({ data, navigate }) {
         <nav className={menu ? "open" : ""}>
           <a href="#services" onClick={() => setMenu(false)}>
             Our services
+          </a>
+          <a href="#pricelists" onClick={() => setMenu(false)}>
+            Pricelists
           </a>
           <a href="#how-it-works" onClick={() => setMenu(false)}>
             The experience
@@ -412,7 +442,7 @@ function Client({ data, navigate }) {
             <img
               className="hero-image"
               src="/beauty-hero.jpg"
-              alt="Warm, softly lit beauty portrait with natural makeup"
+              alt="Bridal makeup by Rien, from her own pricelist"
             />
             <span className="image-label">THE ART OF FEELING LIKE YOU</span>
             <div className="visual-note">
@@ -466,7 +496,7 @@ function Client({ data, navigate }) {
             <span className="currency-note">Prices in {s.currency}</span>
           </div>
           <div className="service-grid">
-            {services
+            {grouped
               .filter(
                 (x) => category === "All services" || x.category === category,
               )
@@ -478,11 +508,25 @@ function Client({ data, navigate }) {
                     }
                   >
                     <span>{service.category.toUpperCase()}</span>
-                    <Flower2
-                      className="service-flower"
-                      size={110}
-                      strokeWidth={0.65}
-                    />
+                    {guideFor(service.category) ? (
+                      <img
+                        src={
+                          "/pricelists/" +
+                          guideFor(service.category) +
+                          "-cover.jpg"
+                        }
+                        alt=""
+                        loading="lazy"
+                        width="600"
+                        height="750"
+                      />
+                    ) : (
+                      <Flower2
+                        className="service-flower"
+                        size={110}
+                        strokeWidth={0.65}
+                      />
+                    )}
                     <span className="service-number">0{service.id}</span>
                   </div>
                   <div className="service-content">
@@ -492,10 +536,13 @@ function Client({ data, navigate }) {
                         <Clock3 size={13} /> {durationLabel(service.duration)}
                       </span>
                     </div>
-                    <h3>{service.name}</h3>
+                    <h3>{service.category}</h3>
                     <p>{service.description}</p>
                     <div className="service-bottom">
-                      <strong>{money(service.price, s.currency)}</strong>
+                      <strong>
+                        <small>{t("From")} </small>
+                        {money(service.price, s.currency)}
+                      </strong>
                       <button
                         className="button secondary small"
                         onClick={() => setSelected(service)}
@@ -509,6 +556,50 @@ function Client({ data, navigate }) {
               ))}
           </div>
           {s.bookingNote && <p className="booking-note">{s.bookingNote}</p>}
+        </section>
+
+        <section className="container pricelist-section" id="pricelists">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">BY RIEN</span>
+              <h2>{t("The original pricelists.")}</h2>
+            </div>
+            <p>
+              {t(
+                "Explore every package, preparation guide and booking term in Rien’s own designs.",
+              )}
+            </p>
+          </div>
+          <div className="pricelist-grid">
+            {priceGuides.map((guide) => (
+              <a
+                className="pricelist-card"
+                key={guide.key}
+                href={"/pricelists/" + guide.key + ".pdf"}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <img
+                  src={"/pricelists/" + guide.key + "-cover.jpg"}
+                  alt={guide.title}
+                  width="600"
+                  height="750"
+                  loading="lazy"
+                />
+                <div>
+                  <strong>{guide.title}</strong>
+                  <span>
+                    {t("Open pricelist PDF")} <ArrowUpRight size={16} />
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+          <p className="booking-note">
+            {t(
+              "DP 50%. Payment due seven days before the appointment; bookings within seven days require full payment. Transport is quoted manually by Rien and is not included in these prices. Read the PDF for cancellation and preparation terms.",
+            )}
+          </p>
         </section>
         <section className="experience-section" id="how-it-works">
           <div className="container">
@@ -619,6 +710,9 @@ function Client({ data, navigate }) {
       {selected && (
         <BookingModal
           service={selected}
+          variants={services.filter(
+            (item) => item.category === selected.category,
+          )}
           settings={s}
           today={today}
           onClose={() => setSelected(null)}
@@ -630,6 +724,8 @@ function Client({ data, navigate }) {
 
 function BookingModal({
   service: initialService,
+  variants = [],
+  ownerMode = false,
   settings: s,
   today,
   onClose,
@@ -654,6 +750,11 @@ function BookingModal({
     email: "",
     notes: "",
   });
+  const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
+  const inquiry =
+    partySize === "5+" || (partyCount > 1 && service.duration !== 120);
+  const groupQuery =
+    "&party_size=" + partyCount + "&ready_by=" + encodeURIComponent(readyBy);
   useEffect(() => {
     let active = true;
     setAvailability({});
@@ -661,8 +762,11 @@ function BookingModal({
       Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
         async (d) => [
           d,
-          (await api(`/availability?service=${service.id}&date=${d}`)).slots
-            .length,
+          (
+            await api(
+              `/availability?service=${service.id}&date=${d}${groupQuery}`,
+            )
+          ).slots.length,
         ],
       ),
     )
@@ -673,13 +777,13 @@ function BookingModal({
     return () => {
       active = false;
     };
-  }, [weekStart, service.id]);
+  }, [weekStart, service.id, partyCount, readyBy]);
   useEffect(() => {
     let active = true;
     setLoading(true);
     setTime("");
     setError("");
-    api(`/availability?service=${service.id}&date=${date}`)
+    api(`/availability?service=${service.id}&date=${date}${groupQuery}`)
       .then((d) => {
         if (active) {
           setSlots(d.slots);
@@ -695,7 +799,7 @@ function BookingModal({
     return () => {
       active = false;
     };
-  }, [date, service.id]);
+  }, [date, service.id, partyCount, readyBy]);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -703,7 +807,9 @@ function BookingModal({
     try {
       const result = await api("/bookings", {
         service_id: service.id,
-        quoted_price: service.price,
+        quoted_price: service.price * partyCount,
+        party_size: partyCount,
+        ready_by: readyBy,
         date,
         time,
         ...details,
@@ -737,13 +843,27 @@ function BookingModal({
       if (e.message.includes("no longer")) {
         setStep(0);
         setTime("");
-        const d = await api(`/availability?service=${service.id}&date=${date}`);
+        const d = await api(
+          `/availability?service=${service.id}&date=${date}${groupQuery}`,
+        );
         setSlots(d.slots);
       }
     } finally {
       setBusy(false);
     }
   }
+  if (result && ownerMode)
+    return (
+      <Modal title="Booking saved." onClose={onClose}>
+        <p>
+          The client’s booking is saved as awaiting confirmation. Confirm the
+          agreed schedule, create the invoice and record the deposit in Studio.
+        </p>
+        <Button onClick={onClose}>
+          Return to bookings <ArrowUpRight size={16} />
+        </Button>
+      </Modal>
+    );
   if (result)
     return localize(
       <Modal title="Request received — not confirmed yet." onClose={onClose}>
@@ -763,8 +883,8 @@ function BookingModal({
               {timezoneLabel(s.timezone)}
             </span>
             <span>
-              {money(service.price, s.currency)} ·{" "}
-              {durationLabel(service.duration)}
+              {money(service.price * partyCount, s.currency)} ·{" "}
+              {durationLabel(service.duration * partyCount)}
             </span>
             <small>Reference: {result.id}</small>
           </div>
@@ -819,64 +939,102 @@ function BookingModal({
         <div>
           <strong>{service.name}</strong>
           <span>
-            {durationLabel(service.duration)} ·{" "}
-            {money(service.price, s.currency)}
+            {durationLabel(service.duration * partyCount)} ·{" "}
+            {money(service.price * partyCount, s.currency)}
           </span>
         </div>
         <span className="step-indicator">{step + 1} / 2</span>
       </div>
+      {variants.length > 1 && (
+        <Field label="Choose your package">
+          <select
+            value={service.id}
+            onChange={(e) => {
+              setService(
+                variants.find((item) => item.id === Number(e.target.value)),
+              );
+              setStep(0);
+            }}
+          >
+            {variants.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {money(item.price, s.currency)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label="How many people?">
         <select
           value={partySize}
-          onChange={(e) => setPartySize(e.target.value)}
+          onChange={(e) => {
+            setPartySize(e.target.value);
+            setStep(0);
+          }}
         >
           <option value="1">1 person — online appointment</option>
-          <option value="2">2 people — group inquiry</option>
-          <option value="3">3 people — group inquiry</option>
-          <option value="4">4 people — group inquiry</option>
-          <option value="5+">5+ people — group inquiry</option>
+          <option value="2">2 people — 4 hours</option>
+          <option value="3">3 people — 6 hours</option>
+          <option value="4">4 people — 8 hours</option>
+          {ownerMode ? (
+            [5, 6, 7, 8].map((size) => (
+              <option key={size} value={size}>
+                {size} people — {size * 2} hours
+              </option>
+            ))
+          ) : (
+            <option value="5+">5+ people — group inquiry</option>
+          )}
         </select>
       </Field>
       {partySize !== "1" && (
         <div className="summary-box">
-          <strong>Group quote required — no slot will be booked.</strong>
+          <strong>
+            {inquiry
+              ? "Group quote required — no slot will be booked."
+              : "One artist. Two hours per person, back to back."}
+          </strong>
           <p>
-            Listed prices and durations are per person. Multiple artists,
-            travel, discounts and your ready-by deadline must be confirmed by
-            the studio.
+            {inquiry
+              ? "Contact Rien to agree on the exact headcount, package and schedule."
+              : "The total shown covers everyone in the same package. Transport is quoted separately."}
           </p>
-          <Field
-            label="Event date"
-            type="date"
-            min={today}
-            max={addDays(today, 90)}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
           <Field
             label="Everyone ready by"
             type="time"
             value={readyBy}
-            onChange={(e) => setReadyBy(e.target.value)}
+            form="booking-request"
+            required={!inquiry}
+            onChange={(e) => {
+              setReadyBy(e.target.value);
+              setStep(0);
+            }}
           />
-          {s.phone ? (
-            <a
-              className="button secondary"
-              target="_blank"
-              rel="noreferrer"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Please quote a feasible schedule, location and total price.`)}`}
-            >
-              Ask for a group quote
-            </a>
-          ) : (
-            <p>
-              Contact the studio directly for a group quote before requesting.
-            </p>
+          {inquiry && (
+            <>
+              <Field
+                label="Event date"
+                type="date"
+                min={today}
+                max={addDays(today, 90)}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+              <a
+                className="button secondary"
+                target="_blank"
+                rel="noreferrer"
+                href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.`)}`}
+              >
+                Ask for a group quote
+              </a>
+            </>
           )}
         </div>
       )}
       <form
-        hidden={partySize !== "1"}
+        id="booking-request"
+        hidden={inquiry}
         onSubmit={
           step === 0
             ? (e) => {
@@ -968,7 +1126,9 @@ function BookingModal({
             />
             <div className="form-section-title">
               <h3>Available times</h3>
-              <span>{durationLabel(service.duration)} appointment</span>
+              <span>
+                {durationLabel(service.duration * partyCount)} appointment
+              </span>
             </div>
             {loading ? (
               <p className="muted">Checking availability…</p>
@@ -1011,7 +1171,7 @@ function BookingModal({
             </div>
             <div className="form-grid">
               <Field
-                label="Your name"
+                label={ownerMode ? "Client name" : "Your name"}
                 autoComplete="name"
                 value={details.name}
                 onChange={(e) =>
@@ -1041,6 +1201,16 @@ function BookingModal({
                 setDetails({ ...details, email: e.target.value })
               }
             />
+            <Field
+              label="Makeup location / address"
+              value={details.address || ""}
+              maxLength={500}
+              placeholder="Studio, venue or home address"
+              onChange={(e) =>
+                setDetails({ ...details, address: e.target.value })
+              }
+            />
+            <BookingTerms />
             <Field label="Anything you’d like us to know? (optional)">
               <textarea
                 placeholder="Your occasion, preferred look, or on-location address…"
@@ -1055,6 +1225,10 @@ function BookingModal({
               By requesting an appointment, you agree to be contacted by the
               studio about your booking. No payment is taken here.
             </p>
+            <label className="terms-consent">
+              <input type="checkbox" required /> Saya telah membaca dan
+              menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.
+            </label>
             <p className="small-copy">
               Before confirming, ask the studio about travel, on-location and
               early-start fees, and the required deposit. These are not
@@ -1071,9 +1245,7 @@ function BookingModal({
         <Button
           type="submit"
           className="full"
-          disabled={
-            busy || loading || (step === 0 && !time) || partySize !== "1"
-          }
+          disabled={busy || loading || (step === 0 && !time) || inquiry}
         >
           {busy
             ? "Sending your request…"
@@ -1096,6 +1268,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
     [invoice, setInvoice] = useState(null),
+    [newBooking, setNewBooking] = useState(false),
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
   useEffect(() => {
@@ -1199,7 +1372,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
       description: b.service_name,
       amount: String(b.price),
       booking_id: b.id,
-      due: b.date > today ? b.date : today,
+      due: addDays(b.date, -7) > today ? addDays(b.date, -7) : today,
       quick: !!b.quick,
     });
   }
@@ -1285,6 +1458,14 @@ function Studio({ publicData, refreshPublic, navigate }) {
             {["Overview", "Invoices", "Income"].includes(page) && (
               <Button onClick={() => setInvoice(emptyInvoice(today))}>
                 <Plus size={17} /> New invoice
+              </Button>
+            )}
+            {page === "Bookings" && (
+              <Button
+                disabled={!data.services.some((item) => item.active)}
+                onClick={() => setNewBooking(true)}
+              >
+                <Plus size={17} /> Add booking
               </Button>
             )}
             {page === "Services" && (
@@ -1393,6 +1574,19 @@ function Studio({ publicData, refreshPublic, navigate }) {
           <CheckCircle2 size={18} />
           {toast}
         </div>
+      )}
+      {newBooking && (
+        <BookingModal
+          ownerMode
+          service={data.services.find((item) => item.active)}
+          variants={data.services.filter((item) => item.active)}
+          settings={s}
+          today={today}
+          onClose={async () => {
+            setNewBooking(false);
+            await load();
+          }}
+        />
       )}
       {invoice && (
         <InvoiceForm
@@ -1680,9 +1874,9 @@ function Overview({
           </button>
           <div className="note-divider" />
           <small>
-            Currently a private app preview.
+            Private studio workspace.
             <br />
-            Public client sharing needs public hosting.
+            Clients never need a login to request a booking.
           </small>
         </aside>
       </div>
@@ -1713,6 +1907,107 @@ function Overview({
       </section>
     </>
   );
+}
+function BookingTerms() {
+  return (
+    <details className="booking-terms" open>
+      <summary>Ketentuan pemesanan & persiapan</summary>
+      <ul>
+        <li>
+          DP 50% untuk mengamankan tanggal. Jadwal dikonfirmasi studio setelah
+          DP diterima.
+        </li>
+        <li>
+          Pilih paket sesuai acara. Jika acara berbeda, klien wajib membayar
+          selisih harga yang seharusnya.
+        </li>
+        <li>
+          Pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari sebelum acara
+          wajib lunas.
+        </li>
+        <li>
+          DP dan pembayaran lunas sebelum H-7 tidak dapat dikembalikan.
+          Pembatalan dengan alasan apa pun membuat DP hangus. Reschedule
+          mengikuti ketersediaan.
+        </li>
+        <li>
+          Estimasi makeup dua jam per orang. Rien bekerja sendiri; grup
+          dijadwalkan berurutan. Informasikan jam selesai makeup kepada Rien.
+        </li>
+        <li>
+          Siapkan meja luas setinggi ±75 cm, 1–2 kursi, listrik yang mudah
+          dijangkau, ruangan ber-AC dan tanpa hewan peliharaan.
+        </li>
+        <li>
+          Transport belum termasuk harga makeup dan dihitung manual oleh Rien
+          sesuai lokasi.
+        </li>
+        <li>
+          Pada hari appointment: wajah bersih dan sudah dicuci, rambut kering,
+          hijab dan ciput disetrika, serta gunakan atasan berkancing atau
+          longgar.
+        </li>
+      </ul>
+      <a href="/pricelists/moment.pdf#page=4" target="_blank" rel="noreferrer">
+        Baca panduan sebelum appointment (PDF)
+      </a>
+    </details>
+  );
+}
+function BookingAddress({ booking, action }) {
+  const [open, setOpen] = useState(false),
+    [address, setAddress] = useState(booking.address || ""),
+    [busy, setBusy] = useState(false);
+  return (
+    <>
+      <button
+        className="text-button"
+        onClick={() => {
+          setAddress(booking.address || "");
+          setOpen(true);
+        }}
+      >
+        Edit location <MapPin size={14} />
+      </button>
+      {open && (
+        <Modal title="Makeup location" onClose={() => setOpen(false)}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              try {
+                if (
+                  await action(
+                    "/bookings/" + booking.id + "/address",
+                    { address },
+                    "PATCH",
+                    "Location saved",
+                  )
+                )
+                  setOpen(false);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Field
+              label="Makeup location / address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              maxLength={500}
+              required
+            />
+            <Button type="submit" disabled={busy}>
+              Save location
+            </Button>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
+function reminderLink(b, s) {
+  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment Makeup with Rien:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
 }
 function BookingList({ rows, data, action, invoiceFromBooking }) {
   return (
@@ -1746,6 +2041,11 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                 {b.email && ` · ${b.email}`}
               </span>
               {b.notes && <p>{b.notes}</p>}
+              {b.address && (
+                <p>
+                  <MapPin size={13} /> {b.address}
+                </p>
+              )}
               <div className="booking-payment">
                 <span>
                   DP / paid{" "}
@@ -1767,7 +2067,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     className="text-button"
                     onClick={() =>
                       confirm(
-                        `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time}? This does not message the client.`,
+                        `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time}? Only confirm after receiving the required 50% DP, or full payment for appointments less than seven days away. This does not message the client.`,
                       ) &&
                       action(
                         "/bookings/" + b.id,
@@ -1805,6 +2105,30 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     <CalendarDays size={13} /> Add to Google Calendar
                   </a>
                 )}
+                {!invoice && b.status !== "cancelled" && (
+                  <a
+                    className="text-button"
+                    href={reminderLink(b, data.settings)}
+                    target="_blank"
+                    rel="noreferrer"
+                    hidden={b.status !== "confirmed"}
+                  >
+                    <MessageCircle size={14} /> WhatsApp reminder
+                    {b.date === addDays(data.today, 1) ? " · Tomorrow" : ""}
+                  </a>
+                )}
+                {invoice && b.status === "confirmed" && (
+                  <a
+                    className="text-button"
+                    href={reminderLink(b, data.settings)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle size={14} /> WhatsApp reminder
+                    {b.date === addDays(data.today, 1) ? " · Tomorrow" : ""}
+                  </a>
+                )}
+                <BookingAddress booking={b} action={action} />
                 {!invoice && b.status !== "cancelled" && (
                   <button
                     className="text-button"
@@ -2569,7 +2893,9 @@ function PublicBooking({ token }) {
           {timezoneLabel(s.timezone)}
         </p>
         <p>
-          {money(b.price, s.currency)} · {durationLabel(b.duration)} · 1 person
+          {money(b.price, s.currency)} · {durationLabel(b.duration)} ·{" "}
+          {b.party_size || 1}{" "}
+          {t((b.party_size || 1) === 1 ? "person" : "people")}
         </p>
         <p>Reference: {b.id}</p>
         <p>

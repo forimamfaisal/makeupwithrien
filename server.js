@@ -1,5 +1,5 @@
 import express from "express";
-import {rienCatalog,bookingPolicy} from './shared/catalog.js';
+import { rienCatalog, bookingPolicy } from "./shared/catalog.js";
 import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -45,6 +45,24 @@ if (
   db.exec(
     "ALTER TABLE payments ADD COLUMN voided_at TEXT; ALTER TABLE payments ADD COLUMN void_reason TEXT",
   );
+if (
+  !db
+    .prepare("PRAGMA table_info(bookings)")
+    .all()
+    .some((column) => column.name === "address")
+)
+  db.exec("ALTER TABLE bookings ADD COLUMN address TEXT NOT NULL DEFAULT ''");
+for (const [name, type] of [
+  ["party_size", "INTEGER NOT NULL DEFAULT 1"],
+  ["ready_by", "TEXT NOT NULL DEFAULT ''"],
+])
+  if (
+    !db
+      .prepare("PRAGMA table_info(bookings)")
+      .all()
+      .some((column) => column.name === name)
+  )
+    db.exec("ALTER TABLE bookings ADD COLUMN " + name + " " + type);
 function testerAccess() {
   try {
     const access = JSON.parse(
@@ -102,15 +120,14 @@ const initial = {
   location: "By appointment · Studio & on-location",
   currency: "IDR",
   timezone: "Asia/Makassar",
-  phone: "",
+  phone: "081779902804",
   email: "",
-  bankDetails: "",
-  hoursStart: "09:00",
-  hoursEnd: "17:00",
-  openDays: [1, 2, 3, 4, 5, 6],
+  bankDetails: "BCA\nNama pemilik: RIENDIA\nNomor rekening: 081289041956",
+  hoursStart: "04:00",
+  hoursEnd: "20:00",
+  openDays: [0, 1, 2, 3, 4, 5, 6],
   bufferMinutes: 15,
-  bookingNote:
-    bookingPolicy,
+  bookingNote: bookingPolicy,
 };
 for (const [key, value] of Object.entries(initial))
   db.prepare("INSERT OR IGNORE INTO settings VALUES (?, ?)").run(
@@ -121,19 +138,66 @@ db.prepare(
   "UPDATE settings SET value=? WHERE key='businessName' AND value=?",
 ).run(JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
 // Preserve all booking/invoice snapshots and never overwrite a customized menu.
-const currentServices=db.prepare('SELECT * FROM services').all();
-const placeholders=[['Signature soft glam','Occasion',650000,90],['The bridal experience','Bridal',2500000,180],['Graduation glow','Occasion',550000,90],['Everyday elegance','Everyday',400000,60]];
-const untouchedSampleMenu=currentServices.length===4 && currentServices.every(service=>placeholders.some(([name,category,price,duration])=>service.name===name && service.category===category && service.price===price && service.duration===duration));
+const currentServices = db.prepare("SELECT * FROM services").all();
+const placeholders = [
+  ["Signature soft glam", "Occasion", 650000, 90],
+  ["The bridal experience", "Bridal", 2500000, 180],
+  ["Graduation glow", "Occasion", 550000, 90],
+  ["Everyday elegance", "Everyday", 400000, 60],
+];
+const untouchedSampleMenu =
+  currentServices.length === 4 &&
+  currentServices.every((service) =>
+    placeholders.some(
+      ([name, category, price, duration]) =>
+        service.name === name &&
+        service.category === category &&
+        service.price === price &&
+        service.duration === duration,
+    ),
+  );
 if (!currentServices.length || untouchedSampleMenu) {
-  db.exec('BEGIN IMMEDIATE');
+  db.exec("BEGIN IMMEDIATE");
   try {
-    if(untouchedSampleMenu) db.exec('UPDATE services SET active=0');
-    const insert=db.prepare('INSERT INTO services(name,category,description,price,duration) VALUES(?,?,?,?,?)');
-    for(const service of rienCatalog) insert.run(service.name,service.category,service.description,service.price,service.duration);
-    db.exec('COMMIT');
-  } catch(error) {db.exec('ROLLBACK');throw error;}
+    if (untouchedSampleMenu) {
+      db.exec("UPDATE services SET active=0");
+      for (const key of [
+        "hoursStart",
+        "hoursEnd",
+        "openDays",
+        "phone",
+        "bankDetails",
+      ])
+        db.prepare("UPDATE settings SET value=? WHERE key=?").run(
+          JSON.stringify(initial[key]),
+          key,
+        );
+    }
+    const insert = db.prepare(
+      "INSERT INTO services(name,category,description,price,duration) VALUES(?,?,?,?,?)",
+    );
+    for (const service of rienCatalog)
+      insert.run(
+        service.name,
+        service.category,
+        service.description,
+        service.price,
+        service.duration,
+      );
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
-db.prepare("UPDATE settings SET value=? WHERE key='bookingNote' AND value=?").run(JSON.stringify(bookingPolicy),JSON.stringify('Sample services and prices. Customize these in Studio settings before sharing with clients.'));
+db.prepare(
+  "UPDATE settings SET value=? WHERE key='bookingNote' AND value=?",
+).run(
+  JSON.stringify(bookingPolicy),
+  JSON.stringify(
+    "Sample services and prices. Customize these in Studio settings before sharing with clients.",
+  ),
+);
 const settings = () =>
   Object.fromEntries(
     db
@@ -397,6 +461,25 @@ app.post("/api/logout", (req, res) => {
   res.clearCookie("atelier_session", { path: "/" });
   res.json({ ok: true });
 });
+function partyQuote(service, raw) {
+  const size = Number(raw ?? 1);
+  if (!Number.isInteger(size) || size < 1 || size > 8)
+    throw error(
+      400,
+      "Choose an exact group size from one to eight people. Larger groups need a studio quote.",
+    );
+  if (size > 1 && service.duration !== 120)
+    throw error(
+      400,
+      "Groups with retouch or custom durations require a studio quote.",
+    );
+  return {
+    size,
+    duration: service.duration * size,
+    price: service.price * size,
+  };
+}
+const validClock = (value) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 app.get("/api/availability", (req, res) => {
   const service = db
     .prepare("SELECT * FROM services WHERE id=? AND active=1")
@@ -405,7 +488,13 @@ app.get("/api/availability", (req, res) => {
   if (!validDate(req.query.date)) throw error(400, "Choose a valid date.");
   const date = req.query.date,
     s = settings();
-  const available = slots(date, service.duration);
+  const quote = partyQuote(service, req.query.party_size),
+    ready = req.query.ready_by || "";
+  if (ready && !validClock(ready))
+    throw error(400, "Choose a valid ready-by time.");
+  const available = slots(date, quote.duration).filter(
+    (time) => !ready || minutes(time) + quote.duration <= minutes(ready),
+  );
   const reason = available.length
     ? ""
     : date < todayAtStudio()
@@ -431,12 +520,18 @@ app.post("/api/bookings", limit, (req, res) => {
     phone = string(b.phone, "phone number", 40),
     email = string(b.email || "", "email address", 200, false),
     notes = string(b.notes || "", "notes", 2000, false);
-  if (Number(b.party_size || 1) !== 1)
+  const quote = partyQuote(service, b.party_size),
+    ready = string(b.ready_by || "", "ready-by time", 5, false);
+  if (
+    (quote.size > 1 && !ready) ||
+    (ready &&
+      (!validClock(ready) || minutes(b.time) + quote.duration > minutes(ready)))
+  )
     throw error(
       400,
-      "Online slots are for one person. Contact the studio for a group quote and schedule.",
+      "Choose a ready-by time that allows two hours per person after the selected start.",
     );
-  if (Number(b.quoted_price) !== service.price)
+  if (Number(b.quoted_price) !== quote.price)
     throw error(
       409,
       "The service price changed. Please review the current price and request again.",
@@ -447,20 +542,20 @@ app.post("/api/bookings", limit, (req, res) => {
     throw error(400, "Please enter a valid email address.");
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (!slots(b.date, service.duration).includes(b.time))
+    if (!slots(b.date, quote.duration).includes(b.time))
       throw error(
         409,
         "That time is no longer available. Please choose another time.",
       );
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     db.prepare(
-      "INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       id,
       service.id,
-      service.name,
-      service.price,
-      service.duration,
+      service.name + (quote.size > 1 ? " · " + quote.size + " people" : ""),
+      quote.price,
+      quote.duration,
       b.date,
       b.time,
       name,
@@ -468,6 +563,9 @@ app.post("/api/bookings", limit, (req, res) => {
       email,
       notes,
       randomBytes(24).toString("hex"),
+      string(b.address || "", "makeup address", 500, false),
+      quote.size,
+      ready,
     );
     db.exec("COMMIT");
     res.status(201).json({
@@ -485,7 +583,7 @@ app.post("/api/bookings", limit, (req, res) => {
 app.get("/api/booking/:token", (req, res) => {
   const booking = db
     .prepare(
-      "SELECT id, service_name, date, time, duration, price, status FROM bookings WHERE token=?",
+      "SELECT id, service_name, date, time, duration, price, status, party_size FROM bookings WHERE token=?",
     )
     .get(req.params.token);
   if (!booking) throw error(404, "Booking link not found.");
@@ -527,6 +625,15 @@ app.get("/api/studio", auth, (req, res) =>
     now: nowAtStudio(),
   }),
 );
+app.patch("/api/bookings/:id/address", auth, (req, res) => {
+  if (!db.prepare("SELECT id FROM bookings WHERE id=?").get(req.params.id))
+    throw error(404, "Booking not found.");
+  db.prepare("UPDATE bookings SET address=? WHERE id=?").run(
+    string(req.body.address, "makeup address", 500),
+    req.params.id,
+  );
+  res.json({ ok: true });
+});
 app.patch("/api/bookings/:id", auth, (req, res) => {
   if (!["confirmed", "completed", "cancelled"].includes(req.body.status))
     throw error(400, "Invalid booking status.");
