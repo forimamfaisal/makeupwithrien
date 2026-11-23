@@ -294,6 +294,8 @@ for (const [en, idText] of catalogTranslations)
     id[`${en} ${duration} Transport is quoted separately.`] =
       `${idText} ${translatedDuration} Transport dihitung terpisah oleh Rien.`;
 const draftTranslations = [
+  ["Check dates for {service}", "Cek jadwal {service}"],
+  ["MAKEUP WITH RIEN · YOUR STUDIO", "MAKEUP WITH RIEN · STUDIO ANDA"],
   [
     "Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}",
     "Halo {client}, terkait jadwal {service} Anda pada {date} pukul {time} {zone} ({ref}): {status}",

@@ -256,7 +256,7 @@ function Modal({ children, title, onClose, wide = false }) {
     >
       <div className="modal-head">
         <div>
-          <span className="eyebrow">MAKEUP WITH RIEN · YOUR STUDIO</span>
+          <span className="eyebrow">{t("MAKEUP WITH RIEN · YOUR STUDIO")}</span>
           <h2>{title}</h2>
         </div>
         <button
@@ -551,7 +551,9 @@ function Client({ data, navigate }) {
                       <button
                         className="button secondary small"
                         onClick={() => setSelected(service)}
-                        aria-label={"Check dates for " + service.name}
+                        aria-label={messageText("Check dates for {service}", {
+                          service: t(service.name),
+                        })}
                       >
                         Check dates <ArrowUpRight size={16} />
                       </button>
@@ -683,7 +685,7 @@ function Client({ data, navigate }) {
               Let’s talk about your day, your vision, and your perfect look.
             </p>
           </div>
-          {s.phone ? (
+          {validWhatsApp(s.phone) ? (
             <a
               className="button secondary"
               href={"https://wa.me/" + whatsapp(s.phone)}
@@ -736,6 +738,9 @@ function BookingModal({
   onClose,
 }) {
   const [service, setService] = useState(initialService);
+  const variantPrefix = `${service.category} — `;
+  const compactVariantLabels =
+    !ownerMode && variants.every((item) => item.name.startsWith(variantPrefix));
   const [weekStart, setWeekStart] = useState(today),
     [availability, setAvailability] = useState({});
   const [noSlotsReason, setNoSlotsReason] = useState(""),
@@ -966,10 +971,9 @@ function BookingModal({
           >
             {variants.map((item) => (
               <option key={item.id} value={item.id}>
-                {ownerMode
-                  ? item.name
-                  : item.name.split(" — ").slice(1).join(" — ") ||
-                    item.name}{" "}
+                {compactVariantLabels
+                  ? item.name.slice(variantPrefix.length)
+                  : item.name}{" "}
                 · {money(item.price, s.currency)}
               </option>
             ))}
