@@ -809,7 +809,7 @@ function BookingModal({
         service_id: service.id,
         quoted_price: service.price * partyCount,
         party_size: partyCount,
-        ready_by: readyBy,
+        ready_by: partyCount>1 ? readyBy : '',
         date,
         time,
         ...details,
@@ -969,6 +969,7 @@ function BookingModal({
           value={partySize}
           onChange={(e) => {
             setPartySize(e.target.value);
+            if(e.target.value==='1')setReadyBy('');
             setStep(0);
           }}
         >
