@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 
-let proc, dir, cookie, publicData, booking, invoice, worker, base;
+let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
 const testWorker = process.env.TEST_WORKER === "1";
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
@@ -477,6 +477,7 @@ test("origin checks, logout, and persistence across process restart", async () =
   const login = await request("/login", { password: "test-password-only-123" });
   assert.equal(login.res.status, 200);
   cookie = login.res.headers.get("set-cookie").split(";")[0];
+  deviceCookie = login.res.headers.getSetCookie().find((c) => c.startsWith("atelier_device=")).split(";")[0];
   const data = (await request("/studio")).data;
   assert.equal(data.invoices.length, 1);
   assert.equal(data.invoices[0].paid, 650000);
@@ -641,4 +642,24 @@ test("login rate limit cannot be bypassed with path case or trailing slash", asy
   assert.ok(limited > 0 && limited <= 20);
   assert.ok(statuses.slice(0, limited).every((status) => status === 401));
   assert.ok(statuses.slice(limited).every((status) => status === 429));
+});
+
+test("a device that signed in before is not locked out by failed logins from its shared IP", async () => {
+  const login = (password, deviceCookie) =>
+    fetch(base + "/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(deviceCookie && { Cookie: deviceCookie }) },
+      body: JSON.stringify({ password }),
+    });
+  const device = deviceCookie;
+  let status;
+  for (let i = 0; i < 25 && status !== 429; i++)
+    status = (await login("wrong-password")).status;
+  assert.equal(status, 429);
+  const forged = "atelier_device=" + "a".repeat(32) + "." + "b".repeat(64);
+  assert.equal((await login("test-password-only-123", forged)).status, 429);
+  assert.equal((await login("wrong-password", device)).status, 401);
+  const owner = await login("test-password-only-123", device);
+  assert.equal(owner.status, 200);
+  assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
 });

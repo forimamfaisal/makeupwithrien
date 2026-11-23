@@ -184,14 +184,12 @@ export function createApp({
     next();
   });
   const attempts = new Map();
-  async function limit(req, res, next) {
+  async function limitBy(key, next) {
     if (edge) {
-      const key = (req.get("cf-connecting-ip") || "local") + ":" + req.route.path;
       if (!(await edge.rateLimiter.limit({ key })).success)
         throw error(429, "Too many attempts. Please try again in a minute.");
       return next();
     }
-    const key = req.socket.remoteAddress + ":" + req.route.path;
     const record = attempts.get(key) || {
       count: 0,
       until: Date.now() + 15 * 60000,
@@ -210,6 +208,47 @@ export function createApp({
       );
     next();
   }
+  const clientIp = (req) =>
+    edge ? req.get("cf-connecting-ip") || "local" : req.socket.remoteAddress;
+  const limit = (req, res, next) =>
+    limitBy(clientIp(req) + ":" + req.route.path, next);
+  const cookieValue = (req, name) =>
+    req.headers.cookie
+      ?.split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(name + "="))
+      ?.slice(name.length + 1);
+  const deviceSignature = (id, stored) =>
+    createHmac("sha256", stored).update("studio-device:" + id).digest("hex");
+  async function trustedDevice(req) {
+    const [id, signature] = (cookieValue(req, "atelier_device") || "").split(".");
+    const stored = await getPassword();
+    if (!stored || !/^[a-f\d]{32}$/.test(id || "") || !/^[a-f\d]{64}$/.test(signature || ""))
+      return null;
+    return timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(deviceSignature(id, stored), "hex"))
+      ? id
+      : null;
+  }
+  async function rememberDevice(req, res) {
+    const stored = await getPassword();
+    const id = (await trustedDevice(req)) || randomBytes(16).toString("hex");
+    res.cookie("atelier_device", id + "." + deviceSignature(id, stored), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+      maxAge: 365 * 86400000,
+      path: "/api",
+    });
+  }
+  // A device that has signed in before gets its own login budget, so failed
+  // guesses from a shared IP (carrier NAT, office Wi-Fi) cannot lock it out.
+  const loginLimit = async (req, res, next) => {
+    const device = await trustedDevice(req);
+    return limitBy(
+      (device ? "device:" + device : clientIp(req)) + ":" + req.route.path,
+      next,
+    );
+  };
   app.get("/api/public", async (req, res) => {
     const { bankDetails, ...publicSettings } = await settings();
     res.json({
@@ -247,9 +286,10 @@ export function createApp({
     );
     if (!setup.meta.changes) throw error(409, alreadyConfigured);
     await newSession(res, req);
+    await rememberDevice(req, res);
     res.json({ ok: true });
   });
-  app.post("/api/login", limit, async (req, res) => {
+  app.post("/api/login", loginLimit, async (req, res) => {
     const password = string(req.body.password, "password", 200);
     const stored = await getPassword();
     if (!stored) throw error(400, "Set up your studio first.");
@@ -259,6 +299,7 @@ export function createApp({
     )
       throw error(401, "That password is not correct. Please try again.");
     await newSession(res, req);
+    await rememberDevice(req, res);
     res.json({ ok: true });
   });
   app.post("/api/tester-login", limit, async (req, res) => {
