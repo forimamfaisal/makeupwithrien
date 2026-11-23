@@ -47,8 +47,9 @@ Run `npm test` for API integration tests with isolated databases. The existing S
 
 1. Use the one-time owner setup key to create a private studio password and save it securely.
 2. Set the business name, contact number, timezone, working hours, bank details, and currency in Settings.
-3. Review Rien's package prices in IDR and booking terms; the timezone defaults to Asia/Makassar.
-4. Test a synthetic booking in a local environment, confirm it, then create an invoice from it.
+3. Review Rien’s supplied package prices and durations in Services; defaults use IDR and Asia/Makassar.
+4. Review booking terms, manual transport quotes, contact and payment details before sharing with clients.
+5. Test a synthetic booking in a local environment, confirm it, then create an invoice from it.
 
 The currency locks after the first booking or financial record to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
 
@@ -88,4 +89,4 @@ Payments are manually recorded; no money is collected in the app. Monthly income
 
 ## Assets
 
-Hero portrait: [Unsplash](https://unsplash.com/photos/5cebf100ffc2), downloaded from `images.unsplash.com/photo-1487412947147-5cebf100ffc2`. Typography uses local system fallbacks (no render-blocking external font requests). Icons: Lucide. App icon: original SVG.
+Hero portrait and designed pricelists: supplied by Rien. Typography uses local system fallbacks (no render-blocking external font requests). Icons: Lucide. App icon: original SVG.

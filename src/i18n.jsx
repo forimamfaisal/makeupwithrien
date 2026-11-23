@@ -257,12 +257,95 @@ const id = {
   "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":
     "Pilih “Simpan sebagai PDF” pada menu cetak atau berbagi browser. Matikan “Header dan footer” agar tautan pribadi tagihan tidak ikut dicetak. Siapa pun yang memiliki tautan dapat melihat tagihan ini.",
 };
+const catalogTranslations = [
+  [
+    "Bridal makeup. Accessories, attire, melati and soft lenses are not included.",
+    "Makeup pengantin. Aksesori, busana, melati dan lensa kontak tidak termasuk.",
+  ],
+  [
+    "For engagement, mother of the bride and sister of the bride.",
+    "Untuk lamaran, ibu pengantin dan saudara perempuan pengantin.",
+  ],
+  [
+    "The Graduate package from the graduation pricelist.",
+    "Paket The Graduate untuk makeup wisuda.",
+  ],
+  [
+    "The Companion package from the graduation pricelist.",
+    "Paket The Companion untuk pendamping wisuda.",
+  ],
+  [
+    "For bridesmaids, wedding guests, prom, parties, events, MC and concerts.",
+    "Untuk bridesmaid, tamu pernikahan, prom, pesta, acara, MC dan konser.",
+  ],
+  [
+    "For graduation, Quran recitation, siraman, aqiqah, mitoni, birthdays, anniversaries, prewedding and photoshoots.",
+    "Untuk wisuda, pengajian, siraman, aqiqah, mitoni, ulang tahun, hari jadi, prewedding dan pemotretan.",
+  ],
+];
+for (const [en, idText] of catalogTranslations)
+  for (const [duration, translatedDuration] of [
+    ["Approx. two hours per person.", "Estimasi dua jam per orang."],
+    [
+      "Retouch up to three hours after makeup application.",
+      "Retouch hingga tiga jam setelah pengaplikasian makeup.",
+    ],
+  ])
+    id[`${en} ${duration} Transport is quoted separately.`] =
+      `${idText} ${translatedDuration} Transport dihitung terpisah oleh Rien.`;
+const draftTranslations = [
+  [
+    "Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}",
+    "Halo {client}, terkait jadwal {service} Anda pada {date} pukul {time} {zone} ({ref}): {status}",
+  ],
+  ["your appointment is confirmed.", "jadwal Anda sudah dikonfirmasi."],
+  [
+    "your request is awaiting studio confirmation.",
+    "pengajuan Anda menunggu konfirmasi studio.",
+  ],
+  [
+    "your appointment is marked completed. Thank you.",
+    "layanan Anda sudah selesai. Terima kasih.",
+  ],
+  ["this appointment is cancelled.", "jadwal ini sudah dibatalkan."],
+  [
+    "please contact the studio about your appointment.",
+    "mohon hubungi studio terkait jadwal Anda.",
+  ],
+  [
+    "Hi {studio}, I have requested {service} on {date} at {time} {zone}. My name is {name}. Booking reference: {ref}. Please confirm my appointment and final quote. My request details and notes are saved in the studio.",
+    "Halo {studio}, saya mengajukan {service} pada {date} pukul {time} {zone}. Nama saya {name}. Referensi booking: {ref}. Mohon konfirmasi jadwal dan harga akhirnya. Detail dan catatan pengajuan sudah tersimpan di Studio.",
+  ],
+  [
+    "Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready} {zone}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.",
+    "Halo {studio}, saya ingin bertanya untuk grup {count} orang dengan paket {service} pada {date}. Semua harus selesai pukul {ready} {zone}. Rien bekerja sendiri, dua jam per orang. Mohon diskusikan jadwal berurutan, lokasi dan harga totalnya.",
+  ],
+  [
+    "Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.",
+    "Halo {studio}, saya ingin mengirim bukti transfer untuk tagihan {ref}. Mohon periksa dan konfirmasi pembayaran saya.",
+  ],
+  [
+    "Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.",
+    "Halo {studio}, saya ingin dibantu terkait booking {ref} untuk {service} pada {date} pukul {time} {zone}.",
+  ],
+  [
+    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
+    "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\nSisa tagihan: {balance}\nJatuh tempo: {due}\n{bank}\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
+  ],
+  ["Appointment: {date} {time} {zone}", "Jadwal: {date} pukul {time} {zone}"],
+  ["Bank details:\n{bank}", "Detail rekening:\n{bank}"],
+  ["(please discuss)", "(mohon diskusikan)"],
+];
+for (const [en, idText] of draftTranslations)
+  id[en.trim().replace(/\s+/g, " ")] = idText;
 export function t(value) {
   if (language !== "id" || typeof value !== "string") return value;
   const translated = id[value.trim().replace(/\s+/g, " ")];
   return translated
     ? value.match(/^\s*/)[0] + translated + value.match(/\s*$/)[0]
-    : value;
+    : value
+        .replace(/\b(\d+) people\b/g, "$1 orang")
+        .replace(/Makeup only/g, "Makeup saja");
 }
 export function localize(node) {
   if (typeof node === "string") return t(node);
