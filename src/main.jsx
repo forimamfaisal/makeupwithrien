@@ -149,6 +149,7 @@ function Field({ label, children, ...props }) {
 }
 function MoneyField({ value, onChange, currency = "IDR", ...props }) {
   const [entryError, setEntryError] = useState("");
+  const [editing,setEditing] = useState(false), [draft,setDraft] = useState('');
   return (
     <div className="money-field">
       <Field
@@ -156,13 +157,16 @@ function MoneyField({ value, onChange, currency = "IDR", ...props }) {
         type="text"
         inputMode="numeric"
         value={
-          value === ""
+          editing ? draft : value === ""
             ? ""
             : new Intl.NumberFormat(
                 currency === "IDR" ? "id-ID" : "en-US",
               ).format(Number(value))
         }
+        onFocus={() => {if(!editing) setDraft(String(value));setEditing(true);}}
+        onBlur={() => {if(!entryError) setEditing(false);}}
         onChange={(e) => {
+          setDraft(e.target.value);
           const parsed = parseWholeMoney(e.target.value, currency);
           const error =
             parsed === null
