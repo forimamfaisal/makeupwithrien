@@ -821,6 +821,18 @@ function Studio({ publicData, refreshPublic, navigate }) {
     load();
   }, []);
   useEffect(() => {
+    if (!auth?.authenticated) return;
+    const refresh = () => {
+      if (!document.hidden) load();
+    };
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [auth?.authenticated]);
+  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 4000);
     return () => clearTimeout(t);
@@ -1124,6 +1136,8 @@ function Studio({ publicData, refreshPublic, navigate }) {
 }
 
 function StudioLogin({ auth, onLogin, navigate, name }) {
+  const tester = new URLSearchParams(location.search).get("tester") === "1";
+  const signingIn = tester || auth.configured;
   const [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [busy, setBusy] = useState(false),
@@ -1131,13 +1145,16 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
   async function submit(e) {
     e.preventDefault();
     setError("");
-    if (!auth.configured && password !== confirm) {
+    if (!signingIn && password !== confirm) {
       setError("Your passwords don’t match.");
       return;
     }
     setBusy(true);
     try {
-      await api(auth.configured ? "/login" : "/setup", { password });
+      await api(
+        tester ? "/tester-login" : auth.configured ? "/login" : "/setup",
+        { password },
+      );
       await onLogin();
     } catch (e) {
       setError(e.message);
@@ -1169,26 +1186,32 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
         <span className="lock-circle">
           <LockKeyhole size={24} strokeWidth={1.3} />
         </span>
-        <h2>{auth.configured ? "Welcome back." : "Make the studio yours."}</h2>
+        <h2>
+          {tester
+            ? "Temporary tester access."
+            : auth.configured
+              ? "Welcome back."
+              : "Make the studio yours."}
+        </h2>
         <p>
-          {auth.configured
-            ? "Sign in to your private studio workspace."
-            : "Choose a password to protect your bookings, invoices, and income. You only need to do this once."}
+          {tester
+            ? "Use the temporary test password. This does not set or change the studio owner’s password."
+            : auth.configured
+              ? "Sign in to your private studio workspace."
+              : "Choose a password to protect your bookings, invoices, and income. You only need to do this once."}
         </p>
         <form onSubmit={submit}>
           <Field
-            label={
-              auth.configured ? "Studio password" : "Create a studio password"
-            }
+            label={signingIn ? "Studio password" : "Create a studio password"}
             type="password"
-            autoComplete={auth.configured ? "current-password" : "new-password"}
+            autoComplete={signingIn ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             minLength={8}
             maxLength={200}
             required
           />
-          {!auth.configured && (
+          {!signingIn && (
             <Field
               label="Confirm your password"
               type="password"
@@ -1207,16 +1230,18 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
           <Button type="submit" className="full" disabled={busy}>
             {busy
               ? "Opening your studio…"
-              : auth.configured
+              : signingIn
                 ? "Open my studio"
                 : "Create my private workspace"}
             <ArrowRight size={17} />
           </Button>
         </form>
         <p className="small-copy muted">
-          {auth.configured
-            ? "Keep your password safe. Contact the app manager if you need an access reset."
-            : "Use at least 8 characters. Save this password somewhere safe."}
+          {tester
+            ? "Temporary access expires automatically and can be revoked by the app manager."
+            : auth.configured
+              ? "Keep your password safe. Contact the app manager if you need an access reset."
+              : "Use at least 8 characters. Save this password somewhere safe."}
         </p>
       </div>
     </div>

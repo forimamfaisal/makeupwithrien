@@ -7,7 +7,7 @@ import {
   timingSafeEqual,
   createHash,
 } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +26,25 @@ CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT 
 CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL REFERENCES invoices(id), amount INTEGER NOT NULL, date TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, description TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, date TEXT NOT NULL);
 `);
+if (
+  !db
+    .prepare("PRAGMA table_info(sessions)")
+    .all()
+    .some((column) => column.name === "is_tester")
+)
+  db.exec(
+    "ALTER TABLE sessions ADD COLUMN is_tester INTEGER NOT NULL DEFAULT 0",
+  );
+function testerAccess() {
+  try {
+    const access = JSON.parse(
+      readFileSync(join(dataDir, "tester-access.json"), "utf8"),
+    );
+    return access.expires > Date.now() ? access : null;
+  } catch {
+    return null;
+  }
+}
 const columns = db
   .prepare("PRAGMA table_info(invoices)")
   .all()
@@ -194,12 +213,15 @@ function slots(date, duration) {
   }
   return result;
 }
-function newSession(res, req) {
+function newSession(res, req, tester = false) {
   const token = randomBytes(32).toString("hex");
   db.prepare("DELETE FROM sessions WHERE expires < ?").run(Date.now());
-  db.prepare("INSERT INTO sessions VALUES (?, ?)").run(
+  db.prepare(
+    "INSERT INTO sessions (hash, expires, is_tester) VALUES (?, ?, ?)",
+  ).run(
     createHash("sha256").update(token).digest("hex"),
-    Date.now() + 7 * 86400000,
+    Date.now() + (tester ? 2 * 3600000 : 7 * 86400000),
+    tester ? 1 : 0,
   );
   res.cookie("atelier_session", token, {
     httpOnly: true,
@@ -216,9 +238,10 @@ function isAdmin(req) {
     .find((c) => c.startsWith("atelier_session="))
     ?.split("=")[1];
   if (!token) return false;
-  return !!db
-    .prepare("SELECT hash FROM sessions WHERE hash=? AND expires>?")
+  const session = db
+    .prepare("SELECT * FROM sessions WHERE hash=? AND expires>?")
     .get(createHash("sha256").update(token).digest("hex"), Date.now());
+  return !!session && (!session.is_tester || !!testerAccess());
 }
 const auth = (req, res, next) =>
   isAdmin(req) ? next() : next(error(401, "Please sign in to your studio."));
@@ -309,6 +332,20 @@ app.post("/api/login", limit, (req, res) => {
   )
     throw error(401, "That password is not correct. Please try again.");
   newSession(res, req);
+  res.json({ ok: true });
+});
+app.post("/api/tester-login", limit, (req, res) => {
+  const access = testerAccess();
+  if (!access) throw error(404, "Temporary tester access is not available.");
+  const password = string(req.body.password, "tester password", 200);
+  if (
+    !timingSafeEqual(
+      Buffer.from(access.hash, "hex"),
+      scryptSync(password, access.salt, 64),
+    )
+  )
+    throw error(401, "That tester password is not correct.");
+  newSession(res, req, true);
   res.json({ ok: true });
 });
 app.post("/api/logout", (req, res) => {

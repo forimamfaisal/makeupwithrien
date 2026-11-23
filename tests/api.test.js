@@ -1,7 +1,8 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { randomBytes, scryptSync } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -53,6 +54,36 @@ after(async () => {
     await once(proc, "exit");
   }
   if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+test("temporary tester access preserves owner setup and is immediately revocable", async () => {
+  const password = randomBytes(24).toString("hex"),
+    salt = randomBytes(16).toString("hex");
+  const access = {
+    salt,
+    hash: scryptSync(password, salt, 64).toString("hex"),
+    expires: Date.now() + 3600000,
+  };
+  const path = join(dir, "tester-access.json");
+  assert.equal((await request("/tester-login", { password })).res.status, 404);
+  await writeFile(path, JSON.stringify(access));
+  assert.equal(
+    (await request("/tester-login", { password: "incorrect" })).res.status,
+    401,
+  );
+  const login = await request("/tester-login", { password });
+  assert.equal(login.res.status, 200);
+  const testerCookie = login.res.headers.get("set-cookie").split(";")[0];
+  const get = (endpoint) =>
+    fetch(base + "/api" + endpoint, { headers: { Cookie: testerCookie } });
+  assert.equal((await get("/studio")).status, 200);
+  assert.equal((await (await get("/auth")).json()).configured, false);
+  await writeFile(path, JSON.stringify({ ...access, expires: Date.now() - 1 }));
+  assert.equal((await get("/studio")).status, 401);
+  assert.equal((await request("/tester-login", { password })).res.status, 404);
+  await writeFile(path, JSON.stringify(access));
+  await rm(path);
+  assert.equal((await get("/studio")).status, 401);
 });
 
 test("private workspace requires authentication and setup cannot be overwritten", async () => {
