@@ -1695,7 +1695,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
               <span className="small-copy">
                 <a
                   className="text-button"
-                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Hi ${b.name}, about your ${b.service_name} appointment on ${b.date} at ${b.time} ${timezoneLabel(data.settings.timezone)} (${b.id}): ${b.status === "confirmed" ? "your appointment is confirmed." : "the studio will confirm your request shortly."}`)}`}
+                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Hi ${b.name}, about your ${b.service_name} appointment on ${b.date} at ${b.time} ${timezoneLabel(data.settings.timezone)} (${b.id}): ${({confirmed:"your appointment is confirmed.",pending:"your request is awaiting studio confirmation.",completed:"your appointment is marked completed. Thank you.",cancelled:"this appointment is cancelled."})[b.status] || "please contact the studio about your appointment."}`)}`}
                   target="_blank"
                   rel="noreferrer"
                 >
