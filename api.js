@@ -537,18 +537,21 @@ export function createApp({
     res.json({ ok: true });
   });
   app.get("/api/invoice/:token", async (req, res) => {
-    const invoice = await db
-      .prepare(
-        "SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,b.date AS appointment_date,b.time AS appointment_time FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?",
-      )
-      .get(req.params.token);
-    if (!invoice) throw error(404, "This invoice link is not valid.");
+    const row = await db.prepare(`
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,
+        b.date AS appointment_date,b.time AS appointment_time,
+        (
+          SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
+          FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL
+        ) AS payment_history
+      FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?
+    `).get(req.params.token);
+    if (!row) throw error(404, "This invoice link is not valid.");
+    const { payment_history, ...invoice } = row;
     const s = await settings();
     res.json({
       invoice,
-      payments: await db
-        .prepare("SELECT amount,date FROM payments WHERE invoice_id=? AND voided_at IS NULL ORDER BY date")
-        .all(invoice.id),
+      payments: JSON.parse(payment_history),
       settings: {
         businessName: s.businessName,
         location: s.location,

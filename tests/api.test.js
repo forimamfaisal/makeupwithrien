@@ -514,6 +514,8 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
     await request("/invoice/" + invoice.token, undefined, undefined, false)
   ).data;
   assert.equal(shared.invoice.paid, 650000);
+  assert.equal(shared.payments.length, 2);
+  assert.equal(shared.payments.reduce((total, payment) => total + payment.amount, 0), shared.invoice.paid);
   assert.equal(shared.invoice.bank_details, settings.bankDetails);
   assert.ok(!("email" in shared.invoice));
   assert.ok(!("phone" in shared.invoice));
