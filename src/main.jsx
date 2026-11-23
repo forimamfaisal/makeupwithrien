@@ -256,7 +256,7 @@ function Modal({ children, title, onClose, wide = false }) {
     >
       <div className="modal-head">
         <div>
-          <span className="eyebrow">MAKEUP WITH RIEN · YOUR STUDIO</span>
+          <span className="eyebrow">{t("MAKEUP WITH RIEN · YOUR STUDIO")}</span>
           <h2>{title}</h2>
         </div>
         <button
