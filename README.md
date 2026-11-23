@@ -20,7 +20,7 @@ Run `npm test` for API integration tests with isolated databases. The existing S
 ## Deploy on the Cloudflare free plan
 
 1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
-2. Create an empty database once, and replace the placeholder `database_id` in `wrangler.jsonc` with the returned ID:
+2. This repository is configured to use the existing `makeup-with-rien` D1 database. If deploying to a different account, create a new database once and set its `database_id` in `wrangler.jsonc`:
 
    ```sh
    npx wrangler d1 create makeup-with-rien
