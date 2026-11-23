@@ -964,6 +964,7 @@ function BookingModal({
           </select>
         </Field>
       )}
+      <p className="small-copy">{service.description}</p>
       <Field label="How many people?">
         <select
           value={partySize}
