@@ -146,12 +146,19 @@ function Field({ label, children, ...props }) {
   );
 }
 function MoneyField({ value, onChange, currency = "IDR", ...props }) {
+  const inputRef=useRef(null);
   const [entryError, setEntryError] = useState("");
   const [editing, setEditing] = useState(false),
     [draft, setDraft] = useState("");
+  useEffect(()=>{
+    if(String(value)!==parseWholeMoney(draft,currency)) {
+      setDraft(String(value));setEntryError('');inputRef.current?.setCustomValidity('');
+    }
+  },[value,currency]);
   return (
     <div className="money-field">
       <Field
+        ref={inputRef}
         {...props}
         type="text"
         inputMode="numeric"
