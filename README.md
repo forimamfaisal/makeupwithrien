@@ -32,7 +32,7 @@ The currency locks after the first booking or financial record to avoid mixing c
 - Live availability in the studio timezone, 30-minute start increments, 90-day booking window, weekly hours, and blocked dates.
 - Client requests with name, phone, email, notes, a booking reference and a private status link. Recent links are kept on the same device; no public lookup by name or reference is provided. Clients contact the studio to correct/cancel a request.
 - Indonesian/English client controls and Indonesian rupiah formatting. Online slots are explicitly for one person; group enquiries go to WhatsApp for a custom quote and ready-by schedule, without holding a misleading single-person slot.
-- Conflict prevention across all services, including pending requests. Unconfirmed requests expire after 24 hours and release their slots; cancellations reopen availability. Completed bookings cannot be reopened.
+- Only owner-confirmed appointments reserve calendar time. Anonymous requests never hold slots, preventing fake requests from blocking availability. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Unconfirmed requests expire after 24 hours. Cancellations reopen availability. Completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
 - Booking confirmation, cancellation, completion, and invoice creation.
 - One-tap **Add to Google Calendar** on confirmed bookings. This opens a prefilled event for the owner to save. It is not two-way synchronization; subsequent changes and cancellations do not update Google Calendar.

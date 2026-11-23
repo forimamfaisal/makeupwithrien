@@ -86,7 +86,9 @@ for (const invoice of db
     "SELECT * FROM invoices WHERE paid>0 AND id NOT IN (SELECT invoice_id FROM payments)",
   )
   .all()) {
-  db.prepare("INSERT INTO payments (id,invoice_id,amount,date) VALUES (?,?,?,?)").run(
+  db.prepare(
+    "INSERT INTO payments (id,invoice_id,amount,date) VALUES (?,?,?,?)",
+  ).run(
     "PAY-" + randomBytes(4).toString("hex"),
     invoice.id,
     invoice.paid,
@@ -219,7 +221,7 @@ function slots(date, duration) {
     return [];
   const bookings = db
     .prepare(
-      "SELECT time, duration FROM bookings WHERE date=? AND status!='cancelled'",
+      "SELECT time, duration FROM bookings WHERE date=? AND status='confirmed'",
     )
     .all(date);
   const result = [];
@@ -555,6 +557,26 @@ app.patch("/api/bookings/:id", auth, (req, res) => {
     );
   if (b.status === "completed" && req.body.status !== "completed")
     throw error(400, "Completed appointments cannot be changed.");
+  if (req.body.status === "confirmed" && b.status !== "confirmed") {
+    if (!slots(b.date, b.duration).includes(b.time))
+      throw error(
+        409,
+        "This time is no longer available. Contact the client to agree on another time before confirming.",
+      );
+    const start = minutes(b.time),
+      buffer = settings().bufferMinutes;
+    const updated = db
+      .prepare(
+        "UPDATE bookings SET status='confirmed' WHERE id=? AND NOT EXISTS(SELECT 1 FROM bookings other WHERE other.date=? AND other.id<>? AND other.status='confirmed' AND ? < CAST(substr(other.time,1,2) AS INTEGER)*60+CAST(substr(other.time,4,2) AS INTEGER)+other.duration+? AND ?+?+? > CAST(substr(other.time,1,2) AS INTEGER)*60+CAST(substr(other.time,4,2) AS INTEGER))",
+      )
+      .run(b.id, b.date, b.id, start, buffer, start, b.duration, buffer);
+    if (!updated.changes)
+      throw error(
+        409,
+        "Another appointment now occupies this time. Contact the client before confirming.",
+      );
+    return res.json({ ok: true });
+  }
   db.prepare("UPDATE bookings SET status=? WHERE id=?").run(
     req.body.status,
     b.id,

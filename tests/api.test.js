@@ -161,6 +161,18 @@ test("availability respects business hours, pending holds, overlap and cancellat
   const created = await request("/bookings", payload, "POST", false);
   assert.equal(created.res.status, 201);
   booking = { ...payload, id: created.data.id };
+  const tentative = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(
+    tentative.includes("09:00"),
+    "anonymous requests must not hold the calendar",
+  );
+  assert.equal(
+    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+      .res.status,
+    200,
+  );
   const reduced = (
     await request(`/availability?service=${service.id}&date=${date}`)
   ).data.slots;
@@ -193,7 +205,27 @@ test("availability respects business hours, pending holds, overlap and cancellat
     request("/bookings", { ...payload, time: "11:00" }, "POST", false),
     request("/bookings", { ...payload, time: "11:00" }, "POST", false),
   ]);
-  assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 409]);
+  assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 201]);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + attempts[0].data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + attempts[1].data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    409,
+  );
   assert.equal(
     (
       await request(

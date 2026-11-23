@@ -36,8 +36,6 @@ import { localize, LanguagePicker, clientLocale, t } from "./i18n.jsx";
 import { parseWholeMoney } from "./money.js";
 import { getStored, setStored } from "./storage.js";
 
-const sessionUrl =
-  "https://app.devin.ai/sessions/4ee9e170c28f489b8cb57cd229561d1d";
 async function api(path, body, method = "POST") {
   const r = await fetch(
     "/api" + path,
@@ -149,7 +147,8 @@ function Field({ label, children, ...props }) {
 }
 function MoneyField({ value, onChange, currency = "IDR", ...props }) {
   const [entryError, setEntryError] = useState("");
-  const [editing,setEditing] = useState(false), [draft,setDraft] = useState('');
+  const [editing, setEditing] = useState(false),
+    [draft, setDraft] = useState("");
   return (
     <div className="money-field">
       <Field
@@ -157,14 +156,21 @@ function MoneyField({ value, onChange, currency = "IDR", ...props }) {
         type="text"
         inputMode="numeric"
         value={
-          editing ? draft : value === ""
-            ? ""
-            : new Intl.NumberFormat(
-                currency === "IDR" ? "id-ID" : "en-US",
-              ).format(Number(value))
+          editing
+            ? draft
+            : value === ""
+              ? ""
+              : new Intl.NumberFormat(
+                  currency === "IDR" ? "id-ID" : "en-US",
+                ).format(Number(value))
         }
-        onFocus={() => {if(!editing) setDraft(String(value));setEditing(true);}}
-        onBlur={() => {if(!entryError) setEditing(false);}}
+        onFocus={() => {
+          if (!editing) setDraft(String(value));
+          setEditing(true);
+        }}
+        onBlur={() => {
+          if (!entryError) setEditing(false);
+        }}
         onChange={(e) => {
           setDraft(e.target.value);
           const parsed = parseWholeMoney(e.target.value, currency);
@@ -315,6 +321,10 @@ function Client({ data, navigate }) {
     "All services",
     ...new Set(services.map((x) => x.category)),
   ];
+  useEffect(() => {
+    if (location.hash === "#services")
+      document.getElementById("services")?.scrollIntoView({ block: "start" });
+  }, []);
   return localize(
     <div className="client-app">
       <div className="top-note">
@@ -751,6 +761,10 @@ function BookingModal({
             </span>
             <small>Reference: {result.id}</small>
           </div>
+          <p className="muted small-copy">
+            Requests do not reserve a time. The studio confirms only after
+            checking the schedule and receiving the required deposit.
+          </p>
           <p className="muted small-copy">
             No payment has been taken. Unconfirmed requests expire after 24
             hours. Your notes are saved in the studio; they are not included in
@@ -1215,9 +1229,9 @@ function Studio({ publicData, refreshPublic, navigate }) {
           <button className="text-button" onClick={() => navigate("/")}>
             <ExternalLink size={17} /> Client booking page
           </button>
-          <a href={sessionUrl} target="_blank" rel="noreferrer">
-            Request changes <ArrowUpRight size={14} />
-          </a>
+          <span className="small-copy muted">
+            <LockKeyhole size={14} /> Private studio workspace
+          </span>
           <button className="text-button" onClick={logout}>
             <LogOut size={16} /> Sign out
           </button>
@@ -2594,7 +2608,7 @@ function Income({ data, onView, action }) {
     const escape = (v) =>
       '"' +
       String(v)
-        .replace(/^[=+@-]/, "'" + String(v)[0])
+        .replace(/^[\t\r\n=+@-]/, "'" + String(v)[0])
         .replaceAll('"', '""') +
       '"';
     const csv = [
@@ -3014,9 +3028,9 @@ function Availability({ data, action, onSettings }) {
           ))}
         </div>
         <p className="small-copy muted">
-          Edit your weekly working days and hours in Settings. Pending and
-          confirmed bookings automatically block their time. Clients can book up
-          to 90 days ahead.
+          Edit your weekly working days and hours in Settings. Only confirmed
+          bookings block their time; anonymous requests cannot reserve the
+          calendar. Clients can book up to 90 days ahead.
         </p>
       </section>
       <section className="panel padded">
