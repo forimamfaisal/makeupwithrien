@@ -301,7 +301,7 @@ function limit(req, res, next) {
 }
 app.get("/api/public", (req, res) =>
   res.json({
-    settings: settings(),
+    settings: Object.fromEntries(Object.entries(settings()).filter(([key]) => key !== 'bankDetails')),
     services: db.prepare("SELECT * FROM services WHERE active=1").all(),
     today: todayAtStudio(),
   }),
