@@ -518,9 +518,14 @@ test("payment corrections retain an audit trail and restore the invoice balance"
   const payment = before.payments.find((p) => p.invoice_id === invoice.id);
   assert.equal(
     (
-      await request("/payments/" + payment.id + "/void", {
-        reason: "Wrong amount",
-      }, 'POST', false)
+      await request(
+        "/payments/" + payment.id + "/void",
+        {
+          reason: "Wrong amount",
+        },
+        "POST",
+        false,
+      )
     ).res.status,
     401,
   );
@@ -529,7 +534,7 @@ test("payment corrections retain an audit trail and restore the invoice balance"
       await request(
         "/payments/" + payment.id + "/void",
         { reason: "Wrong amount" },
-        'POST',
+        "POST",
       )
     ).res.status,
     200,
@@ -539,7 +544,7 @@ test("payment corrections retain an audit trail and restore the invoice balance"
       await request(
         "/payments/" + payment.id + "/void",
         { reason: "Wrong amount" },
-        'POST',
+        "POST",
       )
     ).res.status,
     404,
@@ -565,12 +570,12 @@ test("expense entries can be corrected without losing the selected record", asyn
     date: "2026-10-12",
   };
   assert.equal(
-    (await request("/expenses/" + expense.id, update, 'PATCH', false)).res
+    (await request("/expenses/" + expense.id, update, "PATCH", false)).res
       .status,
     401,
   );
   assert.equal(
-    (await request("/expenses/" + expense.id, update, 'PATCH', true)).res
+    (await request("/expenses/" + expense.id, update, "PATCH", true)).res
       .status,
     200,
   );

@@ -3459,8 +3459,14 @@ td small {
     font-size: 16px;
     gap: 7px;
   }
-  .client-header .logo-mark { width: 26px; height: 36px; }
-  .client-header .logo small { font-size: 7px; letter-spacing: 1px; }
+  .client-header .logo-mark {
+    width: 26px;
+    height: 36px;
+  }
+  .client-header .logo small {
+    font-size: 7px;
+    letter-spacing: 1px;
+  }
   .expense-row {
     grid-template-columns: 30px minmax(0, 1fr) auto auto;
   }

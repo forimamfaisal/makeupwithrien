@@ -80,9 +80,11 @@ const addDays = (date, n) => {
   return dateISO(d);
 };
 const durationLabel = (n) =>
-  n % 60
-    ? `${Math.floor(n / 60) ? Math.floor(n / 60) + " hr " : ""}${n % 60} min`
-    : `${n / 60} hr`;
+  clientLocale === "id-ID"
+    ? `${Math.floor(n / 60) ? Math.floor(n / 60) + " jam " : ""}${n % 60 ? (n % 60) + " menit" : ""}`
+    : n % 60
+      ? `${Math.floor(n / 60) ? Math.floor(n / 60) + " hr " : ""}${n % 60} min`
+      : `${n / 60} hr`;
 const emptyInvoice = (today) => ({
   client: "",
   phone: "",
@@ -164,13 +166,19 @@ function MoneyField({ value, onChange, currency = "IDR", ...props }) {
   );
 }
 function Badge({ status }) {
+  const labels = {
+    pending: "Awaiting confirmation",
+    confirmed: "Confirmed",
+    completed: "Completed",
+    cancelled: "Cancelled",
+    paid: "Paid",
+    partial: "Part paid",
+    "part-paid": "Part paid",
+    unpaid: "Unpaid",
+  };
   return (
-    <span className={"status " + status}>
-      {status === "pending"
-        ? "Awaiting confirmation"
-        : status === "partial"
-          ? "Part paid"
-          : status.charAt(0).toUpperCase() + status.slice(1)}
+    <span className={"status " + (status === "part-paid" ? "partial" : status)}>
+      {t(labels[status] || status)}
     </span>
   );
 }
@@ -256,20 +264,20 @@ function App() {
   if (path.startsWith("/booking/"))
     return <PublicBooking token={path.split("/")[2]} />;
   if (error)
-    return (
+    return localize(
       <div className="loading">
         <Flower2 size={36} />
         <h2>We couldn’t load the studio.</h2>
         <p>{error}</p>
         <Button onClick={() => location.reload()}>Try again</Button>
-      </div>
+      </div>,
     );
   if (!data)
-    return (
+    return localize(
       <div className="loading">
         <Flower2 className="spin" size={36} />
         <p>Making room for a beautiful moment…</p>
-      </div>
+      </div>,
     );
   return path.startsWith("/studio") ? (
     <Studio publicData={data} refreshPublic={refresh} navigate={navigate} />
@@ -1570,7 +1578,7 @@ function Overview({
       (b) =>
         (b.date > data.today ||
           (b.date === data.today && b.time >= data.now)) &&
-        b.status === 'confirmed',
+        b.status === "confirmed",
     )
     .slice(0, 5);
   return (
@@ -2884,8 +2892,9 @@ function ServiceForm({ initial, currency, onClose, onSave }) {
           />
         </Field>
         <div className="form-grid">
-          <Field
+          <MoneyField
             label={`Price (${currency})`}
+            currency={currency}
             value={v.price}
             type="number"
             min="1"
