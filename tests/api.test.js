@@ -207,6 +207,18 @@ test("availability respects business hours, pending holds, overlap and cancellat
   const created = await request("/bookings", payload, "POST", false);
   assert.equal(created.res.status, 201);
   booking = { ...payload, id: created.data.id };
+  const tentative = (
+    await request(`/availability?service=${service.id}&date=${date}`)
+  ).data.slots;
+  assert.ok(
+    tentative.includes("09:00"),
+    "anonymous requests must not hold the calendar",
+  );
+  assert.equal(
+    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+      .res.status,
+    200,
+  );
   const reduced = (
     await request(`/availability?service=${service.id}&date=${date}`)
   ).data.slots;
@@ -239,7 +251,27 @@ test("availability respects business hours, pending holds, overlap and cancellat
     request("/bookings", { ...payload, time: "11:00" }, "POST", false),
     request("/bookings", { ...payload, time: "11:00" }, "POST", false),
   ]);
-  assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 409]);
+  assert.deepEqual(attempts.map((r) => r.res.status).sort(), [201, 201]);
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + attempts[0].data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    200,
+  );
+  assert.equal(
+    (
+      await request(
+        "/bookings/" + attempts[1].data.id,
+        { status: "confirmed" },
+        "PATCH",
+      )
+    ).res.status,
+    409,
+  );
   assert.equal(
     (
       await request(
@@ -306,6 +338,36 @@ test("blocked dates, closed weekdays, duration and price validation", async () =
       .res.status,
     400,
   );
+});
+
+test("concurrent confirmations cannot both reserve a requested time", async () => {
+  const service = publicData.services[0];
+  let date, time;
+  for (let n = 14; n < 21 && !time; n++) {
+    date = tomorrow(n);
+    time = (await request(`/availability?service=${service.id}&date=${date}`))
+      .data.slots[0];
+  }
+  assert.ok(time);
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time,
+    name: "Synthetic Client",
+    phone: "+6200000000",
+  };
+  const pending = await Promise.all([
+    request("/bookings", payload, "POST", false),
+    request("/bookings", payload, "POST", false),
+  ]);
+  assert.deepEqual(pending.map(({ res }) => res.status), [201, 201]);
+  const results = await Promise.all(
+    pending.map(({ data }) =>
+      request(`/bookings/${data.id}`, { status: "confirmed" }, "PATCH"),
+    ),
+  );
+  assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
 });
 
 test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
@@ -375,6 +437,8 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
     await request("/invoice/" + invoice.token, undefined, undefined, false)
   ).data;
   assert.equal(shared.invoice.paid, 650000);
+  assert.equal(shared.payments.length, 2);
+  assert.equal(shared.payments.reduce((total, payment) => total + payment.amount, 0), shared.invoice.paid);
   assert.equal(shared.invoice.bank_details, settings.bankDetails);
   assert.ok(!("email" in shared.invoice));
   assert.ok(!("phone" in shared.invoice));
@@ -631,6 +695,35 @@ test("expense entries can be corrected without losing the selected record", asyn
   );
   assert.equal(saved.amount, 125000);
   assert.equal(saved.date, "2026-10-12");
+});
+
+test("legacy paid invoices without ledger rows survive the expanded payment schema on restart", { skip: testWorker }, async () => {
+  await stopServer();
+  const connection = new DatabaseSync(join(dir, "studio.sqlite"));
+  connection
+    .prepare(
+      "INSERT INTO invoices(id,client,email,description,amount,paid,date,due) VALUES(?,?,?,?,?,?,?,?)",
+    )
+    .run(
+      "INV-LEGACY",
+      "Legacy client",
+      "",
+      "Legacy deposit",
+      100000,
+      50000,
+      "2026-10-01",
+      "2026-10-10",
+    );
+  connection.close();
+  await startServer();
+  const data = (await request("/studio")).data;
+  assert.equal(data.invoices.find((i) => i.id === "INV-LEGACY").paid, 50000);
+  assert.equal(
+    data.payments
+      .filter((p) => p.invoice_id === "INV-LEGACY")
+      .reduce((sum, p) => sum + p.amount, 0),
+    50000,
+  );
 });
 
 test("login rate limit cannot be bypassed with path case or trailing slash", async () => {

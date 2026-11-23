@@ -32,6 +32,8 @@
 * {
   box-sizing: border-box;
 }
+[hidden] {display:none !important;}
+.money-field {min-width:0;}
 .date-week-controls {
   display: flex;
   justify-content: space-between;
@@ -3555,5 +3557,8 @@ td small {
   }
   .date-button small {
     font-size: 10px;
+    letter-spacing: 0;
+    white-space: normal;
+    line-height: 1.3;
   }
 }

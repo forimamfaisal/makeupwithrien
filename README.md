@@ -20,7 +20,7 @@ Run `npm test` for API integration tests with isolated databases. The existing S
 ## Deploy on the Cloudflare free plan
 
 1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
-2. Create an empty database once, and replace the placeholder `database_id` in `wrangler.jsonc` with the returned ID:
+2. This repository is configured to use the existing `makeup-with-rien` D1 database. If deploying to a different account, create a new database once and set its `database_id` in `wrangler.jsonc`:
 
    ```sh
    npx wrangler d1 create makeup-with-rien
@@ -59,7 +59,7 @@ The currency locks after the first booking or financial record to avoid mixing c
 - Live availability in the studio timezone, 30-minute start increments, a configurable booking gap (15 minutes by default), a 90-day booking window, weekly hours, and blocked dates.
 - Client requests with name, phone, email, notes, a booking reference and a private status link. Recent links are kept on the same device; no public lookup by name or reference is provided. Clients contact the studio to correct/cancel a request.
 - Indonesian/English client controls and Indonesian rupiah formatting. Online slots are explicitly for one person; group enquiries go to WhatsApp for a custom quote and ready-by schedule, without holding a misleading single-person slot.
-- Conflict prevention across all services, including pending requests. Unconfirmed requests expire after 24 hours and release their slots; cancellations reopen availability. Completed bookings cannot be reopened.
+- Only owner-confirmed appointments reserve calendar time. Anonymous requests never hold slots, preventing fake requests from blocking availability. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Unconfirmed requests expire after 24 hours. Cancellations reopen availability. Completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
 - Booking confirmation, cancellation, completion, and invoice creation.
 - One-tap **Add to Google Calendar** on confirmed bookings. This opens a prefilled event for the owner to save. It is not two-way synchronization; subsequent changes and cancellations do not update Google Calendar.

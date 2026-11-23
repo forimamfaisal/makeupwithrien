@@ -1,9 +1,20 @@
 import React from "react";
+import { getStored, setStored } from "./storage.js";
 
-const language = localStorage.getItem("rien-language") || "id";
+const preferred =
+  new URLSearchParams(location.search).get("lang") ||
+  getStored("localStorage", "rien-language", "id");
+const language = preferred === "en" ? "en" : "id";
 export const clientLocale = language === "id" ? "id-ID" : "en-GB";
 document.documentElement.lang = language;
 const id = {
+  "Requests do not reserve a time. The studio confirms only after checking the schedule and receiving the required deposit.":
+    "Pengajuan belum mengunci jadwal. Studio mengonfirmasi setelah memeriksa jadwal dan menerima DP yang diwajibkan.",
+  "Times shown in": "Waktu dalam",
+  ". Request now, and the studio will confirm your appointment.":
+    ". Ajukan jadwal, lalu tunggu konfirmasi studio.",
+  "· 1 person": "· 1 orang",
+  "Event date": "Tanggal acara",
   "A little time for yourself. A look you’ll love.":
     "Waktu untuk diri sendiri. Riasan yang Anda sukai.",
   "Our services": "Layanan kami",
@@ -129,8 +140,8 @@ const id = {
   "Choose your date": "Pilih tanggal",
   "Earlier dates": "Tanggal sebelumnya",
   "Later dates": "Tanggal berikutnya",
-  Open: "Tersedia",
-  "No slots": "Penuh/tutup",
+  Open: "Buka",
+  "No slots": "Penuh",
   "Or choose another date": "Atau pilih tanggal lain",
   "Available times": "Jam tersedia",
   "Checking availability…": "Memeriksa jadwal…",
@@ -258,8 +269,10 @@ export function LanguagePicker() {
         aria-label="Bahasa / Language"
         value={language}
         onChange={(e) => {
-          localStorage.setItem("rien-language", e.target.value);
-          location.reload();
+          setStored("localStorage", "rien-language", e.target.value);
+          const next = new URL(location.href);
+          next.searchParams.set("lang", e.target.value);
+          location.assign(next);
         }}
       >
         <option value="id">Indonesia</option>

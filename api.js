@@ -88,7 +88,7 @@ export function createApp({
       return { slots: [], reason: "The studio is unavailable on this date." };
     const bookings = await db
       .prepare(
-        "SELECT time, duration FROM bookings WHERE date=? AND status!='cancelled'",
+        "SELECT time, duration FROM bookings WHERE date=? AND status='confirmed'",
       )
       .all(date);
     const result = [];
@@ -114,6 +114,27 @@ export function createApp({
         ? "No appointment fits the remaining studio hours today."
         : "No times remain for this service. Try a nearby date.",
     };
+  }
+  const slotStillAvailable = `
+    NOT EXISTS (SELECT 1 FROM blocked_dates WHERE date=?)
+    AND NOT EXISTS (
+      SELECT 1 FROM settings JOIN json_each(?) AS snapshot USING (key)
+      WHERE settings.value != snapshot.value
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM bookings
+      WHERE date=? AND status='confirmed'
+      AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
+      AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
+    )
+  `;
+  function slotCheckParams(date, time, duration, s) {
+    const schedule = Object.fromEntries(
+      ["timezone", "hoursStart", "hoursEnd", "openDays", "bufferMinutes"]
+        .map((key) => [key, JSON.stringify(s[key])]),
+    );
+    const start = minutes(time);
+    return [date, JSON.stringify(schedule), date, start + duration + s.bufferMinutes, s.bufferMinutes, start];
   }
   async function newSession(res, req, tester = false) {
     const token = randomBytes(32).toString("hex");
@@ -361,29 +382,15 @@ export function createApp({
       throw error(409, unavailable);
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
-    const schedule = Object.fromEntries(
-      ["timezone", "hoursStart", "hoursEnd", "openDays", "bufferMinutes"].map((key) => [key, JSON.stringify(s[key])]),
-    );
-    const start = minutes(b.time);
     const inserted = await db.prepare(`
       INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token)
       SELECT ?,s.id,s.name,s.price,s.duration,?,?,?,?,?,?,?
       FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
-      AND NOT EXISTS (SELECT 1 FROM blocked_dates WHERE date=?)
-      AND NOT EXISTS (
-        SELECT 1 FROM settings JOIN json_each(?) AS snapshot USING (key)
-        WHERE settings.value != snapshot.value
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM bookings
-        WHERE date=? AND status!='cancelled'
-        AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
-        AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
-      )
+      AND ${slotStillAvailable}
     `).run(
       id, b.date, b.time, name, phone, email, notes, token,
       service.id, service.name, service.price, service.duration,
-      b.date, JSON.stringify(schedule), b.date, start + service.duration + s.bufferMinutes, s.bufferMinutes, start,
+      ...slotCheckParams(b.date, b.time, service.duration, s),
     );
     if (!inserted.meta.changes) throw error(409, unavailable);
     res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token });
@@ -428,6 +435,24 @@ export function createApp({
       );
     if (b.status === "completed" && req.body.status !== "completed")
       throw error(400, "Completed appointments cannot be changed.");
+    if (req.body.status === "confirmed" && b.status !== "confirmed") {
+      const s = await settings();
+      if (!(await availability(b.date, b.duration, s)).slots.includes(b.time))
+        throw error(
+          409,
+          "This time is no longer available. Contact the client to agree on another time before confirming.",
+        );
+      const confirmed = await db.prepare(`
+        UPDATE bookings SET status='confirmed'
+        WHERE id=? AND status=? AND ${slotStillAvailable}
+      `).run(b.id, b.status, ...slotCheckParams(b.date, b.time, b.duration, s));
+      if (!confirmed.meta.changes)
+        throw error(
+          409,
+          "Another appointment now occupies this time. Contact the client before confirming.",
+        );
+      return res.json({ ok: true });
+    }
     const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
       req.body.status,
       b.id,
@@ -522,18 +547,21 @@ export function createApp({
     res.json({ ok: true });
   });
   app.get("/api/invoice/:token", async (req, res) => {
-    const invoice = await db
-      .prepare(
-        "SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,b.date AS appointment_date,b.time AS appointment_time FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?",
-      )
-      .get(req.params.token);
-    if (!invoice) throw error(404, "This invoice link is not valid.");
+    const row = await db.prepare(`
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,
+        b.date AS appointment_date,b.time AS appointment_time,
+        (
+          SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
+          FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL
+        ) AS payment_history
+      FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?
+    `).get(req.params.token);
+    if (!row) throw error(404, "This invoice link is not valid.");
+    const { payment_history, ...invoice } = row;
     const s = await settings();
     res.json({
       invoice,
-      payments: await db
-        .prepare("SELECT amount,date FROM payments WHERE invoice_id=? AND voided_at IS NULL ORDER BY date")
-        .all(invoice.id),
+      payments: JSON.parse(payment_history),
       settings: {
         businessName: s.businessName,
         location: s.location,
