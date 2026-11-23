@@ -2,34 +2,60 @@
 
 A mobile-friendly first version of a makeup artist booking and studio-management app.
 
-## Run
+## Run locally on Cloudflare Workers
 
-Requires Node.js 24 or later (uses built-in `node:sqlite`).
+Requires Node.js 24 or later.
 
 ```sh
 npm ci
+npx wrangler d1 migrations apply makeup-with-rien --local
 npm run build
-DATA_DIR=/absolute/persistent/studio-data PORT=3000 npm start
+npx wrangler dev
 ```
 
-Open `/` for the login-free client service menu and booking flow. Open `/studio` to create the initial owner password using the one-time setup key, then manage the business. Setup fails closed without a valid key and stops accepting any setup key after the password is set. The default preview is behind Devin organization authentication.
+Open the URL printed by Wrangler for the client service menu and booking flow. `/studio` requires the one-time owner setup key to set a password on first use and only the password after that. For manual local setup, define synthetic local-only values for `RIEN_OWNER_SETUP_KEY` and `STUDIO_PASSWORD_PEPPER` in the gitignored `.dev.vars`. Never use the deployment secrets for manual local development.
 
-For development, start `npm start` for the API and `npm run dev` for Vite. Run `npm test` for API integration tests with an isolated temporary database.
+Run `npm test` for API integration tests with isolated databases. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the isolated tester workflow in [TESTING.md](TESTING.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
+
+## Deploy on the Cloudflare free plan
+
+1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
+2. Create an empty database once, and replace the placeholder `database_id` in `wrangler.jsonc` with the returned ID:
+
+   ```sh
+   npx wrangler d1 create makeup-with-rien
+   ```
+
+3. Apply the migration to D1, build the site, and deploy the Worker:
+
+   ```sh
+   npx wrangler d1 migrations apply makeup-with-rien --remote
+   npm run build
+   npx wrangler deploy
+   ```
+
+4. Store the password pepper (generate only once and keep a secure backup) and the owner's key as Cloudflare Worker secrets. Paste the key at Wrangler's prompt; never put it in the config, a command argument, or a committed file. Until both secrets are set, Studio setup fails closed.
+
+   ```sh
+   openssl rand -hex 32 | npx wrangler secret put STUDIO_PASSWORD_PEPPER
+   npx wrangler secret put RIEN_OWNER_SETUP_KEY
+   ```
+
+5. Open the `https://makeup-with-rien.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
 
 ## First setup
 
-1. Before first setup, run `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js`. Read the private `owner-setup.key` in that directory, open `/studio`, and enter the key with your new password. Store the key securely and remove its plaintext file afterward; never commit it or put it in a URL. The server uses only the SHA-256 hash in `owner-setup.hash`. The managed preview's key is already provisioned separately.
+1. Use the one-time owner setup key to create a private studio password and save it securely.
 2. Set the business name, contact number, timezone, working hours, bank details, and currency in Settings.
-3. Replace the sample services and prices for **Makeup with Rien**; default prices are examples in IDR, and the timezone defaults to Asia/Makassar.
-4. Remove or replace the sample-prices notice once pricing is ready.
-5. Test a booking, confirm it, then create an invoice from it.
+3. Review Rien's package prices in IDR and booking terms; the timezone defaults to Asia/Makassar.
+4. Test a synthetic booking in a local environment, confirm it, then create an invoice from it.
 
 The currency locks after the first booking or financial record to avoid mixing currencies in income totals. Changing a service does not change existing bookings. Changing bank details does not change existing invoices.
 
 ## Included
 
 - Service catalog, categories, editable prices and durations.
-- Live availability in the studio timezone, 30-minute start increments, 90-day booking window, weekly hours, and blocked dates.
+- Live availability in the studio timezone, 30-minute start increments, a configurable booking gap (15 minutes by default), a 90-day booking window, weekly hours, and blocked dates.
 - Client requests with name, phone, email, notes, a booking reference and a private status link. Recent links are kept on the same device; no public lookup by name or reference is provided. Clients contact the studio to correct/cancel a request.
 - Rien’s 22 editable package variants use the supplied pricelists, with burgundy/olive/champagne glass styling and her own bridal photograph. Designed PDFs are available on the client page; the unfinished Additional clause is omitted from the published terms pages. Source attachments are unchanged.
 - Client requests for 2–4 people in the same two-hour package reserve a consecutive two-hour block per person only after owner confirmation. A ready-by deadline filters starts and the total is per-person price × headcount. Public 5+ and retouch/custom-duration groups go to WhatsApp for an exact quote. Studio intake supports exact groups up to eight; there are no parallel artists.
@@ -48,11 +74,13 @@ The currency locks after the first booking or financial record to avoid mixing c
 
 ## Data and hosting
 
-SQLite is stored in `DATA_DIR`, outside the build directory; default is `../../atelier-data` relative to the project. Keep this directory on a persistent disk. Back up `studio.sqlite` with SQLite's online backup API or stop the process and copy the database along with its WAL files. Do not commit the database, credentials, or session cookies.
+D1 stores settings, bookings, invoices, payments, expenses, and Studio sessions. The initial migration seeds Rien's packages and Studio defaults; it does not import private SQLite preview data. [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) has a seven-day restore window on the free plan. Do not commit databases, credentials, or session cookies.
+
+Catalog upgrades belong in new D1 migrations, not edits to the initial seed. Leave existing settings and customized packages unchanged; use `INSERT OR IGNORE` for missing setting defaults.
 
 Invoices are accessible by unguessable bearer links. Anyone who has a link can see that invoice, so share only with the intended recipient. The public endpoint excludes client contact details. Client service and booking endpoints do not expose the owner workspace.
 
-**Devin App URLs require organization access.** This deployment is a private first-version preview for the owner, not a public customer launch. Client booking and invoice links need public hosting before being sent to customers outside the organization. A persistent Node host with a durable disk is the simplest fit for this SQLite version; serverless hosting requires moving the database to a managed service.
+The Worker does not require Cloudflare or Devin authentication for client pages. The Studio API requires the owner's password session. Temporary tester login is not enabled on the Worker.
 
 Public hosting must terminate HTTPS at a trusted reverse proxy and prevent direct external access to Node's HTTP port. Direct HTTP is for localhost development only; never send studio passwords or session cookies over an unencrypted network. Initialize the owner account before allowing other visitors.
 
