@@ -789,7 +789,52 @@ function BookingModal({
         </div>
         <span className="step-indicator">{step + 1} / 2</span>
       </div>
+            <Field label="How many people?">
+              <select
+                value={partySize}
+                onChange={(e) => setPartySize(e.target.value)}
+              >
+                <option value="1">1 person — online appointment</option>
+                <option value="2">2 people — group inquiry</option>
+                <option value="3">3 people — group inquiry</option>
+                <option value="4">4 people — group inquiry</option>
+                <option value="5">5+ people — group inquiry</option>
+              </select>
+            </Field>
+            {partySize !== "1" && (
+              <div className="summary-box">
+                <strong>Group quote required — no slot will be booked.</strong>
+                <p>
+                  Listed prices and durations are per person. Multiple artists,
+                  travel, discounts and your ready-by deadline must be confirmed
+                  by the studio.
+                </p>
+                <Field label="Event date" type="date" min={today} max={addDays(today,90)} value={date} onChange={e => setDate(e.target.value)}/>
+                <Field
+                  label="Everyone ready by"
+                  type="time"
+                  value={readyBy}
+                  onChange={(e) => setReadyBy(e.target.value)}
+                />
+                {s.phone ? (
+                  <a
+                    className="button secondary"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Please quote a feasible schedule, location and total price.`)}`}
+                  >
+                    Ask for a group quote
+                  </a>
+                ) : (
+                  <p>
+                    Contact the studio directly for a group quote before
+                    requesting.
+                  </p>
+                )}
+              </div>
+            )}
       <form
+        hidden={partySize !== '1'}
         onSubmit={
           step === 0
             ? (e) => {
@@ -911,49 +956,6 @@ function BookingModal({
           </>
         ) : (
           <>
-            <Field label="How many people?">
-              <select
-                value={partySize}
-                onChange={(e) => setPartySize(e.target.value)}
-              >
-                <option value="1">1 person — online appointment</option>
-                <option value="2">2 people — group inquiry</option>
-                <option value="3">3 people — group inquiry</option>
-                <option value="4">4 people — group inquiry</option>
-                <option value="5">5+ people — group inquiry</option>
-              </select>
-            </Field>
-            {partySize !== "1" && (
-              <div className="summary-box">
-                <strong>Group quote required — no slot will be booked.</strong>
-                <p>
-                  Listed prices and durations are per person. Multiple artists,
-                  travel, discounts and your ready-by deadline must be confirmed
-                  by the studio.
-                </p>
-                <Field
-                  label="Everyone ready by"
-                  type="time"
-                  value={readyBy}
-                  onChange={(e) => setReadyBy(e.target.value)}
-                />
-                {s.phone ? (
-                  <a
-                    className="button secondary"
-                    target="_blank"
-                    rel="noreferrer"
-                    href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(`Hi ${s.businessName}, group inquiry: ${partySize} people for ${service.name} on ${date}, everyone ready by ${readyBy || "(please discuss)"} ${timezoneLabel(s.timezone)}. Please quote a feasible schedule, location and total price.`)}`}
-                  >
-                    Ask for a group quote
-                  </a>
-                ) : (
-                  <p>
-                    Contact the studio directly for a group quote before
-                    requesting.
-                  </p>
-                )}
-              </div>
-            )}
             <div className="selected-date">
               <CalendarDays size={17} /> {dateLabel(date, { weekday: "short" })}{" "}
               at {time} {timezoneLabel(s.timezone)}
