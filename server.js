@@ -86,7 +86,7 @@ for (const invoice of db
     "SELECT * FROM invoices WHERE paid>0 AND id NOT IN (SELECT invoice_id FROM payments)",
   )
   .all()) {
-  db.prepare("INSERT INTO payments VALUES (?,?,?,?)").run(
+  db.prepare("INSERT INTO payments (id,invoice_id,amount,date) VALUES (?,?,?,?)").run(
     "PAY-" + randomBytes(4).toString("hex"),
     invoice.id,
     invoice.paid,

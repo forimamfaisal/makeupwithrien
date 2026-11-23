@@ -585,3 +585,14 @@ test("expense entries can be corrected without losing the selected record", asyn
   assert.equal(saved.amount, 125000);
   assert.equal(saved.date, "2026-10-12");
 });
+
+test('legacy paid invoices without ledger rows survive the expanded payment schema on restart',async()=>{
+  proc.kill('SIGTERM');await once(proc,'exit');
+  const connection=new DatabaseSync(join(dir,'studio.sqlite'));
+  connection.prepare('INSERT INTO invoices(id,client,email,description,amount,paid,date,due) VALUES(?,?,?,?,?,?,?,?)').run('INV-LEGACY','Legacy client','','Legacy deposit',100000,50000,'2026-10-01','2026-10-10');connection.close();
+  proc=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:String(port),DATA_DIR:dir},stdio:['ignore','pipe','pipe']});
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Legacy migration did not start')),3000);proc.stdout.on('data',b=>{if(b.toString().includes('serving')){clearTimeout(timer);resolve();}});proc.once('exit',()=>{clearTimeout(timer);reject(new Error('Legacy migration failed'));});});
+  const data=(await request('/studio')).data;
+  assert.equal(data.invoices.find(i=>i.id==='INV-LEGACY').paid,50000);
+  assert.equal(data.payments.filter(p=>p.invoice_id==='INV-LEGACY').reduce((sum,p)=>sum+p.amount,0),50000);
+});
