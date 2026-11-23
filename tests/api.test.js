@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { randomBytes, scryptSync, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -8,10 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 
-let proc, dir, cookie, publicData, booking, invoice;
-const setupKey = randomBytes(24).toString("hex");
-const port = 3189,
-  base = `http://127.0.0.1:${port}`;
+let proc, dir, cookie, publicData, booking, invoice, worker, base;
+const testWorker = process.env.TEST_WORKER === "1";
+const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
+const passwordPepper = randomBytes(32).toString("hex");
 async function request(path, body, method = "POST", owner = true) {
   const headers = { "Content-Type": "application/json" };
   if (owner && cookie) headers.Cookie = cookie;
@@ -27,12 +27,22 @@ const tomorrow = (n = 1) => {
   const date = new Date(Date.now() + n * 86400000);
   return date.toISOString().slice(0, 10);
 };
-before(async () => {
-  dir = await mkdtemp(join(tmpdir(), "atelier-test-"));
-  await writeFile(
-    join(dir, "owner-setup.hash"),
-    createHash("sha256").update(setupKey).digest("hex"),
-  );
+async function startServer() {
+  if (testWorker) {
+    const { unstable_dev } = await import("wrangler");
+    worker = await unstable_dev("worker.js", {
+      port: 0,
+      local: true,
+      persistTo: dir,
+      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper },
+      logLevel: "error",
+      experimental: { watch: false, disableExperimentalWarning: true, disableDevRegistry: true },
+    });
+    base = `http://${worker.address}:${worker.port}`;
+    return;
+  }
+  const port = 3189;
+  base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, ["server.js"], {
     env: { ...process.env, PORT: String(port), DATA_DIR: dir },
     stdio: ["ignore", "pipe", "pipe"],
@@ -53,16 +63,38 @@ before(async () => {
       reject(new Error("Server exited: " + code));
     });
   });
-});
-after(async () => {
+}
+async function stopServer() {
+  if (worker) {
+    await worker.stop();
+    worker = undefined;
+  }
   if (proc && proc.exitCode === null) {
     proc.kill("SIGTERM");
     await once(proc, "exit");
   }
+}
+before(async () => {
+  dir = await mkdtemp(join(tmpdir(), "atelier-test-"));
+  if (testWorker) runLocalD1("migrations", "apply", "makeup-with-rien");
+  else await writeFile(
+    join(dir, "owner-setup.hash"),
+    createHash("sha256").update(setupKey).digest("hex"),
+  );
+  await startServer();
+});
+after(async () => {
+  await stopServer();
   if (dir) await rm(dir, { recursive: true, force: true });
 });
+function runLocalD1(...args) {
+  execFileSync(process.execPath, [
+    "node_modules/wrangler/bin/wrangler.js",
+    "d1", ...args, "--local", "--persist-to", dir,
+  ], { stdio: "pipe" });
+}
 
-test("temporary tester access preserves owner setup and is immediately revocable", async () => {
+test("temporary tester access preserves owner setup and is immediately revocable", { skip: testWorker }, async () => {
   const password = randomBytes(24).toString("hex"),
     salt = randomBytes(16).toString("hex");
   const access = {
@@ -90,6 +122,20 @@ test("temporary tester access preserves owner setup and is immediately revocable
   await writeFile(path, JSON.stringify(access));
   await rm(path);
   assert.equal((await get("/studio")).status, 401);
+});
+
+test("Worker serves public SPA routes and requires the owner setup key", { skip: !testWorker }, async () => {
+  for (const path of ["/", "/studio", "/booking/example", "/invoice/example"]) {
+    const res = await fetch(base + path);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type"), /text\/html/);
+    assert.match(await res.text(), /id="root"/);
+  }
+  assert.equal((await request("/public")).res.status, 200);
+  assert.equal((await request("/tester-login", { password: "does-not-exist" })).res.status, 404);
+  assert.equal((await request("/setup", { password: "a-long-enough-password" })).res.status, 403);
+  assert.equal((await request("/setup", { password: "a-long-enough-password", setupKey: "incorrect" })).res.status, 403);
+  assert.equal((await request("/auth")).data.configured, false);
 });
 
 test("private workspace requires authentication and setup cannot be overwritten", async () => {
@@ -294,12 +340,43 @@ test("blocked dates, closed weekdays, duration and price validation", async () =
   );
 });
 
+test("concurrent confirmations cannot both reserve a requested time", async () => {
+  const service = publicData.services[0];
+  let date, time;
+  for (let n = 14; n < 21 && !time; n++) {
+    date = tomorrow(n);
+    time = (await request(`/availability?service=${service.id}&date=${date}`))
+      .data.slots[0];
+  }
+  assert.ok(time);
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time,
+    name: "Synthetic Client",
+    phone: "+6200000000",
+  };
+  const pending = await Promise.all([
+    request("/bookings", payload, "POST", false),
+    request("/bookings", payload, "POST", false),
+  ]);
+  assert.deepEqual(pending.map(({ res }) => res.status), [201, 201]);
+  const results = await Promise.all(
+    pending.map(({ data }) =>
+      request(`/bookings/${data.id}`, { status: "confirmed" }, "PATCH"),
+    ),
+  );
+  assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
+});
+
 test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
   const settings = {
     ...publicData.settings,
     bankDetails: "Sample Bank\n123456\nTest Studio",
   };
   assert.equal((await request("/settings", settings, "PUT")).res.status, 200);
+  assert.equal("bankDetails" in (await request("/public", undefined, undefined, false)).data.settings, false);
   const body = {
     client: "Invoice Client",
     phone: "+628123456789",
@@ -457,17 +534,8 @@ test("origin checks, logout, and persistence across process restart", async () =
   assert.equal(res.status, 403);
   await request("/logout", {});
   assert.equal((await request("/studio")).res.status, 401);
-  proc.kill("SIGTERM");
-  await once(proc, "exit");
-  proc = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dir },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  await new Promise((resolve) =>
-    proc.stdout.on("data", (b) => {
-      if (b.toString().includes("serving")) resolve();
-    }),
-  );
+  await stopServer();
+  await startServer();
   const login = await request("/login", { password: "test-password-only-123" });
   assert.equal(login.res.status, 200);
   cookie = login.res.headers.get("set-cookie").split(";")[0];
@@ -529,13 +597,21 @@ test("booking links are private, group slots require a quote, stale quotes are r
   assert.equal(status.email, undefined);
   assert.equal(status.notes, undefined);
   assert.equal((await request("/booking/" + booked.id)).res.status, 404);
-  const connection = new DatabaseSync(join(dir, "studio.sqlite"));
-  connection
-    .prepare(
-      "UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id=?",
-    )
-    .run(booked.id);
-  connection.close();
+  if (testWorker) {
+    assert.match(booked.id, /^BK-[A-F0-9]{8}$/);
+    runLocalD1(
+      "execute", "makeup-with-rien", "--command",
+      `UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id='${booked.id}'`,
+    );
+  } else {
+    const connection = new DatabaseSync(join(dir, "studio.sqlite"));
+    connection
+      .prepare(
+        "UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id=?",
+      )
+      .run(booked.id);
+    connection.close();
+  }
   status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "cancelled");
   assert.ok(
@@ -618,9 +694,8 @@ test("expense entries can be corrected without losing the selected record", asyn
   assert.equal(saved.date, "2026-10-12");
 });
 
-test("legacy paid invoices without ledger rows survive the expanded payment schema on restart", async () => {
-  proc.kill("SIGTERM");
-  await once(proc, "exit");
+test("legacy paid invoices without ledger rows survive the expanded payment schema on restart", { skip: testWorker }, async () => {
+  await stopServer();
   const connection = new DatabaseSync(join(dir, "studio.sqlite"));
   connection
     .prepare(
@@ -637,26 +712,7 @@ test("legacy paid invoices without ledger rows survive the expanded payment sche
       "2026-10-10",
     );
   connection.close();
-  proc = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dir },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("Legacy migration did not start")),
-      3000,
-    );
-    proc.stdout.on("data", (b) => {
-      if (b.toString().includes("serving")) {
-        clearTimeout(timer);
-        resolve();
-      }
-    });
-    proc.once("exit", () => {
-      clearTimeout(timer);
-      reject(new Error("Legacy migration failed"));
-    });
-  });
+  await startServer();
   const data = (await request("/studio")).data;
   assert.equal(data.invoices.find((i) => i.id === "INV-LEGACY").paid, 50000);
   assert.equal(
