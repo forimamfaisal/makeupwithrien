@@ -268,6 +268,7 @@ app.use(
 app.use(express.json({ limit: "32kb" }));
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
+  db.prepare("UPDATE bookings SET status='cancelled', notes=notes || '\nAutomatically cancelled: no studio confirmation within 24 hours.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')").run();
   if (
     !["GET", "HEAD"].includes(req.method) &&
     req.headers.origin &&

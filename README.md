@@ -31,7 +31,7 @@ The currency locks after the first booking or financial record to avoid mixing c
 - Service catalog, categories, editable prices and durations.
 - Live availability in the studio timezone, 30-minute start increments, 90-day booking window, weekly hours, and blocked dates.
 - Client requests with name, phone, email, notes, and a booking reference.
-- Conflict prevention across all services, including pending requests. Cancellations reopen availability. Completed bookings cannot be reopened.
+- Conflict prevention across all services, including pending requests. Unconfirmed requests expire after 24 hours and release their slots; cancellations reopen availability. Completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
 - Booking confirmation, cancellation, completion, and invoice creation.
 - One-tap **Add to Google Calendar** on confirmed bookings. This opens a prefilled event for the owner to save. It is not two-way synchronization; subsequent changes and cancellations do not update Google Calendar.
