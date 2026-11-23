@@ -809,30 +809,33 @@ function BookingModal({
         service_id: service.id,
         quoted_price: service.price * partyCount,
         party_size: partyCount,
-        ready_by: partyCount>1 ? readyBy : '',
+        ready_by: partyCount > 1 ? readyBy : "",
         date,
         time,
         ...details,
       });
       setResult(result);
-      if(!ownerMode) try {
-        const saved = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
-        localStorage.setItem(
-          "rien-bookings",
-          JSON.stringify(
-            [
-              {
-                id: result.id,
-                token: result.token,
-                service: service.name,
-                date,
-                time,
-              },
-              ...saved,
-            ].slice(0, 5),
-          ),
-        );
-      } catch {}
+      if (!ownerMode)
+        try {
+          const saved = JSON.parse(
+            localStorage.getItem("rien-bookings") || "[]",
+          );
+          localStorage.setItem(
+            "rien-bookings",
+            JSON.stringify(
+              [
+                {
+                  id: result.id,
+                  token: result.token,
+                  service: service.name,
+                  date,
+                  time,
+                },
+                ...saved,
+              ].slice(0, 5),
+            ),
+          );
+        } catch {}
     } catch (e) {
       setError(e.message);
       if (e.message.includes("price changed")) {
@@ -970,7 +973,7 @@ function BookingModal({
           value={partySize}
           onChange={(e) => {
             setPartySize(e.target.value);
-            if(e.target.value==='1')setReadyBy('');
+            if (e.target.value === "1") setReadyBy("");
             setStep(0);
           }}
         >

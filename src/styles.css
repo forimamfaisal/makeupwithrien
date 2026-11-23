@@ -2936,6 +2936,14 @@ td small {
   .sidebar-bottom > a {
     display: none;
   }
+  .sidebar-bottom > span {
+    display: none;
+  }
+  .sidebar-bottom > .text-button {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
   .sidebar-bottom > .text-button:last-child {
     font-size: 0;
   }
