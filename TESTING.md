@@ -13,3 +13,7 @@ No Devin login is needed at localhost. This archive includes the source and a pr
 Use `http://localhost`, not a preview URL. Do not use `/studio` to set an owner password. Do not send any WhatsApp message or save events into a real calendar; inspect the prefilled external destinations instead. All `TEST` records and bank details are synthetic. Confirmed bookings have Calendar links. The seeded bridal booking has a deposit of Rp 500,000; it has a linked invoice. The other two bookings have no recorded deposit yet.
 
 Temporary login expires after eight hours; its sessions expire after two. Deleting `DATA_DIR/tester-access.json` immediately revokes all tester sessions without affecting an owner password. The app manager will remove this temporary access path after testing.
+
+## Browser regression suite
+
+`npm test` also runs booking and Studio checks in Chrome, with independent synthetic data. It uses a standard Chrome installation on macOS or Linux, or the browser binary at `CHROME_PATH`. CI requires Chrome; the browser suite skips locally if no binary is available. To capture screenshots, set `UI_SCREENSHOTS_DIR` to a local directory before running the suite.

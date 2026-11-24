@@ -1,0 +1,354 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { chromium } from "playwright-core";
+import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
+
+const chrome = [
+  process.env.CHROME_PATH,
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  chromium.executablePath(),
+].find((path) => path && existsSync(path));
+const evidenceDir = process.env.UI_SCREENSHOTS_DIR;
+
+async function startStudio(t) {
+  const dir = await mkdtemp(join(tmpdir(), "rien-test-ui-"));
+  const password = randomUUID();
+  const setupKey = randomUUID();
+  const hash = createHash("sha256").update(setupKey).digest("hex");
+  await writeFile(join(dir, "owner-setup.hash"), hash, { mode: 0o600 });
+  const socket = createServer().listen(0, "127.0.0.1");
+  await once(socket, "listening");
+  const { port } = socket.address();
+  await new Promise((resolve) => socket.close(resolve));
+  const child = spawn(process.execPath, ["server.js"], {
+    env: { ...process.env, DATA_DIR: dir, PORT: String(port) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(async () => {
+    if (child.exitCode === null) {
+      child.kill();
+      await once(child, "exit");
+    }
+    await rm(dir, { recursive: true, force: true });
+  });
+  await new Promise((resolve, reject) => {
+    const done = (error) => {
+      clearTimeout(timeout);
+      child.off("exit", onExit);
+      child.stdout.off("data", onData);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onData = (chunk) => {
+      if (chunk.toString().includes("is serving")) done();
+    };
+    const onExit = (code) => done(new Error(`Test Studio exited: ${code}`));
+    const timeout = setTimeout(() => done(new Error("Test Studio startup timed out")), 8000);
+    child.once("exit", onExit);
+    child.stdout.on("data", onData);
+  });
+  const ready = await fetch(`http://127.0.0.1:${port}/api/public`, { signal: AbortSignal.timeout(8000) });
+  const publicData = await ready.json();
+  return { base: `http://127.0.0.1:${port}`, setupKey, password, publicData };
+}
+
+const addDays = (date, days) =>
+  new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+const saveShot = async (page, name) => {
+  if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`) });
+};
+
+const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
+
+test("only the legacy default booking note is normalized", () => {
+  assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
+  assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
+});
+
+test("browser booking and Studio regressions", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 60000,
+}, async (t) => {
+  assert.ok(chrome, "Chrome is required in CI");
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const day = addDays(publicData.today, 8);
+  const service = publicData.services[0];
+
+  async function newPage(width) {
+    const context = await browser.newContext({
+      viewport: { width, height: width > 680 ? 1000 : 844 },
+      isMobile: width <= 680,
+      hasTouch: width <= 680,
+      reducedMotion: "reduce",
+    });
+    await context.route("**/*", (route) =>
+      route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+    );
+    return context.newPage();
+  }
+
+  await t.test("catalog always shows the localized deposit policy and only adds custom notes", async () => {
+    const page = await newPage(390);
+    try {
+      const customNote = "Contact Rien about parking at the studio.";
+      let bookingNote;
+      await page.route(base + "/api/public", (route) => route.fulfill({ json: {
+        ...publicData,
+        settings: { ...publicData.settings, bookingNote },
+      } }));
+      const enPolicy = "Rien confirms the slot once she receives the 50% deposit. Bookings less than seven days ahead require full payment. Pay the balance no later than seven days before the appointment. Transport is not included. See Rien’s pricelist for cancellation and preparation terms.";
+      for (bookingNote of [customNote, bookingPolicy, legacyBookingNote, ""]) {
+        for (const [locale, policy] of [["en", enPolicy], ["id", bookingPolicy]]) {
+          await page.goto(`${base}/?lang=${locale}`);
+          const note = page.locator("#services .booking-note");
+          const expected = bookingNote === customNote ? `${policy}\n${customNote}` : policy;
+          assert.equal(await note.innerText(), expected);
+        }
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("320 px header fits and keeps navigation and language reachable", async () => {
+    const page = await newPage(320);
+    try {
+      await page.goto(base);
+      await page.locator(".hero-image").waitFor();
+      assert.equal(await page.locator(".hero-image").getAttribute("fetchpriority"), "high");
+      const menu = page.locator(".mobile-menu");
+      const box = await menu.boundingBox();
+      assert.ok(box.x + box.width <= 320);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      assert.equal(await menu.getAttribute("aria-expanded"), "false");
+      await menu.click();
+      assert.equal(await menu.getAttribute("aria-expanded"), "true");
+      assert.ok(await page.getByRole("combobox", { name: "Bahasa / Language" }).isVisible());
+      await saveShot(page, "booking-320-menu");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("show matching slots, expose selection and retry after availability fails", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base + "/?lang=en");
+      const card = page.locator(".service-card").first();
+      await card.waitFor();
+      assert.equal(await card.locator(".service-variants li").count(), 2);
+      assert.match(await card.locator(".service-quotes").innerText(), /Ask Rien for a quote.*Hairdo with stylist/s);
+      assert.doesNotMatch(await card.locator(".service-quotes").innerText(), /Rp\b/);
+      await card.getByRole("button").click();
+      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      const date = dialog.getByLabel("Or choose another date");
+      await date.fill(day);
+      const slots = dialog.locator(".time-button");
+      await slots.first().waitFor();
+      assert.ok((await slots.first().boundingBox()).height >= 44);
+      const selectedDay = dialog.locator(".date-button[aria-pressed=true]");
+      const status = selectedDay.locator(".day-open");
+      await status.waitFor();
+      assert.equal(
+        await status.evaluate((node) => getComputedStyle(node).color),
+        await selectedDay.evaluate((node) => getComputedStyle(node).color),
+      );
+      await slots.first().click();
+      assert.equal(await slots.first().getAttribute("aria-pressed"), "true");
+      await saveShot(page, "booking-390-availability");
+
+      const targetDate = addDays(day, 3);
+      let fail = true;
+      await page.route((url) => url.pathname === "/api/availability" && url.searchParams.get("date") === targetDate, (route) =>
+        fail ? route.fulfill({ status: 503, json: { error: "Synthetic availability error" } }) : route.continue(),
+      );
+      await date.fill(targetDate);
+      const alert = dialog.getByRole("alert");
+      await alert.waitFor();
+      assert.match(await alert.innerText(), /Couldn’t check availability/);
+      assert.equal(await slots.count(), 0);
+      assert.ok(await dialog.getByRole("button", { name: "Continue to your details" }).isDisabled());
+      await alert.scrollIntoViewIfNeeded();
+      await saveShot(page, "booking-390-availability-error");
+      fail = false;
+      await dialog.getByRole("button", { name: "Retry availability", exact: true }).click();
+      await slots.first().waitFor();
+      assert.equal(await alert.count(), 0);
+      assert.equal(await slots.first().getAttribute("aria-pressed"), "false");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  for (const [locale, width, terms, consent, details, next] of [
+    ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Your details for the request.", "Continue to your details"],
+    ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Data untuk pengajuan Anda.", "Lanjutkan ke data diri"],
+  ]) {
+    await t.test(`${locale} terms and consent follow the selected locale`, async () => {
+      const page = await newPage(width);
+      try {
+        await page.goto(`${base}/?lang=${locale}`);
+        const card = page.locator(".service-card").first();
+        await card.waitFor();
+        if (locale === "en") await saveShot(page, "booking-desktop");
+        if (locale === "id") assert.match(await card.locator(".service-quotes").innerText(), /Tanyakan harga kepada Rien/);
+        await card.getByRole("button").click();
+        const dialog = page.getByRole("dialog");
+        await dialog.locator('input[type="date"]').fill(day);
+        await dialog.locator(".time-button").first().click();
+        await dialog.getByRole("button", { name: next }).click();
+        assert.equal(await dialog.getByRole("heading", { name: details }).count(), 1);
+        assert.equal(await dialog.getByRole("heading").first().evaluate((node) => node === document.activeElement), true);
+        assert.equal(await dialog.locator("summary").innerText(), terms);
+        const checkbox = dialog.getByRole("checkbox", { name: consent });
+        assert.ok(await checkbox.isVisible());
+        assert.equal(await checkbox.getAttribute("required"), "");
+        await checkbox.scrollIntoViewIfNeeded();
+        await saveShot(page, `booking-${locale}-terms`);
+        await page.keyboard.press("Escape");
+        assert.equal(await dialog.count(), 0);
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
+
+  await t.test("Studio warns on no payment but leaves the confirmation decision to Rien", async () => {
+    const page = await newPage(1440);
+    try {
+      const setup = await page.request.post(base + "/api/setup", { data: { setupKey, password } });
+      assert.ok(setup.ok());
+      let draft = null;
+      for (const [offset, name] of [[0, "TEST Unpaid"], [1, "TEST With deposit"]]) {
+        const date = addDays(day, offset);
+        const availability = await page.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
+        const { slots } = await availability.json();
+        const response = await page.request.post(base + "/api/bookings", { data: {
+          service_id: service.id, quoted_price: service.price, name,
+          phone: "+620000000000", date, time: slots[0],
+        } });
+        assert.ok(response.ok());
+        const { id } = await response.json();
+        if (!offset) draft = id;
+        else {
+          const invoice = await page.request.post(base + "/api/invoices", { data: {
+            booking_id: id, client: name, description: service.name, amount: service.price,
+            paid: service.price / 2, date: publicData.today, due: date,
+          } });
+          assert.ok(invoice.ok());
+        }
+      }
+      await page.goto(base + "/studio?lang=id");
+      await page.getByRole("button", { name: /^Bookings/ }).click();
+      assert.equal(await page.locator("html").getAttribute("lang"), "en");
+      const search = page.getByRole("textbox", { name: "Search bookings" });
+      for (let i = 0; i < 28; i++) {
+        if (await search.evaluate((node) => node.matches(":focus-visible"))) break;
+        await page.keyboard.press("Tab");
+      }
+      assert.ok(await search.evaluate((node) => node.matches(":focus-visible")));
+      assert.equal(await search.evaluate((node) => getComputedStyle(node.parentElement).outlineStyle), "solid");
+      await saveShot(page, "studio-desktop-search-focus");
+      const button = (name) => page.locator(".booking-row").filter({ hasText: name })
+        .getByRole("button", { name: "Confirm", exact: true });
+      async function confirm(name, accept) {
+        const opened = page.waitForEvent("dialog");
+        const clicked = button(name).click();
+        const dialog = await opened;
+        const message = dialog.message();
+        if (accept) await dialog.accept();
+        else await dialog.dismiss();
+        await clicked;
+        return message;
+      }
+      const status = async () => {
+        const { bookings } = await (await page.request.get(base + "/api/studio")).json();
+        return bookings.find((booking) => booking.id === draft).status;
+      };
+      assert.match(await confirm("TEST Unpaid", false), /No deposit or payment is recorded.*Confirm anyway/);
+      assert.equal(await status(), "pending");
+      assert.doesNotMatch(await confirm("TEST With deposit", false), /No deposit or payment is recorded/);
+      assert.match(await confirm("TEST Unpaid", true), /receives the 50% deposit/);
+      await page.getByText("Appointment confirmed", { exact: true }).waitFor();
+      assert.equal(await status(), "confirmed");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Invoices");
+      const invoice = page.locator(".invoice-mobile > li");
+      assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+      await saveShot(page, "studio-390-invoices");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("invoice and WhatsApp draft mention confirmation only while the booking is pending", async () => {
+    const studio = await newPage(1440);
+    const client = await newPage(390);
+    try {
+      const login = await studio.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      const name = "TEST Invoice status";
+      const date = addDays(day, 2);
+      const phone = "+620000000000";
+      const availability = await studio.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
+      const { slots } = await availability.json();
+      const booking = await studio.request.post(base + "/api/bookings", { data: {
+        service_id: service.id, quoted_price: service.price, name, phone, date, time: slots[0],
+      } });
+      assert.ok(booking.ok());
+      const { id: bookingId } = await booking.json();
+      const invoice = await studio.request.post(base + "/api/invoices", { data: {
+        booking_id: bookingId, client: name, phone, description: service.name,
+        amount: service.price, date: publicData.today, due: date,
+      } });
+      assert.ok(invoice.ok());
+      const { id: invoiceId } = await invoice.json();
+      const { invoices } = await (await studio.request.get(base + "/api/studio")).json();
+      const { token } = invoices.find((item) => item.id === invoiceId);
+      await studio.addInitScript(() => {
+        window.open = (url) => {
+          window.invoiceDraftUrl = url;
+          return { opener: null };
+        };
+      });
+      const policy = "Rien confirms the slot once she receives the 50% deposit.";
+
+      for (const status of ["pending", "confirmed", "cancelled"]) {
+        if (status !== "pending") {
+          const updated = await studio.request.patch(`${base}/api/bookings/${bookingId}`, { data: { status } });
+          assert.ok(updated.ok());
+        }
+        const showPolicy = status === "pending";
+        await client.goto(`${base}/invoice/${token}?lang=en`);
+        assert.equal((await client.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
+
+        await studio.goto(base + "/studio?lang=en");
+        await studio.getByRole("button", { name: "Invoices", exact: true }).click();
+        await studio.getByRole("button", { name, exact: true }).click();
+        const dialog = studio.getByRole("dialog");
+        assert.equal((await dialog.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
+        await dialog.getByRole("button", { name: "Open in WhatsApp" }).click();
+        const draftUrl = new URL(await studio.evaluate(() => window.invoiceDraftUrl));
+        const draft = draftUrl.searchParams.get("text");
+        assert.ok(draft.includes(invoiceId));
+        assert.equal(draft.includes(policy), showPolicy, status);
+      }
+    } finally {
+      await Promise.all([studio.context().close(), client.context().close()]);
+    }
+  });
+});
