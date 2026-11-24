@@ -679,6 +679,12 @@ test("booking links are private, group slots require a quote, stale quotes are r
   );
   const booked = (await request("/bookings", payload)).data;
   assert.equal(booked.token.length, 48);
+  const patokan = "TEST Blue gate";
+  const location = await request("/bookings/" + booked.id + "/address", { patokan }, "PATCH");
+  assert.equal(location.res.status, 200);
+  const studio = (await request("/studio")).data;
+  const row = studio.bookings.find((item) => item.id === booked.id);
+  assert.deepEqual([row.address, row.maps_url, row.patokan], ["", "", patokan]);
   let status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "pending");
   assert.equal(status.phone, undefined);

@@ -491,8 +491,6 @@ export function createApp({
     const address = string(req.body.address ?? booking.address, "makeup address", 500, false);
     const patokan = string(req.body.patokan ?? booking.patokan, "patokan", 500, false);
     const mapsUrl = mapsLink(req.body.maps_url ?? booking.maps_url);
-    if (!address && !mapsUrl)
-      throw error(400, "Enter a makeup address or a Google Maps link.");
     await db.prepare("UPDATE bookings SET address=?, patokan=?, maps_url=? WHERE id=?")
       .run(address, patokan, mapsUrl, req.params.id);
     res.json({ ok: true });
