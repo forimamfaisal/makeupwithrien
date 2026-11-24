@@ -767,7 +767,9 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
   assert.equal(shared.invoice.paid, 650000);
   assert.equal(shared.payments.length, 2);
   assert.equal(shared.payments.reduce((total, payment) => total + payment.amount, 0), shared.invoice.paid);
-  assert.equal(shared.invoice.bank_details, settings.bankDetails);
+  assert.equal(shared.invoice.booking_status, "cancelled");
+  assert.equal(shared.invoice.bank_details, null);
+  assert.equal(invoice.bank_details, settings.bankDetails);
   assert.equal(shared.settings.timezone, "Asia/Jakarta");
   assert.ok(!("email" in shared.invoice));
   assert.ok(!("phone" in shared.invoice));
@@ -937,6 +939,26 @@ test("booking links are private, group slots require a quote, stale quotes are r
   assert.equal((await request("/booking/" + booked.id)).res.status, 404);
   const changePath = "/booking/" + booked.token + "/change-requests";
   assert.equal((await request(changePath, { kind: "cancel" }, "POST", false)).res.status, 201);
+  const paid = 100000;
+  const issued = await request("/invoices", {
+    booking_id: booked.id, client: payload.name, description: service.name,
+    amount: service.price, paid, date: d.today, due: date,
+  });
+  assert.equal(issued.res.status, 201);
+  assert.equal((await request("/invoices/" + issued.data.id + "/share", {})).res.status, 200);
+  const { data: { invoices } } = await request("/studio");
+  const issuedInvoice = invoices.find((item) => item.id === issued.data.id);
+  const invoicePath = "/invoice/" + issuedInvoice.token;
+  const readInvoice = async () => {
+    const { res, data } = await request(invoicePath, undefined, "GET", false);
+    assert.equal(res.status, 200);
+    return data;
+  };
+  const pendingInvoice = await readInvoice();
+  assert.equal(pendingInvoice.invoice.booking_status, "pending");
+  assert.ok(issuedInvoice.bank_details);
+  assert.equal(pendingInvoice.invoice.bank_details, issuedInvoice.bank_details);
+  assert.deepEqual(pendingInvoice.payments, [{ amount: paid, date: d.today }]);
   if (testWorker) {
     assert.match(booked.id, /^BK-[A-F0-9]{8}$/);
     runLocalD1(
@@ -952,6 +974,15 @@ test("booking links are private, group slots require a quote, stale quotes are r
       .run(booked.id);
     connection.close();
   }
+  const expiredInvoice = await readInvoice();
+  assert.equal(expiredInvoice.invoice.booking_status, "cancelled");
+  assert.equal(expiredInvoice.invoice.bank_details, null);
+  assert.equal(expiredInvoice.invoice.paid, paid);
+  assert.deepEqual(expiredInvoice.payments, pendingInvoice.payments);
+  const { data: { invoices: updatedInvoices } } = await request("/studio");
+  const updatedInvoice = updatedInvoices.find((item) => item.id === issued.data.id);
+  assert.equal(updatedInvoice.bank_details, issuedInvoice.bank_details);
+  assert.equal(updatedInvoice.paid, paid);
   status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "cancelled");
   assert.equal((await request("/booking/" + booked.token)).data.changeRequest.status, "closed");

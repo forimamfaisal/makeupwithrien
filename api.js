@@ -760,7 +760,8 @@ export function createApp({
   });
   app.get("/api/invoice/:token", async (req, res) => {
     const row = await db.prepare(`
-      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,
+        CASE WHEN b.status='cancelled' THEN NULL ELSE i.bank_details END AS bank_details,
         b.date AS appointment_date,b.time AS appointment_time,b.status AS booking_status,
         (
           SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
