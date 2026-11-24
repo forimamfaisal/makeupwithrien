@@ -31,6 +31,7 @@ import {
   Sparkles,
   Pencil,
 } from "lucide-react";
+import "./motion.css";
 import {
   bookingMessage,
   clientBookingMessage,
@@ -285,6 +286,21 @@ function Modal({ children, title, onClose, wide = false }) {
 }
 
 function App() {
+  useEffect(() => {
+    const pointer = () => {
+      document.documentElement.dataset.input = "pointer";
+    };
+    const keyboard = () => {
+      document.documentElement.dataset.input = "keyboard";
+    };
+    document.addEventListener("pointerdown", pointer, true);
+    document.addEventListener("keydown", keyboard, true);
+    return () => {
+      document.removeEventListener("pointerdown", pointer, true);
+      document.removeEventListener("keydown", keyboard, true);
+      delete document.documentElement.dataset.input;
+    };
+  }, []);
   const [data, setData] = useState(null),
     [error, setError] = useState("");
   const [path, setPath] = useState(location.pathname);
@@ -954,7 +970,7 @@ function BookingModal({
   if (result)
     return localize(
       <Modal title="Request received, not confirmed yet." onClose={onClose}>
-        <div className="booking-success">
+        <div key="booking-receipt" className="booking-success">
           <span className="success-icon">
             <Clock3 size={32} />
           </span>
@@ -1131,7 +1147,9 @@ function BookingModal({
         </div>
       )}
       <form
+        key={step}
         id="booking-request"
+        data-step={step}
         hidden={inquiry}
         onSubmit={
           step === 0

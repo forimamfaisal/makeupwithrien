@@ -86,13 +86,14 @@ test("browser booking and Studio regressions", {
   const day = addDays(publicData.today, 8);
   const service = publicData.services[0];
 
-  async function newPage(width) {
+  async function newPage(width, options = {}) {
     const context = await browser.newContext({
       viewport: { width, height: width > 680 ? 1000 : 844 },
       isMobile: width <= 680,
       hasTouch: width <= 680,
       reducedMotion: "reduce",
       timezoneId: "Asia/Makassar",
+      ...options,
     });
     await context.route("**/*", (route) =>
       route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
@@ -188,6 +189,46 @@ test("browser booking and Studio regressions", {
       await page.context().close();
     }
   });
+
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    await t.test(`motion can be interrupted and keyboard actions stay immediate (${reducedMotion})`, async () => {
+      const page = await newPage(390, { reducedMotion });
+      try {
+        await page.goto(base + "/?lang=en");
+        const menu = page.getByRole("button", { name: "Toggle navigation" });
+        const nav = page.locator("#booking-navigation");
+        await menu.click();
+        await menu.click();
+        await menu.click();
+        assert.equal(await menu.getAttribute("aria-expanded"), "true");
+        await nav.getByRole("link", { name: "Our services" }).waitFor();
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+        if (reducedMotion === "reduce") {
+          assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
+        }
+
+        await menu.focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await nav.isVisible(), false);
+        const book = page.locator(".service-card").first().getByRole("button");
+        await book.click();
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor();
+        await page.keyboard.press("Escape");
+        assert.equal(await dialog.count(), 0);
+
+        await book.focus();
+        await page.keyboard.press("Enter");
+        await dialog.waitFor();
+        assert.equal(await dialog.evaluate((node) => node.getAnimations().length), 0);
+        assert.equal(await dialog.locator("h2").evaluate((node) => node === document.activeElement), true);
+        await page.keyboard.press("Escape");
+        assert.equal(await dialog.count(), 0);
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
 
   await t.test("show matching slots, expose selection and retry after availability fails", async () => {
     const page = await newPage(390);

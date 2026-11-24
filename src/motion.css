@@ -1,0 +1,105 @@
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-press: 140ms;
+  --motion-enter: 240ms;
+}
+
+/* Keep the content visible by default, including in older browsers. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy {
+    transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
+  }
+
+  .hero-visual {
+    transition: opacity 500ms ease;
+  }
+
+  @starting-style {
+    .hero-copy {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    .hero-visual {
+      opacity: 0;
+    }
+  }
+
+  :root[data-input="pointer"] :is(.button, .icon-button, .round-button, .filter, .date-button, .time-button) {
+    transition: transform var(--motion-press) var(--ease-out);
+  }
+
+  :root[data-input="pointer"] :is(.button, .icon-button, .round-button, .filter, .date-button, .time-button):active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  :root[data-input="pointer"] .modal[open] {
+    transition: opacity var(--motion-enter) var(--ease-out), transform var(--motion-enter) var(--ease-out);
+  }
+
+  :root[data-input="pointer"] .modal[open]::backdrop {
+    transition: opacity var(--motion-enter) var(--ease-out);
+  }
+
+  :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success) {
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  @starting-style {
+    :root[data-input="pointer"] .modal[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+
+    :root[data-input="pointer"] .modal[open]::backdrop,
+    :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success) {
+      opacity: 0;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .button :is(.lucide-arrow-up-right, .lucide-arrow-right),
+    .pricelist-card {
+      transition: transform 180ms var(--ease-out);
+    }
+
+    .button:hover:not(:disabled) .lucide-arrow-up-right {
+      transform: translate(2px, -2px);
+    }
+
+    .button:hover:not(:disabled) .lucide-arrow-right {
+      transform: translateX(2px);
+    }
+
+    .pricelist-card:hover {
+      transform: translateY(-3px);
+    }
+  }
+
+  @media (max-width: 680px) {
+    :root[data-input="pointer"] .client-header nav {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top right;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), display 180ms allow-discrete;
+    }
+
+    :root[data-input="pointer"] .client-header nav.open {
+      opacity: 1;
+      transform: none;
+    }
+
+    @starting-style {
+      :root[data-input="pointer"] .client-header nav.open {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.98);
+      }
+    }
+  }
+}
+
+/* Keyboard actions stay immediate, even if a pointer transition is in flight. */
+:root[data-input="keyboard"] :is(.hero-copy, .hero-visual, .button, .button svg, .icon-button, .round-button, .filter, .date-button, .time-button, .modal, .pricelist-card, #booking-request, .booking-success, .client-header nav),
+:root[data-input="keyboard"] .modal::backdrop {
+  transition: none;
+}

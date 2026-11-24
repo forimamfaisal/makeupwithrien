@@ -2497,6 +2497,8 @@ td small {
   }
   .client-header nav.open {
     display: flex;
+  }
+  .client-header nav {
     position: absolute;
     left: 15px;
     right: 15px;
