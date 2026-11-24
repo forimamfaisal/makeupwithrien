@@ -37,6 +37,7 @@ export function BookingModal({
     notes: "",
   });
   const requests = useRef(new Map());
+  const pointerSubmit = useRef(false);
   const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
   const inquiry =
     partySize === "5+" || (partyCount > 1 && service.duration !== 120);
@@ -129,6 +130,8 @@ export function BookingModal({
   }, [dateKey, inquiry]);
   async function submit(e) {
     e.preventDefault();
+    const animateReceipt = pointerSubmit.current;
+    pointerSubmit.current = false;
     if (!ownerMode && !details.address.trim() && !details.maps_url.trim()) {
       setError("");
       setLocationError({ message: "Enter a makeup address or a Google Maps link." });
@@ -147,7 +150,7 @@ export function BookingModal({
         time,
         ...details,
       });
-      setResult(result);
+      setResult({ ...result, animateReceipt });
       if (!ownerMode)
         try {
           const saved = JSON.parse(
@@ -203,7 +206,7 @@ export function BookingModal({
   if (result)
     return localize(
       <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")}>
-        <div key="booking-receipt" className="booking-success">
+        <div key="booking-receipt" className="booking-success" data-animate={result.animateReceipt ? "" : undefined}>
           <span className="success-icon">
             <Clock3 size={32} />
           </span>
@@ -384,6 +387,7 @@ export function BookingModal({
         id="booking-request"
         data-step={step}
         hidden={inquiry}
+        onInvalidCapture={() => { pointerSubmit.current = false; }}
         onSubmit={
           step === 0
             ? (e) => {
@@ -620,6 +624,7 @@ export function BookingModal({
           type="submit"
           className="full"
           disabled={busy || !time || inquiry}
+          onClick={(event) => { pointerSubmit.current = step === 1 && event.detail > 0; }}
         >
           {busy
             ? "Sending your request…"

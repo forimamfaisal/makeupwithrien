@@ -1896,6 +1896,7 @@ img {
 }
 .booking-action-groups {
   --motion-press: 160ms;
+  --motion-release: var(--motion-press);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
