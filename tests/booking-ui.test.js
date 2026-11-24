@@ -148,6 +148,26 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("homepage display type is preloaded without changing booking controls", async () => {
+    const page = await newPage(390);
+    try {
+      const fontResponse = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/fonts/newsreader-latin.woff2",
+      );
+      await page.goto(base + "/?lang=en");
+      assert.ok((await fontResponse).ok());
+      const hero = page.locator(".client-app .hero h1");
+      await hero.waitFor();
+      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^Newsreader,/);
+      await page.locator(".service-group-book").first().press("Enter");
+      const dialog = page.locator("dialog .date-grid");
+      await dialog.waitFor();
+      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Newsreader/);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("the mobile homepage shows the configured service area", async () => {
     const page = await newPage(390);
     try {
