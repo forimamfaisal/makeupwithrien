@@ -678,14 +678,15 @@ export function createApp({
       throw error(400, "Payment must be between zero and the invoice total.");
     if (!validDate(b.date) || !validDate(b.due) || b.due < b.date)
       throw error(400, "Choose a due date on or after the invoice date.");
+    const bookingId = b.booking_id || null;
     if (
-      b.booking_id &&
-      !await db.prepare("SELECT id FROM bookings WHERE id=?").get(b.booking_id)
+      bookingId &&
+      !await db.prepare("SELECT id FROM bookings WHERE id=?").get(bookingId)
     )
       throw error(400, "Booking not found.");
     if (
-      b.booking_id &&
-      await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(b.booking_id)
+      bookingId &&
+      await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(bookingId)
     )
       throw error(409, "This booking already has an invoice.");
     const id = "INV-" + randomBytes(4).toString("hex").toUpperCase();
@@ -694,17 +695,24 @@ export function createApp({
       throw error(400, "Please enter a valid phone number.");
     const { bankDetails } = await settings();
     const statements = [
-      db.prepare(
-        "INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(booking_id) DO NOTHING",
-      ).bind(
+      db.prepare(`
+        INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details)
+        VALUES (?,?,?,?,?,?,?,?,
+          MIN(?, COALESCE((SELECT MAX(?, DATE(date, '-7 days')) FROM bookings WHERE id=?), ?)),
+          ?,?,?
+        ) ON CONFLICT(booking_id) DO NOTHING
+      `).bind(
         id,
-        b.booking_id || null,
+        bookingId,
         client,
         email,
         description,
         total,
         paid,
         b.date,
+        b.due,
+        b.date,
+        bookingId,
         b.due,
         phone,
         randomBytes(24).toString("hex"),

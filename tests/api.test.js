@@ -1365,6 +1365,51 @@ test("a device that signed in before is not locked out by failed logins from its
   assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
 });
 
+test("invoice creation caps booking-linked deadlines and leaves standalone invoices unchanged", async () => {
+  const { data: { today, services } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration <= 120);
+  let appointment, time;
+  for (let offset = 40; offset < 47 && !time; offset++) {
+    appointment = addDays(today, offset);
+    const { data: { slots } } = await request(`/availability?service=${service.id}&date=${appointment}`);
+    time = slots[0];
+  }
+  assert.ok(time, "No available time for invoice deadline fixture");
+  const future = addDays(appointment, 5);
+  const h7 = addDays(appointment, -7);
+  const nearIssue = addDays(appointment, -2);
+  const earlyIssue = addDays(appointment, -30);
+  const earlyDue = addDays(appointment, -9);
+  const cases = [
+    ["inside seven days", true, nearIssue, future, nearIssue],
+    ["thirty days ahead", true, earlyIssue, future, h7],
+    ["earlier valid due date", true, earlyIssue, earlyDue, earlyDue],
+    ["standalone invoice", false, nearIssue, future, future],
+  ];
+  for (const [name, linked, date, due, expected] of cases) {
+    let bookingId;
+    if (linked) {
+      const booked = await request("/bookings", {
+        service_id: service.id, quoted_price: service.price, date: appointment, time,
+        name: "TEST Invoice deadline", phone: "+6200000000", address: "Studio",
+      }, "POST", false, "192.0.2.12");
+      assert.equal(booked.res.status, 201, name);
+      bookingId = booked.data.id;
+    }
+    const issued = await request("/invoices", {
+      booking_id: bookingId, client: "TEST Invoice deadline", description: service.name,
+      amount: service.price, date, due,
+    });
+    assert.equal(issued.res.status, 201, name);
+    const { data: { invoices } } = await request("/studio");
+    const { token } = invoices.find((item) => item.id === issued.data.id);
+    const { data: { invoice } } = await request("/invoice/" + token, undefined, "GET", false);
+    assert.equal(invoice.due, expected, name);
+    assert.equal(invoice.date, date, name);
+    assert.equal(invoice.appointment_date, linked ? appointment : null, name);
+  }
+});
+
 test("approved reschedules cap unpaid invoice deadlines without overwriting valid due dates", async () => {
   const { data: { today, services } } = await request("/studio");
   const service = services.find((item) => item.active && item.duration <= 120);
@@ -1401,7 +1446,7 @@ test("approved reschedules cap unpaid invoice deadlines without overwriting vali
   const cases = [
     ["time-only move", original.date, original.times[1], due],
     ["later move", later.date, later.times[0], due],
-    ["earlier move after issue", earlier.date, earlier.times[0], earlier.date],
+    ["earlier move after issue", earlier.date, earlier.times[0], addDays(earlier.date, -7)],
     ["earlier move before issue", beforeIssue.date, beforeIssue.times[0], issueDate],
   ];
   const deadlines = {};

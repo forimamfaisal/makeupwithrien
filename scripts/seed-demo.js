@@ -5,6 +5,7 @@ import { resolve, join } from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
+import { addDays } from "../shared/studio-time.js";
 
 if (!process.env.DATA_DIR || !process.env.ATELIER_TESTER_PASSWORD)
   throw new Error(
@@ -129,6 +130,7 @@ try {
   }
   const latest = await call("/studio"),
     b = latest.bookings.find((x) => x.id === ids[0]);
+  const balanceDue = addDays(b.date, -7);
   const invoice = await call("/invoices", {
     booking_id: b.id,
     client: b.name,
@@ -139,7 +141,7 @@ try {
     amount: b.price,
     paid: 500000,
     date: studio.today,
-    due: add(7),
+    due: balanceDue < studio.today ? studio.today : balanceDue,
   });
   await call("/expenses", {
     category: "Products",
