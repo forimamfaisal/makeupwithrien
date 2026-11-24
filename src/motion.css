@@ -1,6 +1,8 @@
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --motion-press: 140ms;
+  --motion-feedback: 160ms;
+  --motion-menu: 180ms;
   --motion-enter: 240ms;
 }
 
@@ -25,26 +27,21 @@
     transform: scale(0.97);
   }
 
-  :root[data-input="pointer"] .modal[open] {
+  :root[data-input="pointer"] .modal[open]:not([data-pending]) {
     transition: opacity var(--motion-enter) var(--ease-out), transform var(--motion-enter) var(--ease-out);
   }
 
-  :root[data-input="pointer"] .modal[open]::backdrop {
+  :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {
     transition: opacity var(--motion-enter) var(--ease-out);
   }
 
-  :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success) {
-    transition: opacity 160ms var(--ease-out);
-  }
-
   @starting-style {
-    :root[data-input="pointer"] .modal[open] {
+    :root[data-input="pointer"] .modal[open]:not([data-pending]) {
       opacity: 0;
       transform: translateY(8px) scale(0.98);
     }
 
-    :root[data-input="pointer"] .modal[open]::backdrop,
-    :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success) {
+    :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {
       opacity: 0;
     }
   }
@@ -77,31 +74,29 @@
   }
 
   @media (max-width: 1100px) {
-    :root[data-input="pointer"] .client-header nav {
-      opacity: 0;
-      transform: translateY(-6px) scale(0.98);
-      transform-origin: top right;
-      transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out), display 120ms allow-discrete;
-    }
-
     :root[data-input="pointer"] .client-header nav.open {
-      opacity: 1;
-      transform: none;
-      transition-duration: 180ms;
+      transition: opacity var(--motion-menu) var(--ease-out), transform var(--motion-menu) var(--ease-out);
     }
 
     @starting-style {
       :root[data-input="pointer"] .client-header nav.open {
         opacity: 0;
-        transform: translateY(-6px) scale(0.98);
+        transform: translateY(-6px);
       }
     }
   }
 }
 
-/* Anchor navigation and native rail scrolling are immediate for keyboard users. */
-:root[data-input="keyboard"] {
-  scroll-behavior: auto;
+@media screen {
+  :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success) {
+    transition: opacity var(--motion-feedback) var(--ease-out);
+  }
+
+  @starting-style {
+    :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success) {
+      opacity: 0;
+    }
+  }
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */

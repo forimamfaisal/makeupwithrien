@@ -330,6 +330,18 @@ test("browser booking and Studio regressions", {
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
         }
+        await nav.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
+        await saveShot(page, `motion-390-menu-${reducedMotion}`);
+        const closedDisplay = await nav.evaluate((node) => new Promise((resolve) => {
+          const observer = new MutationObserver(() => {
+            observer.disconnect();
+            resolve(getComputedStyle(node).display);
+          });
+          observer.observe(node, { attributeFilter: ["class"] });
+          document.querySelector(".mobile-menu").click();
+        }));
+        assert.equal(closedDisplay, "none");
+        await menu.click();
 
         await menu.focus();
         await page.keyboard.press("Enter");
@@ -353,6 +365,63 @@ test("browser booking and Studio regressions", {
       }
     });
   }
+
+  await t.test("only deliberate pointer anchor navigation smooth-scrolls", async () => {
+    const page = await newPage(1440, { reducedMotion: "no-preference" });
+    try {
+      await page.goto(base + "/?lang=en");
+      const link = page.locator(".client-header .header-book");
+      await link.waitFor();
+      assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).scrollBehavior), "auto");
+      await page.evaluate(() => {
+        const section = document.getElementById("services");
+        const scroll = section.scrollIntoView;
+        section.scrollIntoView = function (options) {
+          this.dataset.scrollBehavior = options.behavior;
+          scroll.call(this, options);
+        };
+      });
+      const services = page.locator("#services");
+      await link.press("Enter");
+      assert.equal(await services.getAttribute("data-scroll-behavior"), "instant");
+      await link.click();
+      assert.equal(await services.getAttribute("data-scroll-behavior"), "smooth");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await link.click();
+      assert.equal(await services.getAttribute("data-scroll-behavior"), "instant");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the lazy booking placeholder does not animate before the actual dialog", async () => {
+    const page = await newPage(1440, { reducedMotion: "no-preference" });
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.route(/\/assets\/booking-[^/]+\.js$/, async (route) => {
+        await pending;
+        await route.continue();
+      });
+      await page.goto(base + "/?lang=en");
+      await page.locator(".service-card").first().getByRole("button").click();
+      const loading = page.getByRole("dialog", { name: "Checking availability…" });
+      await loading.waitFor();
+      assert.deepEqual(await loading.evaluate((node) => [
+        getComputedStyle(node).transitionDuration,
+        getComputedStyle(node, "::backdrop").transitionDuration,
+      ]), ["0s", "0s"]);
+      release();
+      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      await dialog.locator(".date-grid").waitFor();
+      assert.equal(await dialog.evaluate((node) => getComputedStyle(node).transitionDuration), "0.24s, 0.24s");
+      await dialog.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
+      await saveShot(page, "motion-1440-booking");
+    } finally {
+      release();
+      await page.context().close();
+    }
+  });
 
   await t.test("all four pricelists have readable rates, terms and original PDF downloads", async () => {
     const page = await newPage(390);
@@ -628,6 +697,10 @@ test("browser booking and Studio regressions", {
         await dialog.getByRole("button", { name: next }).click();
         assert.equal(await dialog.getByRole("heading", { name: details }).count(), 1);
         assert.equal(await dialog.getByRole("heading").first().evaluate((node) => node === document.activeElement), true);
+        assert.deepEqual(await dialog.locator("#booking-request").evaluate((node) => {
+          const style = getComputedStyle(node);
+          return [style.transitionProperty, style.transitionDuration, style.transform];
+        }), ["opacity", "0.16s", "none"]);
         assert.equal(await dialog.locator("summary").innerText(), terms);
         assert.ok((await dialog.locator("summary").boundingBox()).height >= 44);
         assert.ok((await dialog.locator(".booking-terms a").boundingBox()).height >= 44);
