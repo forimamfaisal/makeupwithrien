@@ -36,6 +36,18 @@ const id = {
     "Lihat seluruh paket, panduan persiapan dan ketentuan booking dalam desain asli Rien.",
   "Makeup location / address": "Lokasi / alamat makeup",
   "Studio, venue or home address": "Studio, lokasi acara atau alamat rumah",
+  "Home service mainly covers South and Central Jakarta. Ask Rien about other areas.":
+    "Layanan ke lokasi terutama mencakup Jakarta Selatan dan Jakarta Pusat. Untuk area lain, tanyakan ke Rien.",
+  "Enter the makeup address (or write “Studio”) or paste a Google Maps link. Rien quotes transport separately.":
+    "Masukkan alamat makeup (atau tulis “Studio”) atau tempel tautan Google Maps. Biaya transport ditentukan terpisah oleh Rien.",
+  "Google Maps link": "Tautan Google Maps",
+  "Landmark / patokan (optional)": "Patokan (opsional)",
+  "Enter a makeup address or a Google Maps link.":
+    "Masukkan alamat makeup atau tautan Google Maps.",
+  "Please enter a valid Google Maps link.":
+    "Masukkan tautan Google Maps yang valid.",
+  "Please enter a valid makeup address.": "Masukkan alamat makeup yang valid.",
+  "Please enter a valid patokan.": "Masukkan patokan yang valid.",
   "Client name": "Nama klien",
   "Times shown in": "Waktu dalam",
   "· 1 person": "· 1 orang",
@@ -188,8 +200,7 @@ const id = {
   "Email (optional)": "Email (opsional)",
   "Anything you’d like us to know? (optional)":
     "Catatan acara, alamat, atau kebutuhan lain (opsional)",
-  "Your occasion, preferred look, or on-location address…":
-    "Acara, tampilan yang diinginkan, atau alamat layanan…",
+  "Your occasion or preferred look…": "Acara atau tampilan yang diinginkan…",
   "Request appointment": "Ajukan jadwal",
   "Sending your request…": "Mengirim pengajuan…",
   Change: "Ubah",

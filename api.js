@@ -49,6 +49,23 @@ export function createApp({
       throw error(400, `Please enter a valid ${label}.`);
     return value.trim();
   };
+  const mapsLink = (value) => {
+    const link = string(value, "Google Maps link", 2000, false);
+    if (!link) return "";
+    const url = URL.parse(link);
+    if (url?.protocol === "https:" && !url.username && !url.password) {
+      const { origin, pathname, searchParams } = url;
+      const mainHosts = ["https://google.com", "https://www.google.com", "https://maps.google.com"];
+      if (
+        (origin === "https://maps.app.goo.gl" && pathname !== "/") ||
+        (origin === "https://goo.gl" && pathname.startsWith("/maps/")) ||
+        (mainHosts.includes(origin) && /^\/maps(?:\/|$)/.test(pathname)) ||
+        (origin === "https://maps.google.com" && pathname === "/" && searchParams.has("q"))
+      )
+        return url.href;
+    }
+    throw error(400, "Please enter a valid Google Maps link.");
+  };
   const amount = (value, max = 1000000000) => {
     if (!Number.isSafeInteger(value) || value <= 0 || value > max)
       throw error(400, "Enter a valid positive amount.");
@@ -398,22 +415,26 @@ export function createApp({
       throw error(400, "Please enter a valid phone number.");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw error(400, "Please enter a valid email address.");
+    const address = string(b.address ?? "", "makeup address", 500, false);
+    const patokan = string(b.patokan ?? "", "patokan", 500, false);
+    const mapsUrl = mapsLink(b.maps_url ?? "");
+    if (!address && !mapsUrl && !(await isAdmin(req)))
+      throw error(400, "Enter a makeup address or a Google Maps link.");
     const unavailable = "That time is no longer available. Please choose another time.";
     const s = await settings();
     if (!(await availability(b.date, quote.duration, s)).slots.includes(b.time))
       throw error(409, unavailable);
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
-    const address = string(b.address || "", "makeup address", 500, false);
     const serviceName = service.name + (quote.size > 1 ? " · " + quote.size + " people" : "");
     const inserted = await db.prepare(`
-      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by)
-      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?
+      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by,patokan,maps_url)
+      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
       AND ${slotStillAvailable}
     `).run(
       id, serviceName, quote.price, quote.duration, b.date, b.time,
-      name, phone, email, notes, token, address, quote.size, ready,
+      name, phone, email, notes, token, address, quote.size, ready, patokan, mapsUrl,
       service.id, service.name, service.price, service.duration,
       ...slotCheckParams(b.date, b.time, quote.duration, s),
     );
@@ -449,10 +470,16 @@ export function createApp({
     });
   });
   app.patch("/api/bookings/:id/address", auth, async (req, res) => {
-    if (!(await db.prepare("SELECT id FROM bookings WHERE id=?").get(req.params.id)))
+    const booking = await db.prepare("SELECT address, patokan, maps_url FROM bookings WHERE id=?").get(req.params.id);
+    if (!booking)
       throw error(404, "Booking not found.");
-    const address = string(req.body.address, "makeup address", 500);
-    await db.prepare("UPDATE bookings SET address=? WHERE id=?").run(address, req.params.id);
+    const address = string(req.body.address ?? booking.address, "makeup address", 500, false);
+    const patokan = string(req.body.patokan ?? booking.patokan, "patokan", 500, false);
+    const mapsUrl = mapsLink(req.body.maps_url ?? booking.maps_url);
+    if (!address && !mapsUrl)
+      throw error(400, "Enter a makeup address or a Google Maps link.");
+    await db.prepare("UPDATE bookings SET address=?, patokan=?, maps_url=? WHERE id=?")
+      .run(address, patokan, mapsUrl, req.params.id);
     res.json({ ok: true });
   });
   app.patch("/api/bookings/:id", auth, async (req, res) => {

@@ -53,6 +53,8 @@ if (
 for (const [name, type] of [
   ["party_size", "INTEGER NOT NULL DEFAULT 1"],
   ["ready_by", "TEXT NOT NULL DEFAULT ''"],
+  ["patokan", "TEXT NOT NULL DEFAULT ''"],
+  ["maps_url", "TEXT NOT NULL DEFAULT ''"],
 ])
   if (
     !db
