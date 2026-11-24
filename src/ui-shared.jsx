@@ -55,9 +55,9 @@ export const messageText = (template, values, translate = t) =>
   translate(template).replace(/\{(\w+)\}/g, (match, key) =>
     Object.hasOwn(values, key) ? String(values[key]) : match,
   );
-export function Logo({ name, light = false }) {
+export function Logo({ name }) {
   return (
-    <span className={"logo " + (light ? "light" : "")}>
+    <span className="logo">
       <span className="logo-mark">
         <Flower2 size={26} strokeWidth={1.3} />
       </span>
