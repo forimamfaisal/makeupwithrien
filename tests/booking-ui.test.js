@@ -114,7 +114,7 @@ test("browser booking and Studio regressions", {
       const startup = page.locator("#catalog-startup");
       await startup.waitFor();
       await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
-      assert.match(await startup.locator("img").getAttribute("srcset"), /quiet-confidence-480\.webp 480w/);
+      assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-480\.webp 480w/);
       assert.equal(await page.locator(".service-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
@@ -132,7 +132,7 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en");
       const rail = page.getByRole("list", { name: "Rien’s makeup portfolio" });
       await rail.scrollIntoViewIfNeeded();
-      assert.equal(await rail.locator("li").count(), 7);
+      assert.equal(await rail.locator("li").count(), 8);
       const previous = page.getByRole("button", { name: "Previous portrait" });
       const next = page.getByRole("button", { name: "Next portrait" });
       assert.ok(await previous.isDisabled());

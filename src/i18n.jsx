@@ -24,7 +24,8 @@ const id = {
   "Always you.": "Tetap diri Anda.",
   "A closer look at Rien’s artistry, from soft definition to the final touch.":
     "Lihat karya Rien lebih dekat, dari riasan lembut hingga sentuhan akhir.",
-  "Seven portraits. Every detail, considered.": "Tujuh potret. Setiap detail, sepenuh hati.",
+  "Eight portraits. Every detail, considered.": "Delapan potret. Setiap detail, sepenuh hati.",
+  "Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya": "Riasan pengantin dengan kerudung renda, bunga melati dan kebaya putih berpayet",
   "Previous portrait": "Potret sebelumnya",
   "Next portrait": "Potret berikutnya",
   "Rien’s makeup portfolio": "Portofolio riasan Rien",

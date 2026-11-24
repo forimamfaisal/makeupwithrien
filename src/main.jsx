@@ -261,7 +261,7 @@ function Client({ data, navigate, restoreFocus }) {
               </div>
             </div>
             <figure className="hero-visual">
-              <Portrait name="quiet-confidence" alt="Rose-toned makeup, a pearl hairpiece and black satin" hero />
+              <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" hero />
               <figcaption className="hero-caption">
                 <p className="image-label">THE ART OF FEELING LIKE YOU</p>
                 <p className="visual-note">
@@ -328,7 +328,9 @@ function Client({ data, navigate, restoreFocus }) {
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-art">
-                      {guideFor(key) ? (
+                      {key === "The Bride" ? (
+                        <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" />
+                      ) : guideFor(key) ? (
                         <img
                           src={`/pricelists/${guideFor(key)}-cover.jpg`}
                           alt=""

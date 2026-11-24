@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { t } from "./i18n.jsx";
 
 const portraits = [
+  { key: "the-bride", title: "The Bride", alt: "Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" },
   { key: "soft-definition", title: "Soft definition", alt: "Defined eyes and rose lips, with a black satin outfit" },
   { key: "luminous-finish", title: "A luminous finish", alt: "Luminous makeup with an ivory hijab and beaded outfit" },
   { key: "softly-sculpted", title: "Softly sculpted", alt: "Softly sculpted makeup, glossy nude lips and a gold outfit" },
@@ -13,14 +14,15 @@ const portraits = [
 ];
 
 export function Portrait({ name, alt, hero = false }) {
+  const bridal = name === "the-bride";
   return <img
     className={hero ? "hero-image" : "portrait-image"}
-    src={`/looks/${name}-853.webp`}
-    srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w`}
+    src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
+    srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}`}
     sizes={hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1200px) 46vw, 550px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px"}
     alt={t(alt)}
-    width="853"
-    height="1280"
+    width={bridal ? 2774 : 853}
+    height={bridal ? 4160 : 1280}
     loading={hero ? "eager" : "lazy"}
     fetchPriority={hero ? "high" : "auto"}
     decoding="async"
@@ -66,7 +68,7 @@ export default function Portfolio() {
         <p>{t("A closer look at Rien’s artistry, from soft definition to the final touch.")}</p>
       </div>
       <div className="portfolio-toolbar">
-        <p id="portfolio-hint">{t("Seven portraits. Every detail, considered.")}</p>
+        <p id="portfolio-hint">{t("Eight portraits. Every detail, considered.")}</p>
         <div className="portfolio-controls">
           <button type="button" className="icon-button" aria-label={t("Previous portrait")} aria-controls="portrait-rail" disabled={edges.start} onClick={(event) => browse(-1, event)}><ArrowLeft size={20} aria-hidden="true" /></button>
           <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event)}><ArrowRight size={20} aria-hidden="true" /></button>
