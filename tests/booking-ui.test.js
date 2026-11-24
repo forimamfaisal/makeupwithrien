@@ -214,6 +214,10 @@ test("browser booking and Studio regressions", {
         assert.equal(await dialog.getByRole("heading", { name: details }).count(), 1);
         assert.equal(await dialog.getByRole("heading").first().evaluate((node) => node === document.activeElement), true);
         assert.equal(await dialog.locator("summary").innerText(), terms);
+        assert.ok(await dialog.getByLabel(locale === "id" ? "Patokan (opsional)" : "Landmark / patokan (optional)").isVisible());
+        assert.ok(await dialog.getByText(locale === "id"
+          ? "Layanan ke lokasi terutama mencakup Jakarta Selatan dan Jakarta Pusat. Untuk area lain, tanyakan ke Rien."
+          : "Home service mainly covers South and Central Jakarta. Ask Rien about other areas.").isVisible());
         const checkbox = dialog.getByRole("checkbox", { name: consent });
         assert.ok(await checkbox.isVisible());
         assert.equal(await checkbox.getAttribute("required"), "");
@@ -294,6 +298,53 @@ test("browser booking and Studio regressions", {
       await saveShot(page, "studio-390-invoices");
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("a client can send a Maps pin and landmark for Rien to review", async () => {
+    const client = await newPage(390);
+    const studio = await newPage(1440);
+    const pin = "https://maps.app.goo.gl/example";
+    try {
+      await client.goto(base + "/?lang=en");
+      await client.locator(".service-card").first().getByRole("button").click();
+      const dialog = client.getByRole("dialog");
+      await dialog.locator('input[type="date"]').fill(addDays(day, 3));
+      await dialog.locator(".time-button").first().click();
+      await dialog.getByRole("button", { name: "Continue to your details" }).click();
+      await dialog.getByLabel("Your name").fill("TEST Location client");
+      await dialog.getByLabel("WhatsApp / phone").fill("+620000000000");
+      await dialog.getByLabel("Landmark / patokan (optional)").fill("TEST Blue gate");
+      await dialog.getByRole("checkbox").check();
+      const submit = dialog.getByRole("button", { name: "Request appointment" });
+      await submit.click();
+      await dialog.getByText("Enter a makeup address or a Google Maps link.").waitFor();
+      await dialog.getByLabel("Google Maps link").fill(pin);
+      await submit.click();
+      await client.getByRole("heading", { name: "Request received — not confirmed yet." }).waitFor();
+
+      const login = await studio.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      await studio.goto(base + "/studio");
+      await studio.getByRole("button", { name: /^Bookings/ }).click();
+      const row = studio.locator(".booking-row").filter({ hasText: "TEST Location client" });
+      await row.getByText("TEST Blue gate").waitFor();
+      assert.equal(await row.getByRole("link", { name: "Open in Google Maps" }).getAttribute("href"), pin);
+      await row.getByRole("button", { name: "Edit location" }).click();
+      const edit = studio.getByRole("dialog", { name: "Makeup location" });
+      const maps = edit.getByLabel("Google Maps link");
+      await maps.fill("https://example.com/not-a-map");
+      const save = edit.getByRole("button", { name: "Save location" });
+      await save.click();
+      const alert = edit.getByRole("alert");
+      await alert.waitFor({ timeout: 2500 });
+      assert.equal(await alert.innerText(), "Please enter a valid Google Maps link.");
+      await maps.fill(pin);
+      await save.click();
+      await edit.waitFor({ state: "hidden" });
+    } finally {
+      await client.context().close();
+      await studio.context().close();
     }
   });
 

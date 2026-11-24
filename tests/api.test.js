@@ -218,6 +218,7 @@ test("completed appointments retain their packing and travel buffer", async () =
       time: "09:00",
       name: "TEST completed buffer",
       phone: "+620000000000",
+      address: "Studio",
     },
     "POST",
     false,
@@ -288,6 +289,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     phone: "+628123456789",
     email: "test@example.com",
     notes: "Natural look",
+    address: "Studio",
   };
   const created = await request("/bookings", payload, "POST", false);
   assert.equal(created.res.status, 201);
@@ -442,6 +444,7 @@ test("concurrent confirmations cannot both reserve a requested time", async () =
     time,
     name: "Synthetic Client",
     phone: "+6200000000",
+    address: "Studio",
   };
   const pending = await Promise.all([
     request("/bookings", payload, "POST", false),
@@ -681,6 +684,12 @@ test("booking links are private, group slots require a quote, stale quotes are r
   );
   const booked = (await request("/bookings", payload)).data;
   assert.equal(booked.token.length, 48);
+  const patokan = "TEST Blue gate";
+  const location = await request("/bookings/" + booked.id + "/address", { patokan }, "PATCH");
+  assert.equal(location.res.status, 200);
+  const studio = (await request("/studio")).data;
+  const row = studio.bookings.find((item) => item.id === booked.id);
+  assert.deepEqual([row.address, row.maps_url, row.patokan], ["", "", patokan]);
   let status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "pending");
   assert.equal(status.phone, undefined);
@@ -732,6 +741,7 @@ test("groups reserve two consecutive hours per person and keep addresses private
       name: "TEST four guests",
       phone: "+620000000000",
       address: "TEST private venue",
+      patokan: "  TEST behind the market  ",
     },
     "POST",
     false,
@@ -742,6 +752,7 @@ test("groups reserve two consecutive hours per person and keep addresses private
   assert.equal(status.price, service.price * 4);
   assert.equal(status.party_size, 4);
   assert.equal(status.address, undefined);
+  assert.equal(status.patokan, undefined);
   assert.equal(
     (
       await request(
@@ -778,6 +789,53 @@ test("groups reserve two consecutive hours per person and keep addresses private
     ).res.status,
     200,
   );
+  const studio = (await request("/studio")).data;
+  const row = studio.bookings.find((item) => item.id === created.data.id);
+  assert.equal(row.address, "TEST changed venue");
+  assert.equal(row.patokan, "TEST behind the market");
+});
+test("public bookings need an address or a Google Maps link", async () => {
+  const service = publicData.services[0];
+  const date = "2027-01-21";
+  const { slots } = (await request(`/availability?service=${service.id}&date=${date}`)).data;
+  const payload = {
+    service_id: service.id,
+    quoted_price: service.price,
+    date,
+    time: slots[0],
+    name: "TEST Map pin",
+    phone: "+620000000000",
+  };
+  const missing = await request("/bookings", { ...payload, address: "   ", patokan: "TEST Landmark" }, "POST", false);
+  assert.equal(missing.res.status, 400);
+  assert.equal(missing.data.error, "Enter a makeup address or a Google Maps link.");
+  for (const maps_url of [
+    "javascript:alert(1)",
+    "https://maps.app.goo.gl.example.com/pin",
+    "https://www.google.co.id.example.com/maps",
+    "https://www.google.co.id:8443/maps",
+  ]) {
+    const invalid = await request("/bookings", { ...payload, maps_url }, "POST", false);
+    assert.equal(invalid.res.status, 400);
+    assert.equal(invalid.data.error, "Please enter a valid Google Maps link.");
+  }
+  const maps_url = "https://maps.app.goo.gl/example";
+  const created = await request("/bookings", { ...payload, maps_url }, "POST", false);
+  assert.equal(created.res.status, 201);
+  assert.equal((await request("/booking/" + created.data.token)).data.booking.maps_url, undefined);
+  const studio = (await request("/studio")).data;
+  const row = studio.bookings.find((item) => item.id === created.data.id);
+  assert.equal(row.maps_url, maps_url);
+  assert.equal(row.address, "");
+  assert.equal(row.price, payload.quoted_price);
+  for (const maps_url of [
+    "https://www.google.co.id/maps/place/Jakarta",
+    "https://google.co.id/maps?q=Jakarta",
+    "https://maps.google.co.uk/?q=London",
+  ]) {
+    const updated = await request("/bookings/" + row.id + "/address", { maps_url }, "PATCH");
+    assert.equal(updated.res.status, 200, maps_url);
+  }
 });
 test("payment corrections retain an audit trail and restore the invoice balance", async () => {
   const before = (await request("/studio", undefined, true)).data;

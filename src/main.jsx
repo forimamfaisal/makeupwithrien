@@ -118,7 +118,7 @@ function calendarLink(booking, settings) {
     dates: `${format(start)}/${format(end)}`,
     ctz: settings.timezone,
     details: `Booking ${booking.id}\nClient: ${booking.name}\nPhone: ${booking.phone}\n${booking.email ? "Email: " + booking.email + "\n" : ""}${booking.notes || ""}\n\nAdded from ${settings.businessName}. Changes and cancellations do not sync automatically.`,
-    location: booking.address || settings.location,
+    location: booking.address || booking.maps_url || settings.location,
   });
   return `https://calendar.google.com/calendar/render?${params}`;
 }
@@ -797,6 +797,9 @@ function BookingModal({
     name: "",
     phone: "",
     email: "",
+    address: "",
+    patokan: "",
+    maps_url: "",
     notes: "",
   });
   const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
@@ -866,6 +869,10 @@ function BookingModal({
   }, [dateKey, inquiry]);
   async function submit(e) {
     e.preventDefault();
+    if (!ownerMode && !details.address.trim() && !details.maps_url.trim()) {
+      setError("Enter a makeup address or a Google Maps link.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -1287,19 +1294,17 @@ function BookingModal({
                 setDetails({ ...details, email: e.target.value })
               }
             />
-            <Field
-              label="Makeup location / address"
-              value={details.address || ""}
-              maxLength={500}
-              placeholder="Studio, venue or home address"
-              onChange={(e) =>
-                setDetails({ ...details, address: e.target.value })
+            <BookingLocationFields
+              location={details}
+              onChange={(field, value) =>
+                setDetails({ ...details, [field]: value })
               }
+              publicRequest={!ownerMode}
             />
             <BookingTerms />
             <Field label="Anything you’d like us to know? (optional)">
               <textarea
-                placeholder="Your occasion, preferred look, or on-location address…"
+                placeholder="Your occasion or preferred look…"
                 maxLength={2000}
                 value={details.notes}
                 onChange={(e) =>
@@ -1390,6 +1395,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
     body,
     method = "POST",
     message = "Saved successfully",
+    reportError = setError,
   ) {
     try {
       await api(path, body, method);
@@ -1397,7 +1403,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
       setToast(message);
       return true;
     } catch (e) {
-      setError(e.message);
+      reportError(e.message);
       return false;
     }
   }
@@ -2014,16 +2020,58 @@ function BookingTerms() {
     </details>
   );
 }
+function BookingLocationFields({ location, onChange, publicRequest = false }) {
+  return localize(
+    <>
+      {publicRequest && (
+        <p className="muted small-copy">
+          Home service mainly covers South and Central Jakarta. Ask Rien about other areas.
+        </p>
+      )}
+      <p className="muted small-copy">
+        {publicRequest
+          ? "Enter the makeup address (or write “Studio”) or paste a Google Maps link. Rien quotes transport separately."
+          : "Enter an address or paste a Google Maps link."}
+      </p>
+      <Field
+        label="Makeup location / address"
+        value={location.address}
+        maxLength={500}
+        placeholder="Studio, venue or home address"
+        onChange={(e) => onChange("address", e.target.value)}
+      />
+      <Field
+        label="Google Maps link"
+        type="url"
+        value={location.maps_url}
+        maxLength={2000}
+        onChange={(e) => onChange("maps_url", e.target.value)}
+      />
+      <Field
+        label="Landmark / patokan (optional)"
+        value={location.patokan}
+        maxLength={500}
+        onChange={(e) => onChange("patokan", e.target.value)}
+      />
+    </>,
+  );
+}
 function BookingAddress({ booking, action }) {
   const [open, setOpen] = useState(false),
-    [address, setAddress] = useState(booking.address || ""),
+    [location, setLocation] = useState(null),
+    [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
     <>
       <button
         className="text-button"
         onClick={() => {
-          setAddress(booking.address || "");
+          setError("");
+          setLocation({
+            address: booking.address || "",
+            patokan: booking.patokan || "",
+            maps_url: booking.maps_url || "",
+          });
           setOpen(true);
         }}
       >
@@ -2035,13 +2083,15 @@ function BookingAddress({ booking, action }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
+              setError("");
               try {
                 if (
                   await action(
                     "/bookings/" + booking.id + "/address",
-                    { address },
+                    location,
                     "PATCH",
                     "Location saved",
+                    setError,
                   )
                 )
                   setOpen(false);
@@ -2050,13 +2100,13 @@ function BookingAddress({ booking, action }) {
               }
             }}
           >
-            <Field
-              label="Makeup location / address"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              maxLength={500}
-              required
+            <BookingLocationFields
+              location={location}
+              onChange={(field, value) =>
+                setLocation({ ...location, [field]: value })
+              }
             />
+            {error && <p className="error" role="alert">{error}</p>}
             <Button type="submit" disabled={busy}>
               Save location
             </Button>
@@ -2067,7 +2117,7 @@ function BookingAddress({ booking, action }) {
   );
 }
 function reminderLink(b, s) {
-  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment Makeup with Rien:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
+  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment Makeup with Rien:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || b.maps_url || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
 }
 function bookingContactLink(b, timezone) {
   const statuses = {
@@ -2128,6 +2178,14 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
               {b.address && (
                 <p>
                   <MapPin size={13} /> {b.address}
+                </p>
+              )}
+              {b.patokan && <p><strong>Patokan:</strong> {b.patokan}</p>}
+              {b.maps_url && (
+                <p>
+                  <a className="text-button" href={b.maps_url} target="_blank" rel="noreferrer">
+                    <MapPin size={13} /> Open in Google Maps
+                  </a>
                 </p>
               )}
               <div className="booking-payment">

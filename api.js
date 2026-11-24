@@ -4,6 +4,21 @@ import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from
 import { currentBookingNote } from "./shared/catalog.js";
 import { addDays, todayAtStudio } from "./shared/studio-time.js";
 
+// https://www.google.com/supported_domains
+const googleDomains = new Set(`
+  ad ae al am as at az ba be bf bg bi bj bs bt by ca cat cd cf cg ch ci cl cm cn co.ao
+  co.bw co.ck co.cr co.id co.il co.in co.jp co.ke co.kr co.ls co.ma co.mz co.nz co.th
+  co.tz co.ug co.uk co.uz co.ve co.vi co.za co.zm co.zw com com.af com.ag com.ar com.au
+  com.bd com.bh com.bn com.bo com.br com.bz com.co com.cu com.cy com.do com.ec com.eg
+  com.et com.fj com.gh com.gi com.gt com.hk com.jm com.kh com.kw com.lb com.ly com.mm
+  com.mt com.mx com.my com.na com.ng com.ni com.np com.om com.pa com.pe com.pg com.ph
+  com.pk com.pr com.py com.qa com.sa com.sb com.sg com.sl com.sv com.tj com.tr com.tw
+  com.ua com.uy com.vc com.vn cv cz de dj dk dm dz ee es fi fm fr ga ge gg gl gm gr gy
+  hn hr ht hu ie im iq is it je jo kg ki kz la li lk lt lu lv md me mg mk ml mn mu mv
+  mw ne nl no nr nu pl pn ps pt ro rs ru rw sc se sh si sk sm sn so sr st td tg tl tm
+  tn to tt vu ws
+`.trim().split(/\s+/).map((suffix) => "google." + suffix));
+
 export function createApp({
   database,
   ownerSetupHash,
@@ -49,6 +64,23 @@ export function createApp({
     )
       throw error(400, `Please enter a valid ${label}.`);
     return value.trim();
+  };
+  const mapsLink = (value) => {
+    const link = string(value, "Google Maps link", 2000, false);
+    if (!link) return "";
+    const url = URL.parse(link);
+    if (url?.protocol === "https:" && !url.port && !url.username && !url.password) {
+      const { hostname, pathname, searchParams } = url;
+      const isGoogle = googleDomains.has(hostname.replace(/^(www|maps)\./, ""));
+      if (
+        (hostname === "maps.app.goo.gl" && pathname !== "/") ||
+        (hostname === "goo.gl" && pathname.startsWith("/maps/")) ||
+        (isGoogle && /^\/maps(?:\/|$)/.test(pathname)) ||
+        (isGoogle && hostname.startsWith("maps.") && pathname === "/" && searchParams.has("q"))
+      )
+        return url.href;
+    }
+    throw error(400, "Please enter a valid Google Maps link.");
   };
   const amount = (value, max = 1000000000) => {
     if (!Number.isSafeInteger(value) || value <= 0 || value > max)
@@ -392,22 +424,26 @@ export function createApp({
       throw error(400, "Please enter a valid phone number.");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw error(400, "Please enter a valid email address.");
+    const address = string(b.address ?? "", "makeup address", 500, false);
+    const patokan = string(b.patokan ?? "", "patokan", 500, false);
+    const mapsUrl = mapsLink(b.maps_url ?? "");
+    if (!address && !mapsUrl && !(await isAdmin(req)))
+      throw error(400, "Enter a makeup address or a Google Maps link.");
     const unavailable = "That time is no longer available. Please choose another time.";
     const s = await settings();
     if (!(await availability(b.date, quote.duration, s)).slots.includes(b.time))
       throw error(409, unavailable);
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
-    const address = string(b.address || "", "makeup address", 500, false);
     const serviceName = service.name + (quote.size > 1 ? " · " + quote.size + " people" : "");
     const inserted = await db.prepare(`
-      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by)
-      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?
+      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by,patokan,maps_url)
+      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
       AND ${slotStillAvailable}
     `).run(
       id, serviceName, quote.price, quote.duration, b.date, b.time,
-      name, phone, email, notes, token, address, quote.size, ready,
+      name, phone, email, notes, token, address, quote.size, ready, patokan, mapsUrl,
       service.id, service.name, service.price, service.duration,
       ...slotCheckParams(b.date, b.time, quote.duration, s),
     );
@@ -443,10 +479,14 @@ export function createApp({
     });
   });
   app.patch("/api/bookings/:id/address", auth, async (req, res) => {
-    if (!(await db.prepare("SELECT id FROM bookings WHERE id=?").get(req.params.id)))
+    const booking = await db.prepare("SELECT address, patokan, maps_url FROM bookings WHERE id=?").get(req.params.id);
+    if (!booking)
       throw error(404, "Booking not found.");
-    const address = string(req.body.address, "makeup address", 500);
-    await db.prepare("UPDATE bookings SET address=? WHERE id=?").run(address, req.params.id);
+    const address = string(req.body.address ?? booking.address, "makeup address", 500, false);
+    const patokan = string(req.body.patokan ?? booking.patokan, "patokan", 500, false);
+    const mapsUrl = mapsLink(req.body.maps_url ?? booking.maps_url);
+    await db.prepare("UPDATE bookings SET address=?, patokan=?, maps_url=? WHERE id=?")
+      .run(address, patokan, mapsUrl, req.params.id);
     res.json({ ok: true });
   });
   app.patch("/api/bookings/:id", auth, async (req, res) => {
