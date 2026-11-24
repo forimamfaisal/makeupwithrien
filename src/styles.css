@@ -3652,6 +3652,9 @@ td small {
   .stats-grid {
     gap: 8px;
   }
+  .stat-card-money {
+    grid-column: 1 / -1;
+  }
   .stat-card {
     padding: 13px 11px;
   }

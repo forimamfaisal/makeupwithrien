@@ -1340,7 +1340,13 @@ test("browser booking and Studio regressions", {
     try {
       const login = await page.request.post(base + "/api/login", { data: { password } });
       assert.ok(login.ok());
-      const { today } = await (await page.request.get(base + "/api/studio")).json();
+      const { today, invoices } = await (await page.request.get(base + "/api/studio")).json();
+      const amount = 14950000;
+      const invoice = await page.request.post(base + "/api/invoices", { data: {
+        client: "TEST Overview balance", description: service.name, amount, date: today, due: today,
+      } });
+      assert.ok(invoice.ok(), await invoice.text());
+      const total = invoices.reduce((sum, entry) => sum + entry.amount - entry.paid, amount);
       const tomorrow = addDays(today, 1);
       await page.clock.setFixedTime(new Date(`${today}T00:00:00Z`));
       await page.goto(base + "/studio?lang=en");
@@ -1390,6 +1396,17 @@ test("browser booking and Studio regressions", {
       await page.setViewportSize({ width: 320, height: 844 });
       const size = await first.boundingBox();
       assert.ok(size.height >= 44 && size.x >= 0 && size.x + size.width <= 320);
+      const balance = page.locator(".stat-card").filter({ hasText: "Unpaid invoice balance" }).locator("strong");
+      assert.equal(await balance.innerText(), `Rp\u00a0${total.toLocaleString("id-ID")}`);
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(await balance.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const [text, ...remaining] = range.getClientRects();
+        const content = node.getBoundingClientRect();
+        return remaining.length === 0 && text.left >= content.left && text.right <= content.right;
+      }), "The unpaid balance fits on one line inside its tile at 320px");
+      assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 
       await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "Synthetic WhatsApp destination" }));

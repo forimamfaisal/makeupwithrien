@@ -614,7 +614,7 @@ function Stats({ data }) {
           "New requests from your booking page",
         ],
       ].map(([Icon, label, value, detail]) => (
-        <div className="stat-card" key={label}>
+        <div className={typeof value === "string" ? "stat-card stat-card-money" : "stat-card"} key={label}>
           <div>
             <span>{label}</span>
             <Icon size={18} strokeWidth={1.4} />
