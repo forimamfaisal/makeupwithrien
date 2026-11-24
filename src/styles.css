@@ -1,3 +1,5 @@
+/* Hallmark · shape: portrait-led catalog and booking workspace · genre: editorial · theme: custom · job: book · hero: portrait beside copy · nav: links and language picker · footer: contact block · imagery: client portfolio · signature: Rien’s bridal veil portrait · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V3 · weakest: V, retain the existing portfolio and remove repeated decoration rather than add new layout. */
 :root {
   --bg: #f3f1ea;
   --surface: #fdfbf6;
@@ -14,6 +16,9 @@
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --display: Georgia, serif;
   --soft: #e8e2c4;
+  --hero-wash: #e8e2c480;
+  --portrait-shade: #11131238;
+  --portrait-scrim: #111312e6;
   --warm: #b7a67f;
   --dark: #28281e;
   --success: #3b6750;
@@ -52,6 +57,18 @@
 }
 .booking-terms ul {
   padding-left: 20px;
+}
+.booking-terms-key {
+  margin: 0;
+}
+.catalog-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.catalog-status p {
+  flex-basis: 100%;
 }
 .booking-terms li + li {
   margin-top: 8px;
@@ -220,8 +237,10 @@
 }
 html {
   scroll-padding-top: 30px;
+  overflow-x: clip;
 }
 body {
+  overflow-x: clip;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -242,7 +261,8 @@ select {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   #root:not(:empty, :has(.client-app)),
-  #catalog-startup {
+  #catalog-startup,
+  .client-app > header {
     padding-top: env(safe-area-inset-top, 0px);
   }
   html:has(.studio-app, .modal[open]) {
@@ -471,13 +491,6 @@ img {
   margin-top: 7px;
   color: var(--text-muted);
 }
-.top-note {
-  text-align: center;
-  background: var(--soft);
-  color: var(--accent);
-  font-size: 12px;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) 15px 8px;
-}
 .skip-link {
   position: absolute;
   top: calc(8px + env(safe-area-inset-top, 0px));
@@ -531,7 +544,7 @@ img {
   border-top: 1px solid var(--border);
 }
 .hero-band {
-  background: linear-gradient(115deg, var(--surface) 35%, #e8e2c480);
+  background: linear-gradient(115deg, var(--surface) 35%, var(--hero-wash));
 }
 .hero {
   display: grid;
@@ -550,6 +563,8 @@ img {
   letter-spacing: -1.6px;
   margin: 0 0 16px;
   color: inherit;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 .hero-actions {
   display: flex;
@@ -567,41 +582,20 @@ img {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
-.hero h1 em {
-  color: var(--accent);
-}
-.hero-tagline,
-.hero-copy > p,
-.hero-location,
-.hero-detail,
-.hero-caption {
-  color: var(--text-muted);
-}
-.hero-tagline {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-}
 .hero-copy > p {
+  color: var(--text-muted);
   max-width: 38ch;
   font-size: 16px;
   line-height: 1.65;
   margin-bottom: 28px;
 }
-.hero-location {
+.service-location {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  margin-top: 18px;
 }
-.hero-detail {
-  margin-top: 30px;
-  font-size: 12px;
-}
-.hero-detail p {
-  line-height: 1.6;
+.service-location svg {
+  flex: none;
 }
 .hero-visual {
   width: 100%;
@@ -624,39 +618,15 @@ img {
   object-position: center 24%;
   background: var(--warm);
 }
-.hero-visual::after,
 .portrait-rail figure::after {
   content: "";
   position: absolute;
   inset: 35% 0 0;
-  background: linear-gradient(180deg, transparent 15%, #11131238 50%, #111312e6 100%);
+  background: linear-gradient(180deg, transparent 15%, var(--portrait-shade) 50%, var(--portrait-scrim) 100%);
   pointer-events: none;
 }
-.hero-caption {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 1;
-  display: grid;
-  gap: 9px;
-  padding: 28px;
-  color: var(--accent-fg);
-}
-.hero-caption,
 .portrait-rail figcaption {
   background-color: color-mix(in srgb, var(--dark) 78%, transparent);
-}
-.image-label {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-}
-.visual-note {
-  font-family: var(--display);
-  font-size: clamp(20px, 2vw, 26px);
-  line-height: 1.35;
-  max-width: 23ch;
-}
-.visual-note em {
-  display: block;
 }
 .portfolio-section {
   padding-block: 76px 66px;
@@ -731,7 +701,6 @@ img {
 .portrait-rail figcaption > span {
   display: block;
   font-size: 12px;
-  letter-spacing: 0.1em;
   margin-bottom: 8px;
 }
 .portrait-rail figcaption > p {
@@ -748,27 +717,6 @@ img {
   font-family: var(--display);
   font-style: italic;
   font-size: 16px;
-}
-.promise-strip {
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.promise-strip .container {
-  display: flex;
-  justify-content: center;
-  gap: 125px;
-  padding-top: 20px;
-  padding-bottom: 20px;
-}
-.promise-strip span {
-  font-size: 13px;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  color: var(--text-muted);
-}
-.promise-strip svg {
-  color: var(--accent);
 }
 .services-section {
   padding-top: 74px;
@@ -894,14 +842,10 @@ img {
   padding-top: 15px;
   border-top: 1px solid var(--border);
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-.service-bottom strong {
-  font-size: 15px;
-  font-weight: 550;
 }
 .service-variants,
 .service-quotes ul {
@@ -924,6 +868,7 @@ img {
 }
 .service-variants small {
   display: block;
+  font-size: 12px;
   color: var(--text-muted);
 }
 .service-quotes {
@@ -1509,7 +1454,6 @@ img {
 }
 .sidebar-caption {
   font-size: 11px;
-  letter-spacing: 1.7px;
   color: var(--text-muted);
   margin: 0 12px 15px;
 }
@@ -2168,7 +2112,6 @@ td small {
   line-height: inherit;
   text-align: right;
   font-size: 12px;
-  letter-spacing: 2px;
   color: var(--accent);
 }
 .invoice-kind strong {
@@ -2198,6 +2141,9 @@ td small {
 }
 .invoice-address .eyebrow {
   font-size: 11px;
+}
+.invoice-paper .eyebrow {
+  letter-spacing: normal;
 }
 .invoice-client {
   font-family: inherit;
@@ -2434,7 +2380,15 @@ td small {
   padding: 27px;
 }
 .booking-calendar {
-  margin-bottom: 24px;
+  margin-top: 24px;
+}
+.booking-calendar > summary {
+  display: list-item;
+  align-content: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
 }
 .booking-calendar > .field {
   margin-bottom: 12px;
@@ -2785,9 +2739,6 @@ td small {
   .hero {
     gap: 30px;
   }
-  .promise-strip .container {
-    gap: 65px;
-  }
   .service-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
@@ -2797,9 +2748,6 @@ td small {
   }
   .service-content h3 {
     font-size: 23px;
-  }
-  .service-bottom strong {
-    font-size: 14px;
   }
   .experience-section > .container {
     gap: 50px;
@@ -2983,18 +2931,12 @@ td small {
   .portrait-rail figcaption > p {
     font-size: 25px;
   }
-  .hero-caption {
-    padding: 24px;
-  }
   .container {
     padding-left: 22px;
     padding-right: 22px;
   }
-  .top-note {
-    padding: 7px;
-  }
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding-top: 28px;
     padding-bottom: 28px;
     gap: 24px;
@@ -3012,28 +2954,8 @@ td small {
     font-size: 15px;
     margin-bottom: 16px;
   }
-  .hero-location {
-    margin-top: 12px;
-  }
-  .hero-detail {
-    display: none;
-  }
   .hero-visual {
     margin: 0 auto;
-  }
-  .promise-strip .container {
-    gap: 10px;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    padding-top: 15px;
-    padding-bottom: 15px;
-  }
-  .promise-strip span {
-    font-size: 12px;
-    gap: 6px;
-  }
-  .promise-strip svg {
-    width: 12px;
   }
   .services-section {
     padding-top: 45px;

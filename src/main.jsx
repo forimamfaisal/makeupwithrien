@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, Menu, Flower2, MessageCircle, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, MapPin, Menu, Flower2, MessageCircle, LockKeyhole } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
@@ -30,7 +30,7 @@ function App() {
     };
   }, []);
   const [data, setData] = useState(null),
-    [error, setError] = useState("");
+    [publicStatus, setPublicStatus] = useState("initial");
   const [path, setPath] = useState(location.pathname);
   const restoreClientFocus = useRef(false);
   function navigate(next) {
@@ -50,15 +50,18 @@ function App() {
     return () => window.removeEventListener("popstate", fn);
   }, []);
   async function refresh() {
+    setPublicStatus((status) => status === "initial" ? status : "loading");
     try {
       setData(await api("/public"));
-    } catch (e) {
-      setError(e.message);
+      setPublicStatus("ready");
+    } catch {
+      setPublicStatus("error");
     }
   }
+  const needsPublicData = !path.startsWith("/invoice/") && !path.startsWith("/booking/");
   useEffect(() => {
-    if (!path.startsWith("/pricelists/")) refresh();
-  }, []);
+    if (needsPublicData) refresh();
+  }, [needsPublicData]);
   if (path.startsWith("/invoice/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
@@ -74,20 +77,19 @@ function App() {
   if (path.startsWith("/pricelists/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening pricelist…")}</p>}>
-        <PriceGuide guide={path.split("/")[2]} />
+        <PriceGuide guide={path.split("/")[2]} data={data} status={publicStatus} retry={refresh} />
       </Suspense>
     );
-  if (error)
+  if (path.startsWith("/studio") && !data && publicStatus === "error")
     return localize(
       <div className="loading">
         <Flower2 size={36} />
         <h2>We couldn’t load the studio.</h2>
-        <p>{error}</p>
-        <Button onClick={() => location.reload()}>Try again</Button>
+        <Button onClick={refresh}>Try again</Button>
       </div>,
     );
-  if (!data && document.getElementById("catalog-startup")) return null;
-  if (!data)
+  if (!data && publicStatus === "initial" && document.getElementById("catalog-startup")) return null;
+  if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading">
         <Flower2 className="spin" size={36} />
@@ -99,7 +101,7 @@ function App() {
       <Studio publicData={data} refreshPublic={refresh} navigate={navigate} />
     </Suspense>
   ) : (
-    <Client data={data} navigate={navigate} restoreFocus={restoreClientFocus} />
+    <Client data={data} status={publicStatus} retry={refresh} navigate={navigate} restoreFocus={restoreClientFocus} />
   );
 }
 
@@ -135,10 +137,13 @@ const guideQuotes = {
   "The Guest": ["Overtime or standby fee"],
   "The Moments": ["Overtime or standby fee"],
 };
-function Client({ data, navigate, restoreFocus }) {
-  const { settings: s, services, today } = data;
+function Client({ data, status, retry, navigate, restoreFocus }) {
+  const { settings: s, services, today } = data || {
+    settings: { businessName: "Makeup with Rien", tagline: "Your moment, beautifully made.", location: "By appointment · Studio & on-location" },
+    services: [],
+  };
   const catalogNote = currentBookingNote(s.bookingNote);
-  const [category, setCategory] = useState("All services"),
+  const [category, setCategory] = useState(() => new URLSearchParams(location.search).get("service") || "All services"),
     [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
   const heading = useRef(null);
@@ -153,6 +158,7 @@ function Client({ data, navigate, restoreFocus }) {
     "All services",
     ...groups.keys(),
   ];
+  const currentCategory = groups.has(category) ? category : "All services";
   useEffect(() => {
     document.title = s.businessName + ": Makeup & moments";
   }, [s.businessName]);
@@ -238,17 +244,9 @@ function Client({ data, navigate, restoreFocus }) {
           <div className="hero container">
             <div className="hero-copy">
               <h1 ref={heading} tabIndex={-1}>
-                {s.tagline === "Your moment, beautifully made." ? (
-                  <>
-                    Your moment,
-                    <br />
-                    {"beautifully"} {"made."}
-                  </>
-                ) : (
-                  s.tagline
-                )}
+                {s.tagline}
               </h1>
-              <p>{t(s.location).replaceAll(" · ", ", ")}</p>
+              <p>Makeup for weddings, graduations and the moments in between.</p>
               <div className="hero-actions">
                 <a href="#services" className="button" onClick={followSection}>
                   Explore services
@@ -268,20 +266,27 @@ function Client({ data, navigate, restoreFocus }) {
                 Our services
               </h2>
             </div>
-            <p>
-              See live availability and request the time that works for you.
-            </p>
+            <p className="service-location"><MapPin size={16} aria-hidden="true" /> {s.location}</p>
           </div>
+          {!data ? (
+            <div className="catalog-status">
+              <p role="status">{status === "error"
+                ? "Current prices and dates are unavailable. You can still browse Rien’s looks and original pricelists."
+                : "Loading current prices and dates…"}</p>
+              {status === "error" && <Button onClick={retry}>Try again</Button>}
+              <a href="#pricelists" onClick={followSection}>Original pricelists</a>
+            </div>
+          ) : <>
           <div className="filter-row">
             <div className="category-tabs" role="group" aria-label="Our services">
               {categories.map((c) => (
                 <button
                   key={c}
-                  className={category === c ? "filter active" : "filter"}
-                  aria-pressed={category === c}
+                  className={currentCategory === c ? "filter active" : "filter"}
+                  aria-pressed={currentCategory === c}
                   onClick={() => setCategory(c)}
                 >
-                  {c}
+                  {c === engagementCategory ? "Engagement & family" : c}
                 </button>
               ))}
             </div>
@@ -289,7 +294,7 @@ function Client({ data, navigate, restoreFocus }) {
           </div>
           <div className="service-grid">
             {[...groups]
-              .filter(([key]) => category === "All services" || key === category)
+              .filter(([key]) => currentCategory === "All services" || key === currentCategory)
               .map(([key, variants]) => {
                 const service = variants.reduce((lowest, item) =>
                   item.price < lowest.price ? item : lowest,
@@ -366,6 +371,7 @@ function Client({ data, navigate, restoreFocus }) {
               </>
             )}
           </p>
+          </>}
         </section>
 
         <section className="container pricelist-section" id="pricelists">
@@ -404,15 +410,7 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
-              <h2 tabIndex={-1}>
-                Your next glow,
-                <br />
-                in three little steps.
-              </h2>
-              <p>
-                We believe booking your makeup should feel as good as the
-                finished look.
-              </p>
+              <h2 tabIndex={-1}>How to book</h2>
             </div>
             <div className="steps">
               {[

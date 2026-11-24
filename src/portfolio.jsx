@@ -78,7 +78,7 @@ export default function Portfolio() {
     <div className="container">
       <div className="section-heading">
         <div>
-          <h2 id="portfolio-title" tabIndex={-1}>{t("Different looks.")} {t("Always you.")}</h2>
+          <h2 id="portfolio-title" tabIndex={-1}>{t("Rien’s makeup portfolio")}</h2>
         </div>
         <p>{t("A closer look at Rien’s artistry, from soft definition to the final touch.")}</p>
       </div>
