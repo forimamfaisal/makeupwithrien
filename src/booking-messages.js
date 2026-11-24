@@ -1,0 +1,58 @@
+import { bookingConfirmation, bookingPolicy } from "../shared/catalog.js";
+
+const messages = {
+  en: {
+    bookingConfirmation: bookingConfirmation.en,
+    policy: `${bookingConfirmation.en} Pay the balance no later than seven days before the appointment. Transport is not included. See Rien’s pricelist for cancellation and preparation terms.`,
+    termsTitle: "Booking and preparation terms",
+    termsDeposit: "A 50% deposit secures the date. Rien confirms the slot once she receives the deposit.",
+    termsPackage: "Choose the package that matches your occasion. If the occasion differs, you must pay the difference for the correct package.",
+    termsPayment: "Pay the balance no later than seven days before the appointment. Bookings less than seven days ahead require full payment.",
+    termsCancellation: "Deposits and full payments made more than seven days before the appointment are non-refundable. The deposit is forfeited if you cancel for any reason. Rescheduling depends on availability.",
+    termsTiming: "Allow about two hours of makeup per person. Rien works alone and schedules group appointments back to back. Tell Rien when you need everyone’s makeup to be finished.",
+    termsSpace: "Please provide a large table about 75 cm high, one or two chairs, easy access to a power outlet and an air-conditioned room without pets.",
+    termsTransport: "Transport is not included. Rien quotes it separately based on location.",
+    termsPreparation: "On the day, wash your face, dry your hair, iron your hijab and inner cap, and wear a button-front or loose top.",
+    termsGuide: "Read the appointment preparation guide (PDF)",
+    termsConsent: "I have read and agree to the booking, payment and cancellation terms above.",
+    quote: "Ask Rien for a quote",
+    excludes: "Not included: accessories, bridal attire, melati and soft lenses.",
+    availabilityError: "Couldn’t check availability for this date.",
+    weekError: "Couldn’t check availability for this week.",
+    retryAvailability: "Retry availability",
+    selectedDate: "{date} at {time} {zone}",
+    requestReceived: "Thank you, {name}. A request does not reserve a slot. Wait for Rien to check availability and send the final quote before paying.",
+    ownerBookingSaved: "The booking is awaiting confirmation. Create the invoice and record the payment before confirming, once Rien receives the required deposit or full payment.",
+    pendingStatus: "Not confirmed yet. Unconfirmed requests expire after 24 hours.",
+    quoteRequest: "Hi {studio}, I requested {service} on {date} at {time} {zone}. My name is {name}. Reference: {ref}. Please check availability and send me the final quote. I understand that Rien confirms the slot after receiving the 50% deposit, or full payment for bookings less than seven days ahead.",
+  },
+  id: {
+    bookingConfirmation: bookingConfirmation.id,
+    policy: bookingPolicy,
+    termsTitle: "Ketentuan pemesanan & persiapan",
+    termsDeposit: "DP 50% untuk mengamankan tanggal. Rien mengonfirmasi jadwal setelah menerima DP.",
+    termsPackage: "Pilih paket sesuai acara. Jika acara berbeda, klien wajib membayar selisih harga yang seharusnya.",
+    termsPayment: "Pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari sebelum acara wajib lunas.",
+    termsCancellation: "DP dan pembayaran lunas sebelum H-7 tidak dapat dikembalikan. Pembatalan dengan alasan apa pun membuat DP hangus. Reschedule mengikuti ketersediaan.",
+    termsTiming: "Estimasi makeup dua jam per orang. Rien bekerja sendiri; grup dijadwalkan berurutan. Informasikan jam selesai makeup kepada Rien.",
+    termsSpace: "Siapkan meja luas setinggi ±75 cm, 1–2 kursi, listrik yang mudah dijangkau, ruangan ber-AC dan tanpa hewan peliharaan.",
+    termsTransport: "Transport belum termasuk harga makeup dan dihitung manual oleh Rien sesuai lokasi.",
+    termsPreparation: "Pada hari appointment: wajah bersih dan sudah dicuci, rambut kering, hijab dan ciput disetrika, serta gunakan atasan berkancing atau longgar.",
+    termsGuide: "Baca panduan sebelum appointment (PDF)",
+    termsConsent: "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.",
+    quote: "Tanyakan harga kepada Rien",
+    excludes: "Tidak termasuk aksesori, busana pengantin, melati, dan lensa kontak.",
+    availabilityError: "Jadwal untuk tanggal ini tidak dapat diperiksa.",
+    weekError: "Jadwal untuk minggu ini tidak dapat diperiksa.",
+    retryAvailability: "Coba periksa jadwal lagi",
+    selectedDate: "{date} pukul {time} {zone}",
+    requestReceived: "Terima kasih, {name}. Pengajuan tidak mengamankan jadwal. Tunggu Rien memeriksa jadwal dan mengirim harga akhir sebelum membayar.",
+    ownerBookingSaved: "Pemesanan menunggu konfirmasi. Buat tagihan dan catat pembayaran sebelum mengonfirmasi, setelah Rien menerima DP atau pelunasan yang diperlukan.",
+    pendingStatus: "Belum dikonfirmasi. Pengajuan yang belum dikonfirmasi kedaluwarsa setelah 24 jam.",
+    quoteRequest: "Halo {studio}, saya mengajukan {service} pada {date} pukul {time} {zone}. Nama saya {name}. Referensi: {ref}. Mohon cek jadwal dan kirim harga akhirnya. Saya mengerti Rien mengonfirmasi jadwal setelah menerima DP 50%, atau pelunasan untuk pemesanan kurang dari tujuh hari sebelum acara.",
+  },
+};
+
+export function bookingText(locale, key, values = {}) {
+  return messages[locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+}

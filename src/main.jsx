@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
@@ -32,9 +32,19 @@ import {
   Pencil,
 } from "lucide-react";
 import "./styles.css";
-import { localize, LanguagePicker, clientLocale, t } from "./i18n.jsx";
+import {
+  bookingMessage,
+  clientBookingMessage,
+  clientText,
+  localize,
+  LanguagePicker,
+  clientLocale,
+  setInterfaceLanguage,
+  t,
+} from "./i18n.jsx";
 import { parseWholeMoney } from "./money.js";
 import { getStored, setStored } from "./storage.js";
+import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
 
 async function api(path, body, method = "POST") {
   const r = await fetch(
@@ -100,8 +110,8 @@ const whatsapp = (phone) => {
   return p.startsWith("0") ? "62" + p.slice(1) : p;
 };
 const validWhatsApp = (phone) => /^[1-9]\d{6,14}$/.test(whatsapp(phone || ""));
-const messageText = (template, values) =>
-  t(template).replace(/\{(\w+)\}/g, (match, key) =>
+const messageText = (template, values, translate = t) =>
+  translate(template).replace(/\{(\w+)\}/g, (match, key) =>
     Object.hasOwn(values, key) ? String(values[key]) : match,
   );
 function calendarLink(booking, settings) {
@@ -234,6 +244,8 @@ function Empty({ icon: Icon = CalendarDays, title, description, action }) {
 }
 function Modal({ children, title, onClose, wide = false }) {
   const dialog = useRef(null);
+  const heading = useRef(null);
+  const headingId = useId();
   useEffect(() => {
     dialog.current?.showModal();
     const previous = document.body.style.overflow;
@@ -242,10 +254,15 @@ function Modal({ children, title, onClose, wide = false }) {
       document.body.style.overflow = previous;
     };
   }, []);
+  useEffect(() => {
+    heading.current?.focus();
+    if (dialog.current) dialog.current.scrollTop = 0;
+  }, [title]);
   return (
     <dialog
       className={"modal " + (wide ? "wide" : "")}
       ref={dialog}
+      aria-labelledby={headingId}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -257,11 +274,13 @@ function Modal({ children, title, onClose, wide = false }) {
       <div className="modal-head">
         <div>
           <span className="eyebrow">{t("MAKEUP WITH RIEN · YOUR STUDIO")}</span>
-          <h2>{title}</h2>
+          <h2 id={headingId} ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
         </div>
         <button
           className="icon-button"
-          aria-label="Close dialog"
+          aria-label={t("Close dialog")}
           onClick={onClose}
         >
           <X size={20} />
@@ -278,11 +297,15 @@ function App() {
   const [path, setPath] = useState(location.pathname);
   function navigate(next) {
     history.pushState({}, "", next);
+    setInterfaceLanguage(next.startsWith("/studio"));
     setPath(next);
     window.scrollTo(0, 0);
   }
   useEffect(() => {
-    const fn = () => setPath(location.pathname);
+    const fn = () => {
+      setInterfaceLanguage(location.pathname.startsWith("/studio"));
+      setPath(location.pathname);
+    };
     window.addEventListener("popstate", fn);
     return () => window.removeEventListener("popstate", fn);
   }, []);
@@ -327,8 +350,8 @@ function App() {
 }
 
 const priceGuides = [
-  { key: "bride", title: "Bride, Engagement & Family" },
-  { key: "graduation", title: "The Graduation & Companion" },
+  { key: "bride", title: "The Bride, Engagement and The Family" },
+  { key: "graduation", title: "The Graduation", subtitle: "For The Graduate and The Companion" },
   { key: "guest", title: "The Guest" },
   { key: "moment", title: "The Moments" },
 ];
@@ -341,24 +364,36 @@ const guideFor = (category) =>
     "The Guest": "guest",
     "The Moments": "moment",
   })[category];
+const categoryLabel = (category) =>
+  category === "Engagement & Family"
+    ? "Engagement / Mom of Bride / Sister of Bride"
+    : category;
+const variantLabel = (service) => {
+  const prefix = `${service.category} — `;
+  return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
+};
+const guideQuotes = {
+  "The Bride": ["Hairdo with stylist", "Hijabdo with stylist", "Trial wedding makeup", "Standby fee"],
+  "Engagement & Family": ["Overtime or standby fee"],
+  "The Graduate": ["Overtime or standby fee"],
+  "The Companion": ["Overtime or standby fee"],
+  "The Guest": ["Overtime or standby fee"],
+  "The Moments": ["Overtime or standby fee"],
+};
 function Client({ data, navigate }) {
   const { settings: s, services, today } = data;
+  const catalogNote = currentBookingNote(s.bookingNote);
   const [category, setCategory] = useState("All services"),
     [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
-  const grouped = Object.values(
-    services.reduce((groups, service) => {
-      if (
-        !groups[service.category] ||
-        service.price < groups[service.category].price
-      )
-        groups[service.category] = service;
-      return groups;
-    }, {}),
-  );
+  const groups = new Map();
+  for (const service of services) {
+    if (!groups.has(service.category)) groups.set(service.category, []);
+    groups.get(service.category).push(service);
+  }
   const categories = [
     "All services",
-    ...new Set(services.map((x) => x.category)),
+    ...groups.keys(),
   ];
   useEffect(() => {
     if (location.hash === "#services")
@@ -380,7 +415,7 @@ function Client({ data, navigate }) {
         >
           <Logo name={s.businessName} />
         </a>
-        <nav className={menu ? "open" : ""}>
+        <nav id="booking-navigation" className={menu ? "open" : ""}>
           <a href="#services" onClick={() => setMenu(false)}>
             Our services
           </a>
@@ -393,14 +428,17 @@ function Client({ data, navigate }) {
           <button className="text-button" onClick={() => navigate("/studio")}>
             Studio login <ArrowUpRight size={15} />
           </button>
+          <LanguagePicker className="menu-language" />
         </nav>
-        <LanguagePicker />
+        <LanguagePicker className="header-language" />
         <a href="#services" className="button small header-book">
           Book your moment <ArrowUpRight size={16} />
         </a>
         <button
           className="icon-button mobile-menu"
           aria-label="Toggle navigation"
+          aria-expanded={menu}
+          aria-controls="booking-navigation"
           onClick={() => setMenu(!menu)}
         >
           <Menu />
@@ -448,6 +486,9 @@ function Client({ data, navigate }) {
               className="hero-image"
               src="/beauty-hero.jpg"
               alt="Bridal makeup by Rien, from her own pricelist"
+              width="1000"
+              height="1041"
+              fetchPriority="high"
             />
             <span className="image-label">THE ART OF FEELING LIKE YOU</span>
             <div className="visual-note">
@@ -493,76 +534,96 @@ function Client({ data, navigate }) {
               <button
                 key={c}
                 className={category === c ? "filter active" : "filter"}
+                aria-pressed={category === c}
                 onClick={() => setCategory(c)}
               >
-                {c}
+                {categoryLabel(c)}
               </button>
             ))}
             <span className="currency-note">Prices in {s.currency}</span>
           </div>
           <div className="service-grid">
-            {grouped
-              .filter(
-                (x) => category === "All services" || x.category === category,
-              )
-              .map((service, i) => (
-                <article className="service-card" key={service.id}>
-                  <div
-                    className={
-                      "service-art art-" + service.category.toLowerCase()
-                    }
-                  >
-                    <span>{service.category.toUpperCase()}</span>
-                    {guideFor(service.category) ? (
-                      <img
-                        src={
-                          "/pricelists/" +
-                          guideFor(service.category) +
-                          "-cover.jpg"
-                        }
-                        alt=""
-                        loading="lazy"
-                        width="600"
-                        height="750"
-                      />
-                    ) : (
-                      <Flower2
-                        className="service-flower"
-                        size={110}
-                        strokeWidth={0.65}
-                      />
-                    )}
-                    <span className="service-number">0{service.id}</span>
-                  </div>
-                  <div className="service-content">
-                    <div className="service-meta">
-                      <span>{service.category}</span>
-                      <span>
-                        <Clock3 size={13} /> {durationLabel(service.duration)}
-                      </span>
+            {[...groups]
+              .filter(([key]) => category === "All services" || key === category)
+              .map(([key, variants]) => {
+                const service = variants.reduce((lowest, item) =>
+                  item.price < lowest.price ? item : lowest,
+                );
+                const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
+                return (
+                  <article className="service-card" key={key}>
+                    <div className={"service-art art-" + key.toLowerCase()}>
+                      <span>{key.toUpperCase()}</span>
+                      {guideFor(key) ? (
+                        <img
+                          src={`/pricelists/${guideFor(key)}-cover.jpg`}
+                          alt=""
+                          loading="lazy"
+                          width="600"
+                          height="750"
+                        />
+                      ) : (
+                        <Flower2
+                          className="service-flower"
+                          size={110}
+                          strokeWidth={0.65}
+                        />
+                      )}
+                      <span className="service-number">0{service.id}</span>
                     </div>
-                    <h3>{service.category}</h3>
-                    <p>{service.description}</p>
-                    <div className="service-bottom">
-                      <strong>
-                        <small>{t("From")} </small>
-                        {money(service.price, s.currency)}
-                      </strong>
-                      <button
-                        className="button secondary small"
-                        onClick={() => setSelected(service)}
-                        aria-label={messageText("Check dates for {service}", {
-                          service: t(service.name),
-                        })}
-                      >
-                        Check dates <ArrowUpRight size={16} />
-                      </button>
+                    <div className="service-content">
+                      <div className="service-meta">
+                        <span>{key}</span>
+                      </div>
+                      <h3>{categoryLabel(key)}</h3>
+                      <p>{service.description}</p>
+                      <ul className="service-variants">
+                        {variants.map((item) => (
+                          <li key={item.id}>
+                            <span>{variantLabel(item)}</span>
+                            <span>
+                              {money(item.price, s.currency)}
+                              <small>{durationLabel(item.duration)}</small>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {quotes.length > 0 && (
+                        <div className="service-quotes">
+                          <strong>{bookingMessage("quote")}</strong>
+                          <ul>{quotes.map((item) => <li key={item}>{item}</li>)}</ul>
+                          {key !== "The Bride" && <p>{bookingMessage("excludes")}</p>}
+                        </div>
+                      )}
+                      <div className="service-bottom">
+                        <strong>
+                          <small>{t("From")} </small>
+                          {money(service.price, s.currency)}
+                        </strong>
+                        <button
+                          className="button secondary small"
+                          onClick={() => setSelected(service)}
+                          aria-label={messageText("Check dates for {service}", {
+                            service: categoryLabel(key),
+                          })}
+                        >
+                          Check dates <ArrowUpRight size={16} />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
           </div>
-          {s.bookingNote && <p className="booking-note">{s.bookingNote}</p>}
+          <p className="booking-note">
+            {bookingMessage("policy")}
+            {catalogNote && catalogNote !== bookingPolicy && (
+              <>
+                <br />
+                {catalogNote}
+              </>
+            )}
+          </p>
         </section>
 
         <section className="container pricelist-section" id="pricelists">
@@ -595,6 +656,7 @@ function Client({ data, navigate }) {
                 />
                 <div>
                   <strong>{guide.title}</strong>
+                  {guide.subtitle && <span>{guide.subtitle}</span>}
                   <span>
                     {t("Open pricelist PDF")} <ArrowUpRight size={16} />
                   </span>
@@ -603,9 +665,7 @@ function Client({ data, navigate }) {
             ))}
           </div>
           <p className="booking-note">
-            {t(
-              "DP 50%. Payment due seven days before the appointment; bookings within seven days require full payment. Transport is quoted manually by Rien and is not included in these prices. Read the PDF for cancellation and preparation terms.",
-            )}
+            {bookingMessage("policy")}
           </p>
         </section>
         <section className="experience-section" id="how-it-works">
@@ -738,19 +798,16 @@ function BookingModal({
   onClose,
 }) {
   const [service, setService] = useState(initialService);
-  const variantPrefix = `${service.category} — `;
-  const compactVariantLabels =
-    !ownerMode && variants.every((item) => item.name.startsWith(variantPrefix));
   const [weekStart, setWeekStart] = useState(today),
-    [availability, setAvailability] = useState({});
-  const [noSlotsReason, setNoSlotsReason] = useState(""),
+    [weekAvailability, setWeekAvailability] = useState(null),
+    [dateAvailability, setDateAvailability] = useState(null),
+    [dateAttempt, startDateAttempt] = useState(0),
+    [availabilityAttempt, setAvailabilityAttempt] = useState(0),
     [partySize, setPartySize] = useState("1"),
     [readyBy, setReadyBy] = useState("");
   const [date, setDate] = useState(today),
-    [time, setTime] = useState(""),
-    [slots, setSlots] = useState([]),
+    [selection, setSelection] = useState(null),
     [step, setStep] = useState(0),
-    [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [result, setResult] = useState(null);
@@ -765,9 +822,26 @@ function BookingModal({
     partySize === "5+" || (partyCount > 1 && service.duration !== 120);
   const groupQuery =
     "&party_size=" + partyCount + "&ready_by=" + encodeURIComponent(readyBy);
+  const requestKey = `${service.id}:${groupQuery}:${availabilityAttempt}`;
+  const weekKey = `${weekStart}:${requestKey}`;
+  const dateKey = `${date}:${requestKey}:${dateAttempt}`;
+  const weekResult = weekAvailability?.key === weekKey ? weekAvailability : null;
+  const dateResult = dateAvailability?.key === dateKey ? dateAvailability : null;
+  const slots = dateResult?.slots ?? [];
+  const time = selection?.key === dateKey && slots.includes(selection.time)
+    ? selection.time
+    : "";
+  const chooseDate = (next) => {
+    if (next === date) return;
+    setSelection(null);
+    setError("");
+    startDateAttempt((n) => n + 1);
+    setDate(next);
+  };
+  const retryAvailability = () => setAvailabilityAttempt((n) => n + 1);
   useEffect(() => {
+    if (inquiry) return;
     let active = true;
-    setAvailability({});
     Promise.all(
       Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
         async (d) => [
@@ -780,36 +854,34 @@ function BookingModal({
         ],
       ),
     )
-      .then((rows) => {
-        if (active) setAvailability(Object.fromEntries(rows));
-      })
-      .catch(() => {});
+      .then(
+        (rows) => {
+          if (active) setWeekAvailability({ key: weekKey, days: Object.fromEntries(rows) });
+        },
+        () => {
+          if (active) setWeekAvailability({ key: weekKey, failed: true });
+        },
+      );
     return () => {
       active = false;
     };
-  }, [weekStart, service.id, partyCount, readyBy]);
+  }, [weekKey, inquiry]);
   useEffect(() => {
+    if (inquiry) return;
     let active = true;
-    setLoading(true);
-    setTime("");
-    setError("");
     api(`/availability?service=${service.id}&date=${date}${groupQuery}`)
-      .then((d) => {
-        if (active) {
-          setSlots(d.slots);
-          setNoSlotsReason(d.reason);
-        }
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      .then(
+        (response) => {
+          if (active) setDateAvailability({ key: dateKey, ...response });
+        },
+        () => {
+          if (active) setDateAvailability({ key: dateKey, failed: true });
+        },
+      );
     return () => {
       active = false;
     };
-  }, [date, service.id, partyCount, readyBy]);
+  }, [dateKey, inquiry]);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -855,11 +927,7 @@ function BookingModal({
       }
       if (e.message.includes("no longer")) {
         setStep(0);
-        setTime("");
-        const d = await api(
-          `/availability?service=${service.id}&date=${date}${groupQuery}`,
-        );
-        setSlots(d.slots);
+        retryAvailability();
       }
     } finally {
       setBusy(false);
@@ -868,10 +936,8 @@ function BookingModal({
   if (result && ownerMode)
     return (
       <Modal title="Booking saved." onClose={onClose}>
-        <p>
-          The client’s booking is saved as awaiting confirmation. Confirm the
-          agreed schedule, create the invoice and record the deposit in Studio.
-        </p>
+        <p>{bookingMessage("ownerBookingSaved")}</p>
+        <p>{bookingMessage("bookingConfirmation")}</p>
         <Button onClick={onClose}>
           Return to bookings <ArrowUpRight size={16} />
         </Button>
@@ -884,11 +950,7 @@ function BookingModal({
           <span className="success-icon">
             <Clock3 size={32} />
           </span>
-          <p>
-            Thank you, {details.name.split(" ")[0]}. Your booking request is in.
-            Wait for the studio to confirm your date and final quote before
-            making plans or paying.
-          </p>
+          <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
           <div className="summary-box">
             <strong>{service.name}</strong>
             <span>
@@ -902,8 +964,7 @@ function BookingModal({
             <small>Reference: {result.id}</small>
           </div>
           <p className="muted small-copy">
-            Requests do not reserve a time. The studio confirms only after
-            checking the schedule and receiving the required deposit.
+            {bookingMessage("bookingConfirmation")}
           </p>
           <p className="muted small-copy">
             No payment has been taken. Unconfirmed requests expire after 24
@@ -914,7 +975,7 @@ function BookingModal({
           {validWhatsApp(s.phone) && (
             <a
               className="button full"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, I have requested {service} on {date} at {time} {zone}. My name is {name}. Booking reference: {ref}. Please confirm my appointment and final quote. My request details and notes are saved in the studio.", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(bookingMessage("quoteRequest", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
               target="_blank"
               rel="noreferrer"
             >
@@ -966,14 +1027,14 @@ function BookingModal({
               setService(
                 variants.find((item) => item.id === Number(e.target.value)),
               );
+              setSelection(null);
+              setError("");
               setStep(0);
             }}
           >
             {variants.map((item) => (
               <option key={item.id} value={item.id}>
-                {compactVariantLabels
-                  ? item.name.slice(variantPrefix.length)
-                  : item.name}{" "}
+                {ownerMode ? item.name : variantLabel(item)}{" "}
                 · {money(item.price, s.currency)}
               </option>
             ))}
@@ -986,6 +1047,8 @@ function BookingModal({
           value={partySize}
           onChange={(e) => {
             setPartySize(e.target.value);
+            setSelection(null);
+            setError("");
             if (e.target.value === "1") setReadyBy("");
             setStep(0);
           }}
@@ -1025,6 +1088,8 @@ function BookingModal({
             required={!inquiry}
             onChange={(e) => {
               setReadyBy(e.target.value);
+              setSelection(null);
+              setError("");
               setStep(0);
             }}
           />
@@ -1036,7 +1101,7 @@ function BookingModal({
                 min={today}
                 max={addDays(today, 90)}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => chooseDate(e.target.value)}
               />
               {validWhatsApp(s.phone) ? (
                 <a
@@ -1101,38 +1166,44 @@ function BookingModal({
             </div>
             <div className="date-grid">
               {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
-                (d, i) => (
-                  <button
-                    type="button"
-                    key={d}
-                    className={"date-button " + (d === date ? "selected" : "")}
-                    onClick={() => setDate(d)}
-                    disabled={d > addDays(today, 90)}
-                  >
-                    <span>
-                      {
-                        dateLabel(d, { weekday: "short" })
-                          .split(",")[0]
-                          .split(" ")[0]
-                      }
-                    </span>
-                    <strong>{new Date(d + "T12:00").getDate()}</strong>
-                    <small>
-                      {dateLabel(d, { month: "short", day: undefined })}
-                    </small>
-                    <small
-                      className={availability[d] ? "day-open" : "day-full"}
+                (d) => {
+                  const open = d === date
+                    ? dateResult?.slots?.length
+                    : weekResult?.days?.[d];
+                  const status = open === undefined ? "" : open ? "Open" : "No slots";
+                  const failed = d === date ? dateResult?.failed : weekResult?.failed;
+                  const label = dateLabel(d, { weekday: "long", year: "numeric" });
+                  return (
+                    <button
+                      type="button"
+                      key={d}
+                      className={"date-button " + (d === date ? "selected" : "")}
+                      onClick={() => chooseDate(d)}
+                      aria-pressed={d === date}
+                      aria-label={status ? `${label}, ${t(status)}` : label}
+                      disabled={d > addDays(today, 90)}
                     >
-                      {availability[d] === undefined
-                        ? "…"
-                        : availability[d]
-                          ? "Open"
-                          : "No slots"}
-                    </small>
-                  </button>
-                ),
+                      <span>
+                        {dateLabel(d, { weekday: "short" }).split(",")[0].split(" ")[0]}
+                      </span>
+                      <strong>{new Date(d + "T12:00").getDate()}</strong>
+                      <small>{dateLabel(d, { month: "short", day: undefined })}</small>
+                      <small className={open ? "day-open" : "day-full"}>
+                        {status || (failed ? "–" : "…")}
+                      </small>
+                    </button>
+                  );
+                },
               )}
             </div>
+            {weekResult?.failed && !dateResult?.failed && (
+              <p className="small-copy" role="status">
+                {bookingMessage("weekError")}{" "}
+                <button type="button" className="text-button" onClick={retryAvailability}>
+                  {bookingMessage("retryAvailability")}
+                </button>
+              </p>
+            )}
             <Field
               label="Or choose another date"
               type="date"
@@ -1142,7 +1213,7 @@ function BookingModal({
               onChange={(e) => {
                 const d = e.target.value;
                 if (d) {
-                  setDate(d);
+                  chooseDate(d);
                   if (d < weekStart || d > addDays(weekStart, 6))
                     setWeekStart(d);
                 }
@@ -1153,8 +1224,15 @@ function BookingModal({
               <h3>Available times</h3>
               <span>{durationLabel(service.duration * partyCount)}</span>
             </div>
-            {loading ? (
-              <p className="muted">Checking availability…</p>
+            {!dateResult ? (
+              <p className="muted" role="status">Checking availability…</p>
+            ) : dateResult.failed ? (
+              <div className="inline-empty">
+                <p role="alert">{bookingMessage("availabilityError")}</p>
+                <button type="button" className="text-button" onClick={retryAvailability}>
+                  {bookingMessage("retryAvailability")}
+                </button>
+              </div>
             ) : slots.length ? (
               <div className="time-grid">
                 {slots.map((t) => (
@@ -1162,28 +1240,31 @@ function BookingModal({
                     type="button"
                     key={t}
                     className={"time-button " + (time === t ? "selected" : "")}
-                    onClick={() => setTime(t)}
+                    aria-pressed={time === t}
+                    onClick={() => setSelection({ key: dateKey, time: t })}
                   >
                     {t}
                   </button>
                 ))}
               </div>
             ) : (
-              <div className="inline-empty">
-                {noSlotsReason ||
+              <div className="inline-empty" role="status">
+                {dateResult.reason ||
                   "No times available on this date. Try another day."}
               </div>
             )}
             <p className="muted small-copy">
-              Times shown in {timezoneLabel(s.timezone)}. Request now, and the
-              studio will confirm your appointment.
+              Times shown in {timezoneLabel(s.timezone)}. {bookingMessage("bookingConfirmation")}
             </p>
           </>
         ) : (
           <>
             <div className="selected-date">
-              <CalendarDays size={17} /> {dateLabel(date, { weekday: "short" })}{" "}
-              at {time} {timezoneLabel(s.timezone)}
+              <CalendarDays size={17} /> {bookingMessage("selectedDate", {
+                date: dateLabel(date, { weekday: "short" }),
+                time,
+                zone: timezoneLabel(s.timezone),
+              })}
               <button
                 type="button"
                 className="text-button"
@@ -1249,14 +1330,10 @@ function BookingModal({
               studio about your booking. No payment is taken here.
             </p>
             <label className="terms-consent">
-              <input type="checkbox" required /> Saya telah membaca dan
-              menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.
+              <input type="checkbox" required /> {bookingMessage("termsConsent")}
             </label>
             <p className="small-copy">
-              Before confirming, ask the studio about travel, on-location and
-              early-start fees, and the required deposit. These are not
-              automatically included in the listed service price unless stated
-              in the description.
+              {bookingMessage("bookingConfirmation")}
             </p>
           </>
         )}
@@ -1268,7 +1345,7 @@ function BookingModal({
         <Button
           type="submit"
           className="full"
-          disabled={busy || loading || (step === 0 && !time) || inquiry}
+          disabled={busy || !time || inquiry}
         >
           {busy
             ? "Sending your request…"
@@ -1381,6 +1458,10 @@ function Studio({ publicData, refreshPublic, navigate }) {
     [Settings2, "Settings"],
   ];
   const pending = data.bookings.filter((b) => b.status === "pending").length;
+  function changePage(title) {
+    setPage(title);
+    setError("");
+  }
   function invoiceFromBooking(b) {
     const existing = data.invoices.find((i) => i.booking_id === b.id);
     if (existing) {
@@ -1412,15 +1493,23 @@ function Studio({ publicData, refreshPublic, navigate }) {
           <Logo name={s.businessName} />
         </a>
         <span className="sidebar-caption">YOUR WORKSPACE</span>
-        <nav>
+        <nav aria-label="Studio sections">
+          <label className="studio-section-picker">
+            Studio section
+            <select value={page} onChange={(e) => changePage(e.target.value)}>
+              {nav.map(([, title]) => (
+                <option key={title} value={title}>
+                  {title === "Bookings" && pending ? `Bookings (${pending} pending)` : title}
+                </option>
+              ))}
+            </select>
+          </label>
           {nav.map(([Icon, title]) => (
             <button
               key={title}
-              onClick={() => {
-                setPage(title);
-                setError("");
-              }}
+              onClick={() => changePage(title)}
               className={page === title ? "active" : ""}
+              aria-current={page === title ? "page" : undefined}
             >
               <Icon size={19} />
               <span>{title}</span>
@@ -1934,45 +2023,15 @@ function Overview({
 function BookingTerms() {
   return (
     <details className="booking-terms" open>
-      <summary>Ketentuan pemesanan & persiapan</summary>
+      <summary>{bookingMessage("termsTitle")}</summary>
       <ul>
-        <li>
-          DP 50% untuk mengamankan tanggal. Jadwal dikonfirmasi studio setelah
-          DP diterima.
-        </li>
-        <li>
-          Pilih paket sesuai acara. Jika acara berbeda, klien wajib membayar
-          selisih harga yang seharusnya.
-        </li>
-        <li>
-          Pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari sebelum acara
-          wajib lunas.
-        </li>
-        <li>
-          DP dan pembayaran lunas sebelum H-7 tidak dapat dikembalikan.
-          Pembatalan dengan alasan apa pun membuat DP hangus. Reschedule
-          mengikuti ketersediaan.
-        </li>
-        <li>
-          Estimasi makeup dua jam per orang. Rien bekerja sendiri; grup
-          dijadwalkan berurutan. Informasikan jam selesai makeup kepada Rien.
-        </li>
-        <li>
-          Siapkan meja luas setinggi ±75 cm, 1–2 kursi, listrik yang mudah
-          dijangkau, ruangan ber-AC dan tanpa hewan peliharaan.
-        </li>
-        <li>
-          Transport belum termasuk harga makeup dan dihitung manual oleh Rien
-          sesuai lokasi.
-        </li>
-        <li>
-          Pada hari appointment: wajah bersih dan sudah dicuci, rambut kering,
-          hijab dan ciput disetrika, serta gunakan atasan berkancing atau
-          longgar.
-        </li>
+        {[
+          "termsDeposit", "termsPackage", "termsPayment", "termsCancellation",
+          "termsTiming", "termsSpace", "termsTransport", "termsPreparation",
+        ].map((key) => <li key={key}>{bookingMessage(key)}</li>)}
       </ul>
       <a href="/pricelists/moment.pdf#page=4" target="_blank" rel="noreferrer">
-        Baca panduan sebelum appointment (PDF)
+        {bookingMessage("termsGuide")}
       </a>
     </details>
   );
@@ -2032,6 +2091,29 @@ function BookingAddress({ booking, action }) {
 function reminderLink(b, s) {
   return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment Makeup with Rien:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
 }
+function bookingContactLink(b, timezone) {
+  const statuses = {
+    confirmed: "your appointment is confirmed.",
+    pending: "your request is awaiting studio confirmation.",
+    completed: "your appointment is marked completed. Thank you.",
+    cancelled: "this appointment is cancelled.",
+  };
+  const text = messageText(
+    "Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}",
+    {
+      client: b.name,
+      service: clientText(b.service_name),
+      date: b.date,
+      time: b.time,
+      zone: timezoneLabel(timezone),
+      ref: b.id,
+      status: clientText(statuses[b.status] || "please contact the studio about your appointment."),
+    },
+    clientText,
+  );
+  const policy = b.status === "pending" ? " " + clientBookingMessage("bookingConfirmation") : "";
+  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text + policy)}`;
+}
 function BookingList({ rows, data, action, invoiceFromBooking }) {
   return (
     <div className="booking-list">
@@ -2055,7 +2137,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
               <span className="small-copy">
                 <a
                   className="text-button"
-                  href={`https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(messageText("Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}", { client: b.name, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(data.settings.timezone), ref: b.id, status: t({ confirmed: "your appointment is confirmed.", pending: "your request is awaiting studio confirmation.", completed: "your appointment is marked completed. Thank you.", cancelled: "this appointment is cancelled." }[b.status] || "please contact the studio about your appointment.") }))}`}
+                  href={bookingContactLink(b, data.settings.timezone)}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -2090,7 +2172,12 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     className="text-button"
                     onClick={() =>
                       confirm(
-                        `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time}? Only confirm after receiving the required 50% DP, or full payment for appointments less than seven days away. This does not message the client.`,
+                        [
+                          `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time}?`,
+                          bookingMessage("bookingConfirmation"),
+                          paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
+                          "This does not message the client.",
+                        ].filter(Boolean).join("\n\n"),
                       ) &&
                       action(
                         "/bookings/" + b.id,
@@ -2226,9 +2313,9 @@ function Bookings({ data, action, invoiceFromBooking }) {
           )}
         </div>
         <label className="search">
+          <span>Search bookings</span>
           <Search size={17} />
           <input
-            aria-label="Search bookings"
             placeholder="Search clients…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -2261,52 +2348,79 @@ const invoiceStatus = (i, today) =>
         : "unpaid";
 function InvoiceTable({ rows, currency, onView, today }) {
   return (
-    <div className="table-scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Invoice / client</th>
-            <th>Date</th>
-            <th>Status</th>
-            <th className="number">Total</th>
-            <th className="number">Balance</th>
-            <th>
-              <span className="sr-only">View</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((i) => (
-            <tr key={i.id}>
-              <td>
-                <button className="table-link" onClick={() => onView(i.id)}>
-                  {i.client}
-                </button>
-                <small>{i.id}</small>
-              </td>
-              <td>
-                {dateLabel(i.date)}
-                <small>Due {dateLabel(i.due)}</small>
-              </td>
-              <td>
-                <Badge status={invoiceStatus(i, today)} />
-              </td>
-              <td className="number">{money(i.amount, currency)}</td>
-              <td className="number">{money(i.amount - i.paid, currency)}</td>
-              <td>
-                <button
-                  className="icon-button"
-                  aria-label={"View invoice for " + i.client}
-                  onClick={() => onView(i.id)}
-                >
-                  <ArrowUpRight size={18} />
-                </button>
-              </td>
+    <>
+      <div className="table-scroll invoice-desktop">
+        <table>
+          <thead>
+            <tr>
+              <th>Invoice / client</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th className="number">Total</th>
+              <th className="number">Balance</th>
+              <th><span className="sr-only">View</span></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map((i) => (
+              <tr key={i.id}>
+                <td>
+                  <button className="table-link" onClick={() => onView(i.id)}>
+                    {i.client}
+                  </button>
+                  <small>{i.id}</small>
+                </td>
+                <td>
+                  {dateLabel(i.date)}
+                  <small>Due {dateLabel(i.due)}</small>
+                </td>
+                <td><Badge status={invoiceStatus(i, today)} /></td>
+                <td className="number">{money(i.amount, currency)}</td>
+                <td className="number">{money(i.amount - i.paid, currency)}</td>
+                <td>
+                  <button
+                    className="icon-button"
+                    aria-label={"View invoice for " + i.client}
+                    onClick={() => onView(i.id)}
+                  >
+                    <ArrowUpRight size={18} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="invoice-mobile">
+        {rows.map((i) => (
+          <li key={i.id}>
+            <div className="invoice-mobile-head">
+              <strong>{i.client}</strong>
+              <Badge status={invoiceStatus(i, today)} />
+            </div>
+            <small>{i.id} · {dateLabel(i.date)} · Due {dateLabel(i.due)}</small>
+            <dl>
+              <div>
+                <dt>Total</dt>
+                <dd>{money(i.amount, currency)}</dd>
+              </div>
+              <div>
+                <dt>Balance due</dt>
+                <dd>{money(i.amount - i.paid, currency)}</dd>
+              </div>
+            </dl>
+            <Button
+              secondary
+              className="small"
+              onClick={() => onView(i.id)}
+              aria-label={`View invoice for ${i.client}`}
+            >
+              View invoice <ArrowUpRight size={16} />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 function Invoices({ data, onView, onNew }) {
@@ -2348,9 +2462,9 @@ function Invoices({ data, onView, onNew }) {
             ))}
           </div>
           <label className="search">
+            <span>Search invoices</span>
             <Search size={17} />
             <input
-              aria-label="Search invoices"
               placeholder="Search invoices…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -2562,28 +2676,30 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
   const message = messageText(
-    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
+    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
     {
       client: i.client,
       studio: s.businessName,
       ref: i.id,
-      items: t(i.description),
+      items: clientText(i.description),
       appointment: i.appointment_date
         ? messageText("Appointment: {date} {time} {zone}", {
             date: i.appointment_date,
             time: i.appointment_time,
             zone: timezoneLabel(s.timezone),
-          })
+          }, clientText)
         : "",
       total: money(i.amount, s.currency),
       paid: money(i.paid, s.currency),
       balance: money(i.amount - i.paid, s.currency),
       due: dateLabel(i.due, { year: "numeric" }),
       bank: i.bank_details
-        ? messageText("Bank details:\n{bank}", { bank: i.bank_details })
+        ? messageText("Bank details:\n{bank}", { bank: i.bank_details }, clientText)
         : "",
+      bookingPolicy: i.booking_status === "pending" ? "\n" + clientBookingMessage("bookingConfirmation") : "",
       url,
     },
+    clientText,
   );
   async function share() {
     setError("");
@@ -2792,6 +2908,7 @@ function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
           <strong>{money(i.amount - i.paid, s.currency)}</strong>
         </p>
       </div>
+      {i.booking_status === "pending" && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
       {i.bank_details && (
         <div className="bank-details">
           <span className="eyebrow">PAYMENT DETAILS</span>
@@ -2946,13 +3063,14 @@ function PublicBooking({ token }) {
         <p>Reference: {b.id}</p>
         <p>
           {b.status === "pending"
-            ? "Not confirmed yet. Unconfirmed requests expire after 24 hours."
+            ? bookingMessage("pendingStatus")
             : b.status === "cancelled"
               ? "This request is cancelled or expired. Contact the studio before submitting a new request."
               : b.status === "confirmed"
                 ? "Your appointment is confirmed by the studio."
                 : "Appointment completed."}
         </p>
+        {b.status === "pending" && <p>{bookingMessage("bookingConfirmation")}</p>}
         <p>
           To correct details, change the time, or cancel, contact the studio
           using this reference. Keep this link private.
@@ -3666,4 +3784,5 @@ function Settings({ data, action }) {
   );
 }
 
+setInterfaceLanguage(location.pathname.startsWith("/studio"));
 createRoot(document.getElementById("root")).render(<App />);

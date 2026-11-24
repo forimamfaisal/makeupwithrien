@@ -1,6 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { currentBookingNote } from "./shared/catalog.js";
 
 export function createApp({
   database,
@@ -29,7 +30,10 @@ export function createApp({
       (await db
         .prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'")
         .all())
-        .map((row) => [row.key, JSON.parse(row.value)]),
+        .map(({ key, value }) => {
+          const parsed = JSON.parse(value);
+          return [key, key === "bookingNote" ? currentBookingNote(parsed) : parsed];
+        }),
     );
   const getPassword = async () =>
     (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
@@ -429,7 +433,7 @@ export function createApp({
     res.json({
       bookings: await db.prepare("SELECT * FROM bookings ORDER BY date,time").all(),
       invoices: await db
-        .prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC")
+        .prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC")
         .all(),
       payments: await db.prepare("SELECT * FROM payments WHERE voided_at IS NULL ORDER BY date DESC").all(),
       paymentHistory: await db.prepare("SELECT * FROM payments ORDER BY date DESC").all(),
@@ -577,7 +581,7 @@ export function createApp({
   app.get("/api/invoice/:token", async (req, res) => {
     const row = await db.prepare(`
       SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.bank_details,
-        b.date AS appointment_date,b.time AS appointment_time,
+        b.date AS appointment_date,b.time AS appointment_time,b.status AS booking_status,
         (
           SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
           FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL

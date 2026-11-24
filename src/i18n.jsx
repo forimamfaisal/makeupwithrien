@@ -1,12 +1,20 @@
 import React from "react";
 import { getStored, setStored } from "./storage.js";
+import { bookingText } from "./booking-messages.js";
 
 const preferred =
   new URLSearchParams(location.search).get("lang") ||
   getStored("localStorage", "rien-language", "id");
 const language = preferred === "en" ? "en" : "id";
-export const clientLocale = language === "id" ? "id-ID" : "en-GB";
-document.documentElement.lang = language;
+let interfaceLanguage = language;
+export let clientLocale = language === "id" ? "id-ID" : "en-GB";
+export function setInterfaceLanguage(studio) {
+  interfaceLanguage = studio ? "en" : language;
+  clientLocale = interfaceLanguage === "id" ? "id-ID" : "en-GB";
+  document.documentElement.lang = interfaceLanguage;
+}
+export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
+export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
   "One artist. Two hours per person, back to back.":
     "Satu MUA. Dua jam per orang, dikerjakan berurutan.",
@@ -19,8 +27,6 @@ const id = {
   "4 people — 8 hours": "4 orang — 8 jam",
   person: "orang",
   people: "orang",
-  ". Your booking request is in. Wait for the studio to confirm your date and final quote before making plans or paying.":
-    ". Pengajuan Anda sudah diterima. Tunggu konfirmasi jadwal dan harga akhir dari studio sebelum melakukan pembayaran.",
   Pricelists: "Pricelist",
   From: "Mulai",
   "Choose your package": "Pilih paket Anda",
@@ -28,16 +34,10 @@ const id = {
   "Open pricelist PDF": "Buka pricelist PDF",
   "Explore every package, preparation guide and booking term in Rien’s own designs.":
     "Lihat seluruh paket, panduan persiapan dan ketentuan booking dalam desain asli Rien.",
-  "DP 50%. Payment due seven days before the appointment; bookings within seven days require full payment. Transport is quoted manually by Rien and is not included in these prices. Read the PDF for cancellation and preparation terms.":
-    "DP 50%. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport dihitung manual oleh Rien dan belum termasuk harga ini. Baca ketentuan pembatalan dan persiapan dalam PDF.",
   "Makeup location / address": "Lokasi / alamat makeup",
   "Studio, venue or home address": "Studio, lokasi acara atau alamat rumah",
   "Client name": "Nama klien",
-  "Requests do not reserve a time. The studio confirms only after checking the schedule and receiving the required deposit.":
-    "Pengajuan belum mengunci jadwal. Studio mengonfirmasi setelah memeriksa jadwal dan menerima DP yang diwajibkan.",
   "Times shown in": "Waktu dalam",
-  ". Request now, and the studio will confirm your appointment.":
-    ". Ajukan jadwal, lalu tunggu konfirmasi studio.",
   "· 1 person": "· 1 orang",
   "Event date": "Tanggal acara",
   "A little time for yourself. A look you’ll love.":
@@ -195,8 +195,6 @@ const id = {
   Change: "Ubah",
   "Request received — not confirmed yet.":
     "Pengajuan diterima — belum dikonfirmasi.",
-  "Wait for the studio to confirm your date and final quote before making plans or paying.":
-    "Tunggu konfirmasi tanggal dan harga akhir dari studio sebelum membuat rencana atau membayar.",
   "No payment has been taken. Unconfirmed requests expire after 24 hours. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
     "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
   "Optional: message the studio": "Opsional: hubungi studio",
@@ -218,8 +216,6 @@ const id = {
     "Hubungi studio untuk penawaran grup sebelum mengajukan.",
   "By requesting an appointment, you agree to be contacted by the studio about your booking. No payment is taken here.":
     "Dengan mengajukan jadwal, Anda setuju dihubungi studio mengenai pesanan. Tidak ada pembayaran di sini.",
-  "Before confirming, ask the studio about travel, on-location and early-start fees, and the required deposit. These are not automatically included in the listed service price unless stated in the description.":
-    "Sebelum konfirmasi, tanyakan biaya perjalanan, layanan di lokasi, jam dini hari, dan DP. Biaya tersebut belum termasuk harga layanan kecuali tertulis pada deskripsi.",
   "Your invoice, all in one place.": "Rincian tagihan Anda.",
   "Print / save as PDF": "Cetak / simpan PDF",
   "Book again / browse services": "Pesan lagi / lihat layanan",
@@ -241,8 +237,6 @@ const id = {
   "Keep your private status link to check a request or contact the studio about changes.":
     "Simpan tautan pribadi untuk melihat status atau menghubungi studio tentang perubahan.",
   "Your booking request": "Pengajuan jadwal Anda",
-  "Not confirmed yet. Unconfirmed requests expire after 24 hours.":
-    "Belum dikonfirmasi. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam.",
   "Your appointment is confirmed by the studio.":
     "Jadwal Anda sudah dikonfirmasi studio.",
   "Appointment completed.": "Layanan selesai.",
@@ -252,8 +246,6 @@ const id = {
     "Untuk mengoreksi data, mengubah jam, atau membatalkan, hubungi studio dengan nomor referensi ini. Jaga kerahasiaan tautan.",
   "Contact studio": "Hubungi studio",
   "Close dialog": "Tutup dialog",
-  "Thank you,": "Terima kasih,",
-  "Your booking request is in.": "Pengajuan Anda sudah diterima.",
   "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":
     "Pilih “Simpan sebagai PDF” pada menu cetak atau berbagi browser. Matikan “Header dan footer” agar tautan pribadi tagihan tidak ikut dicetak. Siapa pun yang memiliki tautan dapat melihat tagihan ini.",
 };
@@ -315,10 +307,6 @@ const draftTranslations = [
     "mohon hubungi studio terkait jadwal Anda.",
   ],
   [
-    "Hi {studio}, I have requested {service} on {date} at {time} {zone}. My name is {name}. Booking reference: {ref}. Please confirm my appointment and final quote. My request details and notes are saved in the studio.",
-    "Halo {studio}, saya mengajukan {service} pada {date} pukul {time} {zone}. Nama saya {name}. Referensi booking: {ref}. Mohon konfirmasi jadwal dan harga akhirnya. Detail dan catatan pengajuan sudah tersimpan di Studio.",
-  ],
-  [
     "Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready} {zone}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.",
     "Halo {studio}, saya ingin bertanya untuk grup {count} orang dengan paket {service} pada {date}. Semua harus selesai pukul {ready} {zone}. Rien bekerja sendiri, dua jam per orang. Mohon diskusikan jadwal berurutan, lokasi dan harga totalnya.",
   ],
@@ -331,8 +319,8 @@ const draftTranslations = [
     "Halo {studio}, saya ingin dibantu terkait booking {ref} untuk {service} pada {date} pukul {time} {zone}.",
   ],
   [
-    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
-    "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\nSisa tagihan: {balance}\nJatuh tempo: {due}\n{bank}\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
+    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
+    "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\nSisa tagihan: {balance}\nJatuh tempo: {due}\n{bank}{bookingPolicy}\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
   ],
   ["Appointment: {date} {time} {zone}", "Jadwal: {date} pukul {time} {zone}"],
   ["Bank details:\n{bank}", "Detail rekening:\n{bank}"],
@@ -340,8 +328,8 @@ const draftTranslations = [
 ];
 for (const [en, idText] of draftTranslations)
   id[en.trim().replace(/\s+/g, " ")] = idText;
-export function t(value) {
-  if (language !== "id" || typeof value !== "string") return value;
+export function t(value, locale = interfaceLanguage) {
+  if (locale !== "id" || typeof value !== "string") return value;
   const translated = id[value.trim().replace(/\s+/g, " ")];
   return translated
     ? value.match(/^\s*/)[0] + translated + value.match(/\s*$/)[0]
@@ -349,6 +337,7 @@ export function t(value) {
         .replace(/\b(\d+) people\b/g, "$1 orang")
         .replace(/Makeup only/g, "Makeup saja");
 }
+export const clientText = (value) => t(value, language);
 export function localize(node) {
   if (typeof node === "string") return t(node);
   if (Array.isArray(node))
@@ -371,9 +360,9 @@ export function localize(node) {
     props.children = React.Children.map(node.props.children, localize);
   return React.cloneElement(node, props);
 }
-export function LanguagePicker() {
+export function LanguagePicker({ className = "" }) {
   return (
-    <label className="language-picker">
+    <label className={`language-picker ${className}`}>
       <span>Bahasa / Language</span>
       <select
         aria-label="Bahasa / Language"
