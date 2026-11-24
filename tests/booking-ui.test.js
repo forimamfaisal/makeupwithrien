@@ -113,13 +113,49 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en", { waitUntil: "domcontentloaded" });
       const startup = page.locator("#catalog-startup");
       await startup.waitFor();
-      await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth === 1000);
+      await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
+      assert.match(await startup.locator("img").getAttribute("srcset"), /quiet-confidence-480\.webp 480w/);
       assert.equal(await page.locator(".service-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
       assert.equal(await startup.isVisible(), false);
     } finally {
       release();
+      await page.context().close();
+    }
+  });
+
+  await t.test("HD portfolio keeps native scrolling, accessible bounds and reduced-motion controls", async () => {
+    const page = await newPage(390);
+    try {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(base + "/?lang=en");
+      const rail = page.getByRole("list", { name: "Rien’s makeup portfolio" });
+      await rail.scrollIntoViewIfNeeded();
+      assert.equal(await rail.locator("li").count(), 7);
+      const previous = page.getByRole("button", { name: "Previous portrait" });
+      const next = page.getByRole("button", { name: "Next portrait" });
+      assert.ok(await previous.isDisabled());
+      assert.ok(await next.isEnabled());
+      await next.click();
+      await page.waitForFunction(() => document.getElementById("portrait-rail").scrollLeft > 0);
+      await previous.waitFor({ state: "visible" });
+      await page.waitForFunction(() => !document.querySelector('[aria-label="Previous portrait"]').disabled);
+      assert.equal(await rail.locator("img").first().evaluate((image) => getComputedStyle(image).transitionDuration), "0s");
+      await rail.evaluate((list) => list.scrollTo({ left: list.scrollWidth, behavior: "instant" }));
+      await page.waitForFunction(() => document.querySelector('[aria-label="Next portrait"]').disabled);
+      await previous.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => !document.querySelector('[aria-label="Next portrait"]').disabled);
+      for (const width of [320, 680, 768, 1025, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+      await page.goto(base + "/?lang=id");
+      await page.getByRole("list", { name: "Portofolio riasan Rien" }).waitFor();
+      assert.ok(await page.getByRole("button", { name: "Potret berikutnya" }).isVisible());
+      assert.match(await page.locator(".hero-image").getAttribute("alt"), /Riasan/);
+    } finally {
       await page.context().close();
     }
   });
