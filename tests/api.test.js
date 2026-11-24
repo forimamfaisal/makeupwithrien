@@ -474,6 +474,81 @@ test("concurrent confirmations cannot both reserve a requested time", async () =
   assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
 });
 
+test("client change requests require the private link and studio review", async () => {
+  const service = publicData.services[0];
+  async function openSlot(start) {
+    for (let offset = start; offset < start + 7; offset++) {
+      const date = tomorrow(offset);
+      const { data } = await request(`/availability?service=${service.id}&date=${date}`);
+      if (data.slots.length) return { date, time: data.slots[0] };
+    }
+    assert.fail("No available time for change request fixture");
+  }
+  async function book(slot) {
+    const result = await request("/bookings", {
+      service_id: service.id, quoted_price: service.price, ...slot,
+      name: "TEST Change", phone: "+6200000000", address: "Studio",
+    }, "POST", false);
+    assert.equal(result.res.status, 201, JSON.stringify(result.data));
+    assert.equal((await request(`/bookings/${result.data.id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    return result.data;
+  }
+  const original = await openSlot(30);
+  const target = await openSlot(40);
+  const booked = await book(original);
+  const link = `/booking/${booked.token}`;
+  const submit = (payload) => request(link + "/change-requests", payload, "POST", false);
+  const check = async () => (await request(link, undefined, "GET", false)).data;
+  const review = (id, status, owner = true) =>
+    request(`/bookings/${booked.id}/change-requests/${id}`, { status }, "PATCH", owner);
+  assert.equal((await check()).canRequestChange, true);
+  assert.equal((await request(`/booking/${booked.id}/change-requests`, { kind: "cancel" }, "POST", false)).res.status, 404);
+  assert.equal((await request(`${link}/change-availability?date=${original.date}`)).data.slots.includes(original.time), false);
+  assert.equal((await submit({ kind: "reschedule", ...original })).res.status, 409);
+  assert.equal((await submit({ kind: "reschedule", ...target, time: "23:59" })).res.status, 409);
+  const duplicate = await Promise.all([
+    submit({ kind: "reschedule", ...target, note: "A later date works better." }),
+    submit({ kind: "reschedule", ...target, note: "A later date works better." }),
+  ]);
+  assert.deepEqual(duplicate.map(({ res }) => res.status).sort(), [201, 409]);
+  const proposal = duplicate.find(({ res }) => res.status === 201).data;
+  const first = await check();
+  assert.equal(first.canRequestChange, false);
+  assert.deepEqual(first.changeRequest, proposal);
+  assert.equal(first.booking.date, original.date);
+  assert.equal((await review(proposal.id, "approved", false)).res.status, 401);
+  const studio = (await request("/studio")).data;
+  assert.equal(studio.bookings.find((item) => item.id === booked.id).changeRequest.note, proposal.note);
+
+  const blocker = await book(target);
+  assert.equal((await review(proposal.id, "approved")).res.status, 409);
+  assert.equal((await check()).changeRequest.status, "pending");
+  assert.equal((await check()).booking.date, original.date);
+  assert.equal((await request(`/bookings/${blocker.id}`, { status: "cancelled" }, "PATCH")).res.status, 200);
+  assert.equal((await review(proposal.id, "approved")).res.status, 200);
+  const moved = await check();
+  assert.equal(moved.changeRequest.status, "approved");
+  assert.deepEqual([moved.booking.date, moved.booking.time, moved.booking.status], [target.date, target.time, "confirmed"]);
+  assert.equal((await request(`/availability?service=${service.id}&date=${original.date}`)).data.slots.includes(original.time), true);
+  assert.equal((await request(`/availability?service=${service.id}&date=${target.date}`)).data.slots.includes(target.time), false);
+
+  const cancellation = await submit({ kind: "cancel", note: "Plans changed." });
+  assert.equal(cancellation.res.status, 201);
+  assert.equal((await review(proposal.id, "approved")).res.status, 409);
+  assert.equal((await review(cancellation.data.id, "declined")).res.status, 200);
+  assert.equal((await check()).changeRequest.status, "declined");
+  assert.equal((await check()).booking.status, "confirmed");
+  const retry = await submit({ kind: "cancel" });
+  assert.equal(retry.res.status, 201);
+  assert.equal((await review(retry.data.id, "approved")).res.status, 200);
+  const cancelled = await check();
+  assert.equal(cancelled.changeRequest.status, "approved");
+  assert.equal(cancelled.booking.status, "cancelled");
+  assert.equal(cancelled.canRequestChange, false);
+  assert.equal((await submit({ kind: "cancel" })).res.status, 409);
+  assert.equal((await request(`/availability?service=${service.id}&date=${target.date}`)).data.slots.includes(target.time), true);
+});
+
 test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
   const settings = {
     ...publicData.settings,
@@ -711,6 +786,8 @@ test("booking links are private, group slots require a quote, stale quotes are r
   assert.equal(status.email, undefined);
   assert.equal(status.notes, undefined);
   assert.equal((await request("/booking/" + booked.id)).res.status, 404);
+  const changePath = "/booking/" + booked.token + "/change-requests";
+  assert.equal((await request(changePath, { kind: "cancel" }, "POST", false)).res.status, 201);
   if (testWorker) {
     assert.match(booked.id, /^BK-[A-F0-9]{8}$/);
     runLocalD1(
@@ -728,6 +805,7 @@ test("booking links are private, group slots require a quote, stale quotes are r
   }
   status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "cancelled");
+  assert.equal((await request("/booking/" + booked.token)).data.changeRequest.status, "closed");
   assert.ok(
     (
       await request(`/availability?service=${service.id}&date=${date}`)

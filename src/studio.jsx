@@ -156,6 +156,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [Settings2, "Settings"],
   ];
   const pending = data.bookings.filter((b) => b.status === "pending").length;
+  const changeCount = data.bookings.filter((b) => b.changeRequest).length;
+  const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
   function changePage(title, fromPicker = false) {
     if (fromPicker && title !== page) pageFromPicker.current = title;
     setPage(title);
@@ -198,7 +200,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <select value={page} onChange={(e) => changePage(e.target.value, true)}>
               {nav.map(([, title]) => (
                 <option key={title} value={title}>
-                  {title === "Bookings" && pending ? `Bookings (${pending} pending)` : title}
+                  {title === "Bookings" && bookingAlerts ? `Bookings (${bookingAlerts})` : title}
                 </option>
               ))}
             </select>
@@ -212,7 +214,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             >
               <Icon size={19} />
               <span>{title}</span>
-              {title === "Bookings" && pending > 0 && <small>{pending}</small>}
+              {title === "Bookings" && bookingAlerts && <small aria-label={bookingAlerts}>{pending + changeCount}</small>}
             </button>
           ))}
         </nav>
@@ -805,6 +807,41 @@ function bookingContactLink(b, timezone) {
   const policy = b.status === "pending" ? " " + clientBookingMessage("bookingConfirmation") : "";
   return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text + policy)}`;
 }
+function BookingChangeReview({ booking, action, paid, settings }) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const request = booking.changeRequest;
+  const cancel = request.kind === "cancel";
+  async function review(status) {
+    if (cancel && status === "approved" && !confirm(
+      `Approve cancellation for ${booking.name}? The time becomes available again. ${paid ? money(paid, settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
+    )) return;
+    setBusy(true);
+    setError("");
+    await action(
+      `/bookings/${booking.id}/change-requests/${request.id}`,
+      { status },
+      "PATCH",
+      status === "approved" ? "Change request approved" : "Change request declined",
+      setError,
+    );
+    setBusy(false);
+  }
+  return (
+    <div className="booking-change-review">
+      <strong>{cancel ? "Cancellation requested" : "Reschedule requested"}</strong>
+      {!cancel && (
+        <p>Proposed: {dateLabel(request.proposed_date, { year: "numeric" })} · {request.proposed_time} {timezoneLabel(settings.timezone)}</p>
+      )}
+      {request.note && <p>{cancel ? "Reason: " : "Note: "}{request.note}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className="booking-change-actions">
+        <button type="button" className="text-button" disabled={busy} onClick={() => review("approved")}>Approve</button>
+        <button type="button" className="text-button" disabled={busy} onClick={() => review("declined")}>Decline</button>
+      </div>
+    </div>
+  );
+}
 function BookingList({ rows, data, action, invoiceFromBooking }) {
   return (
     <div className="booking-list">
@@ -862,6 +899,9 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                 </span>
               </div>
               <small>{b.id}</small>
+              {b.changeRequest && (
+                <BookingChangeReview key={b.changeRequest.id} booking={b} action={action} paid={paid} settings={data.settings} />
+              )}
             </div>
             <div className="booking-actions">
               <Badge status={b.status} />
@@ -991,7 +1031,7 @@ function Bookings({ data, action, invoiceFromBooking }) {
     [search, setSearch] = useState("");
   const rows = data.bookings.filter(
     (b) =>
-      (filter === "All" || b.status === filter.toLowerCase()) &&
+      (filter === "All" || (filter === "Change requests" ? b.changeRequest : b.status === filter.toLowerCase())) &&
       `${b.name} ${b.phone} ${b.service_name}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -1000,7 +1040,7 @@ function Bookings({ data, action, invoiceFromBooking }) {
     <section className="panel">
       <div className="list-toolbar">
         <div className="filter-row compact" role="group" aria-label="Booking status">
-          {["All", "Pending", "Confirmed", "Completed", "Cancelled"].map(
+          {["All", "Change requests", "Pending", "Confirmed", "Completed", "Cancelled"].map(
             (x) => (
               <button
                 className={"filter " + (filter === x ? "active" : "")}
@@ -1034,7 +1074,7 @@ function Bookings({ data, action, invoiceFromBooking }) {
       ) : (
         <Empty
           title="No appointments here just yet."
-          description="Bookings from your client page appear here, ready for you to confirm."
+          description={filter === "Change requests" ? "There are no matching change requests awaiting review." : "Bookings from your client page appear here, ready for you to confirm."}
         />
       )}
     </section>

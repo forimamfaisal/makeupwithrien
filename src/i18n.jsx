@@ -129,9 +129,8 @@ const id = {
   "Let’s chat": "Hubungi kami",
   "Made with care. Worn with confidence.":
     "Dirias sepenuh hati. Tampil percaya diri.",
-  "Keep this private status link. To correct or cancel your request, contact the studio with reference":
-    "Simpan tautan pribadi ini. Untuk mengoreksi atau membatalkan, hubungi studio dengan referensi",
-  "; do not submit a duplicate request.": "; jangan mengajukan pesanan ganda.",
+  "Keep this private status link to check your booking, request a different time, or request a cancellation.":
+    "Simpan tautan pribadi ini untuk mengecek jadwal, mengajukan perubahan waktu, atau mengajukan pembatalan.",
   "Making room for a beautiful moment…": "Menyiapkan momen indah Anda…",
   "We couldn’t load the studio.": "Studio belum dapat dimuat.",
   "Try again": "Coba lagi",
@@ -249,16 +248,40 @@ const id = {
   "Invoice not found.": "Tagihan tidak ditemukan.",
   "Opening your invoice…": "Membuka tagihan…",
   "Your recent requests on this device": "Pengajuan terakhir di perangkat ini",
-  "Keep your private status link to check a request or contact the studio about changes.":
-    "Simpan tautan pribadi untuk melihat status atau menghubungi studio tentang perubahan.",
+  "Keep your private status link to check your booking or request a change.":
+    "Simpan tautan pribadi untuk mengecek jadwal atau mengajukan perubahan.",
   "Your booking request": "Pengajuan jadwal Anda",
   "Your appointment is confirmed by the studio.":
     "Jadwal Anda sudah dikonfirmasi studio.",
   "Appointment completed.": "Layanan selesai.",
   "This request is cancelled or expired. Contact the studio before submitting a new request.":
     "Pengajuan dibatalkan atau kedaluwarsa. Hubungi studio sebelum mengajukan ulang.",
-  "To correct details, change the time, or cancel, contact the studio using this reference. Keep this link private.":
-    "Untuk mengoreksi data, mengubah jam, atau membatalkan, hubungi studio dengan nomor referensi ini. Jaga kerahasiaan tautan.",
+  "To correct other details, contact the studio using this reference. Keep this link private.":
+    "Untuk mengoreksi detail lain, hubungi studio dengan nomor referensi ini. Jaga kerahasiaan tautan.",
+  "Change your booking": "Ubah jadwal Anda",
+  "Request a reschedule": "Ajukan perubahan jadwal",
+  "Request a cancellation": "Ajukan pembatalan",
+  "Reschedule request": "Pengajuan perubahan jadwal",
+  "Cancellation request": "Pengajuan pembatalan",
+  "Proposed date": "Tanggal yang diajukan",
+  "Proposed time": "Jam yang diajukan",
+  "Choose a time": "Pilih jam",
+  "Note (optional)": "Catatan (opsional)",
+  "Reason (optional)": "Alasan (opsional)",
+  "Send change request": "Kirim pengajuan perubahan",
+  "Sending…": "Mengirim…",
+  "Changes take effect only after the studio approves your request.":
+    "Perubahan berlaku hanya setelah pengajuan Anda disetujui studio.",
+  "Your change request is awaiting studio review. Your booking has not changed.":
+    "Pengajuan perubahan Anda menunggu tinjauan studio. Jadwal Anda belum berubah.",
+  "The studio approved your change request.": "Studio menyetujui pengajuan perubahan Anda.",
+  "The studio declined your change request. Your booking has not changed.":
+    "Studio menolak pengajuan perubahan Anda. Jadwal Anda tidak berubah.",
+  "This change request was closed because the booking is no longer active.":
+    "Pengajuan perubahan ini ditutup karena jadwal sudah tidak aktif.",
+  "This booking is no longer eligible for changes.": "Jadwal ini sudah tidak bisa diubah.",
+  "A change request is already awaiting studio review.": "Sudah ada pengajuan perubahan yang menunggu tinjauan studio.",
+  "No other times are available on this date.": "Tidak ada jam lain yang tersedia pada tanggal ini.",
   "Contact studio": "Hubungi studio",
   "Close dialog": "Tutup dialog",
   "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":

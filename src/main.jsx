@@ -4,7 +4,8 @@ import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Do
 import "./motion.css";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, fromTrigger } from "./ui-shared.jsx";
+import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, Field, fromTrigger } from "./ui-shared.jsx";
+import { addDays } from "../shared/studio-time.js";
 import { BookingModal, variantLabel } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 
@@ -470,8 +471,8 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="container recent-bookings">
           <h2>Your recent requests on this device</h2>
           <p className="muted">
-            Keep your private status link to check a request or contact the
-            studio about changes.
+            Keep your private status link to check your booking or request a
+            change.
           </p>
           {(() => {
             try {
@@ -481,7 +482,7 @@ function Client({ data, navigate, restoreFocus }) {
                 <a
                   className="button secondary small"
                   key={b.token}
-                  href={"/booking/" + b.token}
+                  href={"/booking/" + b.token + clientLanguageQuery}
                 >
                   {b.service} · {dateLabel(b.date)} · {b.id}
                 </a>
@@ -594,6 +595,110 @@ function PublicInvoice({ token }) {
   );
 }
 
+function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
+  const [kind, setKind] = useState(""),
+    [date, setDate] = useState(booking.date),
+    [time, setTime] = useState(""),
+    [note, setNote] = useState(""),
+    [availability, setAvailability] = useState(null),
+    [submitting, setSubmitting] = useState(false),
+    [submitError, setSubmitError] = useState("");
+  useEffect(() => {
+    if (kind !== "reschedule" || !date) return;
+    const controller = new AbortController();
+    api(`/booking/${token}/change-availability?date=${encodeURIComponent(date)}`, undefined, "GET", controller.signal)
+      .then((result) => setAvailability(result))
+      .catch((e) => {
+        if (!controller.signal.aborted) setAvailability({ error: e.message });
+      });
+    return () => controller.abort();
+  }, [token, kind, date]);
+
+  function choose(next) {
+    setTime("");
+    setNote("");
+    setAvailability(null);
+    setSubmitError("");
+    setKind(next);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      onRequested(await api(`/booking/${token}/change-requests`, { kind, date, time, note }));
+    } catch (e) {
+      setSubmitError(e.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+  const reschedule = kind === "reschedule";
+  return localize(
+    <>
+      <div className="booking-change-actions">
+        <Button secondary type="button" aria-pressed={reschedule} disabled={submitting} onClick={() => choose(reschedule ? "" : "reschedule")}>
+          Request a reschedule
+        </Button>
+        <Button secondary type="button" aria-pressed={kind === "cancel"} disabled={submitting} onClick={() => choose(kind === "cancel" ? "" : "cancel")}>
+          Request a cancellation
+        </Button>
+      </div>
+      {kind && (
+        <form className="booking-change-form" onSubmit={submit}>
+          {reschedule && (
+            <>
+              <Field
+                label="Proposed date"
+                type="date"
+                required
+                min={today}
+                max={addDays(today, 90)}
+                value={date}
+                disabled={submitting}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setTime("");
+                  setAvailability(null);
+                  setSubmitError("");
+                }}
+              />
+              {date && !availability && <p role="status">Checking availability…</p>}
+              {availability?.error && <p role="alert">{availability.error}</p>}
+              {availability?.slots?.length ? (
+                <Field label="Proposed time">
+                  <select required value={time} disabled={submitting} onChange={(event) => setTime(event.target.value)}>
+                    <option value="">Choose a time</option>
+                    {availability.slots.map((slot) => (
+                      <option key={slot} value={slot}>{slot} {timezoneLabel(timezone)}</option>
+                    ))}
+                  </select>
+                </Field>
+              ) : availability?.slots && <p role="status">{availability.reason || "No other times are available on this date."}</p>}
+            </>
+          )}
+          <Field label={reschedule ? "Note (optional)" : "Reason (optional)"}>
+            <textarea value={note} maxLength={500} rows={2} disabled={submitting} onChange={(event) => setNote(event.target.value)} />
+          </Field>
+          {submitError && <p role="alert">{submitError}</p>}
+          <div>
+            <Button type="submit" disabled={submitting || (reschedule && !time)}>
+              {submitting ? "Sending…" : "Send change request"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </>,
+  );
+}
+
+const changeStatusText = {
+  pending: "Your change request is awaiting studio review. Your booking has not changed.",
+  approved: "The studio approved your change request.",
+  declined: "The studio declined your change request. Your booking has not changed.",
+  closed: "This change request was closed because the booking is no longer active.",
+};
+
 function PublicBooking({ token }) {
   const [data, setData] = useState(null),
     [error, setError] = useState("");
@@ -609,7 +714,7 @@ function PublicBooking({ token }) {
         <a href="/">Back to services</a>
       </main>,
     );
-  const { booking: b, settings: s } = data;
+  const { booking: b, settings: s, changeRequest, canRequestChange, today } = data;
   return localize(
     <main className="public-invoice">
       <Logo name={s.businessName} />
@@ -638,8 +743,8 @@ function PublicBooking({ token }) {
         </p>
         {b.status === "pending" && <p>{bookingMessage("bookingConfirmation")}</p>}
         <p>
-          To correct details, change the time, or cancel, contact the studio
-          using this reference. Keep this link private.
+          To correct other details, contact the studio using this reference.
+          Keep this link private.
         </p>
         {validWhatsApp(s.phone) && (
           <a
@@ -652,6 +757,33 @@ function PublicBooking({ token }) {
           </a>
         )}
       </section>
+      {(changeRequest || canRequestChange) && (
+        <section className="panel padded booking-change-panel" aria-labelledby="booking-change-title">
+          <h2 id="booking-change-title">Change your booking</h2>
+          {changeRequest && (
+            <div role="status">
+              <p><strong>{changeRequest.kind === "cancel" ? "Cancellation request" : "Reschedule request"}</strong></p>
+              {changeRequest.proposed_date && (
+                <p>{dateLabel(changeRequest.proposed_date, { year: "numeric" })} · {changeRequest.proposed_time} {timezoneLabel(s.timezone)}</p>
+              )}
+              <p>{changeStatusText[changeRequest.status]}</p>
+            </div>
+          )}
+          {canRequestChange && (
+            <>
+              <p>Changes take effect only after the studio approves your request.</p>
+              <BookingChangeForm
+                key={token}
+                token={token}
+                booking={b}
+                today={today}
+                timezone={s.timezone}
+                onRequested={(request) => setData((current) => ({ ...current, canRequestChange: false, changeRequest: request }))}
+              />
+            </>
+          )}
+        </section>
+      )}
       <a className="button secondary" href="/#services">
         Book again / browse services
       </a>

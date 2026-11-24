@@ -64,8 +64,8 @@ async function startStudio(t) {
 
 const addDays = (date, days) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
-const saveShot = async (page, name) => {
-  if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`) });
+const saveShot = async (page, name, options = {}) => {
+  if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`), ...options });
 };
 
 const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
@@ -77,7 +77,7 @@ test("only the legacy default booking note is normalized", () => {
 
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
-  timeout: 60000,
+  timeout: 120000,
 }, async (t) => {
   assert.ok(chrome, "Chrome is required in CI");
   const { base, setupKey, password, publicData } = await startStudio(t);
@@ -637,6 +637,62 @@ test("browser booking and Studio regressions", {
     } finally {
       await client.context().close();
       await studio.context().close();
+    }
+  });
+
+  await t.test("client requests a new slot from the status link and Studio approves", async () => {
+    const client = await newPage(390);
+    const studio = await newPage(1440);
+    const original = addDays(day, 12);
+    const proposed = addDays(original, 1);
+    const { slots } = await (await client.request.get(
+      `${base}/api/availability?service=${service.id}&date=${original}`,
+    )).json();
+    const response = await client.request.post(base + "/api/bookings", { data: {
+      service_id: service.id, quoted_price: service.price, name: "TEST Reschedule",
+      phone: "+620000000000", date: original, time: slots[0], address: "Studio",
+    } });
+    assert.ok(response.ok());
+    const { token, id } = await response.json();
+    const statusUrl = `${base}/booking/${token}?lang=en`;
+
+    try {
+      await studio.goto(base + "/studio");
+      await studio.getByLabel("Studio password", { exact: true }).fill(password);
+      await studio.getByRole("button", { name: "Open my studio" }).click();
+      await studio.getByRole("button", { name: /^Bookings/ }).waitFor();
+      assert.ok((await studio.request.patch(`${base}/api/bookings/${id}`, { data: { status: "confirmed" } })).ok());
+
+      await client.goto(statusUrl);
+      await client.getByRole("button", { name: "Request a reschedule" }).click();
+      await client.getByLabel("Proposed date").fill(proposed);
+      const timePicker = client.getByLabel("Proposed time");
+      const time = await timePicker.locator("option").nth(2).getAttribute("value");
+      await timePicker.selectOption(time);
+      await client.getByLabel("Note (optional)").fill("Could we move my appointment to the next day?");
+      await saveShot(client, "booking-status-reschedule-form", { fullPage: true });
+      await client.getByRole("button", { name: "Send change request" }).click();
+      await client.getByRole("status").getByText(/awaiting studio review/).waitFor();
+      assert.equal(await client.getByRole("button", { name: "Request a cancellation" }).count(), 0);
+
+      await studio.reload();
+      await studio.getByRole("button", { name: /^Bookings/ }).click();
+      await studio.getByRole("button", { name: "Change requests" }).click();
+      const row = studio.locator(".booking-row").filter({ hasText: "TEST Reschedule" });
+      await row.getByText("Reschedule requested").waitFor();
+      assert.ok(await row.getByText("Note: Could we move my appointment to the next day?").isVisible());
+      await saveShot(studio, "studio-pending-reschedule");
+      await row.getByRole("button", { name: "Approve" }).click();
+      await studio.getByText("Change request approved", { exact: true }).waitFor();
+
+      await client.reload();
+      await client.getByRole("status").getByText("The studio approved your change request.").waitFor();
+      const { booking } = await (await client.request.get(`${base}/api/booking/${token}`)).json();
+      assert.deepEqual([booking.date, booking.time, booking.status], [proposed, time, "confirmed"]);
+      assert.ok(await client.locator("section").filter({ has: client.getByRole("heading", { name: "Your booking request" }) }).getByText(new RegExp(` · ${time}`)).isVisible());
+      await saveShot(client, "booking-status-reschedule-approved", { fullPage: true });
+    } finally {
+      await Promise.all([client.context().close(), studio.context().close()]);
     }
   });
 
