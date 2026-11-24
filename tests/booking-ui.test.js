@@ -77,7 +77,7 @@ test("only the legacy default booking note is normalized", () => {
 
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
-  timeout: 60000,
+  timeout: 120000,
 }, async (t) => {
   assert.ok(chrome, "Chrome is required in CI");
   const { base, setupKey, password, publicData } = await startStudio(t);
@@ -637,6 +637,34 @@ test("browser booking and Studio regressions", {
     } finally {
       await client.context().close();
       await studio.context().close();
+    }
+  });
+
+  await t.test("Studio can create, copy and regenerate the live calendar link", async () => {
+    const page = await newPage(1440);
+    try {
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      await page.goto(base + "/studio");
+      await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.getByRole("button", { name: "Create subscription link" }).click();
+      const field = page.getByRole("textbox", { name: "Calendar subscription URL" });
+      await field.waitFor();
+      const url = await field.inputValue();
+      assert.ok(url.startsWith(base + "/api/calendar/"));
+      const google = new URL(await page.getByRole("link", { name: "Subscribe in Google Calendar" }).getAttribute("href"));
+      assert.equal(google.origin + google.pathname, "https://calendar.google.com/calendar/r");
+      assert.equal(google.searchParams.get("cid"), url.replace(/^http:/, "webcal:"));
+      await page.getByRole("button", { name: "Copy subscription URL" }).click();
+      await page.getByText("Calendar link copied.").waitFor();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByRole("button", { name: "Regenerate link" }).click();
+      await page.getByText("Calendar link regenerated", { exact: true }).waitFor();
+      assert.notEqual(await field.inputValue(), url);
+      assert.equal((await page.request.get(url)).status(), 404);
+    } finally {
+      await page.context().close();
     }
   });
 

@@ -88,6 +88,10 @@ for (const row of db
     randomBytes(24).toString("hex"),
     row.id,
   );
+if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name === "calendar_sequence")) {
+  const calendarMigration = readFileSync(join(root, "migrations/0004_booking_calendar.sql"), "utf8");
+  db.exec(`BEGIN; ${calendarMigration} COMMIT;`);
+}
 const columns = db
   .prepare("PRAGMA table_info(invoices)")
   .all()

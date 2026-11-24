@@ -221,6 +221,72 @@ test("private workspace requires authentication and setup cannot be overwritten"
   assert.ok(!JSON.stringify(publicData).includes("auth_password"));
 });
 
+test("private booking calendar persists, updates events and revokes rotated URLs", async () => {
+  const workspace = () => request("/studio");
+  const rotate = (owner) => request("/studio/calendar", {}, "POST", owner);
+  assert.equal((await workspace()).data.calendarPath, null);
+  assert.equal((await rotate(false)).res.status, 401);
+  assert.equal((await fetch(base + "/api/calendar/" + "0".repeat(48) + ".ics")).status, 404);
+  assert.equal((await rotate(true)).res.status, 200);
+  const { calendarPath, settings } = (await workspace()).data;
+  assert.match(calendarPath, /^\/api\/calendar\/[a-f0-9]{48}\.ics$/);
+  assert.equal((await workspace()).data.calendarPath, calendarPath);
+  assert.equal(Object.hasOwn(settings, "auth_calendar_token"), false);
+  const publicResponse = await request("/public", undefined, undefined, false);
+  assert.ok(!JSON.stringify(publicResponse.data).includes(calendarPath.split("/").at(-1).slice(0, -4)));
+
+  const service = publicData.services[0];
+  let date = tomorrow(45);
+  if (new Date(date).getUTCDay() === 0) date = addDays(date, 1);
+  const created = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time: "09:00",
+    name: "TEST Calendar", phone: "+620000000000", email: "test@example.com",
+    address: "TEST Location", notes: "TEST Notes",
+  });
+  assert.equal(created.res.status, 201);
+  const { id } = created.data;
+  assert.equal((await request("/bookings/" + id, { status: "confirmed" }, "PATCH")).res.status, 200);
+  const event = async () => {
+    const response = await fetch(base + calendarPath);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /^text\/calendar;\s*charset=utf-8$/i);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const calendar = await response.text();
+    assert.ok(!calendar.includes("test@example.com") && !calendar.includes("+620000000000"));
+    const found = calendar.split("BEGIN:VEVENT\r\n").find((entry) => entry.startsWith(`UID:${id}@makeupwithrien\r\n`));
+    assert.ok(found);
+    return found;
+  };
+  const day = date.replaceAll("-", "");
+  const before = await event();
+  assert.ok(before.includes(`DTSTART:${day}T020000Z\r\n`));
+  assert.ok(before.includes("SEQUENCE:1\r\n"));
+  assert.ok(before.includes("STATUS:CONFIRMED\r\n"));
+  assert.ok(before.includes("LOCATION:TEST Location\r\n"));
+  assert.ok(before.includes("DESCRIPTION:TEST Notes\r\n"));
+  if (testWorker) {
+    assert.match(id, /^BK-[A-F0-9]{8}$/);
+    runLocalD1("execute", "makeup-with-rien", "--command", `UPDATE bookings SET time='12:00' WHERE id='${id}'`);
+  } else {
+    const connection = new DatabaseSync(join(dir, "studio.sqlite"));
+    connection.prepare("UPDATE bookings SET time=? WHERE id=?").run("12:00", id);
+    connection.close();
+  }
+  const moved = await event();
+  assert.ok(moved.includes(`DTSTART:${day}T050000Z\r\n`));
+  assert.ok(moved.includes("SEQUENCE:2\r\n"));
+  assert.match(moved, /LAST-MODIFIED:\d{8}T\d{6}Z\r\n/);
+  assert.equal((await request("/bookings/" + id, { status: "cancelled" }, "PATCH")).res.status, 200);
+  const cancelled = await event();
+  assert.ok(cancelled.includes("STATUS:CANCELLED\r\n"));
+  assert.ok(cancelled.includes("SEQUENCE:3\r\n"));
+  assert.equal((await rotate(true)).res.status, 200);
+  const replacement = (await workspace()).data.calendarPath;
+  assert.notEqual(replacement, calendarPath);
+  assert.equal((await fetch(base + calendarPath)).status, 404);
+  assert.equal((await fetch(base + replacement)).status, 200);
+});
+
 test("completed appointments retain their packing and travel buffer", async () => {
   const date = "2027-01-19";
   const service = publicData.services[0];
