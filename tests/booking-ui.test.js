@@ -668,6 +668,80 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Overview queues tomorrow’s confirmed appointments in Studio time", async () => {
+    const page = await newPage(390, { timezoneId: "America/Los_Angeles" });
+    try {
+      const login = await page.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      const { today } = await (await page.request.get(base + "/api/studio")).json();
+      const tomorrow = addDays(today, 1);
+      await page.clock.setFixedTime(new Date(`${today}T00:00:00Z`));
+      await page.goto(base + "/studio?lang=en");
+      assert.equal(await page.evaluate(() => new Date().getDate()), Number(addDays(today, -1).slice(-2)));
+      const queue = page.getByRole("region", { name: "Tomorrow’s WhatsApp reminders" });
+      await queue.getByText("No confirmed appointments tomorrow.").waitFor();
+
+      async function addBooking(name, time, status, { date = tomorrow, phone = "+620000000000" } = {}) {
+        const response = await page.request.post(base + "/api/bookings", { data: {
+          service_id: service.id, quoted_price: service.price, name, phone, date, time,
+          address: "TEST makeup address", notes: "TEST private booking note",
+        } });
+        assert.ok(response.ok(), await response.text());
+        const { id } = await response.json();
+        if (status !== "pending") {
+          const updated = await page.request.patch(`${base}/api/bookings/${id}`, { data: { status } });
+          assert.ok(updated.ok(), await updated.text());
+        }
+        return id;
+      }
+
+      await addBooking("TEST Maya", "11:00", "confirmed");
+      const firstId = await addBooking("TEST Sari", "07:00", "confirmed", { phone: "0812-0000-0000" });
+      await addBooking("TEST Dita", "15:00", "confirmed", { phone: "(     )" });
+      for (const status of ["pending", "cancelled", "completed"]) {
+        await addBooking(`TEST ${status}`, "17:30", status);
+      }
+      await addBooking("TEST day after tomorrow", "07:00", "confirmed", { date: addDays(today, 2) });
+
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      const first = queue.getByRole("link", { name: "WhatsApp reminder for TEST Sari" });
+      await first.waitFor();
+      assert.deepEqual(await queue.locator("li strong").allTextContents(), ["TEST Sari", "TEST Maya", "TEST Dita"]);
+      assert.equal(await queue.getByRole("link").count(), 2);
+      assert.ok(await queue.getByText("No valid WhatsApp number").isVisible());
+      assert.ok(await queue.getByText("Open a draft, then send it in WhatsApp.").isVisible());
+      assert.ok(await queue.getByText(`07:00 · ${service.name}`).isVisible());
+      assert.ok(await queue.getByText(/WIB \(Jakarta\)/).isVisible());
+      await saveShot(page, "studio-390-tomorrow-reminders");
+
+      await page.setViewportSize({ width: 320, height: 844 });
+      const size = await first.boundingBox();
+      assert.ok(size.height >= 44 && size.x >= 0 && size.x + size.width <= 320);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+
+      await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "Synthetic WhatsApp destination" }));
+      const opened = page.waitForEvent("popup");
+      await first.click();
+      const popup = await opened;
+      const destination = new URL(popup.url());
+      assert.equal(destination.origin + destination.pathname, "https://wa.me/6281200000000");
+      const draft = destination.searchParams.get("text");
+      for (const detail of ["TEST Sari", service.name, "07:00 WIB (Jakarta)", "TEST makeup address", "Persiapan", firstId]) {
+        assert.ok(draft.includes(detail), detail);
+      }
+      assert.ok(!draft.includes("TEST private booking note"));
+      await popup.close();
+
+      const cancelled = await page.request.patch(`${base}/api/bookings/${firstId}`, { data: { status: "cancelled" } });
+      assert.ok(cancelled.ok());
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await first.waitFor({ state: "detached" });
+      assert.equal(await queue.getByRole("link").count(), 1);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("invoice and WhatsApp draft mention confirmation only while the booking is pending", async () => {
     const studio = await newPage(1440);
     const client = await newPage(390);
