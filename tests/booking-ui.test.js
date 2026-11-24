@@ -503,11 +503,12 @@ test("browser booking and Studio regressions", {
   });
 
   await t.test("booking receipt feedback follows the submission, not later input", async () => {
-    for (const [input, pendingKey] of [
+    for (const [input, pendingKey, reducedMotion = "no-preference"] of [
       ["pointer"], ["keyboard"], ["synthetic click"],
       ["pointer", "Shift"], ["pointer", "Tab"],
+      ["pointer", undefined, "reduce"],
     ]) {
-      const page = await newPage(390);
+      const page = await newPage(390, { reducedMotion });
       let release;
       const pending = new Promise((resolve) => { release = resolve; });
       try {
@@ -521,6 +522,8 @@ test("browser booking and Studio regressions", {
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
         await dialog.getByRole("button", { name: "Continue to your details" }).click();
+        const duration = reducedMotion === "reduce" ? "0s" : "0.16s";
+        assert.equal(await dialog.locator("#booking-request").evaluate((node) => getComputedStyle(node).transitionDuration), duration);
         await dialog.getByLabel("Your name").fill("TEST Receipt");
         await dialog.getByLabel("WhatsApp / phone").fill("+620000000000");
         await dialog.getByLabel("Makeup location / address").fill("Test address");
@@ -545,7 +548,7 @@ test("browser booking and Studio regressions", {
         assert.deepEqual(await receipt.evaluate((node) => {
           const { transitionDuration, transform } = getComputedStyle(node);
           return [transitionDuration, transform];
-        }), [input === "pointer" ? "0.16s" : "0s", "none"], pendingKey || input);
+        }), [input === "pointer" ? duration : "0s", "none"], pendingKey || input);
       } finally {
         release();
         await page.context().close();
@@ -922,7 +925,7 @@ test("browser booking and Studio regressions", {
         assert.deepEqual(await dialog.locator("#booking-request").evaluate((node) => {
           const style = getComputedStyle(node);
           return [style.transitionProperty, style.transitionDuration, style.transform];
-        }), ["opacity", "0.16s", "none"]);
+        }), ["all", "0s", "none"]);
         assert.equal(await dialog.locator("summary").innerText(), terms);
         assert.ok((await dialog.locator("summary").boundingBox()).height >= 44);
         assert.equal(await dialog.locator(".booking-terms a").isVisible(), false);
