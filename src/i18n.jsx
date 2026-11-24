@@ -22,19 +22,22 @@ const id = {
     "Total mencakup semua orang dengan paket yang sama. Transport dihitung terpisah.",
   "Contact Rien to agree on the exact headcount, package and schedule.":
     "Hubungi Rien untuk menyepakati jumlah orang, paket dan jadwal.",
-  "2 people — 4 hours": "2 orang — 4 jam",
-  "3 people — 6 hours": "3 orang — 6 jam",
-  "4 people — 8 hours": "4 orang — 8 jam",
+  "2 people (4 hours)": "2 orang (4 jam)",
+  "3 people (6 hours)": "3 orang (6 jam)",
+  "4 people (8 hours)": "4 orang (8 jam)",
   person: "orang",
   people: "orang",
   Pricelists: "Pricelist",
   From: "Mulai",
   "Choose your package": "Pilih paket Anda",
-  "The original pricelists.": "Pricelist asli Rien.",
+  "Rien’s pricelists.": "Pricelist Rien.",
   "Open pricelist PDF": "Buka pricelist PDF",
   "Explore every package, preparation guide and booking term in Rien’s own designs.":
     "Lihat seluruh paket, panduan persiapan dan ketentuan booking dalam desain asli Rien.",
   "Makeup location / address": "Lokasi / alamat makeup",
+  "Makeup location (address or Google Maps link required)":
+    "Lokasi makeup (wajib isi alamat atau tautan Google Maps)",
+  "Makeup location (optional)": "Lokasi makeup (opsional)",
   "Studio, venue or home address": "Studio, lokasi acara atau alamat rumah",
   "Home service mainly covers South and Central Jakarta. Ask Rien about other areas.":
     "Layanan ke lokasi terutama mencakup Jakarta Selatan dan Jakarta Pusat. Untuk area lain, tanyakan ke Rien.",
@@ -204,22 +207,19 @@ const id = {
   "Request appointment": "Ajukan jadwal",
   "Sending your request…": "Mengirim pengajuan…",
   Change: "Ubah",
-  "Request received — not confirmed yet.":
-    "Pengajuan diterima — belum dikonfirmasi.",
+  "Request received, not confirmed yet.":
+    "Pengajuan diterima, belum dikonfirmasi.",
   "No payment has been taken. Unconfirmed requests expire after 24 hours. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
     "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
   "Optional: message the studio": "Opsional: hubungi studio",
   "Back to services": "Kembali ke layanan",
   "Save / view booking status": "Simpan / lihat status pengajuan",
   "How many people?": "Untuk berapa orang?",
-  "1 person — online appointment": "1 orang — pesan daring",
-  "2 people — group inquiry": "2 orang — tanya grup",
-  "3 people — group inquiry": "3 orang — tanya grup",
-  "4 people — group inquiry": "4 orang — tanya grup",
-  "5+ people — group inquiry": "5+ orang — tanya grup",
+  "1 person": "1 orang",
+  "5+ people (group inquiry)": "5+ orang (tanya grup)",
   "Everyone ready by": "Semua harus siap pukul",
-  "Group quote required — no slot will be booked.":
-    "Grup perlu penawaran khusus — jadwal belum dipesan.",
+  "Group quote required. No slot will be booked.":
+    "Grup perlu penawaran khusus. Jadwal belum dipesan.",
   "Listed prices and durations are per person. Multiple artists, travel, discounts and your ready-by deadline must be confirmed by the studio.":
     "Harga dan durasi berlaku per orang. Jumlah perias, perjalanan, diskon, dan batas waktu selesai harus dikonfirmasi studio.",
   "Ask for a group quote": "Minta penawaran grup",

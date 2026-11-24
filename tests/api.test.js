@@ -142,6 +142,20 @@ test("Worker serves public SPA routes and requires the owner setup key", { skip:
   assert.equal((await request("/auth")).data.configured, false);
 });
 
+test("only the catalog startup HTML includes the priority portrait", async () => {
+  const home = await fetch(base + "/?lang=en", { redirect: "manual" });
+  assert.equal(home.status, 200);
+  assert.match(
+    await home.text(),
+    /<img\s+src="\/beauty-hero\.jpg"[^>]+width="1000"[^>]+height="1041"[^>]+fetchpriority="high"/,
+  );
+  for (const path of ["/studio", "/booking/example", "/invoice/example"]) {
+    const response = await fetch(base + path, { redirect: "manual" });
+    assert.equal(response.status, 200, path);
+    assert.doesNotMatch(await response.text(), /\/beauty-hero\.jpg/, path);
+  }
+});
+
 test("a fresh catalog matches Rien's packages and public studio defaults", async () => {
   const { settings, services, today } = (await request("/public")).data;
   assert.deepEqual(

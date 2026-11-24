@@ -31,7 +31,6 @@ import {
   Sparkles,
   Pencil,
 } from "lucide-react";
-import "./styles.css";
 import {
   bookingMessage,
   clientBookingMessage,
@@ -308,7 +307,7 @@ function App() {
       const d = await api("/public");
       setData(d);
       if (!location.pathname.startsWith("/invoice/"))
-        document.title = d.settings.businessName + " — Makeup & moments";
+        document.title = d.settings.businessName + ": Makeup & moments";
     } catch (e) {
       setError(e.message);
     }
@@ -329,6 +328,7 @@ function App() {
         <Button onClick={() => location.reload()}>Try again</Button>
       </div>,
     );
+  if (!data && document.getElementById("catalog-startup")) return null;
   if (!data)
     return localize(
       <div className="loading">
@@ -380,6 +380,7 @@ function Client({ data, navigate }) {
   const [category, setCategory] = useState("All services"),
     [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
+  const menuToggle = useRef(null);
   const groups = new Map();
   for (const service of services) {
     if (!groups.has(service.category)) groups.set(service.category, []);
@@ -398,7 +399,15 @@ function Client({ data, navigate }) {
       <div className="top-note">
         A little time for yourself. A look you’ll love.
       </div>
-      <header className="client-header container">
+      <header
+        className="client-header container"
+        onKeyDown={(e) => {
+          if (!menu || e.key !== "Escape") return;
+          e.preventDefault();
+          setMenu(false);
+          menuToggle.current?.focus();
+        }}
+      >
         <a
           href="/"
           onClick={(e) => {
@@ -433,6 +442,7 @@ function Client({ data, navigate }) {
           aria-label="Toggle navigation"
           aria-expanded={menu}
           aria-controls="booking-navigation"
+          ref={menuToggle}
           onClick={() => setMenu(!menu)}
         >
           <Menu />
@@ -611,7 +621,7 @@ function Client({ data, navigate }) {
           <div className="section-heading">
             <div>
               <span className="eyebrow">BY RIEN</span>
-              <h2>{t("The original pricelists.")}</h2>
+              <h2>{t("Rien’s pricelists.")}</h2>
             </div>
             <p>
               {t(
@@ -792,6 +802,7 @@ function BookingModal({
     [step, setStep] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [locationError, setLocationError] = useState(null),
     [result, setResult] = useState(null);
   const [details, setDetails] = useState({
     name: "",
@@ -870,11 +881,13 @@ function BookingModal({
   async function submit(e) {
     e.preventDefault();
     if (!ownerMode && !details.address.trim() && !details.maps_url.trim()) {
-      setError("Enter a makeup address or a Google Maps link.");
+      setError("");
+      setLocationError({ message: "Enter a makeup address or a Google Maps link." });
       return;
     }
     setBusy(true);
     setError("");
+    setLocationError(null);
     try {
       const result = await api("/bookings", {
         service_id: service.id,
@@ -908,7 +921,13 @@ function BookingModal({
           );
         } catch {}
     } catch (e) {
-      setError(e.message);
+      if (e.message === "Please enter a valid Google Maps link.") {
+        setLocationError({ field: "maps_url", message: e.message });
+      } else if (e.message === "Please enter a valid makeup address.") {
+        setLocationError({ field: "address", message: e.message });
+      } else {
+        setError(e.message);
+      }
       if (e.message.includes("price changed")) {
         const latest = await api("/public");
         const updated = latest.services.find((item) => item.id === service.id);
@@ -934,7 +953,7 @@ function BookingModal({
     );
   if (result)
     return localize(
-      <Modal title="Request received — not confirmed yet." onClose={onClose}>
+      <Modal title="Request received, not confirmed yet." onClose={onClose}>
         <div className="booking-success">
           <span className="success-icon">
             <Clock3 size={32} />
@@ -1042,18 +1061,18 @@ function BookingModal({
             setStep(0);
           }}
         >
-          <option value="1">1 person — online appointment</option>
-          <option value="2">2 people — 4 hours</option>
-          <option value="3">3 people — 6 hours</option>
-          <option value="4">4 people — 8 hours</option>
+          <option value="1">1 person</option>
+          <option value="2">2 people (4 hours)</option>
+          <option value="3">3 people (6 hours)</option>
+          <option value="4">4 people (8 hours)</option>
           {ownerMode ? (
             [5, 6, 7, 8].map((size) => (
               <option key={size} value={size}>
-                {size} people — {size * 2} hours
+                {size} people ({size * 2} hours)
               </option>
             ))
           ) : (
-            <option value="5+">5+ people — group inquiry</option>
+            <option value="5+">5+ people (group inquiry)</option>
           )}
         </select>
       </Field>
@@ -1061,7 +1080,7 @@ function BookingModal({
         <div className="summary-box">
           <strong>
             {inquiry
-              ? "Group quote required — no slot will be booked."
+              ? "Group quote required. No slot will be booked."
               : "One artist. Two hours per person, back to back."}
           </strong>
           <p>
@@ -1296,9 +1315,25 @@ function BookingModal({
             />
             <BookingLocationFields
               location={details}
-              onChange={(field, value) =>
-                setDetails({ ...details, [field]: value })
-              }
+              onChange={(field, value) => {
+                setDetails({ ...details, [field]: value });
+                if (
+                  locationError &&
+                  (locationError.field === field ||
+                    (!locationError.field && field !== "patokan"))
+                ) {
+                  setLocationError(null);
+                }
+              }}
+              error={locationError}
+              onInvalidMaps={(e) => {
+                e.preventDefault();
+                setError("");
+                setLocationError({
+                  field: "maps_url",
+                  message: "Please enter a valid Google Maps link.",
+                });
+              }}
               publicRequest={!ownerMode}
             />
             <BookingTerms />
@@ -1412,11 +1447,31 @@ function Studio({ publicData, refreshPublic, navigate }) {
     setData(null);
     setAuth({ ...auth, authenticated: false });
   }
-  if (!auth)
+  if (!auth || (auth.authenticated && !data))
     return (
-      <div className="loading">
-        <Flower2 className="spin" size={36} />
-      </div>
+      <main className="loading">
+        {error ? (
+          <>
+            <div role="alert">
+              <h1>Studio couldn’t load.</h1>
+              <p>Check your connection and try again.</p>
+            </div>
+            <Button
+              onClick={() => {
+                setError("");
+                load();
+              }}
+            >
+              Try again
+            </Button>
+          </>
+        ) : (
+          <>
+            <Flower2 className="spin" size={36} aria-hidden="true" />
+            <p role="status">Opening your studio…</p>
+          </>
+        )}
+      </main>
     );
   if (!auth.authenticated)
     return (
@@ -1426,13 +1481,6 @@ function Studio({ publicData, refreshPublic, navigate }) {
         navigate={navigate}
         name={publicData.settings.businessName}
       />
-    );
-  if (!data)
-    return (
-      <div className="loading">
-        <p>{error || "Opening your studio…"}</p>
-        <Button onClick={load}>Try again</Button>
-      </div>
     );
   const s = data.settings,
     today = data.today;
@@ -2020,40 +2068,69 @@ function BookingTerms() {
     </details>
   );
 }
-function BookingLocationFields({ location, onChange, publicRequest = false }) {
+function BookingLocationFields({
+  location,
+  onChange,
+  error,
+  onInvalidMaps,
+  publicRequest = false,
+}) {
+  const helpId = useId();
+  const errorId = useId();
+  const address = useRef(null);
+  const maps = useRef(null);
+  const invalid = (field) => !!error && (!error.field || error.field === field);
+  const describedBy = (field) =>
+    invalid(field) ? `${helpId} ${errorId}` : helpId;
+  useEffect(() => {
+    if (error) (error.field === "maps_url" ? maps : address).current?.focus();
+  }, [error]);
   return localize(
-    <>
+    <fieldset className="booking-location">
+      <legend>
+        {publicRequest
+          ? "Makeup location (address or Google Maps link required)"
+          : "Makeup location (optional)"}
+      </legend>
       {publicRequest && (
         <p className="muted small-copy">
           Home service mainly covers South and Central Jakarta. Ask Rien about other areas.
         </p>
       )}
-      <p className="muted small-copy">
+      <p id={helpId} className="muted small-copy">
         {publicRequest
           ? "Enter the makeup address (or write “Studio”) or paste a Google Maps link. Rien quotes transport separately."
           : "Enter an address or paste a Google Maps link."}
       </p>
       <Field
+        ref={address}
         label="Makeup location / address"
         value={location.address}
         maxLength={500}
         placeholder="Studio, venue or home address"
+        aria-describedby={describedBy("address")}
+        aria-invalid={invalid("address") || undefined}
         onChange={(e) => onChange("address", e.target.value)}
       />
       <Field
+        ref={maps}
         label="Google Maps link"
         type="url"
         value={location.maps_url}
         maxLength={2000}
+        aria-describedby={describedBy("maps_url")}
+        aria-invalid={invalid("maps_url") || undefined}
+        onInvalid={onInvalidMaps}
         onChange={(e) => onChange("maps_url", e.target.value)}
       />
+      {error && <p id={errorId} className="error" role="alert">{error.message}</p>}
       <Field
         label="Landmark / patokan (optional)"
         value={location.patokan}
         maxLength={500}
         onChange={(e) => onChange("patokan", e.target.value)}
       />
-    </>,
+    </fieldset>,
   );
 }
 function BookingAddress({ booking, action }) {
@@ -2624,7 +2701,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
         <Field label="Service / invoice items">
           <textarea
             value={values.description}
-            placeholder="Bridal makeup — 1 session\nTravel fee — included"
+            placeholder="Bridal makeup: 1 session\nTravel fee: included"
             maxLength={1000}
             required
             onChange={(e) => change("description", e.target.value)}

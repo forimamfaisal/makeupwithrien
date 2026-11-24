@@ -100,6 +100,29 @@ test("browser booking and Studio regressions", {
     return context.newPage();
   }
 
+  await t.test("the landing portrait loads before public catalog data", async () => {
+    const page = await newPage(390);
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.route(base + "/api/public", async (route) => {
+        await pending;
+        await route.continue();
+      });
+      await page.goto(base + "/?lang=en", { waitUntil: "domcontentloaded" });
+      const startup = page.locator("#catalog-startup");
+      await startup.waitFor();
+      await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth === 1000);
+      assert.equal(await page.locator(".service-card").count(), 0);
+      release();
+      await page.locator(".hero-image").waitFor();
+      assert.equal(await startup.isVisible(), false);
+    } finally {
+      release();
+      await page.context().close();
+    }
+  });
+
   await t.test("catalog always shows the localized deposit policy and only adds custom notes", async () => {
     const page = await newPage(390);
     try {
@@ -126,18 +149,41 @@ test("browser booking and Studio regressions", {
   await t.test("320 px header fits and keeps navigation and language reachable", async () => {
     const page = await newPage(320);
     try {
-      await page.goto(base);
+      await page.goto(base + "/?lang=en");
       await page.locator(".hero-image").waitFor();
       assert.equal(await page.locator(".hero-image").getAttribute("fetchpriority"), "high");
       const menu = page.locator(".mobile-menu");
       const box = await menu.boundingBox();
       assert.ok(box.x + box.width <= 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+      for (const control of await page.locator(
+        ".client-header > a:first-child, .service-bottom .button, .contact-band > .button",
+      ).all()) {
+        const { width, height } = await control.boundingBox();
+        assert.ok(width >= 44 && height >= 44, `Catalog target: ${width} × ${height}`);
+      }
       assert.equal(await menu.getAttribute("aria-expanded"), "false");
       await menu.click();
       assert.equal(await menu.getAttribute("aria-expanded"), "true");
       assert.ok(await page.getByRole("combobox", { name: "Bahasa / Language" }).isVisible());
       await saveShot(page, "booking-320-menu");
+      const link = page.getByRole("link", { name: "Our services" });
+      await link.focus();
+      await page.keyboard.press("Escape");
+      assert.equal(await menu.getAttribute("aria-expanded"), "false");
+      assert.equal(await link.isVisible(), false);
+      assert.ok(await menu.evaluate((node) => node === document.activeElement));
+      await page.locator(".service-card").first().getByRole("button").click();
+      const dates = page.locator(".date-button");
+      await dates.first().waitFor();
+      assert.equal(await dates.count(), 7);
+      for (const button of await dates.all()) {
+        const { width, height } = await button.boundingBox();
+        assert.ok(width >= 44 && height >= 44, `Date target: ${width} × ${height}`);
+      }
+      assert.ok(await page.getByRole("dialog").evaluate(
+        (dialog) => dialog.scrollWidth === dialog.clientWidth,
+      ));
     } finally {
       await page.context().close();
     }
@@ -208,6 +254,12 @@ test("browser booking and Studio regressions", {
         if (locale === "id") assert.match(await card.locator(".service-quotes").innerText(), /Tanyakan harga kepada Rien/);
         await card.getByRole("button").click();
         const dialog = page.getByRole("dialog");
+        const partySize = dialog.getByRole("combobox", {
+          name: locale === "id" ? "Untuk berapa orang?" : "How many people?",
+        });
+        assert.deepEqual(await partySize.locator("option").allTextContents(), locale === "id"
+          ? ["1 orang", "2 orang (4 jam)", "3 orang (6 jam)", "4 orang (8 jam)", "5+ orang (tanya grup)"]
+          : ["1 person", "2 people (4 hours)", "3 people (6 hours)", "4 people (8 hours)", "5+ people (group inquiry)"]);
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
         await dialog.getByRole("button", { name: next }).click();
@@ -230,6 +282,30 @@ test("browser booking and Studio regressions", {
       }
     });
   }
+
+  await t.test("Studio reports a failed auth check and retries without reloading", async () => {
+    const page = await newPage(390);
+    let release, attempts = 0;
+    const pending = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.route(base + "/api/auth", async (route) => {
+        if (++attempts > 1) return route.continue();
+        await pending;
+        await route.fulfill({ status: 503, json: { error: "Synthetic auth outage" } });
+      });
+      await page.goto(base + "/studio", { waitUntil: "domcontentloaded" });
+      await page.getByRole("status").filter({ hasText: "Opening your studio" }).waitFor();
+      release();
+      await page.getByRole("alert").getByText("Studio couldn’t load.").waitFor();
+      await page.getByRole("button", { name: "Try again", exact: true }).click();
+      await page.getByRole("heading", { name: "Make the studio yours." }).waitFor();
+      assert.equal(attempts, 2);
+      assert.equal(await page.getByRole("alert").count(), 0);
+    } finally {
+      release();
+      await page.context().close();
+    }
+  });
 
   await t.test("Studio warns on no payment but leaves the confirmation decision to Rien", async () => {
     const page = await newPage(1440);
@@ -290,7 +366,24 @@ test("browser booking and Studio regressions", {
       await page.getByText("Appointment confirmed", { exact: true }).waitFor();
       assert.equal(await status(), "confirmed");
 
-      await page.setViewportSize({ width: 390, height: 844 });
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const controls = [
+          page.locator(".sidebar > a"),
+          page.getByRole("button", { name: "Client booking page" }),
+          page.getByRole("button", { name: "Sign out" }),
+          page.getByRole("button", { name: "Add booking" }),
+          page.getByRole("button", { name: "All", exact: true }),
+          ...await page.locator(".booking-actions .text-button").all(),
+        ];
+        for (const control of controls) {
+          const target = await control.boundingBox();
+          assert.ok(target.width >= 44 && target.height >= 44, `Studio target at ${width}: ${target.width} × ${target.height}`);
+        }
+        const brand = await controls[0].boundingBox();
+        assert.ok(brand.x + brand.width <= (await controls[1].boundingBox()).x);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
       await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Invoices");
       const invoice = page.locator(".invoice-mobile > li");
       assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
@@ -317,11 +410,32 @@ test("browser booking and Studio regressions", {
       await dialog.getByLabel("Landmark / patokan (optional)").fill("TEST Blue gate");
       await dialog.getByRole("checkbox").check();
       const submit = dialog.getByRole("button", { name: "Request appointment" });
+      const location = dialog.getByRole("group", { name: "Makeup location (address or Google Maps link required)" });
+      const address = location.getByLabel("Makeup location / address");
+      const mapsInput = location.getByLabel("Google Maps link");
+      const alertLocation = location.getByRole("alert");
       await submit.click();
-      await dialog.getByText("Enter a makeup address or a Google Maps link.").waitFor();
-      await dialog.getByLabel("Google Maps link").fill(pin);
+      await alertLocation.waitFor();
+      assert.equal(await alertLocation.innerText(), "Enter a makeup address or a Google Maps link.");
+      const missingId = await alertLocation.getAttribute("id");
+      for (const input of [address, mapsInput]) {
+        assert.equal(await input.getAttribute("aria-invalid"), "true");
+        assert.ok((await input.getAttribute("aria-describedby")).split(" ").includes(missingId));
+      }
+      assert.ok(await address.evaluate((node) => node === document.activeElement));
+      for (const invalid of ["not a URL", "https://example.com/not-a-map"]) {
+        await mapsInput.fill(invalid);
+        await submit.click();
+        await alertLocation.waitFor();
+        assert.equal(await alertLocation.innerText(), "Please enter a valid Google Maps link.");
+        assert.ok(await mapsInput.evaluate((node) => node === document.activeElement));
+        assert.equal(await address.getAttribute("aria-invalid"), null);
+        assert.equal(await mapsInput.getAttribute("aria-invalid"), "true");
+      }
+      await mapsInput.fill(pin);
+      assert.equal(await alertLocation.count(), 0);
       await submit.click();
-      await client.getByRole("heading", { name: "Request received — not confirmed yet." }).waitFor();
+      await client.getByRole("heading", { name: "Request received, not confirmed yet." }).waitFor();
 
       const login = await studio.request.post(base + "/api/login", { data: { password } });
       assert.ok(login.ok());
