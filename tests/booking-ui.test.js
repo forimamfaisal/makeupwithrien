@@ -787,6 +787,39 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("the bridal guide preserves full and partial translations for original catalog copy", async () => {
+    const page = await newPage(390);
+    const original = "Bridal makeup. Accessories, attire, melati and soft lenses are not included. Approx. two hours per person. Transport is quoted separately.";
+    const originalId = "Makeup pengantin. Aksesori, busana, melati dan lensa kontak tidak termasuk. Estimasi dua jam per orang. Transport dihitung terpisah oleh Rien.";
+    const newDetails = "Hairdo and bridal attire are included.";
+    const edited = original.replace("Accessories, attire, melati and soft lenses are not included.", newDetails);
+    const editedId = originalId.replace("Aksesori, busana, melati dan lensa kontak tidak termasuk.", newDetails);
+    try {
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, services: [
+          { ...publicData.services[0], category: "The Bride", name: "Unedited", price: 1600000, description: original },
+          { ...publicData.services[0], id: -1, category: "The Bride", name: "Price only", price: 1777000, description: original },
+          { ...publicData.services[0], id: -2, category: "The Bride", name: "Studio edit", price: 1850000, description: edited },
+        ] },
+      }));
+      for (const [locale, stockText, editedText] of [["en", original, edited], ["id", originalId, editedId]]) {
+        await page.goto(base + "/pricelists/bride?lang=" + locale);
+        const rows = page.locator("#guide-bride + .guide-rates > div");
+        for (const [name, price, description] of [
+          ["Unedited", "Rp 1.600.000", stockText],
+          ["Price only", "Rp 1.777.000", stockText],
+          ["Studio edit", "Rp 1.850.000", editedText],
+        ]) {
+          const row = rows.filter({ has: page.getByText(name, { exact: true }) });
+          await row.getByText(description, { exact: true }).waitFor();
+          assert.ok(await row.getByText(price, { exact: true }).isVisible());
+        }
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("the alternate date input fits the booking sheet on narrow screens", async () => {
     for (const width of [320, 390]) {
       const page = await newPage(width);

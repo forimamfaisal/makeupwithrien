@@ -400,6 +400,11 @@ for (const [en, idText] of catalogTranslations)
     id[`${en} ${duration} Transport is quoted separately.`] =
       `${idText} ${translatedDuration} Transport dihitung terpisah oleh Rien.`;
 const guideCopy = {
+  "Bridal makeup.": "Makeup pengantin.",
+  "Accessories, attire, melati and soft lenses are not included.": "Aksesori, busana, melati dan lensa kontak tidak termasuk.",
+  "Approx. two hours per person.": "Estimasi dua jam per orang.",
+  "Retouch up to three hours after makeup application.": "Retouch hingga tiga jam setelah pengaplikasian makeup.",
+  "Transport is quoted separately.": "Transport dihitung terpisah oleh Rien.",
   "Wedding day makeup for the bride.": "Makeup pengantin untuk hari pernikahan.",
   "For engagement, the mother of the bride or the sister of the bride.": "Untuk lamaran, ibu pengantin, atau saudara perempuan pengantin.",
   "For the graduating client.": "Untuk klien yang akan wisuda.",
@@ -422,13 +427,17 @@ for (const fee of Object.values(standbyFees))
 for (const exclusion of Object.values(packageExclusions))
   id[exclusion] = guideCopy[exclusion];
 const translateGuideDescription = (description) => description
-  .split(/((?<=[.!?])\s+|\r?\n)/)
+  .split(/((?<!\bApprox\.)(?<=[.!?])\s+|\r?\n)/)
   .map((sentence) => Object.hasOwn(guideCopy, sentence) ? guideCopy[sentence] : sentence)
   .join("");
 for (const { description } of rienCatalog)
   id[description] = translateGuideDescription(description);
-export const clientGuideDescription = (description) =>
-  language === "id" ? translateGuideDescription(description) : description;
+export function clientGuideDescription(description) {
+  if (language !== "id") return description;
+  return Object.hasOwn(id, description.trim().replace(/\s+/g, " "))
+    ? t(description, language)
+    : translateGuideDescription(description);
+}
 const draftTranslations = [
   ["Check dates for {service}", "Cek jadwal {service}"],
   ["MAKEUP WITH RIEN · YOUR STUDIO", "MAKEUP WITH RIEN · STUDIO ANDA"],
