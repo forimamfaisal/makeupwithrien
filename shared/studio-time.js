@@ -13,8 +13,3 @@ export const addDays = (date, days) => {
   day.setUTCDate(day.getUTCDate() + days);
   return day.toISOString().slice(0, 10);
 };
-
-export const appointmentInvoiceDue = (appointmentDate, today) => {
-  const due = addDays(appointmentDate, -7);
-  return due > today ? due : today;
-};

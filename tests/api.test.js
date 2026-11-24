@@ -1246,21 +1246,22 @@ test("a device that signed in before is not locked out by failed logins from its
   assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
 });
 
-test("an approved reschedule updates the unpaid invoice deadline in studio time", async () => {
+test("approved reschedules cap unpaid invoice deadlines without overwriting valid due dates", async () => {
   const { data: { today, services } } = await request("/studio");
   const service = services.find((item) => item.active && item.duration <= 120);
   async function findSlot(start) {
     for (let index = start; index < start + 6; index++) {
       const date = addDays(today, index);
       const { data } = await request(`/availability?service=${service.id}&date=${date}`);
-      if (data.slots.length) return { date, time: data.slots[0] };
+      if (data.slots.length > 1) return { date, times: data.slots };
     }
     assert.fail("No available time for invoice reschedule fixture");
   }
   const original = await findSlot(55);
-  const due = addDays(original.date, -7);
+  const issueDate = addDays(today, 25);
+  const due = addDays(today, 47);
   const booked = await request("/bookings", {
-    service_id: service.id, quoted_price: service.price, ...original,
+    service_id: service.id, quoted_price: service.price, date: original.date, time: original.times[0],
     name: "TEST Rescheduled invoice", phone: "+6200000000", address: "Studio",
   }, "POST", false, "192.0.2.11");
   assert.equal(booked.res.status, 201);
@@ -1268,18 +1269,27 @@ test("an approved reschedule updates the unpaid invoice deadline in studio time"
   const paid = Math.floor(service.price / 2);
   const issued = await request("/invoices", {
     booking_id: id, client: "TEST Rescheduled invoice", description: service.name,
-    amount: service.price, paid, date: today, due,
+    amount: service.price, paid, date: issueDate, due,
   });
   assert.equal(issued.res.status, 201);
   const { data: { invoices } } = await request("/studio");
   const invoiceLink = "/invoice/" + invoices.find((item) => item.id === issued.data.id).token;
   const readInvoice = async () => (await request(invoiceLink, undefined, "GET", false)).data.invoice;
   assert.equal((await readInvoice()).due, due);
-  for (const offset of [30, 1]) {
-    const proposed = await findSlot(offset);
+  const later = await findSlot(66);
+  const earlier = await findSlot(35);
+  const beforeIssue = await findSlot(13);
+  const cases = [
+    ["time-only move", original.date, original.times[1], due],
+    ["later move", later.date, later.times[0], due],
+    ["earlier move after issue", earlier.date, earlier.times[0], earlier.date],
+    ["earlier move before issue", beforeIssue.date, beforeIssue.times[0], issueDate],
+  ];
+  const deadlines = {};
+  for (const [name, date, time] of cases) {
     const before = await readInvoice();
     const change = await request(`/booking/${token}/change-requests`, {
-      kind: "reschedule", ...proposed,
+      kind: "reschedule", date, time,
     }, "POST", false);
     assert.equal(change.res.status, 201);
     assert.equal((await readInvoice()).due, before.due);
@@ -1287,8 +1297,10 @@ test("an approved reschedule updates the unpaid invoice deadline in studio time"
       status: "approved",
     }, "PATCH")).res.status, 200);
     const updated = await readInvoice();
-    assert.equal(updated.appointment_date, proposed.date);
-    assert.equal(updated.due, offset === 1 ? today : addDays(proposed.date, -7));
+    assert.deepEqual([updated.appointment_date, updated.appointment_time], [date, time]);
+    assert.equal(updated.date, issueDate);
     assert.equal(updated.paid, paid);
+    deadlines[name] = updated.due;
   }
+  assert.deepEqual(deadlines, Object.fromEntries(cases.map(([name, , , expected]) => [name, expected])));
 });
