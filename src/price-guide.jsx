@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowLeft, Download } from "lucide-react";
 import { clientBookingMessage, clientLanguageQuery, clientLocale, t } from "./i18n.jsx";
-import { bridalAddOns, engagementCategory, guidePrice, rienCatalog, standbyFees } from "../shared/catalog.js";
+import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, rienCatalog, standbyFees } from "../shared/catalog.js";
 
 const guides = {
   bride: { title: "the Bride", subtitle: "Engagement and The Family" },
@@ -15,7 +15,7 @@ function BridalNote() {
     <>
       <h3>Small Note</h3>
       <p>Retouch is available for up to three hours after the initial makeup application is complete.</p>
-      <p>Accessories, bridal attire, melati and soft lenses are not included.</p>
+      <p>{packageExclusions.bridal}</p>
     </>
   );
 }
@@ -27,7 +27,7 @@ function PackageNote() {
       <ul>
         <li>Prices are non-negotiable.</li>
         <li>Retouch is available for up to three hours after the initial makeup application is complete.</li>
-        <li>Accessories, attire, melati and soft lenses are not included.</li>
+        <li>{packageExclusions.standard}</li>
         <li>Hairdo and hijabdo services are provided by a professional stylist.</li>
         <li>Overtime or standby costs {guidePrice(standbyFees.standard)} per hour.</li>
       </ul>

@@ -48,6 +48,10 @@ const engagementVariants = [
   "Makeup with Hairdo/Hijabdo with Retouch (max 3 hours)",
 ];
 export const standbyFees = { bridal: 150000, standard: 100000 };
+export const packageExclusions = {
+  bridal: "Accessories, bridal attire, melati and soft lenses are not included.",
+  standard: "Accessories, attire, melati and soft lenses are not included.",
+};
 export const bridalAddOns = [
   { name: "Hairdo with stylist", price: 350000, startsFrom: true },
   { name: "Hijabdo with stylist", price: 350000, startsFrom: true },
@@ -70,9 +74,7 @@ export const rienCatalog = packages.flatMap(([category, prices, description]) =>
         index % 2 && "Retouch is available for up to three hours after the initial makeup application is complete.",
         bridal && "Hairdo and hijabdo are available separately with a professional stylist.",
         index >= 2 && "Hairdo or hijabdo is included and provided by a professional stylist.",
-        bridal
-          ? "Accessories, bridal attire, melati and soft lenses are not included."
-          : "Accessories, attire, melati and soft lenses are not included.",
+        packageExclusions[bridal ? "bridal" : "standard"],
         !bridal && "Prices are non-negotiable.",
         `Overtime or standby costs ${guidePrice(bridal ? standbyFees.bridal : standbyFees.standard)} per hour.`,
         "Rien quotes transport separately based on location.",

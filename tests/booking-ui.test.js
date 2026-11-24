@@ -289,6 +289,9 @@ test("browser booking and Studio regressions", {
       assert.equal(await card.locator(".service-variants li").count(), 2);
       assert.match(await card.locator(".service-quotes").innerText(), /Ask Rien for a quote.*Hairdo with stylist/s);
       assert.doesNotMatch(await card.locator(".service-quotes").innerText(), /Rp\b/);
+      const bridalExclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
+      assert.ok(await card.locator(".service-quotes").getByText(bridalExclusions, { exact: true }).isVisible());
+      assert.equal(await card.getByText(bridalExclusions).count(), 1);
       const opener = card.getByRole("button");
       const initialRequests = [];
       const trackRequest = (request) => {
@@ -397,6 +400,9 @@ test("browser booking and Studio regressions", {
       assert.equal(await stylingRow.count(), 1);
       assert.match(await stylingRow.innerText(), /^Makeup \+ Hairdo \/ Hijabdo\s/);
       assert.doesNotMatch(await rows.first().innerText(), /Hairdo or hijabdo is included/);
+      const exclusions = "Accessories, attire, melati and soft lenses are not included.";
+      assert.ok(await card.locator(".service-quotes").getByText(exclusions, { exact: true }).isVisible());
+      assert.equal(await card.getByText(exclusions).count(), 1);
       const customRow = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "Custom makeup", exact: true }) })
         .locator(".service-variants li").filter({ hasText: "Afternoon sessions include a skin consultation." });
       assert.match(await customRow.innerText(), /^Afternoon\s/);

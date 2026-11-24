@@ -1,7 +1,7 @@
 import React from "react";
 import { getStored, setStored } from "./storage.js";
 import { bookingText } from "./booking-messages.js";
-import { guidePrice, rienCatalog, standbyFees } from "../shared/catalog.js";
+import { guidePrice, packageExclusions, rienCatalog, standbyFees } from "../shared/catalog.js";
 
 const requestedLanguage = new URLSearchParams(location.search).get("lang");
 const preferred = requestedLanguage || getStored("localStorage", "rien-language", "id");
@@ -313,14 +313,16 @@ const guideCopy = {
   "Retouch is available for up to three hours after the initial makeup application is complete.": "Retouch tersedia hingga tiga jam setelah pengaplikasian makeup awal selesai.",
   "Hairdo and hijabdo are available separately with a professional stylist.": "Hairdo dan hijabdo tersedia terpisah dengan penata profesional.",
   "Hairdo or hijabdo is included and provided by a professional stylist.": "Paket ini termasuk hairdo atau hijabdo oleh penata profesional.",
-  "Accessories, bridal attire, melati and soft lenses are not included.": "Aksesori, busana pengantin, melati, dan lensa kontak tidak termasuk.",
-  "Accessories, attire, melati and soft lenses are not included.": "Aksesori, busana, melati, dan lensa kontak tidak termasuk.",
+  [packageExclusions.bridal]: "Aksesori, busana pengantin, melati, dan lensa kontak tidak termasuk.",
+  [packageExclusions.standard]: "Aksesori, busana, melati, dan lensa kontak tidak termasuk.",
   "Prices are non-negotiable.": "Harga tidak dapat ditawar.",
   "Rien quotes transport separately based on location.": "Rien menentukan biaya transportasi secara terpisah sesuai lokasi.",
 };
 for (const fee of Object.values(standbyFees))
   guideCopy[`Overtime or standby costs ${guidePrice(fee)} per hour.`] =
     `Biaya overtime atau standby adalah ${guidePrice(fee)} per jam.`;
+for (const exclusion of Object.values(packageExclusions))
+  id[exclusion] = guideCopy[exclusion];
 for (const { description } of rienCatalog)
   id[description] = description.split(/(?<=\.) /).map((sentence) => guideCopy[sentence] ?? sentence).join(" ");
 const draftTranslations = [

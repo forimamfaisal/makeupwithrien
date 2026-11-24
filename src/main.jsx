@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import "./motion.css";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
-import { bookingPolicy, currentBookingNote, engagementCategory } from "../shared/catalog.js";
+import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, fromTrigger } from "./ui-shared.jsx";
 import { BookingModal, variantLabel } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
@@ -317,6 +317,12 @@ function Client({ data, navigate, restoreFocus }) {
                   item.price < lowest.price ? item : lowest,
                 );
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
+                const exclusions = quotes.length > 0 ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
+                const description = t(service.description);
+                const usesGuideCopy = exclusions && rienCatalog.some((item) =>
+                  item.name === service.name && item.description === service.description,
+                );
+                const rowDescription = usesGuideCopy ? description.replace(` ${exclusions} `, " ") : description;
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-art">
@@ -344,8 +350,8 @@ function Client({ data, navigate, restoreFocus }) {
                                 <small>{durationLabel(item.duration)}</small>
                               </span>
                             </div>
-                            {item.id === service.id && item.description && (
-                              <p className="service-variant-description">{item.description}</p>
+                            {item.id === service.id && rowDescription && (
+                              <p className="service-variant-description">{rowDescription}</p>
                             )}
                           </li>
                         ))}
@@ -354,7 +360,7 @@ function Client({ data, navigate, restoreFocus }) {
                         <div className="service-quotes">
                           <strong>{bookingMessage("quote")}</strong>
                           <ul>{quotes.map((item) => <li key={item}>{item}</li>)}</ul>
-                          {key !== "The Bride" && !service.description.includes("Accessories, attire, melati and soft lenses are not included.") && <p>{bookingMessage("excludes")}</p>}
+                          <p>{exclusions}</p>
                         </div>
                       )}
                       <div className="service-bottom">
