@@ -3078,7 +3078,7 @@ td small {
     font-size: 12px;
   }
   .workspace-footer {
-    font-size: 7px;
+    font-size: 11px;
     margin-top: 30px;
     padding-top: 18px;
     gap: 10px;
@@ -3308,6 +3308,66 @@ td small {
   }
 }
 @media print {
+  .eyebrow {
+    font-size: 10px;
+  }
+  .modal-head .eyebrow {
+    font-size: 8px;
+  }
+  .status {
+    font-size: 9px;
+  }
+  .workspace-title .eyebrow {
+    font-size: 11px;
+  }
+  .studio-note > .eyebrow {
+    font-size: 11px;
+  }
+  .invoice-summary {
+    font-size: 11px;
+  }
+  .invoice-share > p {
+    font-size: 11px;
+  }
+  .invoice-share > p.small-copy {
+    font-size: 10px;
+  }
+  .invoice-paper-top > span:last-child {
+    font-size: 10px;
+  }
+  .invoice-paper-top > span strong {
+    font-size: 8px;
+  }
+  .invoice-address .eyebrow {
+    font-size: 8px;
+  }
+  .invoice-address > div:last-child {
+    font-size: 10px;
+  }
+  .invoice-item-head {
+    font-size: 9px;
+  }
+  .invoice-item {
+    font-size: 11px;
+  }
+  .invoice-calculation {
+    font-size: 11px;
+  }
+  .bank-details .eyebrow {
+    font-size: 8px;
+  }
+  .bank-details p {
+    font-size: 10px;
+  }
+  .invoice-thanks {
+    font-size: 11px;
+  }
+  .invoice-thanks small {
+    font-size: 9px;
+  }
+  .admin-service > div > span:last-child:not(.status) {
+    font-size: 10px;
+  }
   body {
     background: var(--surface);
   }
