@@ -17,6 +17,29 @@ export function setInterfaceLanguage(studio) {
 export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
 export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
+  "We recommend using a hydrating sheet mask before your appointment.":
+    "Disarankan menghidrasi kulit dengan sheet mask sebelum appointment.",
+  "Have any laser or injection treatments at least one month before your appointment.":
+    "Treatment laser / injection maksimal dilakukan H-1 bulan sebelum appointment.",
+  "Stop using creams prescribed by your doctor at least seven days before your appointment.":
+    "Hentikan penggunaan krim dokter maksimal H-7 sebelum appointment.",
+  "Avoid skincare with active ingredients for at least three days before your appointment.":
+    "Hindari penggunaan skincare dengan bahan aktif maksimal H-3 sebelum appointment.",
+  "Consider eyebrow threading for a cleaner, more defined makeup look.":
+    "Threading alis disarankan bagi yang menginginkan hasil makeup yang lebih maksimal dan rapi.",
+  "If you’re getting your hair styled, we recommend washing it no later than the day before.":
+    "Keramas disarankan maksimal H-1 untuk hairdo.",
+  "Prepare and iron your hijab and inner cap in advance.":
+    "Siapkan dan setrika hijab serta ciput terlebih dahulu.",
+  "Wash your face with a facial cleanser.": "Cuci wajah dengan sabun muka.",
+  "Make sure your hair is dry.": "Pastikan rambut sudah kering.",
+  "Make sure your hijab and inner cap are ironed.": "Pastikan hijab dan ciput sudah disetrika.",
+  "We recommend wearing a button-front or loose top.":
+    "Disarankan menggunakan atasan berkancing atau atasan yang longgar.",
+  "Retouch is available for the time included in your package.":
+    "Retouch dilakukan sesuai dengan durasi yang termasuk dalam package.",
+  "Extra time or standby beyond the time included in your package costs extra.":
+    "Tambahan waktu / standby di luar durasi package akan dikenakan biaya tambahan.",
   "The looks": "Hasil riasan",
   "Discover the looks": "Lihat hasil riasan",
   "SELECTED WORK / BY RIEN": "PILIHAN KARYA / OLEH RIEN",

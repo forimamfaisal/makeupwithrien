@@ -544,7 +544,12 @@ test("browser booking and Studio regressions", {
         assert.equal(await guide.locator("#guide-terms p[lang=en]").filter({ hasText: /Deposits are non-refundable.*Rescheduling depends on availability/ }).count(), 1);
         assert.ok(await guide.getByRole("heading", { name: "the Before & the Day" }).isVisible());
         assert.ok(await guide.getByRole("heading", { name: "Product Used" }).isVisible());
-        assert.ok(await guide.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
+        const prep = guide.locator("#guide-appointment");
+        assert.equal(await prep.locator("li").count(), 13);
+        assert.equal(await prep.locator("ul[lang=id]").count(), 0);
+        assert.ok(await prep.getByText("We recommend using a hydrating sheet mask before your appointment.", { exact: true }).isVisible());
+        assert.ok(await prep.getByText("Make sure your hijab and inner cap are ironed.", { exact: true }).isVisible());
+        assert.ok(await prep.getByText("Retouch is available for the time included in your package.", { exact: true }).isVisible());
         if (slug === "bride") {
           assert.ok(await guide.getByText("Rp 150.000 per hour", { exact: true }).isVisible());
           assert.equal(await guide.getByText("From Rp 350.000", { exact: true }).count(), 2);
@@ -562,6 +567,9 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.activeElement?.id === "guide-appointment");
       await page.goto(base + "/pricelists/moment?lang=id");
       await page.locator("#guide-terms p[lang=id]").filter({ hasText: /DP tidak dapat dikembalikan.*Perubahan jadwal mengikuti ketersediaan/ }).waitFor();
+      assert.equal(await page.locator("html").getAttribute("lang"), "id");
+      assert.equal(await page.locator("#guide-appointment li").count(), 13);
+      assert.ok(await page.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
       await page.getByRole("link", { name: "Cek jadwal: The Moments" }).click();
       assert.equal(new URL(page.url()).searchParams.get("lang"), "id");
       await page.locator(".service-card").first().waitFor();
