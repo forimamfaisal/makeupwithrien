@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { clientBookingMessage, clientLanguageQuery, clientLocale, t } from "./i18n.jsx";
+import { clientBookingMessage, clientLanguageQuery, clientLocale, clientText, t } from "./i18n.jsx";
 import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, standbyFees } from "../shared/catalog.js";
 import { Button, money, variantLabel } from "./ui-shared.jsx";
 
@@ -159,26 +159,26 @@ function Preparation() {
     <section id="guide-appointment" aria-labelledby="guide-appointment-title" tabIndex={-1}>
       <h2 id="guide-appointment-title">{copy("the Before & the Day", "Persiapan sebelum dan pada hari rias")}</h2>
       <h3>{copy("Before appointment", "Sebelum jadwal rias")}</h3>
-      <ul lang="id">
-        <li>Disarankan menghidrasi kulit dengan sheet mask sebelum appointment.</li>
-        <li>Treatment laser / injection maksimal dilakukan H-1 bulan sebelum appointment.</li>
-        <li>Hentikan penggunaan krim dokter maksimal H-7 sebelum appointment.</li>
-        <li>Hindari penggunaan skincare dengan bahan aktif maksimal H-3 sebelum appointment.</li>
-        <li>Threading alis disarankan bagi yang menginginkan hasil makeup yang lebih maksimal dan rapi.</li>
-        <li>Keramas disarankan maksimal H-1 untuk hairdo.</li>
-        <li>Siapkan dan setrika hijab serta ciput terlebih dahulu.</li>
+      <ul>
+        <li>{clientText("We recommend using a hydrating sheet mask before your appointment.")}</li>
+        <li>{clientText("Have any laser or injection treatments at least one month before your appointment.")}</li>
+        <li>{clientText("Stop using creams prescribed by your doctor at least seven days before your appointment.")}</li>
+        <li>{clientText("Avoid skincare with active ingredients for at least three days before your appointment.")}</li>
+        <li>{clientText("Consider eyebrow threading for a cleaner, more defined makeup look.")}</li>
+        <li>{clientText("If you’re getting your hair styled, we recommend washing it no later than the day before.")}</li>
+        <li>{clientText("Prepare and iron your hijab and inner cap in advance.")}</li>
       </ul>
       <h3>{copy("On the day", "Pada hari rias")}</h3>
-      <ul lang="id">
-        <li>Cuci wajah dengan sabun muka.</li>
-        <li>Pastikan rambut sudah kering.</li>
-        <li>Pastikan hijab dan ciput sudah disetrika.</li>
-        <li>Disarankan menggunakan atasan berkancing atau atasan yang longgar.</li>
+      <ul>
+        <li>{clientText("Wash your face with a facial cleanser.")}</li>
+        <li>{clientText("Make sure your hair is dry.")}</li>
+        <li>{clientText("Make sure your hijab and inner cap are ironed.")}</li>
+        <li>{clientText("We recommend wearing a button-front or loose top.")}</li>
       </ul>
       <h3>Retouch</h3>
-      <ul lang="id">
-        <li>Retouch dilakukan sesuai dengan durasi yang termasuk dalam package.</li>
-        <li>Tambahan waktu / standby di luar durasi package akan dikenakan biaya tambahan.</li>
+      <ul>
+        <li>{clientText("Retouch is available for the time included in your package.")}</li>
+        <li>{clientText("Extra time or standby beyond the time included in your package costs extra.")}</li>
       </ul>
       <p>@byriendiaa</p>
     </section>
