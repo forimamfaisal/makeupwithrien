@@ -63,6 +63,13 @@ function Bride({ data }) {
   );
 }
 
+function hasStandbyRate(description) {
+  return description.split(/(?<!\bRp\.)(?<=[.!?])\s+|\r?\n/i).some((line) =>
+    /\b(?:stand[ -]?by|over[ -]?time|tambahan waktu|waktu tambahan|lembur)\b/i.test(line) &&
+    /\b(?:(?:Rp\.?|IDR)\s*\d|\d[\d.,]*\s*(?:ribu|k|rb)\b|\d[\d.,]*\s*(?:\/\s*|per\s+)(?:h|hr|hour|jam)\b)/i.test(line),
+  );
+}
+
 function PackageRates({ category, data, showDescriptions = false }) {
   if (!data) return <DatesLink category={category} />;
   const services = data.services.filter((service) => service.category === category ||
@@ -76,6 +83,9 @@ function PackageRates({ category, data, showDescriptions = false }) {
             <dt>{t(variantLabel(service))}</dt>
             <dd>{money(service.price, data.settings.currency).replaceAll("\u00a0", " ")}</dd>
             {showDescriptions && service.description && <dd>{clientGuideDescription(service.description)}</dd>}
+            {showDescriptions && !hasStandbyRate(service.description || "") && (
+              <dd>{clientGuideDescription(`Overtime or standby costs ${guidePrice(standbyFees.bridal)} per hour.`)}</dd>
+            )}
           </div>
         ))}
       </dl>
