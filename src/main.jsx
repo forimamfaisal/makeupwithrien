@@ -1413,6 +1413,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
     body,
     method = "POST",
     message = "Saved successfully",
+    reportError = setError,
   ) {
     try {
       await api(path, body, method);
@@ -1420,7 +1421,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
       setToast(message);
       return true;
     } catch (e) {
-      setError(e.message);
+      reportError(e.message);
       return false;
     }
   }
@@ -2080,12 +2081,14 @@ function BookingLocationFields({ location, onChange, publicRequest = false }) {
 function BookingAddress({ booking, action }) {
   const [open, setOpen] = useState(false),
     [location, setLocation] = useState(null),
+    [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   return (
     <>
       <button
         className="text-button"
         onClick={() => {
+          setError("");
           setLocation({
             address: booking.address || "",
             patokan: booking.patokan || "",
@@ -2102,6 +2105,7 @@ function BookingAddress({ booking, action }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setBusy(true);
+              setError("");
               try {
                 if (
                   await action(
@@ -2109,6 +2113,7 @@ function BookingAddress({ booking, action }) {
                     location,
                     "PATCH",
                     "Location saved",
+                    setError,
                   )
                 )
                   setOpen(false);
@@ -2123,6 +2128,7 @@ function BookingAddress({ booking, action }) {
                 setLocation({ ...location, [field]: value })
               }
             />
+            {error && <p className="error" role="alert">{error}</p>}
             <Button type="submit" disabled={busy}>
               Save location
             </Button>

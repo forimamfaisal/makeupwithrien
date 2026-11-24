@@ -325,6 +325,18 @@ test("browser booking and Studio regressions", {
       const row = studio.locator(".booking-row").filter({ hasText: "TEST Location client" });
       await row.getByText("TEST Blue gate").waitFor();
       assert.equal(await row.getByRole("link", { name: "Open in Google Maps" }).getAttribute("href"), pin);
+      await row.getByRole("button", { name: "Edit location" }).click();
+      const edit = studio.getByRole("dialog", { name: "Makeup location" });
+      const maps = edit.getByLabel("Google Maps link");
+      await maps.fill("https://example.com/not-a-map");
+      const save = edit.getByRole("button", { name: "Save location" });
+      await save.click();
+      const alert = edit.getByRole("alert");
+      await alert.waitFor({ timeout: 2500 });
+      assert.equal(await alert.innerText(), "Please enter a valid Google Maps link.");
+      await maps.fill(pin);
+      await save.click();
+      await edit.waitFor({ state: "hidden" });
     } finally {
       await client.context().close();
       await studio.context().close();
