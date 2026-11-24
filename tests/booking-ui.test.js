@@ -672,20 +672,18 @@ test("browser booking and Studio regressions", {
       const button = (name) => page.locator(".booking-row").filter({ hasText: name })
         .getByRole("button", { name: "Confirm", exact: true });
       async function confirm(name, accept) {
-        const opened = page.waitForEvent("dialog");
-        const clicked = button(name).click();
-        const dialog = await opened;
-        const message = dialog.message();
-        if (accept) await dialog.accept();
-        else await dialog.dismiss();
-        await clicked;
+        await button(name).click();
+        const dialog = page.getByRole("dialog", { name: "Confirm appointment" });
+        const message = await dialog.innerText();
+        await dialog.getByRole("button", { name: accept ? "Confirm booking" : "Close dialog" }).click();
+        await dialog.waitFor({ state: "hidden" });
         return message;
       }
       const status = async () => {
         const { bookings } = await (await page.request.get(base + "/api/studio")).json();
         return bookings.find((booking) => booking.id === draft).status;
       };
-      assert.match(await confirm("TEST Unpaid", false), /No deposit or payment is recorded.*Confirm anyway/);
+      assert.match(await confirm("TEST Unpaid", false), /No deposit or payment is recorded/);
       assert.equal(await status(), "pending");
       assert.doesNotMatch(await confirm("TEST With deposit", false), /No deposit or payment is recorded/);
       assert.match(await confirm("TEST Unpaid", true), /receives the 50% deposit/);
@@ -715,10 +713,22 @@ test("browser booking and Studio regressions", {
       const record = payment.getByRole("button", { name: "Record DP" });
       assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
       const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok(await withDeposit.locator(".booking-payment").evaluate((node) => {
+          const bounds = node.getBoundingClientRect();
+          const amounts = [...node.querySelectorAll("strong")].map((amount) => {
+            const range = document.createRange();
+            range.selectNodeContents(amount);
+            return range.getBoundingClientRect();
+          });
+          return amounts.every((amount, i) => amount.right <= bounds.right &&
+            (!i || amount.top > amounts[i - 1].top || amount.left > amounts[i - 1].right));
+        }), `Money values fit without overlap at ${width}px`);
+      }
       for (const [control, title] of [
-        [payment.getByRole("button", { name: "Create invoice" }), "A new invoice."],
         [record, "Record a down payment."],
-        [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View DP / invoice" }), "Invoice details."],
+        [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View invoice" }), "Invoice details."],
         [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit location" }), "Makeup location"],
       ]) {
         await control.click();
@@ -736,6 +746,9 @@ test("browser booking and Studio regressions", {
             }), `Invoice amount should stay on one line: ${await amount.innerText()}`);
           }
           assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
+          const invoiceNumber = dialog.locator(".invoice-kind strong");
+          assert.equal(await invoiceNumber.evaluate((node) => getComputedStyle(node).whiteSpace), "nowrap");
+          assert.equal(await dialog.locator(".invoice-paper-top").evaluate((node) => getComputedStyle(node).flexDirection), "column");
           await page.setViewportSize({ width: 390, height: 844 });
         }
         await dialog.getByRole("button", { name: "Close dialog" }).click();
@@ -760,14 +773,20 @@ test("browser booking and Studio regressions", {
       const date = addDays(day, 21);
       const availability = await page.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
       const { slots } = await availability.json();
-      const completedName = "TEST Complete booking";
-      const cancelledName = "TEST Cancel booking";
+      const completedName = "TEST Status flow: Complete";
+      const cancelledName = "TEST Status flow: Cancel";
+      let completeId;
       for (const name of [completedName, cancelledName]) {
+        const appointmentDate = name === completedName ? date : addDays(date, 1);
+        const appointmentSlots = name === completedName ? slots : (await (await page.request.get(
+          `${base}/api/availability?service=${service.id}&date=${appointmentDate}`,
+        )).json()).slots;
         const response = await page.request.post(base + "/api/bookings", { data: {
           service_id: service.id, quoted_price: service.price, name,
-          phone: "+620000000000", date, time: slots[0],
+          phone: "+620000000000", email: "test@example.com", date: appointmentDate, time: appointmentSlots[0],
         } });
         assert.ok(response.ok());
+        if (name === completedName) completeId = (await response.json()).id;
       }
       await page.goto(base + "/studio");
       await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
@@ -798,13 +817,66 @@ test("browser booking and Studio regressions", {
           assert.ok(target && target.height === 44 && target.width === column.width && target.x === column.x,
             `Booking actions should be full-width 44px rows at ${width}px`);
         }
+        for (const link of await row(completedName).locator(".booking-card-contact a").all()) {
+          assert.ok((await link.boundingBox()).height >= 44);
+        }
+        assert.ok(await row(completedName).getByText("No DP yet", { exact: true }).isVisible());
+        assert.equal(await row(completedName).getByText("Balance", { exact: true }).count(), 0);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
-      await answerDialog(button(completedName, "Confirm"), true);
+
+      await search.fill("TEST Status flow");
+      const patch = `**/api/bookings/${completeId}`;
+      await page.route(patch, (route) => route.fulfill({ status: 409, json: { error: "Test: the time is unavailable." } }), { times: 1 });
+      await button(completedName, "Confirm").tap();
+      await page.getByRole("button", { name: "Confirm booking", exact: true }).tap();
+      const alert = row(completedName).getByRole("alert");
+      await alert.waitFor();
+      assert.equal(await alert.innerText(), "Test: the time is unavailable.");
+      assert.equal(await page.getByRole("alert").count(), 1);
+      assert.ok(await status(completedName, "Awaiting confirmation").isVisible());
+
+      async function submitTwice(title) {
+        let count = 0;
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        const handler = async (route) => {
+          count++;
+          await gate;
+          await route.continue();
+        };
+        await page.route(patch, handler);
+        try {
+          await button(completedName, title).tap();
+          const submit = page.getByRole("button", { name: title + " booking", exact: true });
+          const sent = page.waitForRequest((req) => req.url().endsWith("/" + completeId) && req.method() === "PATCH");
+          await submit.tap();
+          await sent;
+          await submit.dispatchEvent("click");
+          for (const control of [submit, button(completedName, title), button(completedName, "Cancel")]) {
+            assert.equal(await control.getAttribute("aria-busy"), "true");
+            assert.ok(await control.isDisabled());
+          }
+          release();
+          await status(completedName, title === "Confirm" ? "Confirmed" : "Completed").waitFor();
+          assert.equal(count, 1);
+        } finally {
+          release();
+          await page.unroute(patch, handler);
+        }
+      }
+      await submitTwice("Confirm");
       await status(completedName, "Confirmed").waitFor();
+      await page.waitForFunction((name) => document.activeElement?.textContent === name, cancelledName);
+      assert.equal(await page.locator('.toast[role="status"]').innerText(), "Appointment confirmed");
       assert.match(await answerDialog(button(completedName, "Cancel"), false), /permanently/);
       assert.ok(await status(completedName, "Confirmed").isVisible());
       await button(completedName, "Complete").tap();
+      const complete = page.getByRole("dialog", { name: "Complete appointment" });
+      assert.match(await complete.innerText(), /cannot be undone/);
+      await complete.getByRole("button", { name: "Close dialog" }).tap();
+      assert.ok(await status(completedName, "Confirmed").isVisible());
+      await submitTwice("Complete");
       await status(completedName, "Completed").waitFor();
       assert.equal(await button(completedName, "Complete").count(), 0);
       assert.equal(await button(completedName, "Cancel").count(), 0);
