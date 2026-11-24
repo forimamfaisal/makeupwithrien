@@ -56,3 +56,19 @@ test("UTC conversion handles clock transitions in configured studio timezones", 
     "DTSTART:20261101T053000Z",
   ]);
 });
+
+test("booking end uses studio clock duration across daylight saving changes", () => {
+  const calendar = bookingCalendar([
+    { ...booking, date: "2026-03-08", time: "01:30" },
+    { ...booking, date: "2026-11-01", time: "00:30" },
+    { ...booking, date: "2026-03-08", time: "02:30", duration: 30 },
+  ], { ...settings, timezone: "America/New_York" });
+  assert.deepEqual(calendar.match(/^DT(?:START|END):.*$/gm), [
+    "DTSTART:20260308T063000Z",
+    "DTEND:20260308T073000Z",
+    "DTSTART:20261101T043000Z",
+    "DTEND:20261101T073000Z",
+    "DTSTART:20260308T073000Z",
+    "DTEND:20260308T080000Z",
+  ]);
+});

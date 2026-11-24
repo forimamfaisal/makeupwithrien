@@ -23,8 +23,7 @@ function fold(line) {
   return result;
 }
 
-function bookingStart(booking, formatter) {
-  const wallTime = Date.parse(`${booking.date}T${booking.time}:00Z`);
+function wallTimeToInstant(wallTime, formatter) {
   const day = 86400000;
   const offset = (instant) => {
     const zone = formatter.formatToParts(instant).find((part) => part.type === "timeZoneName").value;
@@ -55,7 +54,12 @@ export function bookingCalendar(bookings, settings) {
     "X-PUBLISHED-TTL:PT1H",
   ];
   for (const booking of bookings) {
-    const start = bookingStart(booking, formatter);
+    const wallStart = Date.parse(`${booking.date}T${booking.time}:00Z`);
+    const duration = booking.duration * 60000;
+    const start = wallTimeToInstant(wallStart, formatter);
+    const end = wallTimeToInstant(wallStart + duration, formatter);
+    // A start inside a spring-forward gap can resolve after the scheduled end.
+    const validEnd = end > start ? end : start + duration;
     const modified = timestamp(new Date((booking.calendar_modified_at || booking.created_at).replace(" ", "T") + "Z"));
     const description = [booking.notes, booking.patokan, booking.maps_url].filter(Boolean).join("\n");
     const location = booking.address || booking.maps_url;
@@ -66,7 +70,7 @@ export function bookingCalendar(bookings, settings) {
       "LAST-MODIFIED:" + modified,
       "SEQUENCE:" + booking.calendar_sequence,
       "DTSTART:" + timestamp(new Date(start)),
-      "DTEND:" + timestamp(new Date(start + booking.duration * 60000)),
+      "DTEND:" + timestamp(new Date(validEnd)),
       "SUMMARY:" + text(booking.service_name + " — " + booking.name),
       "STATUS:" + (booking.status === "cancelled" ? "CANCELLED" : booking.status === "pending" ? "TENTATIVE" : "CONFIRMED"),
     );
