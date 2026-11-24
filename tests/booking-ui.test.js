@@ -586,7 +586,7 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("the lazy booking placeholder does not animate before the actual dialog", async () => {
+  await t.test("the booking dialog enters without fading the lazy placeholder's backdrop a second time", async () => {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
     let release;
     const pending = new Promise((resolve) => { release = resolve; });
@@ -611,9 +611,9 @@ test("browser booking and Studio regressions", {
         const backdrop = getComputedStyle(node, "::backdrop");
         return [
           [panel.transitionProperty, panel.transitionDuration, panel.transitionDelay],
-          [backdrop.transitionProperty, backdrop.transitionDuration, backdrop.transitionDelay],
+          [backdrop.opacity, backdrop.transitionDuration],
         ];
-      }), [["opacity, transform", "0.2s, 0.2s", "0s, 0s"], ["opacity", "0.2s", "0s"]]);
+      }), [["opacity, transform", "0.2s, 0.2s", "0s, 0s"], ["1", "0s"]]);
       await dialog.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
       await saveShot(page, "motion-1440-booking");
     } finally {

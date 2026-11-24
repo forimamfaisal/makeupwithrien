@@ -21,7 +21,7 @@
     transition: opacity var(--motion-enter) var(--ease-out), transform var(--motion-enter) var(--ease-out);
   }
 
-  :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {
+  :root[data-input="pointer"] .modal[open]:not([data-pending], [data-steady-backdrop])::backdrop {
     transition: opacity var(--motion-enter) var(--ease-out);
   }
 
@@ -31,7 +31,7 @@
       transform: translateY(8px);
     }
 
-    :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {
+    :root[data-input="pointer"] .modal[open]:not([data-pending], [data-steady-backdrop])::backdrop {
       opacity: 0;
     }
   }
