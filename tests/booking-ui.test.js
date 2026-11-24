@@ -254,6 +254,7 @@ test("browser booking and Studio regressions", {
         await guide.getByRole("heading", { name: title, exact: true, level: 1 }).waitFor();
         assert.ok((await guide.locator(".guide-rates").allTextContents()).some((text) => text.includes(rate)));
         assert.ok(await guide.getByRole("heading", { name: "Terms & Condition" }).isVisible());
+        assert.equal(await guide.locator("#guide-terms p[lang=en]").filter({ hasText: /Deposits are non-refundable.*Rescheduling depends on availability/ }).count(), 1);
         assert.ok(await guide.getByRole("heading", { name: "the Before & the Day" }).isVisible());
         assert.ok(await guide.getByRole("heading", { name: "Product Used" }).isVisible());
         assert.ok(await guide.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
@@ -263,7 +264,7 @@ test("browser booking and Studio regressions", {
           assert.ok(await guide.getByRole("heading", { name: "Engagement / Mom of Bride / Sister of Bride" }).isVisible());
         }
         assert.ok(await guide.getByText("Overtime or standby costs Rp 100.000 per hour.", { exact: true }).isVisible());
-        assert.equal(await guide.locator("#guide-terms").getByText(/^Overtime, standby/).innerText(),
+        assert.equal(await guide.locator("#guide-terms p[lang=id]").filter({ hasText: /^Overtime, standby/ }).innerText(),
           "Overtime, standby, special request, atau layanan di luar");
         const downloadPromise = page.waitForEvent("download");
         await guide.getByRole("link", { name: "Download PDF" }).click();
@@ -272,6 +273,8 @@ test("browser booking and Studio regressions", {
       }
       await page.goto(base + "/pricelists/moment?lang=en#guide-appointment");
       await page.waitForFunction(() => document.activeElement?.id === "guide-appointment");
+      await page.goto(base + "/pricelists/moment?lang=id");
+      await page.locator("#guide-terms p[lang=id]").filter({ hasText: /DP tidak dapat dikembalikan.*Perubahan jadwal mengikuti ketersediaan/ }).waitFor();
     } finally {
       await page.context().close();
     }

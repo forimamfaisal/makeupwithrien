@@ -1,7 +1,6 @@
 import React from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { clientLanguageQuery, t } from "./i18n.jsx";
-import { bookingText } from "./booking-messages.js";
+import { clientBookingMessage, clientLanguageQuery, clientLocale, t } from "./i18n.jsx";
 import { bridalAddOns, engagementCategory, guidePrice, rienCatalog, standbyFees } from "../shared/catalog.js";
 
 const guides = {
@@ -100,29 +99,34 @@ function Packages({ guide }) {
 }
 
 function Terms() {
+  const lang = clientLocale === "en-GB" ? "en" : "id";
+  const english = lang === "en";
   return (
     <section id="guide-terms" aria-labelledby="guide-terms-title">
       <h2 id="guide-terms-title">Terms &amp; Condition</h2>
       <h3>BOOKING</h3>
-      <p lang="id">DP 50% untuk mengamankan tanggal.<br />Rien mengonfirmasi jadwal setelah menerima DP.<br />Pilih paket sesuai acara. Jika acara berbeda, klien wajib membayar selisih harga paket yang sesuai.</p>
+      <p lang={lang}>{clientBookingMessage("termsDeposit")}<br />{clientBookingMessage("termsPackage")}</p>
       <h3>PAYMENT</h3>
-      <p lang="id">{bookingText("id", "termsPayment")}</p>
+      <p lang={lang}>{clientBookingMessage("termsPayment")}</p>
       <h3>CANCELLATION &amp; RESCHEDULE</h3>
-      <p lang="id">{bookingText("id", "termsCancellation")}</p>
+      <p lang={lang}>{clientBookingMessage("termsCancellation")}</p>
       <h3>MAKEUP AREA</h3>
-      <p lang="id">Client wajib menyediakan:</p>
-      <ul lang="id">
-        <li>Meja luas dan tinggi ±75 cm</li>
-        <li>1-2 kursi</li>
-        <li>Colokan listrik yang mudah dijangkau</li>
-        <li>Ruangan ber-AC</li>
-        <li>Ruangan makeup tidak terdapat hewan peliharaan</li>
+      <p lang={lang}>{english ? "Please provide:" : "Klien wajib menyediakan:"}</p>
+      <ul lang={lang}>
+        <li>{english ? "A large table about 75 cm high" : "Meja luas dan tinggi ±75 cm"}</li>
+        <li>{english ? "One or two chairs" : "1–2 kursi"}</li>
+        <li>{english ? "An easily accessible power outlet" : "Colokan listrik yang mudah dijangkau"}</li>
+        <li>{english ? "An air-conditioned room" : "Ruangan ber-AC"}</li>
+        <li>{english ? "No pets in the makeup area" : "Ruangan makeup tidak terdapat hewan peliharaan"}</li>
       </ul>
       <h3>MAKEUP TIME</h3>
-      <p lang="id">Estimasi waktu makeup per-pax/ orang adalah 2 jam.<br />Client dimohon infokan jam selesai makeup kepada MUA.</p>
+      <p lang={lang}>{english
+        ? "Allow about two hours per person for makeup. Please tell Rien when you need your makeup to be finished."
+        : "Estimasi waktu makeup sekitar dua jam per orang. Beri tahu Rien jam berapa makeup harus selesai."}</p>
       <h3>TRANSPORTATION</h3>
-      <p lang="id">{bookingText("id", "termsTransport")}</p>
+      <p lang={lang}>{clientBookingMessage("termsTransport")}</p>
       <h3>ADDITIONAL</h3>
+      {english && <p>Overtime, standby, special requests, or services outside… (the original text ends here).</p>}
       <p lang="id">Overtime, standby, special request, atau layanan di luar</p>
       <p>@byriendiaa</p>
     </section>
