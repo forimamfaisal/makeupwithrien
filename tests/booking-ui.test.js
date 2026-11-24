@@ -554,7 +554,14 @@ test("browser booking and Studio regressions", {
       edited = bride[1];
       await page.reload();
       await card.locator(".service-variant-description").filter({ hasText: exclusions }).waitFor();
+      const retouch = card.getByRole("listitem").filter({ hasText: "With Retouch (max 3 hours)" });
+      assert.ok(await retouch.getByText(customCopy, { exact: true }).isVisible());
+      assert.equal(await retouch.getByText(exclusions).count(), 0);
       assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
+      await card.getByRole("button", { name: "Check dates for The Bride" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Choose your package").selectOption(String(edited.id));
+      assert.ok(await dialog.getByText(customCopy, { exact: true }).isVisible());
     } finally {
       await page.context().close();
     }
