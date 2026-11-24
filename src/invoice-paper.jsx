@@ -1,0 +1,129 @@
+import React, { useState } from "react";
+import { Copy, MessageCircle } from "lucide-react";
+import { bookingMessage, localize } from "./i18n.jsx";
+import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, Logo, Badge } from "./ui-shared.jsx";
+
+export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
+  const [copyState, setCopyState] = useState("Copy payment details");
+  return localize(
+    <article className="invoice-paper">
+      <div className="invoice-paper-top">
+        <Logo name={s.businessName} />
+        <span>
+          INVOICE<strong>{i.id}</strong>
+        </span>
+      </div>
+      <div className="invoice-address">
+        <div>
+          <span className="eyebrow">BILLED TO</span>
+          <h3>{i.client}</h3>
+          <Badge
+            status={
+              i.paid === i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"
+            }
+          />
+          {i.appointment_date && (
+            <p>
+              Appointment: {dateLabel(i.appointment_date, { year: "numeric" })}{" "}
+              · {i.appointment_time}{" "}
+              {timezoneLabel(s.timezone)}
+            </p>
+          )}
+        </div>
+        <div>
+          <p>Issued {dateLabel(i.date, { year: "numeric" })}</p>
+          <p>Due {dateLabel(i.due, { year: "numeric" })}</p>
+        </div>
+      </div>
+      <div className="invoice-item-head">
+        <span>Description</span>
+        <span>Amount</span>
+      </div>
+      <div className="invoice-item">
+        <p>{i.description}</p>
+        <strong>{money(i.amount, s.currency)}</strong>
+      </div>
+      <div className="invoice-calculation">
+        <p>
+          <span>Total</span>
+          <strong>{money(i.amount, s.currency)}</strong>
+        </p>
+        <p>
+          <span>Payment received</span>
+          <span>{money(i.paid, s.currency)}</span>
+        </p>
+        <p className="balance">
+          <span>Balance due</span>
+          <strong>{money(i.amount - i.paid, s.currency)}</strong>
+        </p>
+      </div>
+      {i.booking_status === "pending" && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
+      {i.bank_details && (
+        <div className="bank-details">
+          <span className="eyebrow">PAYMENT DETAILS</span>
+          <p>{i.bank_details}</p>
+          <button
+            className="text-button no-print"
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(i.bank_details);
+                setCopyState("Payment details copied");
+              } catch {
+                setCopyState("Select the payment details above to copy");
+              }
+            }}
+          >
+            <Copy size={15} /> {copyState}
+          </button>
+          <p className="small-copy">
+            After transferring, send your receipt with invoice {i.id} to the
+            studio. Payments are checked and recorded manually; the balance
+            updates after the studio records your payment.
+          </p>
+          {validWhatsApp(s.phone) && (
+            <a
+              className="button secondary small no-print"
+              target="_blank"
+              rel="noreferrer"
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.", { studio: s.businessName, ref: i.id }))}`}
+            >
+              <MessageCircle size={15} /> Contact studio about payment
+            </a>
+          )}
+        </div>
+      )}
+      {!!payments.length && (
+        <div className="payment-history">
+          <h3>Payment history</h3>
+          {payments.map((p, index) => (
+            <div key={p.id || index}>
+              <p>
+                <span>
+                  {dateLabel(p.date, { year: "numeric" })}
+                  {p.voided_at ? " · Corrected / voided" : ""}
+                </span>
+                <strong>{money(p.amount, s.currency)}</strong>
+                {onVoid && !p.voided_at && (
+                  <button
+                    className="text-button no-print"
+                    onClick={() => onVoid(p)}
+                  >
+                    Correct entry
+                  </button>
+                )}
+              </p>
+              {p.voided_at && (
+                <p className="muted small-copy">{p.void_reason}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="invoice-thanks">
+        Thank you for choosing {s.businessName}.<br />
+        <small>{s.email || s.phone || s.location}</small>
+      </div>
+    </article>,
+  );
+}

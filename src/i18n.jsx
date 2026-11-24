@@ -2,10 +2,10 @@ import React from "react";
 import { getStored, setStored } from "./storage.js";
 import { bookingText } from "./booking-messages.js";
 
-const preferred =
-  new URLSearchParams(location.search).get("lang") ||
-  getStored("localStorage", "rien-language", "id");
+const requestedLanguage = new URLSearchParams(location.search).get("lang");
+const preferred = requestedLanguage || getStored("localStorage", "rien-language", "id");
 const language = preferred === "en" ? "en" : "id";
+export const clientLanguageQuery = requestedLanguage ? `?lang=${language}` : "";
 let interfaceLanguage = language;
 export let clientLocale = language === "id" ? "id-ID" : "en-GB";
 export function setInterfaceLanguage(studio) {
@@ -31,9 +31,13 @@ const id = {
   From: "Mulai",
   "Choose your package": "Pilih paket Anda",
   "Rien’s pricelists.": "Pricelist Rien.",
-  "Open pricelist PDF": "Buka pricelist PDF",
-  "Explore every package, preparation guide and booking term in Rien’s own designs.":
-    "Lihat seluruh paket, panduan persiapan dan ketentuan booking dalam desain asli Rien.",
+  "Read pricelist": "Baca pricelist",
+  "Download PDF": "Unduh PDF",
+  "Back to pricelists": "Kembali ke pricelist",
+  "Opening pricelist…": "Membuka pricelist…",
+  "Pricelist not found": "Pricelist tidak ditemukan",
+  "Read Rien’s packages, preparation guide and booking terms here, or download the original PDFs.":
+    "Baca paket, panduan persiapan dan ketentuan booking Rien di sini, atau unduh PDF aslinya.",
   "Makeup location / address": "Lokasi / alamat makeup",
   "Makeup location (address or Google Maps link required)":
     "Lokasi makeup (wajib isi alamat atau tautan Google Maps)",
