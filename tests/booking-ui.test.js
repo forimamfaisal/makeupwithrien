@@ -428,6 +428,34 @@ test("browser booking and Studio regressions", {
     });
   }
 
+  await t.test("pricelist links fit their cards at 200 percent text size on mobile", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base + "/?lang=en");
+      const links = page.locator(".pricelist-card a");
+      await links.first().waitFor();
+      const boxes = await links.evaluateAll((anchors) => {
+        document.documentElement.style.fontSize = "200%";
+        return anchors.map((link) => {
+          const card = link.closest(".pricelist-card").getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(link);
+          const lines = [...text.getClientRects()];
+          return {
+            label: link.textContent.trim(),
+            fits: lines.every((line) => line.left >= card.left && line.right <= card.right),
+            lines: lines.length,
+          };
+        });
+      });
+      assert.equal(boxes.length, 8);
+      assert.ok(boxes.some(({ lines }) => lines > 1));
+      for (const { label, fits } of boxes) assert.ok(fits, `${label} is clipped`);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("pricelist covers stay still and common controls release faster than they press", async () => {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
     try {
