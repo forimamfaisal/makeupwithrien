@@ -17,6 +17,33 @@ export function setInterfaceLanguage(studio) {
 export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
 export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
+  "The looks": "Hasil riasan",
+  "Discover the looks": "Lihat hasil riasan",
+  "SELECTED WORK / BY RIEN": "PILIHAN KARYA / OLEH RIEN",
+  "Different looks.": "Beragam riasan.",
+  "Always you.": "Tetap diri Anda.",
+  "A closer look at Rien’s artistry, from soft definition to the final touch.":
+    "Lihat karya Rien lebih dekat, dari riasan lembut hingga sentuhan akhir.",
+  "Eight portraits. Every detail, considered.": "Delapan potret. Setiap detail, sepenuh hati.",
+  "Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya": "Riasan pengantin dengan kerudung renda, bunga melati dan kebaya putih berpayet",
+  "Previous portrait": "Potret sebelumnya",
+  "Next portrait": "Potret berikutnya",
+  "Rien’s makeup portfolio": "Portofolio riasan Rien",
+  "Swipe or use the arrows to explore": "Geser atau gunakan panah untuk melihat",
+  "Soft definition": "Lembut dan tegas",
+  "A luminous finish": "Hasil bercahaya",
+  "Softly sculpted": "Dimensi yang lembut",
+  "Quiet confidence": "Percaya diri dalam ketenangan",
+  "Light in the details": "Kilau dalam detail",
+  "Warm radiance": "Pesona yang hangat",
+  "The final touch": "Sentuhan akhir",
+  "Defined eyes and rose lips, with a black satin outfit": "Riasan mata tegas dan bibir mawar, dengan busana satin hitam",
+  "Luminous makeup with an ivory hijab and beaded outfit": "Riasan bercahaya dengan hijab gading dan busana berpayet",
+  "Softly sculpted makeup, glossy nude lips and a gold outfit": "Riasan berdimensi lembut, bibir nude mengilap dan busana emas",
+  "Rose-toned makeup, a pearl hairpiece and black satin": "Riasan bernuansa mawar, hiasan rambut mutiara dan satin hitam",
+  "Shimmering eye makeup and rose lips with an ivory hijab": "Riasan mata berkilau dan bibir mawar dengan hijab gading",
+  "Warm radiant makeup with a gold beaded outfit": "Riasan hangat bercahaya dengan busana emas berpayet",
+  "A brush applying the finishing touches to luminous makeup": "Kuas memberikan sentuhan akhir pada riasan bercahaya",
   "Skip to main content": "Langsung ke konten utama",
   "One artist. Two hours per person, back to back.":
     "Satu MUA. Dua jam per orang, dikerjakan berurutan.",

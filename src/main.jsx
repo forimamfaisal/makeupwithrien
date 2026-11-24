@@ -8,6 +8,7 @@ import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWha
 import { addDays } from "../shared/studio-time.js";
 import { BookingModal, variantLabel } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
+import Portfolio, { Portrait } from "./portfolio.jsx";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
@@ -201,6 +202,9 @@ function Client({ data, navigate, restoreFocus }) {
             <a href="#services" onClick={followSection}>
               Our services
             </a>
+            <a href="#the-looks" onClick={followSection}>
+              The looks
+            </a>
             <a href="#pricelists" onClick={followSection}>
               Pricelists
             </a>
@@ -238,9 +242,12 @@ function Client({ data, navigate, restoreFocus }) {
                 Makeup that celebrates you. From life’s biggest days to
                 just-because moments, find your look and leave the rest to us.
               </p>
-              <a href="#services" className="button" onClick={followSection}>
-                Explore services <ArrowUpRight size={18} />
-              </a>
+              <div className="hero-actions">
+                <a href="#services" className="button" onClick={followSection}>
+                  Explore services <ArrowUpRight size={18} />
+                </a>
+                <a href="#the-looks" className="hero-work-link" onClick={followSection}>Discover the looks <ArrowRight size={17} /></a>
+              </div>
               <div className="hero-location">
                 <MapPin size={16} />
                 <span>{s.location}</span>
@@ -254,20 +261,12 @@ function Client({ data, navigate, restoreFocus }) {
               </div>
             </div>
             <figure className="hero-visual">
-              <img
-                className="hero-image"
-                src="/beauty-hero.jpg"
-                alt="Bridal makeup by Rien, from her own pricelist"
-                width="1000"
-                height="1041"
-                fetchPriority="high"
-              />
+              <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" hero />
               <figcaption className="hero-caption">
                 <p className="image-label">THE ART OF FEELING LIKE YOU</p>
                 <p className="visual-note">
                   A beautiful look. <em>An even better feeling.</em>
                 </p>
-                <p className="image-label">YOUR BEAUTY, NEVER A FORMULA</p>
               </figcaption>
             </figure>
           </div>
@@ -285,6 +284,7 @@ function Client({ data, navigate, restoreFocus }) {
             </span>
           </div>
         </section>
+        <Portfolio />
         <section className="services-section container" id="services">
           <div className="section-heading">
             <div>
@@ -328,7 +328,9 @@ function Client({ data, navigate, restoreFocus }) {
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-art">
-                      {guideFor(key) ? (
+                      {key === "The Bride" ? (
+                        <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" />
+                      ) : guideFor(key) ? (
                         <img
                           src={`/pricelists/${guideFor(key)}-cover.jpg`}
                           alt=""
