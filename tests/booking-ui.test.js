@@ -256,6 +256,13 @@ test("browser booking and Studio regressions", {
         assert.ok(await guide.getByRole("heading", { name: "Terms & Condition" }).isVisible());
         assert.ok(await guide.getByRole("heading", { name: "the Before & the Day" }).isVisible());
         assert.ok(await guide.getByRole("heading", { name: "Product Used" }).isVisible());
+        assert.ok(await guide.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
+        if (slug === "bride") {
+          assert.ok(await guide.getByText("Rp 150.000 per hour", { exact: true }).isVisible());
+          assert.equal(await guide.getByText("From Rp 350.000", { exact: true }).count(), 2);
+          assert.ok(await guide.getByRole("heading", { name: "Engagement / Mom of Bride / Sister of Bride" }).isVisible());
+        }
+        assert.ok(await guide.getByText("Overtime or standby costs Rp 100.000 per hour.", { exact: true }).isVisible());
         assert.equal(await guide.locator("#guide-terms").getByText(/^Overtime, standby/).innerText(),
           "Overtime, standby, special request, atau layanan di luar");
         const downloadPromise = page.waitForEvent("download");
@@ -336,6 +343,27 @@ test("browser booking and Studio regressions", {
       await opener.click();
       await dialog.getByRole("button", { name: "Close dialog" }).click();
       assert.ok(await opener.evaluate((node) => node === document.activeElement));
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("keep legacy and updated engagement services together after a partial catalog refresh", async () => {
+    const page = await newPage(390);
+    try {
+      const title = "Engagement / Mom of Bride / Sister of Bride";
+      const services = publicData.services.map((item) => item.category === title && item.price === 700000
+        ? { ...item, category: "Engagement & Family", name: "Engagement & Family — Makeup only", description: "Custom copy" }
+        : item);
+      await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
+      await page.goto(base + "/?lang=en");
+      const heading = page.getByRole("heading", { name: title, exact: true });
+      await heading.waitFor();
+      assert.equal(await heading.count(), 1);
+      const card = page.locator(".service-card").filter({ has: heading });
+      assert.equal(await card.locator(".service-variants li").count(), 4);
+      await card.getByRole("button", { name: `Check dates for ${title}` }).click();
+      assert.equal(await page.getByLabel("Choose your package").locator("option").count(), 4);
     } finally {
       await page.context().close();
     }

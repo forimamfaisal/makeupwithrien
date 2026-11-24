@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import "./motion.css";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
-import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
+import { bookingPolicy, currentBookingNote, engagementCategory } from "../shared/catalog.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, fromTrigger } from "./ui-shared.jsx";
 import { BookingModal, variantLabel } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
@@ -102,19 +102,19 @@ const priceGuides = [
 const guideFor = (category) =>
   ({
     "The Bride": "bride",
-    "Engagement & Family": "bride",
+    [engagementCategory]: "bride",
     "The Graduate": "graduation",
     "The Companion": "graduation",
     "The Guest": "guest",
     "The Moments": "moment",
   })[category];
-const categoryLabel = (category) =>
+const catalogCategory = (category) =>
   category === "Engagement & Family"
-    ? "Engagement / Mom of Bride / Sister of Bride"
+    ? engagementCategory
     : category;
 const guideQuotes = {
   "The Bride": ["Hairdo with stylist", "Hijabdo with stylist", "Trial wedding makeup", "Standby fee"],
-  "Engagement & Family": ["Overtime or standby fee"],
+  [engagementCategory]: ["Overtime or standby fee"],
   "The Graduate": ["Overtime or standby fee"],
   "The Companion": ["Overtime or standby fee"],
   "The Guest": ["Overtime or standby fee"],
@@ -130,8 +130,9 @@ function Client({ data, navigate, restoreFocus }) {
   const menuToggle = useRef(null);
   const groups = new Map();
   for (const service of services) {
-    if (!groups.has(service.category)) groups.set(service.category, []);
-    groups.get(service.category).push(service);
+    const key = catalogCategory(service.category);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(service);
   }
   const categories = [
     "All services",
@@ -303,7 +304,7 @@ function Client({ data, navigate, restoreFocus }) {
                 aria-pressed={category === c}
                 onClick={() => setCategory(c)}
               >
-                {categoryLabel(c)}
+                {c}
               </button>
             ))}
             <span className="currency-note">Prices in {s.currency}</span>
@@ -328,11 +329,11 @@ function Client({ data, navigate, restoreFocus }) {
                           height="750"
                         />
                       ) : (
-                        <span>{categoryLabel(key)}</span>
+                        <span>{key}</span>
                       )}
                     </div>
                     <div className="service-content">
-                      <h3>{categoryLabel(key)}</h3>
+                      <h3>{key}</h3>
                       <p>{service.description}</p>
                       <ul className="service-variants">
                         {variants.map((item) => (
@@ -349,7 +350,7 @@ function Client({ data, navigate, restoreFocus }) {
                         <div className="service-quotes">
                           <strong>{bookingMessage("quote")}</strong>
                           <ul>{quotes.map((item) => <li key={item}>{item}</li>)}</ul>
-                          {key !== "The Bride" && <p>{bookingMessage("excludes")}</p>}
+                          {key !== "The Bride" && !service.description.includes("Accessories, attire, melati and soft lenses are not included.") && <p>{bookingMessage("excludes")}</p>}
                         </div>
                       )}
                       <div className="service-bottom">
@@ -361,7 +362,7 @@ function Client({ data, navigate, restoreFocus }) {
                           className="button secondary small"
                           onClick={fromTrigger(() => setSelected(service))}
                           aria-label={messageText("Check dates for {service}", {
-                            service: categoryLabel(key),
+                            service: key,
                           })}
                         >
                           Check dates
@@ -532,9 +533,7 @@ function Client({ data, navigate, restoreFocus }) {
       {selected && (
         <BookingModal
           service={selected}
-          variants={services.filter(
-            (item) => item.category === selected.category,
-          )}
+          variants={groups.get(catalogCategory(selected.category))}
           settings={s}
           today={today}
           onClose={() => setSelected(null)}
