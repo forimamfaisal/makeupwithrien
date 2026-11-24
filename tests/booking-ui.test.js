@@ -365,6 +365,8 @@ test("browser booking and Studio regressions", {
       assert.equal(await heading.count(), 1);
       const card = page.locator(".service-card").filter({ has: heading });
       assert.equal(await card.locator(".service-variants li").count(), 4);
+      const custom = card.locator(".service-variants li").filter({ hasText: "Custom copy" });
+      assert.match(await custom.innerText(), /Makeup only[\s\S]*Custom copy/);
       await card.getByRole("button", { name: `Check dates for ${title}` }).click();
       assert.equal(await page.getByLabel("Choose your package").locator("option").count(), 4);
     } finally {
@@ -372,19 +374,32 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("a lower-priced styling package does not change the category's inclusions", async () => {
+  await t.test("the card shows the cheapest package's own description under its label", async () => {
     const page = await newPage(390);
     try {
       const guest = publicData.services.filter((item) => item.category === "The Guest");
       const makeup = guest.find((item) => item.name.endsWith("Makeup Only"));
       const styling = guest.find((item) => item.name.endsWith("Makeup + Hairdo / Hijabdo"));
-      const services = publicData.services.map((item) => item.id === styling.id ? { ...item, price: 400000 } : item);
+      const menu = { id: 1000, category: "Custom makeup", active: 1, duration: 120 };
+      const services = [
+        ...publicData.services.map((item) => item.id === styling.id ? { ...item, price: 400000 } : item),
+        { ...menu, name: "Custom makeup — Afternoon", price: 450000, description: "Afternoon sessions include a skin consultation." },
+        { ...menu, id: 1001, name: "Custom makeup — Evening", price: 550000, description: "Evening sessions start after five." },
+      ];
       await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
       await page.goto(base + "/?lang=en");
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Guest", exact: true }) });
       const inclusion = "Hairdo or hijabdo is included and provided by a professional stylist.";
-      await card.getByText(/^For bridesmaids/).waitFor();
-      assert.doesNotMatch(await card.innerText(), /Hairdo or hijabdo is included/);
+      const rows = card.locator(".service-variants li");
+      const description = card.getByText(inclusion, { exact: false });
+      await description.waitFor();
+      const stylingRow = rows.filter({ hasText: inclusion });
+      assert.equal(await stylingRow.count(), 1);
+      assert.match(await stylingRow.innerText(), /^Makeup \+ Hairdo \/ Hijabdo\s/);
+      assert.doesNotMatch(await rows.first().innerText(), /Hairdo or hijabdo is included/);
+      const customRow = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "Custom makeup", exact: true }) })
+        .locator(".service-variants li").filter({ hasText: "Afternoon sessions include a skin consultation." });
+      assert.match(await customRow.innerText(), /^Afternoon\s/);
       await card.getByRole("button", { name: "Check dates for The Guest" }).click();
       const dialog = page.getByRole("dialog");
       assert.ok(await dialog.getByText(inclusion, { exact: false }).isVisible());

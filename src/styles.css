@@ -651,11 +651,11 @@ img {
   font-size: 20px;
   margin: 12px 0 10px;
 }
-.service-content > p {
+.service-variant-description {
   font-size: 14px;
   line-height: 1.65;
   color: var(--text-muted);
-  padding-bottom: 18px;
+  margin: 6px 0 10px;
 }
 .service-bottom {
   margin-top: auto;
@@ -679,12 +679,14 @@ img {
   font-size: 12px;
 }
 .service-variants li {
+  padding: 5px 0;
+}
+.service-variant-summary {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  padding: 5px 0;
 }
-.service-variants li > :last-child {
+.service-variant-summary > :last-child {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -3402,7 +3404,7 @@ td small {
   .service-bottom .button {
     max-width: 100%;
   }
-  .service-variants li {
+  .service-variant-summary {
     flex-wrap: wrap;
   }
   .invoice-desktop {
