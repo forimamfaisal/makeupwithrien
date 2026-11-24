@@ -1393,6 +1393,34 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
   let due = values.due;
   if (due && (h7 || initial.quick) && due < values.date) due = values.date;
   if (maxDue && due > maxDue) due = maxDue;
+  const invoiceDates = (
+    <>
+      <div className="form-grid">
+        <Field
+          label="Invoice date"
+          type="date"
+          value={values.date}
+          required
+          onChange={(e) => change("date", e.target.value)}
+        />
+        <Field
+          label="Due date"
+          type="date"
+          value={due}
+          min={values.date}
+          max={maxDue}
+          aria-describedby={h7 ? "invoice-due-hint" : undefined}
+          required
+          onChange={(e) => change("due", e.target.value)}
+        />
+      </div>
+      {h7 && (
+        <p className="field-hint" id="invoice-due-hint">
+          Balance is due 7 days before the appointment, or on the invoice date if issued later.
+        </p>
+      )}
+    </>
+  );
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -1428,13 +1456,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
             value={values.paid}
             onChange={(e) => change("paid", e.target.value)}
           />
-          <Field
-            label="Payment / invoice date"
-            type="date"
-            value={values.date}
-            onChange={(e) => change("date", e.target.value)}
-            required
-          />
+          {invoiceDates}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -1508,30 +1530,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
             onChange={(e) => change("paid", e.target.value)}
           />
         </div>
-        <div className="form-grid">
-          <Field
-            label="Invoice date"
-            type="date"
-            value={values.date}
-            required
-            onChange={(e) => change("date", e.target.value)}
-          />
-          <Field
-            label="Due date"
-            type="date"
-            value={due}
-            min={values.date}
-            max={maxDue}
-            aria-describedby={h7 ? "invoice-due-hint" : undefined}
-            required
-            onChange={(e) => change("due", e.target.value)}
-          />
-        </div>
-        {h7 && (
-          <p className="field-hint" id="invoice-due-hint">
-            Balance is due 7 days before the appointment, or on the invoice date if issued later.
-          </p>
-        )}
+        {invoiceDates}
         <div className="invoice-total">
           <span>Balance due</span>
           <strong>

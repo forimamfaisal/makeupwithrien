@@ -767,8 +767,8 @@ test("browser booking and Studio regressions", {
         if (!offset) draft = id;
         else {
           const invoice = await page.request.post(base + "/api/invoices", { data: {
-            booking_id: id, client: name, description: service.name, amount: 12500000,
-            paid: 2250000, date: publicData.today, due: date,
+            booking_id: id, client: name, description: service.name, amount: service.price,
+            paid: service.price / 2, date: publicData.today, due: date,
           } });
           assert.ok(invoice.ok());
         }
@@ -828,20 +828,6 @@ test("browser booking and Studio regressions", {
       const record = payment.getByRole("button", { name: "Record DP" });
       assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
       const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
-      for (const width of [320, 359, 360, 375, 390]) {
-        await page.setViewportSize({ width, height: 844 });
-        assert.ok(await withDeposit.locator(".booking-payment").evaluate((node) => {
-          const bounds = node.closest(".booking-actions").getBoundingClientRect();
-          const amounts = [...node.querySelectorAll("strong")].map((amount) => {
-            const range = document.createRange();
-            range.selectNodeContents(amount);
-            return range.getBoundingClientRect();
-          });
-          return amounts.every((amount, i) => amount.left >= bounds.left && amount.right <= bounds.right &&
-            (!i || amount.top > amounts[i - 1].top || amount.left > amounts[i - 1].right));
-        }), `Money values fit without overlap at ${width}px`);
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-      }
       for (const [control, title] of [
         [record, "Create a booking invoice."],
         [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View invoice" }), "Invoice details."],
@@ -887,6 +873,32 @@ test("browser booking and Studio regressions", {
       const linked = invoices.find((entry) => entry.booking_id === draft);
       assert.equal(linked.paid, 0);
       assert.equal(linked.amount, service.price);
+
+      await page.getByRole("dialog", { name: "Invoice details." }).getByRole("button", { name: "Close dialog" }).click();
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const invoice = data.invoices.find((entry) => entry.client === "TEST With deposit");
+        Object.assign(invoice, { amount: 12500000, paid: 2250000 });
+        await route.fulfill({ response, json: data });
+      });
+      await page.reload();
+      await withDeposit.getByText(/12\.500\.000/).waitFor();
+      for (const width of [320, 359, 360, 375, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok(await withDeposit.locator(".booking-payment").evaluate((node) => {
+          const bounds = node.closest(".booking-actions").getBoundingClientRect();
+          const amounts = [...node.querySelectorAll("strong")].map((amount) => {
+            const range = document.createRange();
+            range.selectNodeContents(amount);
+            return range.getBoundingClientRect();
+          });
+          return amounts.every((amount, i) => amount.left >= bounds.left && amount.right <= bounds.right &&
+            (!i || amount.top > amounts[i - 1].top || amount.left > amounts[i - 1].right));
+        }), `Money values fit without overlap at ${width}px`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
     } finally {
       await page.context().close();
     }
@@ -1206,9 +1218,9 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/studio");
       await page.getByRole("button", { name: /^Bookings/ }).click();
       await page.locator(".booking-row").filter({ hasText: name })
-        .getByRole("button", { name: "Create invoice", exact: true }).click();
+        .getByRole("button", { name: "Record DP", exact: true }).click();
 
-      const dialog = page.getByRole("dialog");
+      const dialog = page.getByRole("dialog", { name: "Create a booking invoice." });
       const issue = dialog.getByLabel("Invoice date");
       const due = dialog.getByLabel("Due date");
       const h7 = addDays(appointment, -7);
@@ -1232,7 +1244,7 @@ test("browser booking and Studio regressions", {
       const saving = page.waitForRequest((request) =>
         request.method() === "POST" && request.url() === base + "/api/invoices",
       );
-      await dialog.getByRole("button", { name: "Create invoice", exact: true }).click();
+      await dialog.getByRole("button", { name: "Create unpaid invoice", exact: true }).click();
       assert.equal((await saving).postDataJSON().due, earlier);
     } finally {
       await page.context().close();
