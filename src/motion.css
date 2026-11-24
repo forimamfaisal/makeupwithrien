@@ -4,7 +4,7 @@
   --motion-release: 100ms;
   --motion-feedback: 160ms;
   --motion-menu: 180ms;
-  --motion-enter: 240ms;
+  --motion-enter: 200ms;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -28,7 +28,7 @@
   @starting-style {
     :root[data-input="pointer"] .modal[open]:not([data-pending]) {
       opacity: 0;
-      transform: translateY(8px) scale(0.98);
+      transform: translateY(8px);
     }
 
     :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {

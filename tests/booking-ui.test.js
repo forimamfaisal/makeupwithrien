@@ -606,7 +606,14 @@ test("browser booking and Studio regressions", {
       release();
       const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
       await dialog.locator(".date-grid").waitFor();
-      assert.equal(await dialog.evaluate((node) => getComputedStyle(node).transitionDuration), "0.24s, 0.24s");
+      assert.deepEqual(await dialog.evaluate((node) => {
+        const panel = getComputedStyle(node);
+        const backdrop = getComputedStyle(node, "::backdrop");
+        return [
+          [panel.transitionProperty, panel.transitionDuration, panel.transitionDelay],
+          [backdrop.transitionProperty, backdrop.transitionDuration, backdrop.transitionDelay],
+        ];
+      }), [["opacity, transform", "0.2s, 0.2s", "0s"], ["opacity", "0.2s", "0s"]]);
       await dialog.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
       await saveShot(page, "motion-1440-booking");
     } finally {
