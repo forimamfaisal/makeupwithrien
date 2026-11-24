@@ -415,6 +415,10 @@ const draftTranslations = [
     "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
     "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\nSisa tagihan: {balance}\nJatuh tempo: {due}\n{bank}{bookingPolicy}\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
   ],
+  [
+    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\n\n{notice}\n\nView your invoice and save as PDF:\n{url}\n\nThank you!",
+    "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\n\n{notice}\n\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
+  ],
   ["Appointment: {date} {time} {zone}", "Jadwal: {date} pukul {time} {zone}"],
   ["Bank details:\n{bank}", "Detail rekening:\n{bank}"],
   ["(please discuss)", "(mohon diskusikan)"],

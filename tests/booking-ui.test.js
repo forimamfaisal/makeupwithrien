@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -59,7 +60,7 @@ async function startStudio(t) {
   });
   const ready = await fetch(`http://127.0.0.1:${port}/api/public`, { signal: AbortSignal.timeout(8000) });
   const publicData = await ready.json();
-  return { base: `http://127.0.0.1:${port}`, setupKey, password, publicData };
+  return { base: `http://127.0.0.1:${port}`, dir, setupKey, password, publicData };
 }
 
 const addDays = (date, days) =>
@@ -80,7 +81,7 @@ test("browser booking and Studio regressions", {
   timeout: 120000,
 }, async (t) => {
   assert.ok(chrome, "Chrome is required in CI");
-  const { base, setupKey, password, publicData } = await startStudio(t);
+  const { base, dir, setupKey, password, publicData } = await startStudio(t);
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
   const day = addDays(publicData.today, 8);
@@ -1641,15 +1642,79 @@ test("browser booking and Studio regressions", {
         await studio.getByRole("button", { name, exact: true }).click();
         const dialog = studio.getByRole("dialog");
         assert.equal((await dialog.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
+        const studioInvoice = await dialog.locator(".invoice-paper").innerText();
+        assert.equal(studioInvoice.includes("Please do not make a payment for this invoice."), cancelled, status);
+        assert.equal(studioInvoice.includes(bankDetails), !cancelled, status);
+        assert.equal(studioInvoice.includes("Balance due"), !cancelled, status);
+        assert.equal(/^Due /m.test(studioInvoice), !cancelled, status);
+        assert.match(studioInvoice, /Payment received\s+Rp\s*100[.,]000/);
+        assert.match(studioInvoice, /Payment history[\s\S]+Rp\s*100[.,]000/);
         await dialog.getByRole("button", { name: "Open in WhatsApp" }).click();
         const draftUrl = new URL(await studio.evaluate(() => window.invoiceDraftUrl));
         const draft = draftUrl.searchParams.get("text");
         assert.ok(draft.includes(invoiceId));
         assert.ok(draft.includes(appointmentTime));
         assert.equal(draft.includes(policy), showPolicy, status);
+        assert.equal(draft.includes("Please do not make a payment for this invoice."), cancelled, status);
+        assert.equal(draft.includes(bankDetails), !cancelled, status);
+        assert.equal(/^Balance due: /m.test(draft), !cancelled, status);
+        assert.equal(/^Due: /m.test(draft), !cancelled, status);
       }
     } finally {
       await Promise.all([studio.context().close(), client.context().close()]);
+    }
+  });
+
+  await t.test("Studio opens an expired booking invoice without requesting payment", async () => {
+    const page = await newPage(1440);
+    try {
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      const phone = "+620000000000";
+      const bankDetails = "TEST BANK — NOT FOR PAYMENT";
+      const { settings } = await (await page.request.get(base + "/api/studio")).json();
+      assert.ok((await page.request.put(base + "/api/settings", { data: { ...settings, phone, bankDetails } })).ok());
+      const name = "TEST Expired booking";
+      let date, time;
+      for (let offset = 62; offset < 69 && !time; offset++) {
+        date = addDays(publicData.today, offset);
+        const { slots } = await (await page.request.get(
+          `${base}/api/availability?service=${service.id}&date=${date}`,
+        )).json();
+        time = slots[0];
+      }
+      assert.ok(time, "No available time for expired invoice fixture");
+      const booking = await page.request.post(base + "/api/bookings", { data: {
+        service_id: service.id, quoted_price: service.price, name, phone, date, time,
+      } });
+      assert.ok(booking.ok());
+      const { id } = await booking.json();
+      const invoice = await page.request.post(base + "/api/invoices", { data: {
+        booking_id: id, client: name, phone, description: service.name,
+        amount: service.price, paid: 100000, date: publicData.today, due: date,
+      } });
+      assert.ok(invoice.ok());
+      const db = new DatabaseSync(join(dir, "studio.sqlite"));
+      try {
+        assert.equal(db.prepare("UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id=? AND status='pending'").run(id).changes, 1);
+      } finally {
+        db.close();
+      }
+      await page.goto(base + "/studio?lang=en");
+      await page.getByRole("button", { name: /^Bookings/ }).click();
+      const row = page.locator(".booking-row").filter({ hasText: name });
+      await row.getByText("Cancelled", { exact: true }).waitFor();
+      await row.getByRole("button", { name: "View invoice", exact: true }).click();
+      const paper = page.getByRole("dialog").locator(".invoice-paper");
+      await paper.getByText("Cancelled", { exact: true }).waitFor();
+      const text = await paper.innerText();
+      assert.match(text, /Please do not make a payment for this invoice\./);
+      assert.ok(!text.includes(bankDetails));
+      assert.doesNotMatch(text, /^Due |Balance due|PAYMENT DETAILS/m);
+      assert.match(text, /Payment history[\s\S]+Rp\s*100[.,]000/);
+      assert.ok(await paper.getByRole("button", { name: "Correct entry" }).isVisible());
+      await saveShot(page, "studio-expired-invoice", { fullPage: true });
+    } finally {
+      await page.context().close();
     }
   });
 });
