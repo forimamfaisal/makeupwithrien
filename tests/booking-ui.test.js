@@ -397,6 +397,41 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("the alternate date input fits the booking sheet on narrow screens", async () => {
+    for (const width of [320, 390]) {
+      const page = await newPage(width);
+      try {
+        await page.goto(base + "/?lang=en");
+        await page.locator(".service-card").first().getByRole("button").click();
+        const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+        const date = dialog.getByLabel("Or choose another date");
+        const layout = await date.evaluate((input) => {
+          const dialog = input.closest("dialog");
+          const field = input.parentElement.getBoundingClientRect();
+          const control = input.getBoundingClientRect();
+          return {
+            viewport: document.documentElement.scrollWidth,
+            sheetFits: dialog.scrollWidth === dialog.clientWidth,
+            controlFits: control.left >= field.left && control.right <= field.right,
+            appearance: getComputedStyle(input).appearance,
+            type: input.type,
+          };
+        });
+        assert.deepEqual(layout, {
+          viewport: width,
+          sheetFits: true,
+          controlFits: true,
+          appearance: "none",
+          type: "date",
+        }, `${width}px viewport`);
+        await date.fill(day);
+        assert.equal(await date.inputValue(), day);
+      } finally {
+        await page.context().close();
+      }
+    }
+  });
+
   await t.test("show matching slots, expose selection and retry after availability fails", async () => {
     const page = await newPage(390);
     try {
