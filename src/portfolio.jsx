@@ -19,7 +19,7 @@ export function Portrait({ name, alt, hero = false }) {
     className={hero ? "hero-image" : "portrait-image"}
     src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
     srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}`}
-    sizes={hero ? "(max-width: 680px) min(550px, 100vw - 44px), (max-width: 1200px) calc((100vw - 100px) / 2), 550px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px"}
+    sizes={hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px"}
     alt={t(alt)}
     width={bridal ? 2774 : 853}
     height={bridal ? 4160 : 1280}
@@ -31,7 +31,7 @@ export function Portrait({ name, alt, hero = false }) {
     <picture>
       <source type="image/avif" media="(max-width: 680px)"
         srcSet="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
-        sizes="min(550px, 100vw - 44px)" />
+        sizes="calc(100vw - 44px)" />
       {image}
     </picture>
   ) : image;
@@ -78,8 +78,7 @@ export default function Portfolio() {
     <div className="container">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">{t("SELECTED WORK / BY RIEN")}</span>
-          <h2 id="portfolio-title" tabIndex={-1}>{t("Different looks.")} <em>{t("Always you.")}</em></h2>
+          <h2 id="portfolio-title" tabIndex={-1}>{t("Different looks.")} {t("Always you.")}</h2>
         </div>
         <p>{t("A closer look at Rien’s artistry, from soft definition to the final touch.")}</p>
       </div>
