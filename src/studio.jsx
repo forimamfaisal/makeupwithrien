@@ -5,7 +5,7 @@ import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
-import { InvoicePaper } from "./invoice-paper.jsx";
+import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -1566,8 +1566,11 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
     [busy, setBusy] = useState(false);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
+  const cancelled = i.booking_status === "cancelled";
   const message = messageText(
-    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
+    cancelled
+      ? "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\n\n{notice}\n\nView your invoice and save as PDF:\n{url}\n\nThank you!"
+      : "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
     {
       client: i.client,
       studio: s.businessName,
@@ -1588,6 +1591,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
         ? messageText("Bank details:\n{bank}", { bank: i.bank_details }, clientText)
         : "",
       bookingPolicy: i.booking_status === "pending" ? "\n" + clientBookingMessage("bookingConfirmation") : "",
+      notice: clientText(invoiceCancellationNotice),
       url,
     },
     clientText,

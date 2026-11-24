@@ -3,9 +3,11 @@ import { Copy, MessageCircle } from "lucide-react";
 import { bookingMessage, localize } from "./i18n.jsx";
 import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, Logo, Badge } from "./ui-shared.jsx";
 
+export const invoiceCancellationNotice = "This booking is cancelled or expired. Please do not make a payment for this invoice.";
+
 export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
-  const cancelled = standalone && i.booking_status === "cancelled";
+  const cancelled = i.booking_status === "cancelled";
   const Title = standalone ? "h1" : "span";
   const SectionHeading = standalone ? "h2" : "h3";
   return localize(
@@ -62,7 +64,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
           </p>
         )}
       </div>
-      {cancelled && <p className="small-copy">This booking is cancelled or expired. Please do not make a payment for this invoice.</p>}
+      {cancelled && <p className="small-copy">{invoiceCancellationNotice}</p>}
       {i.booking_status === "pending" && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
       {!cancelled && i.bank_details && (
         <div className="bank-details">
