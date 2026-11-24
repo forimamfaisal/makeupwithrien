@@ -2,7 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { currentBookingNote } from "./shared/catalog.js";
-import { addDays, todayAtStudio } from "./shared/studio-time.js";
+import { addDays, appointmentInvoiceDue, todayAtStudio } from "./shared/studio-time.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -568,11 +568,12 @@ export function createApp({
     if (reschedule && !(await changeAvailability(booking, date, s)).slots.includes(time))
       throw error(409, changeSlotUnavailable);
     const result = await db.prepare(`
-      UPDATE booking_change_requests SET status='approved'
+      UPDATE booking_change_requests SET status='approved', reschedule_invoice_due=?
       WHERE id=? AND status='pending'
         AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?)
         ${reschedule ? `AND ${slotStillAvailable}` : ""}
     `).run(
+      reschedule ? appointmentInvoiceDue(date, todayAtStudio(s.timezone)) : null,
       request.id, booking.id, booking.date, booking.time,
       ...(reschedule ? slotCheckParams(date, time, booking.duration, s, booking.id) : []),
     );

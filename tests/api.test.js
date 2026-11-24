@@ -16,9 +16,10 @@ const testWorker = process.env.TEST_WORKER === "1";
 const port = 3189;
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
-async function request(path, body, method = "POST", owner = true) {
+async function request(path, body, method = "POST", owner = true, clientIp) {
   const headers = { "Content-Type": "application/json" };
   if (owner && cookie) headers.Cookie = cookie;
+  if (testWorker && clientIp) headers["CF-Connecting-IP"] = clientIp;
   const res = await fetch(
     base + "/api" + path,
     body === undefined
@@ -484,7 +485,7 @@ test("studio cannot confirm a pending booking using the slot shown before a resc
   const booked = await request("/bookings", {
     service_id: service.id, quoted_price: service.price, date, time: original,
     name: "TEST Stale confirmation", phone: "+6200000000", address: "Studio",
-  }, "POST", false);
+  }, "POST", false, "192.0.2.10");
   assert.equal(booked.res.status, 201);
   const { id, token } = booked.data;
   const studioPath = `/bookings/${id}`;
@@ -1243,4 +1244,51 @@ test("a device that signed in before is not locked out by failed logins from its
   const owner = await login("test-password-only-123", device);
   assert.equal(owner.status, 200);
   assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
+});
+
+test("an approved reschedule updates the unpaid invoice deadline in studio time", async () => {
+  const { data: { today, services } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration <= 120);
+  async function findSlot(start) {
+    for (let index = start; index < start + 6; index++) {
+      const date = addDays(today, index);
+      const { data } = await request(`/availability?service=${service.id}&date=${date}`);
+      if (data.slots.length) return { date, time: data.slots[0] };
+    }
+    assert.fail("No available time for invoice reschedule fixture");
+  }
+  const original = await findSlot(55);
+  const due = addDays(original.date, -7);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, ...original,
+    name: "TEST Rescheduled invoice", phone: "+6200000000", address: "Studio",
+  }, "POST", false, "192.0.2.11");
+  assert.equal(booked.res.status, 201);
+  const { id, token } = booked.data;
+  const paid = Math.floor(service.price / 2);
+  const issued = await request("/invoices", {
+    booking_id: id, client: "TEST Rescheduled invoice", description: service.name,
+    amount: service.price, paid, date: today, due,
+  });
+  assert.equal(issued.res.status, 201);
+  const { data: { invoices } } = await request("/studio");
+  const invoiceLink = "/invoice/" + invoices.find((item) => item.id === issued.data.id).token;
+  const readInvoice = async () => (await request(invoiceLink, undefined, "GET", false)).data.invoice;
+  assert.equal((await readInvoice()).due, due);
+  for (const offset of [30, 1]) {
+    const proposed = await findSlot(offset);
+    const before = await readInvoice();
+    const change = await request(`/booking/${token}/change-requests`, {
+      kind: "reschedule", ...proposed,
+    }, "POST", false);
+    assert.equal(change.res.status, 201);
+    assert.equal((await readInvoice()).due, before.due);
+    assert.equal((await request(`/bookings/${id}/change-requests/${change.data.id}`, {
+      status: "approved",
+    }, "PATCH")).res.status, 200);
+    const updated = await readInvoice();
+    assert.equal(updated.appointment_date, proposed.date);
+    assert.equal(updated.due, offset === 1 ? today : addDays(proposed.date, -7));
+    assert.equal(updated.paid, paid);
+  }
 });

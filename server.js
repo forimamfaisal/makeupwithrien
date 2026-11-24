@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, invoice_id TEXT NOT NU
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, description TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, date TEXT NOT NULL);
 `);
 db.exec(readFileSync(join(root, "migrations/0004_booking_change_requests.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(booking_change_requests)").all().some(({ name }) => name === "reschedule_invoice_due")) {
+  const migration = readFileSync(join(root, "migrations/0005_reschedule_invoice_due.sql"), "utf8");
+  db.exec(`BEGIN; ${migration} COMMIT;`);
+}
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")
