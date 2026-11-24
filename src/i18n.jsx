@@ -1,6 +1,7 @@
 import React from "react";
 import { getStored, setStored } from "./storage.js";
 import { bookingText } from "./booking-messages.js";
+import { guidePrice, packageExclusions, rienCatalog, standbyFees } from "../shared/catalog.js";
 
 const requestedLanguage = new URLSearchParams(location.search).get("lang");
 const preferred = requestedLanguage || getStored("localStorage", "rien-language", "id");
@@ -300,6 +301,30 @@ for (const [en, idText] of catalogTranslations)
   ])
     id[`${en} ${duration} Transport is quoted separately.`] =
       `${idText} ${translatedDuration} Transport dihitung terpisah oleh Rien.`;
+const guideCopy = {
+  "Wedding day makeup for the bride.": "Makeup pengantin untuk hari pernikahan.",
+  "For engagement, the mother of the bride or the sister of the bride.": "Untuk lamaran, ibu pengantin, atau saudara perempuan pengantin.",
+  "For the graduating client.": "Untuk klien yang akan wisuda.",
+  "For a companion attending graduation.": "Untuk pendamping wisuda.",
+  "For bridesmaids, wedding guests, prom, parties, event guests, MCs and concerts.": "Untuk bridesmaid, tamu pernikahan, prom, pesta, tamu acara, MC, dan konser.",
+  "For graduation, Quran recitation, siraman, aqiqah, mitoni, birthdays, anniversaries, prewedding, the mother or sister of the bride-to-be, and photoshoots.":
+    "Untuk wisuda, pengajian, siraman, aqiqah, mitoni, ulang tahun, hari jadi, prewedding, ibu atau saudara perempuan calon pengantin, dan pemotretan.",
+  "Makeup takes about two hours per person.": "Makeup memerlukan waktu sekitar dua jam per orang.",
+  "Retouch is available for up to three hours after the initial makeup application is complete.": "Retouch tersedia hingga tiga jam setelah pengaplikasian makeup awal selesai.",
+  "Hairdo and hijabdo are available separately with a professional stylist.": "Hairdo dan hijabdo tersedia terpisah dengan penata profesional.",
+  "Hairdo or hijabdo is included and provided by a professional stylist.": "Paket ini termasuk hairdo atau hijabdo oleh penata profesional.",
+  [packageExclusions.bridal]: "Aksesori, busana pengantin, melati, dan lensa kontak tidak termasuk.",
+  [packageExclusions.standard]: "Aksesori, busana, melati, dan lensa kontak tidak termasuk.",
+  "Prices are non-negotiable.": "Harga tidak dapat ditawar.",
+  "Rien quotes transport separately based on location.": "Rien menentukan biaya transportasi secara terpisah sesuai lokasi.",
+};
+for (const fee of Object.values(standbyFees))
+  guideCopy[`Overtime or standby costs ${guidePrice(fee)} per hour.`] =
+    `Biaya overtime atau standby adalah ${guidePrice(fee)} per jam.`;
+for (const exclusion of Object.values(packageExclusions))
+  id[exclusion] = guideCopy[exclusion];
+for (const { description } of rienCatalog)
+  id[description] = description.split(/(?<=\.) /).map((sentence) => guideCopy[sentence] ?? sentence).join(" ");
 const draftTranslations = [
   ["Check dates for {service}", "Cek jadwal {service}"],
   ["MAKEUP WITH RIEN · YOUR STUDIO", "MAKEUP WITH RIEN · STUDIO ANDA"],
@@ -350,7 +375,8 @@ export function t(value, locale = interfaceLanguage) {
     ? value.match(/^\s*/)[0] + translated + value.match(/\s*$/)[0]
     : value
         .replace(/\b(\d+) people\b/g, "$1 orang")
-        .replace(/Makeup only/g, "Makeup saja");
+        .replace(/Makeup [Oo]nly/g, "Makeup saja")
+        .replace(/[Ww]ith Retouch \(max 3 hours\)/g, "dengan retouch (maks. 3 jam)");
 }
 export const clientText = (value) => t(value, language);
 export function localize(node) {
