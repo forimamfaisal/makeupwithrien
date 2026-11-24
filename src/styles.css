@@ -2057,6 +2057,15 @@ td small {
 .panel.padded {
   padding: 27px;
 }
+.booking-calendar {
+  margin-bottom: 24px;
+}
+.booking-calendar > .field {
+  margin-bottom: 12px;
+}
+.booking-calendar > [role="status"] {
+  margin-top: 12px;
+}
 .padded > h2 {
   font-size: 26px;
   margin: 9px 0 25px;

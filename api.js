@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { currentBookingNote } from "./shared/catalog.js";
 import { addDays, todayAtStudio } from "./shared/studio-time.js";
+import { bookingCalendar } from "./shared/booking-calendar.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -52,6 +53,7 @@ export function createApp({
   const settings = async () => parseSettings(await settingsQuery().all());
   const getPassword = async () =>
     (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
+  const calendarTokenQuery = () => db.prepare("SELECT value FROM settings WHERE key='auth_calendar_token'");
   const configured = async () => Boolean(await getPassword());
   const error = (status, message) =>
     Object.assign(new Error(message), { status });
@@ -194,20 +196,25 @@ export function createApp({
       path: "/",
     });
   }
-  async function isAdmin(req) {
+  async function studioSession(req) {
     const token = req.headers.cookie
       ?.split(";")
       .map((c) => c.trim())
       .find((c) => c.startsWith("atelier_session="))
       ?.split("=")[1];
-    if (!token) return false;
+    if (!token) return null;
     const session = await db
       .prepare("SELECT * FROM sessions WHERE hash=? AND expires>?")
       .get(createHash("sha256").update(token).digest("hex"), Date.now());
-    return !!session && (!session.is_tester || !!testerAccess());
+    return session && (!session.is_tester || testerAccess()) ? session : null;
   }
-  const auth = async (req, res, next) =>
-    await isAdmin(req) ? next() : next(error(401, "Please sign in to your studio."));
+  const isAdmin = async (req) => Boolean(await studioSession(req));
+  const auth = async (req, res, next) => {
+    const session = await studioSession(req);
+    if (!session) return next(error(401, "Please sign in to your studio."));
+    res.locals.studioSession = session;
+    next();
+  };
 
   app.use(
     helmet({
@@ -457,8 +464,28 @@ export function createApp({
     const { businessName, phone, timezone, currency } = await settings();
     res.json({ booking, settings: { businessName, phone, timezone, currency } });
   });
+  app.get("/api/calendar/:token.ics", async (req, res) => {
+    const { token } = req.params;
+    const active = /^[a-f0-9]{48}$/.test(token) && (await calendarTokenQuery().get())?.value;
+    if (!active || !timingSafeEqual(Buffer.from(token), Buffer.from(active)))
+      throw error(404, "Calendar link not found.");
+    const [rows, bookings] = (await db.batch([
+      settingsQuery().bind(),
+      db.prepare(`SELECT id, date, time, duration, service_name, name, notes, status, address, patokan,
+        maps_url, created_at, calendar_sequence, calendar_modified_at FROM bookings ORDER BY date,time,id`).bind(),
+    ])).map(({ results }) => results);
+    res.type("text/calendar").send(bookingCalendar(bookings, parseSettings(rows)));
+  });
+  app.post("/api/studio/calendar", auth, async (req, res) => {
+    if (res.locals.studioSession.is_tester)
+      throw error(403, "Only the studio owner can manage the calendar subscription.");
+    await db.prepare(`INSERT INTO settings VALUES ('auth_calendar_token', ?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(randomBytes(24).toString("hex"));
+    res.json({ ok: true });
+  });
   app.get("/api/studio", auth, async (req, res) => {
-    const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates] =
+    const isOwner = !res.locals.studioSession.is_tester;
+    const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, calendar] =
       (await db.batch([
         settingsQuery().bind(),
         db.prepare("SELECT * FROM bookings ORDER BY date,time").bind(),
@@ -467,6 +494,7 @@ export function createApp({
         db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM services").bind(),
         db.prepare("SELECT date FROM blocked_dates ORDER BY date").bind(),
+        ...(isOwner ? [calendarTokenQuery().bind()] : []),
       ])).map(({ results }) => results);
     const s = parseSettings(rows);
     res.json({
@@ -478,6 +506,7 @@ export function createApp({
       services,
       blockedDates: blockedDates.map((x) => x.date),
       settings: s,
+      ...(isOwner ? { calendarPath: calendar[0] ? `/api/calendar/${calendar[0].value}.ics` : null } : {}),
       today: todayAtStudio(s.timezone),
       now: nowAtStudio(s.timezone),
     });
