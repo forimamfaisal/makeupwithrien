@@ -595,7 +595,8 @@ export function createApp({
     res.json({ ok: true });
   });
   app.patch("/api/bookings/:id", auth, async (req, res) => {
-    if (!["confirmed", "completed", "cancelled"].includes(req.body.status))
+    const { status, date, time } = req.body;
+    if (!["confirmed", "completed", "cancelled"].includes(status))
       throw error(400, "Invalid booking status.");
     const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
     if (!b) throw error(404, "Booking not found.");
@@ -604,9 +605,12 @@ export function createApp({
         400,
         "Cancelled bookings cannot be reopened. Create a new booking.",
       );
-    if (b.status === "completed" && req.body.status !== "completed")
+    if (b.status === "completed" && status !== "completed")
       throw error(400, "Completed appointments cannot be changed.");
-    if (req.body.status === "confirmed" && b.status !== "confirmed") {
+    if (status === "confirmed" && (date !== undefined || time !== undefined) &&
+        (date !== b.date || time !== b.time))
+      throw error(409, "The appointment time changed. Refresh Bookings and review the new time before confirming.");
+    if (status === "confirmed" && b.status !== "confirmed") {
       const s = await settings();
       if (!(await availability(b.date, b.duration, s)).slots.includes(b.time))
         throw error(
@@ -625,7 +629,7 @@ export function createApp({
       return res.json({ ok: true });
     }
     const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
-      req.body.status,
+      status,
       b.id,
       b.status,
     );

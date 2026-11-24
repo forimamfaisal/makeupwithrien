@@ -921,7 +921,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                       ) &&
                       action(
                         "/bookings/" + b.id,
-                        { status: "confirmed" },
+                        { status: "confirmed", date: b.date, time: b.time },
                         "PATCH",
                         "Appointment confirmed",
                       )

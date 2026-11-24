@@ -474,6 +474,35 @@ test("concurrent confirmations cannot both reserve a requested time", async () =
   assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
 });
 
+test("studio cannot confirm a pending booking using the slot shown before a reschedule", async () => {
+  const service = publicData.services[0];
+  const date = Array.from({ length: 7 }, (_, index) => tomorrow(23 + index))
+    .find((day) => new Date(day).getUTCDay() !== 0);
+  const { data: { slots } } = await request(`/availability?service=${service.id}&date=${date}`);
+  const [original, proposed] = slots;
+  assert.ok(proposed);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time: original,
+    name: "TEST Stale confirmation", phone: "+6200000000", address: "Studio",
+  }, "POST", false);
+  assert.equal(booked.res.status, 201);
+  const { id, token } = booked.data;
+  const studioPath = `/bookings/${id}`;
+  const clientPath = `/booking/${token}`;
+  const change = await request(clientPath + "/change-requests", {
+    kind: "reschedule", date, time: proposed,
+  }, "POST", false);
+  assert.equal(change.res.status, 201);
+  assert.equal((await request(`${studioPath}/change-requests/${change.data.id}`, {
+    status: "approved",
+  }, "PATCH")).res.status, 200);
+  const confirmSlot = (time) => request(studioPath, { status: "confirmed", date, time }, "PATCH");
+  assert.equal((await confirmSlot(original)).res.status, 409);
+  const { data: { booking } } = await request(clientPath);
+  assert.deepEqual([booking.time, booking.status], [proposed, "pending"]);
+  assert.equal((await confirmSlot(proposed)).res.status, 200);
+});
+
 test("client change requests require the private link and studio review", async () => {
   const service = publicData.services[0];
   async function openSlot(start) {
