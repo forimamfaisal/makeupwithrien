@@ -104,6 +104,75 @@
   color: var(--accent);
   font-size: 13px;
 }
+.pricelist-card a,
+.price-guide-nav a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  width: fit-content;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.pricelist-card a {
+  font-size: 0.875rem;
+}
+.pricelist-card a svg,
+.price-guide-nav a svg {
+  flex: none;
+}
+.price-guide {
+  width: min(100% - 2rem, 44rem);
+  margin-inline: auto;
+  padding-block: 1rem 4rem;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.price-guide-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 1rem;
+}
+.price-guide article > header,
+.price-guide article > section {
+  padding: clamp(1rem, 4vw, 2rem);
+  border-block-start: 1px solid var(--border);
+}
+.price-guide article > header {
+  background: var(--surface);
+  margin-block-start: 1rem;
+}
+.price-guide h1 {
+  font-size: clamp(2.25rem, 8vw, 4rem);
+}
+.price-guide h2 {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+}
+.price-guide h3 {
+  font-size: 1.125rem;
+  margin-block: 1.25rem 0.375rem;
+}
+.price-guide ul {
+  padding-inline-start: 1.25em;
+}
+.guide-rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+.guide-rates > div {
+  padding: 1rem;
+  background: var(--surface);
+  border-inline-start: 2px solid var(--control-border);
+}
+.guide-rates dt {
+  font-weight: 650;
+}
+.guide-rates dd {
+  margin: 0.375rem 0 0;
+}
 @media (max-width: 640px) {
   .pricelist-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -822,7 +891,7 @@ img {
   min-width: 0;
 }
 .field > span {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 550;
 }
 .field input,
@@ -928,14 +997,19 @@ img {
   font-weight: 550;
 }
 .form-section-title > span {
-  font-size: 9px;
+  font-size: 0.75rem;
   color: var(--text-muted);
 }
 .date-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(44px, 2.65rem)), 1fr));
   gap: 6px;
   margin-bottom: 18px;
+}
+@media (max-width: 360px) {
+  .date-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(44px, 3.5rem)), 1fr));
+  }
 }
 .date-button {
   background: var(--surface);
@@ -948,14 +1022,15 @@ img {
   gap: 1px;
 }
 .date-button span {
-  font-size: 9px;
+  font-size: 0.75rem;
 }
 .date-button strong {
   font-size: 19px;
   font-weight: 500;
 }
 .date-button small {
-  font-size: 8px;
+  font-size: 0.75rem;
+  text-align: center;
 }
 .date-button.selected,
 .time-button.selected {
@@ -1173,10 +1248,15 @@ img {
   left: 0;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 32px 23px 22px;
   background: var(--surface);
   border-right: 1px solid var(--border);
   z-index: 10;
+}
+.sidebar > * {
+  flex-shrink: 0;
 }
 .sidebar > .logo,
 .sidebar > a {
@@ -1246,7 +1326,7 @@ img {
   gap: 10px;
 }
 .sidebar-bottom .text-button {
-  font-size: 10px;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-muted);
 }
@@ -1546,8 +1626,8 @@ img {
 }
 .compact .filter {
   padding: 7px 11px;
-  font-size: 10px;
-  min-height: 30px;
+  font-size: 0.8125rem;
+  min-height: 44px;
 }
 .search {
   display: grid;
@@ -2689,26 +2769,13 @@ td small {
     gap: 10px;
   }
   .date-grid {
-    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
     gap: 4px;
   }
   .date-button strong {
     font-size: 18px;
   }
-  .date-button span {
-    font-size: 8px;
-  }
-  .date-button small {
-    font-size: 7px;
-  }
   .date-button {
     padding: 8px 0;
-  }
-  .form-section-title > span {
-    font-size: 8px;
-  }
-  .field > span {
-    font-size: 10px;
   }
   .field input,
   .field select,
@@ -2767,6 +2834,7 @@ td small {
   .sidebar {
     width: auto;
     position: relative;
+    overflow: visible;
     padding: 18px 20px 0;
     border-right: 0;
     border-bottom: 1px solid var(--border);
@@ -2959,7 +3027,6 @@ td small {
     margin-bottom: 12px;
   }
   .list-toolbar .filter {
-    font-size: 12px;
     min-width: 44px;
     min-height: 44px;
     padding: 8px 10px;
@@ -3603,7 +3670,6 @@ td small {
     padding: 10px 2px;
   }
   .date-button small {
-    font-size: 10px;
     letter-spacing: 0;
     white-space: normal;
     line-height: 1.3;

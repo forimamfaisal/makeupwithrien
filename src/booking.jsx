@@ -1,0 +1,720 @@
+import React, { useState, useEffect, useId, useRef } from "react";
+import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
+import { bookingMessage, clientLanguageQuery, localize, t } from "./i18n.jsx";
+import { addDays } from "../shared/studio-time.js";
+import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, Modal } from "./ui-shared.jsx";
+
+export const variantLabel = (service) => {
+  const prefix = `${service.category} — `;
+  return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
+};
+
+export function BookingModal({
+  service: initialService,
+  variants = [],
+  ownerMode = false,
+  settings: s,
+  today,
+  onClose,
+}) {
+  const [service, setService] = useState(initialService);
+  const [weekStart, setWeekStart] = useState(today),
+    [weekAvailability, setWeekAvailability] = useState(null),
+    [dateAvailability, setDateAvailability] = useState(null),
+    [dateAttempt, startDateAttempt] = useState(0),
+    [availabilityAttempt, setAvailabilityAttempt] = useState(0),
+    [partySize, setPartySize] = useState("1"),
+    [readyBy, setReadyBy] = useState("");
+  const [date, setDate] = useState(today),
+    [selection, setSelection] = useState(null),
+    [step, setStep] = useState(0),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [locationError, setLocationError] = useState(null),
+    [result, setResult] = useState(null);
+  const [details, setDetails] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    address: "",
+    patokan: "",
+    maps_url: "",
+    notes: "",
+  });
+  const requests = useRef(new Map());
+  const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
+  const inquiry =
+    partySize === "5+" || (partyCount > 1 && service.duration !== 120);
+  const groupQuery =
+    "&party_size=" + partyCount + "&ready_by=" + encodeURIComponent(readyBy);
+  const requestKey = `${service.id}:${groupQuery}:${availabilityAttempt}`;
+  const weekKey = `${weekStart}:${requestKey}`;
+  const dateKey = `${date}:${requestKey}:${dateAttempt}`;
+  const weekResult = weekAvailability?.key === weekKey ? weekAvailability : null;
+  const dateResult = dateAvailability?.key === dateKey ? dateAvailability : null;
+  const slots = dateResult?.slots ?? [];
+  const time = selection?.key === dateKey && slots.includes(selection.time)
+    ? selection.time
+    : "";
+  const chooseDate = (next) => {
+    if (next === date) return;
+    setSelection(null);
+    setError("");
+    startDateAttempt((n) => n + 1);
+    setDate(next);
+  };
+  const retryAvailability = () => setAvailabilityAttempt((n) => n + 1);
+  function requestAvailability(day) {
+    const key = `${requestKey}:${day}`;
+    const pending = requests.current;
+    let request = pending.get(key);
+    if (!request) {
+      const controller = new AbortController();
+      request = {
+        subscribers: 0,
+        controller,
+        result: api(`/availability?service=${service.id}&date=${day}${groupQuery}`, undefined, "GET", controller.signal)
+          .finally(() => {
+            if (pending.get(key) === request) pending.delete(key);
+          }),
+      };
+      pending.set(key, request);
+    }
+    request.subscribers++;
+    return {
+      result: request.result,
+      release() {
+        request.subscribers--;
+        if (!request.subscribers && pending.get(key) === request) {
+          pending.delete(key);
+          request.controller.abort();
+        }
+      },
+    };
+  }
+  useEffect(() => {
+    if (inquiry) return;
+    let active = true;
+    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+    const subscriptions = days.map(requestAvailability);
+    Promise.all(subscriptions.map(({ result }) => result))
+      .then(
+        (rows) => {
+          if (active) setWeekAvailability({
+            key: weekKey,
+            days: Object.fromEntries(days.map((day, i) => [day, rows[i].slots.length])),
+          });
+        },
+        () => {
+          if (active) setWeekAvailability({ key: weekKey, failed: true });
+        },
+      );
+    return () => {
+      active = false;
+      subscriptions.forEach(({ release }) => release());
+    };
+  }, [weekKey, inquiry]);
+  useEffect(() => {
+    if (inquiry) return;
+    let active = true;
+    const { result, release } = requestAvailability(date);
+    result
+      .then(
+        (response) => {
+          if (active) setDateAvailability({ key: dateKey, ...response });
+        },
+        () => {
+          if (active) setDateAvailability({ key: dateKey, failed: true });
+        },
+      );
+    return () => {
+      active = false;
+      release();
+    };
+  }, [dateKey, inquiry]);
+  async function submit(e) {
+    e.preventDefault();
+    if (!ownerMode && !details.address.trim() && !details.maps_url.trim()) {
+      setError("");
+      setLocationError({ message: "Enter a makeup address or a Google Maps link." });
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setLocationError(null);
+    try {
+      const result = await api("/bookings", {
+        service_id: service.id,
+        quoted_price: service.price * partyCount,
+        party_size: partyCount,
+        ready_by: partyCount > 1 ? readyBy : "",
+        date,
+        time,
+        ...details,
+      });
+      setResult(result);
+      if (!ownerMode)
+        try {
+          const saved = JSON.parse(
+            localStorage.getItem("rien-bookings") || "[]",
+          );
+          localStorage.setItem(
+            "rien-bookings",
+            JSON.stringify(
+              [
+                {
+                  id: result.id,
+                  token: result.token,
+                  service: service.name,
+                  date,
+                  time,
+                },
+                ...saved,
+              ].slice(0, 5),
+            ),
+          );
+        } catch {}
+    } catch (e) {
+      if (e.message === "Please enter a valid Google Maps link.") {
+        setLocationError({ field: "maps_url", message: e.message });
+      } else if (e.message === "Please enter a valid makeup address.") {
+        setLocationError({ field: "address", message: e.message });
+      } else {
+        setError(e.message);
+      }
+      if (e.message.includes("price changed")) {
+        const latest = await api("/public");
+        const updated = latest.services.find((item) => item.id === service.id);
+        if (updated) setService(updated);
+      }
+      if (e.message.includes("no longer")) {
+        setStep(0);
+        retryAvailability();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (result && ownerMode)
+    return (
+      <Modal title="Booking saved." onClose={onClose}>
+        <p>{bookingMessage("ownerBookingSaved")}</p>
+        <p>{bookingMessage("bookingConfirmation")}</p>
+        <Button onClick={onClose}>
+          Return to bookings <ArrowUpRight size={16} />
+        </Button>
+      </Modal>
+    );
+  if (result)
+    return localize(
+      <Modal title="Request received, not confirmed yet." onClose={onClose}>
+        <div key="booking-receipt" className="booking-success">
+          <span className="success-icon">
+            <Clock3 size={32} />
+          </span>
+          <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
+          <div className="summary-box">
+            <strong>{service.name}</strong>
+            <span>
+              {dateLabel(date, { weekday: "long", year: "numeric" })} · {time}{" "}
+              {timezoneLabel(s.timezone)}
+            </span>
+            <span>
+              {money(service.price * partyCount, s.currency)} ·{" "}
+              {durationLabel(service.duration * partyCount)}
+            </span>
+            <small>Reference: {result.id}</small>
+          </div>
+          <p className="muted small-copy">
+            {bookingMessage("bookingConfirmation")}
+          </p>
+          <p className="muted small-copy">
+            No payment has been taken. Unconfirmed requests expire after 24
+            hours. Your notes are saved in the studio; they are not included in
+            the WhatsApp draft for privacy. If you have not heard back, contact
+            the studio before requesting again.
+          </p>
+          {validWhatsApp(s.phone) && (
+            <a
+              className="button full"
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(bookingMessage("quoteRequest", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <MessageCircle size={18} /> Optional: message the studio
+            </a>
+          )}
+          <Button secondary onClick={onClose} className="full">
+            Back to services
+          </Button>
+          <a
+            className="button secondary full"
+            href={"/booking/" + result.token}
+          >
+            Save / view booking status
+          </a>
+          <p className="small-copy muted">
+            Keep this private status link. To correct or cancel your request,
+            contact the studio with reference {result.id}; do not submit a
+            duplicate request.
+          </p>
+        </div>
+      </Modal>,
+    );
+  return localize(
+    <Modal
+      title={
+        step === 0
+          ? "Choose a date to request."
+          : "Your details for the request."
+      }
+      onClose={onClose}
+    >
+      <div className="booking-service">
+        <CalendarDays size={23} aria-hidden="true" />
+        <div>
+          <strong>{service.name}</strong>
+          <span>
+            {durationLabel(service.duration * partyCount)} ·{" "}
+            {money(service.price * partyCount, s.currency)}
+          </span>
+        </div>
+        <span className="step-indicator">{step + 1} / 2</span>
+      </div>
+      {variants.length > 1 && (
+        <Field label="Choose your package">
+          <select
+            value={service.id}
+            onChange={(e) => {
+              setService(
+                variants.find((item) => item.id === Number(e.target.value)),
+              );
+              setSelection(null);
+              setError("");
+              setStep(0);
+            }}
+          >
+            {variants.map((item) => (
+              <option key={item.id} value={item.id}>
+                {ownerMode ? item.name : variantLabel(item)}{" "}
+                · {money(item.price, s.currency)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <p className="small-copy">{service.description}</p>
+      <Field label="How many people?">
+        <select
+          value={partySize}
+          onChange={(e) => {
+            setPartySize(e.target.value);
+            setSelection(null);
+            setError("");
+            if (e.target.value === "1") setReadyBy("");
+            setStep(0);
+          }}
+        >
+          <option value="1">1 person</option>
+          <option value="2">2 people (4 hours)</option>
+          <option value="3">3 people (6 hours)</option>
+          <option value="4">4 people (8 hours)</option>
+          {ownerMode ? (
+            [5, 6, 7, 8].map((size) => (
+              <option key={size} value={size}>
+                {size} people ({size * 2} hours)
+              </option>
+            ))
+          ) : (
+            <option value="5+">5+ people (group inquiry)</option>
+          )}
+        </select>
+      </Field>
+      {partySize !== "1" && (
+        <div className="summary-box">
+          <strong>
+            {inquiry
+              ? "Group quote required. No slot will be booked."
+              : "One artist. Two hours per person, back to back."}
+          </strong>
+          <p>
+            {inquiry
+              ? "Contact Rien to agree on the exact headcount, package and schedule."
+              : "The total shown covers everyone in the same package. Transport is quoted separately."}
+          </p>
+          <Field
+            label="Everyone ready by"
+            type="time"
+            value={readyBy}
+            form="booking-request"
+            required={!inquiry}
+            onChange={(e) => {
+              setReadyBy(e.target.value);
+              setSelection(null);
+              setError("");
+              setStep(0);
+            }}
+          />
+          {inquiry && (
+            <>
+              <Field
+                label="Event date"
+                type="date"
+                min={today}
+                max={addDays(today, 90)}
+                value={date}
+                onChange={(e) => chooseDate(e.target.value)}
+              />
+              {validWhatsApp(s.phone) ? (
+                <a
+                  className="button secondary"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready} {zone}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.", { studio: s.businessName, count: partySize, service: t(service.name), date, ready: readyBy || t("(please discuss)"), zone: timezoneLabel(s.timezone) }))}`}
+                >
+                  Ask for a group quote
+                </a>
+              ) : (
+                <p>
+                  Contact the studio directly for a group quote before
+                  requesting.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <form
+        key={step}
+        id="booking-request"
+        data-step={step}
+        hidden={inquiry}
+        onSubmit={
+          step === 0
+            ? (e) => {
+                e.preventDefault();
+                if (time) setStep(1);
+              }
+            : submit
+        }
+      >
+        {step === 0 ? (
+          <>
+            <div className="form-section-title">
+              <h3>Choose your date</h3>
+              <span>{timezoneLabel(s.timezone)}</span>
+            </div>
+            <div className="date-week-controls">
+              <button
+                type="button"
+                className="text-button"
+                disabled={weekStart <= today}
+                onClick={() =>
+                  setWeekStart(
+                    addDays(weekStart, -7) < today
+                      ? today
+                      : addDays(weekStart, -7),
+                  )
+                }
+              >
+                <ChevronLeft size={16} /> Earlier dates
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                disabled={weekStart >= addDays(today, 84)}
+                onClick={() => setWeekStart(addDays(weekStart, 7))}
+              >
+                Later dates <ChevronRight size={16} />
+              </button>
+            </div>
+            <div className="date-grid">
+              {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
+                (d) => {
+                  const open = d === date
+                    ? dateResult?.slots?.length
+                    : weekResult?.days?.[d];
+                  const status = open === undefined ? "" : open ? "Open" : "No slots";
+                  const failed = d === date ? dateResult?.failed : weekResult?.failed;
+                  const label = dateLabel(d, { weekday: "long", year: "numeric" });
+                  return (
+                    <button
+                      type="button"
+                      key={d}
+                      className={"date-button " + (d === date ? "selected" : "")}
+                      onClick={() => chooseDate(d)}
+                      aria-pressed={d === date}
+                      aria-label={status ? `${label}, ${t(status)}` : label}
+                      disabled={d > addDays(today, 90)}
+                    >
+                      <span>
+                        {dateLabel(d, { weekday: "short" }).split(",")[0].split(" ")[0]}
+                      </span>
+                      <strong>{new Date(d + "T12:00").getDate()}</strong>
+                      <small>{dateLabel(d, { month: "short", day: undefined })}</small>
+                      <small className={open ? "day-open" : "day-full"}>
+                        {status || (failed ? "–" : "…")}
+                      </small>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+            {weekResult?.failed && !dateResult?.failed && (
+              <p className="small-copy" role="status">
+                {bookingMessage("weekError")}{" "}
+                <button type="button" className="text-button" onClick={retryAvailability}>
+                  {bookingMessage("retryAvailability")}
+                </button>
+              </p>
+            )}
+            <Field
+              label="Or choose another date"
+              type="date"
+              value={date}
+              min={today}
+              max={addDays(today, 90)}
+              onChange={(e) => {
+                const d = e.target.value;
+                if (d) {
+                  chooseDate(d);
+                  if (d < weekStart || d > addDays(weekStart, 6))
+                    setWeekStart(d);
+                }
+              }}
+              required
+            />
+            <div className="form-section-title">
+              <h3>Available times</h3>
+              <span>{durationLabel(service.duration * partyCount)}</span>
+            </div>
+            {!dateResult ? (
+              <p className="muted" role="status">Checking availability…</p>
+            ) : dateResult.failed ? (
+              <div className="inline-empty">
+                <p role="alert">{bookingMessage("availabilityError")}</p>
+                <button type="button" className="text-button" onClick={retryAvailability}>
+                  {bookingMessage("retryAvailability")}
+                </button>
+              </div>
+            ) : slots.length ? (
+              <div className="time-grid">
+                {slots.map((t) => (
+                  <button
+                    type="button"
+                    key={t}
+                    className={"time-button " + (time === t ? "selected" : "")}
+                    aria-pressed={time === t}
+                    onClick={() => setSelection({ key: dateKey, time: t })}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="inline-empty" role="status">
+                {dateResult.reason ||
+                  "No times available on this date. Try another day."}
+              </div>
+            )}
+            <p className="muted small-copy">
+              Times shown in {timezoneLabel(s.timezone)}. {bookingMessage("bookingConfirmation")}
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="selected-date">
+              <CalendarDays size={17} /> {bookingMessage("selectedDate", {
+                date: dateLabel(date, { weekday: "short" }),
+                time,
+                zone: timezoneLabel(s.timezone),
+              })}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setStep(0)}
+              >
+                Change
+              </button>
+            </div>
+            <div className="form-grid">
+              <Field
+                label={ownerMode ? "Client name" : "Your name"}
+                autoComplete="name"
+                value={details.name}
+                onChange={(e) =>
+                  setDetails({ ...details, name: e.target.value })
+                }
+                maxLength={100}
+                required
+              />
+              <Field
+                label="WhatsApp / phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="+62 812 3456 7890"
+                value={details.phone}
+                onChange={(e) =>
+                  setDetails({ ...details, phone: e.target.value })
+                }
+                required
+              />
+            </div>
+            <Field
+              label="Email (optional)"
+              type="email"
+              autoComplete="email"
+              value={details.email}
+              onChange={(e) =>
+                setDetails({ ...details, email: e.target.value })
+              }
+            />
+            <BookingLocationFields
+              location={details}
+              onChange={(field, value) => {
+                setDetails({ ...details, [field]: value });
+                if (
+                  locationError &&
+                  (locationError.field === field ||
+                    (!locationError.field && field !== "patokan"))
+                ) {
+                  setLocationError(null);
+                }
+              }}
+              error={locationError}
+              onInvalidMaps={(e) => {
+                e.preventDefault();
+                setError("");
+                setLocationError({
+                  field: "maps_url",
+                  message: "Please enter a valid Google Maps link.",
+                });
+              }}
+              publicRequest={!ownerMode}
+            />
+            <BookingTerms />
+            <Field label="Anything you’d like us to know? (optional)">
+              <textarea
+                placeholder="Your occasion or preferred look…"
+                maxLength={2000}
+                value={details.notes}
+                onChange={(e) =>
+                  setDetails({ ...details, notes: e.target.value })
+                }
+              />
+            </Field>
+            <p className="muted small-copy">
+              By requesting an appointment, you agree to be contacted by the
+              studio about your booking. No payment is taken here.
+            </p>
+            <label className="terms-consent">
+              <input type="checkbox" required /> {bookingMessage("termsConsent")}
+            </label>
+            <p className="small-copy">
+              {bookingMessage("bookingConfirmation")}
+            </p>
+          </>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <Button
+          type="submit"
+          className="full"
+          disabled={busy || !time || inquiry}
+        >
+          {busy
+            ? "Sending your request…"
+            : step === 0
+              ? "Continue to your details"
+              : "Request appointment"}{" "}
+          <ArrowRight size={17} />
+        </Button>
+      </form>
+    </Modal>,
+  );
+}
+
+function BookingTerms() {
+  return (
+    <details className="booking-terms" open>
+      <summary>{bookingMessage("termsTitle")}</summary>
+      <ul>
+        {[
+          "termsDeposit", "termsPackage", "termsPayment", "termsCancellation",
+          "termsTiming", "termsSpace", "termsTransport", "termsPreparation",
+        ].map((key) => <li key={key}>{bookingMessage(key)}</li>)}
+      </ul>
+      <a href={`/pricelists/moment${clientLanguageQuery}#guide-appointment`} target="_blank" rel="noreferrer">
+        {bookingMessage("termsGuide")}
+      </a>
+    </details>
+  );
+}
+export function BookingLocationFields({
+  location,
+  onChange,
+  error,
+  onInvalidMaps,
+  publicRequest = false,
+}) {
+  const helpId = useId();
+  const errorId = useId();
+  const address = useRef(null);
+  const maps = useRef(null);
+  const invalid = (field) => !!error && (!error.field || error.field === field);
+  const describedBy = (field) =>
+    invalid(field) ? `${helpId} ${errorId}` : helpId;
+  useEffect(() => {
+    if (error) (error.field === "maps_url" ? maps : address).current?.focus();
+  }, [error]);
+  return localize(
+    <fieldset className="booking-location">
+      <legend>
+        {publicRequest
+          ? "Makeup location (address or Google Maps link required)"
+          : "Makeup location (optional)"}
+      </legend>
+      {publicRequest && (
+        <p className="muted small-copy">
+          Home service mainly covers South and Central Jakarta. Ask Rien about other areas.
+        </p>
+      )}
+      <p id={helpId} className="muted small-copy">
+        {publicRequest
+          ? "Enter the makeup address (or write “Studio”) or paste a Google Maps link. Rien quotes transport separately."
+          : "Enter an address or paste a Google Maps link."}
+      </p>
+      <Field
+        ref={address}
+        label="Makeup location / address"
+        value={location.address}
+        maxLength={500}
+        placeholder="Studio, venue or home address"
+        aria-describedby={describedBy("address")}
+        aria-invalid={invalid("address") || undefined}
+        onChange={(e) => onChange("address", e.target.value)}
+      />
+      <Field
+        ref={maps}
+        label="Google Maps link"
+        type="url"
+        value={location.maps_url}
+        maxLength={2000}
+        aria-describedby={describedBy("maps_url")}
+        aria-invalid={invalid("maps_url") || undefined}
+        onInvalid={onInvalidMaps}
+        onChange={(e) => onChange("maps_url", e.target.value)}
+      />
+      {error && <p id={errorId} className="error" role="alert">{error.message}</p>}
+      <Field
+        label="Landmark / patokan (optional)"
+        value={location.patokan}
+        maxLength={500}
+        onChange={(e) => onChange("patokan", e.target.value)}
+      />
+    </fieldset>,
+  );
+}
