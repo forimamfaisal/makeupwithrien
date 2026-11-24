@@ -214,7 +214,6 @@ export function Modal({ children, title, onClose, wide = false }) {
     >
       <div className="modal-head">
         <div>
-          <span className="eyebrow">{t("MAKEUP WITH RIEN · YOUR STUDIO")}</span>
           <h2 id={headingId} ref={heading} tabIndex={-1}>
             {title}
           </h2>

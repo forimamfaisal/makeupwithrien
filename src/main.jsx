@@ -284,7 +284,6 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="services-section container" id="services">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">THE SERVICE MENU</span>
               <h2 tabIndex={-1}>
                 A look for <em>every occasion.</em>
               </h2>
@@ -386,7 +385,6 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="container pricelist-section" id="pricelists">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">BY RIEN</span>
               <h2 tabIndex={-1}>{t("Rien’s pricelists.")}</h2>
             </div>
             <p>
@@ -425,9 +423,6 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
-              <span className="eyebrow">
-                LESS PLANNING. MORE LOOKING FORWARD.
-              </span>
               <h2 tabIndex={-1}>
                 Your next glow,
                 <br />
