@@ -249,14 +249,13 @@ export function BookingModal({
           </Button>
           <a
             className="button secondary full"
-            href={"/booking/" + result.token}
+            href={"/booking/" + result.token + clientLanguageQuery}
           >
             Save / view booking status
           </a>
           <p className="small-copy muted">
-            Keep this private status link. To correct or cancel your request,
-            contact the studio with reference {result.id}; do not submit a
-            duplicate request.
+            Keep this private status link to check your booking, request a
+            different time, or request a cancellation.
           </p>
         </div>
       </Modal>,

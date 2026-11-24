@@ -16,9 +16,10 @@ const testWorker = process.env.TEST_WORKER === "1";
 const port = 3189;
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
-async function request(path, body, method = "POST", owner = true) {
+async function request(path, body, method = "POST", owner = true, clientIp) {
   const headers = { "Content-Type": "application/json" };
   if (owner && cookie) headers.Cookie = cookie;
+  if (testWorker && clientIp) headers["CF-Connecting-IP"] = clientIp;
   const res = await fetch(
     base + "/api" + path,
     body === undefined
@@ -571,6 +572,132 @@ test("concurrent confirmations cannot both reserve a requested time", async () =
   assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
 });
 
+test("studio cannot confirm a pending booking using the slot shown before a reschedule", async () => {
+  const service = publicData.services[0];
+  const date = Array.from({ length: 7 }, (_, index) => tomorrow(23 + index))
+    .find((day) => new Date(day).getUTCDay() !== 0);
+  const { data: { slots } } = await request(`/availability?service=${service.id}&date=${date}`);
+  const [original, proposed] = slots;
+  assert.ok(proposed);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time: original,
+    name: "TEST Stale confirmation", phone: "+6200000000", address: "Studio",
+  }, "POST", false, "192.0.2.10");
+  assert.equal(booked.res.status, 201);
+  const { id, token } = booked.data;
+  const studioPath = `/bookings/${id}`;
+  const clientPath = `/booking/${token}`;
+  const change = await request(clientPath + "/change-requests", {
+    kind: "reschedule", date, time: proposed,
+  }, "POST", false);
+  assert.equal(change.res.status, 201);
+  assert.equal((await request(`${studioPath}/change-requests/${change.data.id}`, {
+    status: "approved",
+  }, "PATCH")).res.status, 200);
+  const confirmSlot = (time) => request(studioPath, { status: "confirmed", date, time }, "PATCH");
+  assert.equal((await confirmSlot(original)).res.status, 409);
+  const { data: { booking } } = await request(clientPath);
+  assert.deepEqual([booking.time, booking.status], [proposed, "pending"]);
+  assert.equal((await confirmSlot(proposed)).res.status, 200);
+});
+
+test("client change requests require the private link and studio review", async () => {
+  const service = publicData.services[0];
+  async function openSlot(start) {
+    for (let offset = start; offset < start + 7; offset++) {
+      const date = tomorrow(offset);
+      const { data } = await request(`/availability?service=${service.id}&date=${date}`);
+      if (data.slots.length) return { date, time: data.slots[0] };
+    }
+    assert.fail("No available time for change request fixture");
+  }
+  async function book(slot) {
+    const result = await request("/bookings", {
+      service_id: service.id, quoted_price: service.price, ...slot,
+      name: "TEST Change", phone: "+6200000000", address: "Studio",
+    }, "POST", false, "192.0.2.12");
+    assert.equal(result.res.status, 201, JSON.stringify(result.data));
+    assert.equal((await request(`/bookings/${result.data.id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    return result.data;
+  }
+  const original = await openSlot(30);
+  const target = await openSlot(40);
+  const booked = await book(original);
+  const link = `/booking/${booked.token}`;
+  const submit = (payload) => request(link + "/change-requests", payload, "POST", false);
+  const check = async () => (await request(link, undefined, "GET", false)).data;
+  const { data: { calendarPath } } = await request("/studio");
+  const calendarEvent = async () => {
+    const response = await fetch(base + calendarPath);
+    assert.equal(response.status, 200);
+    const events = (await response.text()).split("BEGIN:VEVENT\r\n")
+      .filter((entry) => entry.startsWith(`UID:${booked.id}@makeupwithrien\r\n`));
+    assert.equal(events.length, 1);
+    return events[0];
+  };
+  const startLine = ({ date, time }) => "DTSTART:" +
+    new Date(`${date}T${time}:00+07:00`).toISOString().replace(/[-:]/g, "").replace(".000", "") + "\r\n";
+  const review = (id, status, owner = true) =>
+    request(`/bookings/${booked.id}/change-requests/${id}`, { status }, "PATCH", owner);
+  assert.equal((await check()).canRequestChange, true);
+  assert.equal((await request(`/booking/${booked.id}/change-requests`, { kind: "cancel" }, "POST", false)).res.status, 404);
+  assert.equal((await request(`${link}/change-availability?date=${original.date}`)).data.slots.includes(original.time), false);
+  assert.equal((await submit({ kind: "reschedule", ...original })).res.status, 409);
+  assert.equal((await submit({ kind: "reschedule", ...target, time: "23:59" })).res.status, 409);
+  const duplicate = await Promise.all([
+    submit({ kind: "reschedule", ...target, note: "A later date works better." }),
+    submit({ kind: "reschedule", ...target, note: "A later date works better." }),
+  ]);
+  assert.deepEqual(duplicate.map(({ res }) => res.status).sort(), [201, 409]);
+  const proposal = duplicate.find(({ res }) => res.status === 201).data;
+  const first = await check();
+  assert.equal(first.canRequestChange, false);
+  assert.deepEqual(first.changeRequest, proposal);
+  assert.equal(first.booking.date, original.date);
+  const originalEvent = await calendarEvent();
+  assert.ok(originalEvent.includes(startLine(original)));
+  assert.ok(originalEvent.includes("SEQUENCE:1\r\n"));
+  assert.equal((await review(proposal.id, "approved", false)).res.status, 401);
+  const studio = (await request("/studio")).data;
+  assert.equal(studio.bookings.find((item) => item.id === booked.id).changeRequest.note, proposal.note);
+
+  const blocker = await book(target);
+  assert.equal((await review(proposal.id, "approved")).res.status, 409);
+  assert.equal((await check()).changeRequest.status, "pending");
+  assert.equal((await check()).booking.date, original.date);
+  assert.equal((await request(`/bookings/${blocker.id}`, { status: "cancelled" }, "PATCH")).res.status, 200);
+  assert.equal((await review(proposal.id, "approved")).res.status, 200);
+  const moved = await check();
+  assert.equal(moved.changeRequest.status, "approved");
+  assert.deepEqual([moved.booking.date, moved.booking.time, moved.booking.status], [target.date, target.time, "confirmed"]);
+  const movedEvent = await calendarEvent();
+  assert.ok(movedEvent.includes(startLine(target)));
+  assert.ok(movedEvent.includes("SEQUENCE:2\r\n"));
+  assert.ok(movedEvent.includes("STATUS:CONFIRMED\r\n"));
+  assert.equal((await request(`/availability?service=${service.id}&date=${original.date}`)).data.slots.includes(original.time), true);
+  assert.equal((await request(`/availability?service=${service.id}&date=${target.date}`)).data.slots.includes(target.time), false);
+
+  const cancellation = await submit({ kind: "cancel", note: "Plans changed." });
+  assert.equal(cancellation.res.status, 201);
+  assert.equal(await calendarEvent(), movedEvent);
+  assert.equal((await review(proposal.id, "approved")).res.status, 409);
+  assert.equal((await review(cancellation.data.id, "declined")).res.status, 200);
+  assert.equal((await check()).changeRequest.status, "declined");
+  assert.equal((await check()).booking.status, "confirmed");
+  const retry = await submit({ kind: "cancel" });
+  assert.equal(retry.res.status, 201);
+  assert.equal((await review(retry.data.id, "approved")).res.status, 200);
+  const cancelled = await check();
+  assert.equal(cancelled.changeRequest.status, "approved");
+  assert.equal(cancelled.booking.status, "cancelled");
+  assert.equal(cancelled.canRequestChange, false);
+  const cancelledEvent = await calendarEvent();
+  assert.ok(cancelledEvent.includes("STATUS:CANCELLED\r\n"));
+  assert.ok(cancelledEvent.includes("SEQUENCE:3\r\n"));
+  assert.equal((await submit({ kind: "cancel" })).res.status, 409);
+  assert.equal((await request(`/availability?service=${service.id}&date=${target.date}`)).data.slots.includes(target.time), true);
+});
+
 test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
   const settings = {
     ...publicData.settings,
@@ -808,6 +935,8 @@ test("booking links are private, group slots require a quote, stale quotes are r
   assert.equal(status.email, undefined);
   assert.equal(status.notes, undefined);
   assert.equal((await request("/booking/" + booked.id)).res.status, 404);
+  const changePath = "/booking/" + booked.token + "/change-requests";
+  assert.equal((await request(changePath, { kind: "cancel" }, "POST", false)).res.status, 201);
   if (testWorker) {
     assert.match(booked.id, /^BK-[A-F0-9]{8}$/);
     runLocalD1(
@@ -825,6 +954,7 @@ test("booking links are private, group slots require a quote, stale quotes are r
   }
   status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "cancelled");
+  assert.equal((await request("/booking/" + booked.token)).data.changeRequest.status, "closed");
   assert.ok(
     (
       await request(`/availability?service=${service.id}&date=${date}`)
@@ -1233,4 +1363,63 @@ test("a device that signed in before is not locked out by failed logins from its
   const owner = await login("test-password-only-123", device);
   assert.equal(owner.status, 200);
   assert.ok(owner.headers.getSetCookie().some((c) => c.startsWith("atelier_session=") && c.includes("HttpOnly")));
+});
+
+test("approved reschedules cap unpaid invoice deadlines without overwriting valid due dates", async () => {
+  const { data: { today, services } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration <= 120);
+  async function findSlot(start) {
+    for (let index = start; index < start + 6; index++) {
+      const date = addDays(today, index);
+      const { data } = await request(`/availability?service=${service.id}&date=${date}`);
+      if (data.slots.length > 1) return { date, times: data.slots };
+    }
+    assert.fail("No available time for invoice reschedule fixture");
+  }
+  const original = await findSlot(55);
+  const issueDate = addDays(today, 25);
+  const due = addDays(today, 47);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date: original.date, time: original.times[0],
+    name: "TEST Rescheduled invoice", phone: "+6200000000", address: "Studio",
+  }, "POST", false, "192.0.2.11");
+  assert.equal(booked.res.status, 201);
+  const { id, token } = booked.data;
+  const paid = Math.floor(service.price / 2);
+  const issued = await request("/invoices", {
+    booking_id: id, client: "TEST Rescheduled invoice", description: service.name,
+    amount: service.price, paid, date: issueDate, due,
+  });
+  assert.equal(issued.res.status, 201);
+  const { data: { invoices } } = await request("/studio");
+  const invoiceLink = "/invoice/" + invoices.find((item) => item.id === issued.data.id).token;
+  const readInvoice = async () => (await request(invoiceLink, undefined, "GET", false)).data.invoice;
+  assert.equal((await readInvoice()).due, due);
+  const later = await findSlot(66);
+  const earlier = await findSlot(35);
+  const beforeIssue = await findSlot(13);
+  const cases = [
+    ["time-only move", original.date, original.times[1], due],
+    ["later move", later.date, later.times[0], due],
+    ["earlier move after issue", earlier.date, earlier.times[0], earlier.date],
+    ["earlier move before issue", beforeIssue.date, beforeIssue.times[0], issueDate],
+  ];
+  const deadlines = {};
+  for (const [name, date, time] of cases) {
+    const before = await readInvoice();
+    const change = await request(`/booking/${token}/change-requests`, {
+      kind: "reschedule", date, time,
+    }, "POST", false);
+    assert.equal(change.res.status, 201);
+    assert.equal((await readInvoice()).due, before.due);
+    assert.equal((await request(`/bookings/${id}/change-requests/${change.data.id}`, {
+      status: "approved",
+    }, "PATCH")).res.status, 200);
+    const updated = await readInvoice();
+    assert.deepEqual([updated.appointment_date, updated.appointment_time], [date, time]);
+    assert.equal(updated.date, issueDate);
+    assert.equal(updated.paid, paid);
+    deadlines[name] = updated.due;
+  }
+  assert.deepEqual(deadlines, Object.fromEntries(cases.map(([name, , , expected]) => [name, expected])));
 });

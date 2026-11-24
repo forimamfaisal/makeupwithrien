@@ -116,7 +116,7 @@ export function createApp({
       minute: "2-digit",
       hourCycle: "h23",
     }).format(new Date());
-  async function availability(date, duration, s, ready = "") {
+  async function availability(date, duration, s, ready = "", excludeId = "") {
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
     if (date < today) return { slots: [], reason: "This date has passed." };
@@ -128,9 +128,9 @@ export function createApp({
       return { slots: [], reason: "The studio is unavailable on this date." };
     const bookings = await db
       .prepare(
-        "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed')",
+        "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed') AND id != ?",
       )
-      .all(date);
+      .all(date, excludeId);
     const result = [];
     const cutoff = date === today ? minutes(nowAtStudio(s.timezone)) : -1;
     const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
@@ -164,19 +164,41 @@ export function createApp({
     )
     AND NOT EXISTS (
       SELECT 1 FROM bookings
-      WHERE date=? AND status IN ('confirmed','completed')
+      WHERE date=? AND status IN ('confirmed','completed') AND id != ?
       AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
       AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
     )
   `;
-  function slotCheckParams(date, time, duration, s) {
+  function slotCheckParams(date, time, duration, s, excludeId = "") {
     const schedule = Object.fromEntries(
       ["timezone", "hoursStart", "hoursEnd", "openDays", "bufferMinutes"]
         .map((key) => [key, JSON.stringify(s[key])]),
     );
     const start = minutes(time);
-    return [date, JSON.stringify(schedule), date, start + duration + s.bufferMinutes, s.bufferMinutes, start];
+    return [date, JSON.stringify(schedule), date, excludeId, start + duration + s.bufferMinutes, s.bufferMinutes, start];
   }
+  const canRequestChange = (b, s) =>
+    ["pending", "confirmed"].includes(b.status) &&
+    (b.date > todayAtStudio(s.timezone) ||
+      (b.date === todayAtStudio(s.timezone) && b.time > nowAtStudio(s.timezone)));
+  const bookingForToken = async (token) => {
+    const booking = await db.prepare(
+      "SELECT id, service_name, date, time, duration, price, status, party_size, ready_by FROM bookings WHERE token=?",
+    ).get(token);
+    if (!booking) throw error(404, "Booking link not found.");
+    return booking;
+  };
+  const latestChange = (bookingId) => db.prepare(
+    "SELECT id, kind, proposed_date, proposed_time, note, status FROM booking_change_requests WHERE booking_id=? ORDER BY rowid DESC LIMIT 1",
+  ).get(bookingId);
+  async function changeAvailability(booking, date, s) {
+    if (!validDate(date)) throw error(400, "Choose a valid date.");
+    const result = await availability(date, booking.duration, s, booking.ready_by, booking.id);
+    if (date === booking.date) result.slots = result.slots.filter((time) => time !== booking.time);
+    return result;
+  }
+  const changeSlotUnavailable = "That time is no longer available. Please choose another time.";
+  const changeIneligible = "This booking is no longer eligible for changes.";
   async function newSession(res, req, tester = false) {
     const token = randomBytes(32).toString("hex");
     const maxAge = tester ? 2 * 3600000 : 7 * 86400000;
@@ -457,12 +479,50 @@ export function createApp({
     res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token });
   });
   app.get("/api/booking/:token", async (req, res) => {
-    const booking = await db.prepare(
-      "SELECT id, service_name, date, time, duration, price, status, party_size FROM bookings WHERE token=?",
-    ).get(req.params.token);
-    if (!booking) throw error(404, "Booking link not found.");
-    const { businessName, phone, timezone, currency } = await settings();
-    res.json({ booking, settings: { businessName, phone, timezone, currency } });
+    const [{ ready_by, ...booking }, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    const { businessName, phone, timezone, currency } = s;
+    const changeRequest = await latestChange(booking.id);
+    res.json({
+      booking, changeRequest, canRequestChange: canRequestChange(booking, s) && changeRequest?.status !== "pending",
+      today: todayAtStudio(timezone), settings: { businessName, phone, timezone, currency },
+    });
+  });
+  app.get("/api/booking/:token/change-availability", async (req, res) => {
+    const [booking, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
+    res.json(await changeAvailability(booking, req.query.date, s));
+  });
+  app.post("/api/booking/:token/change-requests", limit, async (req, res) => {
+    const [booking, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
+    const pending = "A change request is already awaiting studio review.";
+    if ((await latestChange(booking.id))?.status === "pending") throw error(409, pending);
+    const { kind, note: rawNote = "", date, time } = req.body ?? {};
+    if (!["cancel", "reschedule"].includes(kind)) throw error(400, "Choose a valid change request.");
+    const note = string(rawNote, "note", 500, false);
+    const reschedule = kind === "reschedule";
+    if (reschedule) {
+      minutes(time);
+      if (!(await changeAvailability(booking, date, s)).slots.includes(time))
+        throw error(409, changeSlotUnavailable);
+    }
+    const id = randomBytes(16).toString("hex");
+    const inserted = await db.prepare(`
+      INSERT INTO booking_change_requests (id, booking_id, kind, proposed_date, proposed_time, note)
+      SELECT ?, id, ?, ?, ?, ? FROM bookings
+      WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?
+      ${reschedule ? `AND ${slotStillAvailable}` : ""}
+      ON CONFLICT(booking_id) WHERE status='pending' DO NOTHING
+    `).run(
+      id, kind, reschedule ? date : null, reschedule ? time : null, note,
+      booking.id, booking.date, booking.time,
+      ...(reschedule ? slotCheckParams(date, time, booking.duration, s, booking.id) : []),
+    );
+    if (!inserted.meta.changes) {
+      if ((await latestChange(booking.id))?.status === "pending") throw error(409, pending);
+      throw error(409, reschedule ? changeSlotUnavailable : changeIneligible);
+    }
+    res.status(201).json({ id, kind, proposed_date: reschedule ? date : null, proposed_time: reschedule ? time : null, note, status: "pending" });
   });
   app.get("/api/calendar/:token.ics", async (req, res) => {
     const { token } = req.params;
@@ -485,7 +545,7 @@ export function createApp({
   });
   app.get("/api/studio", auth, async (req, res) => {
     const isOwner = !res.locals.studioSession.is_tester;
-    const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, calendar] =
+    const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, changeRequests, calendar] =
       (await db.batch([
         settingsQuery().bind(),
         db.prepare("SELECT * FROM bookings ORDER BY date,time").bind(),
@@ -494,11 +554,13 @@ export function createApp({
         db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM services").bind(),
         db.prepare("SELECT date FROM blocked_dates ORDER BY date").bind(),
+        db.prepare("SELECT * FROM booking_change_requests WHERE status='pending'").bind(),
         ...(isOwner ? [calendarTokenQuery().bind()] : []),
       ])).map(({ results }) => results);
     const s = parseSettings(rows);
+    const changesByBooking = new Map(changeRequests.map((request) => [request.booking_id, request]));
     res.json({
-      bookings,
+      bookings: bookings.map((booking) => ({ ...booking, changeRequest: changesByBooking.get(booking.id) || null })),
       invoices,
       payments: paymentHistory.filter((p) => p.voided_at === null),
       paymentHistory,
@@ -510,6 +572,45 @@ export function createApp({
       today: todayAtStudio(s.timezone),
       now: nowAtStudio(s.timezone),
     });
+  });
+  app.patch("/api/bookings/:id/change-requests/:requestId", auth, async (req, res) => {
+    const { status } = req.body ?? {};
+    if (!["approved", "declined"].includes(status)) throw error(400, "Choose whether to approve or decline the request.");
+    const request = await db.prepare("SELECT * FROM booking_change_requests WHERE booking_id=? AND id=?")
+      .get(req.params.id, req.params.requestId);
+    if (!request) throw error(404, "Change request not found.");
+    const alreadyReviewed = "This change request is no longer pending.";
+    if (request.status !== "pending") throw error(409, alreadyReviewed);
+    if (status === "declined") {
+      const result = await db.prepare("UPDATE booking_change_requests SET status='declined' WHERE id=? AND status='pending'")
+        .run(request.id);
+      if (!result.meta.changes) throw error(409, alreadyReviewed);
+      return res.json({ ok: true });
+    }
+    const [booking, s] = await Promise.all([
+      db.prepare("SELECT * FROM bookings WHERE id=?").get(request.booking_id),
+      settings(),
+    ]);
+    if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
+    const { proposed_date: date, proposed_time: time } = request;
+    const reschedule = request.kind === "reschedule";
+    if (reschedule && !(await changeAvailability(booking, date, s)).slots.includes(time))
+      throw error(409, changeSlotUnavailable);
+    const result = await db.prepare(`
+      UPDATE booking_change_requests SET status='approved'
+      WHERE id=? AND status='pending'
+        AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?)
+        ${reschedule ? `AND ${slotStillAvailable}` : ""}
+    `).run(
+      request.id, booking.id, booking.date, booking.time,
+      ...(reschedule ? slotCheckParams(date, time, booking.duration, s, booking.id) : []),
+    );
+    if (!result.meta.changes) {
+      const current = await db.prepare("SELECT status FROM booking_change_requests WHERE id=?").get(request.id);
+      if (current?.status !== "pending") throw error(409, alreadyReviewed);
+      throw error(409, reschedule ? changeSlotUnavailable : changeIneligible);
+    }
+    res.json({ ok: true });
   });
   app.patch("/api/bookings/:id/address", auth, async (req, res) => {
     const booking = await db.prepare("SELECT address, patokan, maps_url FROM bookings WHERE id=?").get(req.params.id);
@@ -523,7 +624,8 @@ export function createApp({
     res.json({ ok: true });
   });
   app.patch("/api/bookings/:id", auth, async (req, res) => {
-    if (!["confirmed", "completed", "cancelled"].includes(req.body.status))
+    const { status, date, time } = req.body;
+    if (!["confirmed", "completed", "cancelled"].includes(status))
       throw error(400, "Invalid booking status.");
     const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
     if (!b) throw error(404, "Booking not found.");
@@ -532,9 +634,12 @@ export function createApp({
         400,
         "Cancelled bookings cannot be reopened. Create a new booking.",
       );
-    if (b.status === "completed" && req.body.status !== "completed")
+    if (b.status === "completed" && status !== "completed")
       throw error(400, "Completed appointments cannot be changed.");
-    if (req.body.status === "confirmed" && b.status !== "confirmed") {
+    if (status === "confirmed" && (date !== undefined || time !== undefined) &&
+        (date !== b.date || time !== b.time))
+      throw error(409, "The appointment time changed. Refresh Bookings and review the new time before confirming.");
+    if (status === "confirmed" && b.status !== "confirmed") {
       const s = await settings();
       if (!(await availability(b.date, b.duration, s)).slots.includes(b.time))
         throw error(
@@ -543,8 +648,8 @@ export function createApp({
         );
       const confirmed = await db.prepare(`
         UPDATE bookings SET status='confirmed'
-        WHERE id=? AND status=? AND ${slotStillAvailable}
-      `).run(b.id, b.status, ...slotCheckParams(b.date, b.time, b.duration, s));
+        WHERE id=? AND status=? AND date=? AND time=? AND ${slotStillAvailable}
+      `).run(b.id, b.status, b.date, b.time, ...slotCheckParams(b.date, b.time, b.duration, s));
       if (!confirmed.meta.changes)
         throw error(
           409,
@@ -553,7 +658,7 @@ export function createApp({
       return res.json({ ok: true });
     }
     const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
-      req.body.status,
+      status,
       b.id,
       b.status,
     );

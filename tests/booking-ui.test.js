@@ -64,8 +64,8 @@ async function startStudio(t) {
 
 const addDays = (date, days) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
-const saveShot = async (page, name) => {
-  if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`) });
+const saveShot = async (page, name, options = {}) => {
+  if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`), ...options });
 };
 
 const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
@@ -740,6 +740,62 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("client requests a new slot from the status link and Studio approves", async () => {
+    const client = await newPage(390);
+    const studio = await newPage(1440);
+    const original = addDays(day, 12);
+    const proposed = addDays(original, 1);
+    const { slots } = await (await client.request.get(
+      `${base}/api/availability?service=${service.id}&date=${original}`,
+    )).json();
+    const response = await client.request.post(base + "/api/bookings", { data: {
+      service_id: service.id, quoted_price: service.price, name: "TEST Reschedule",
+      phone: "+620000000000", date: original, time: slots[0], address: "Studio",
+    } });
+    assert.ok(response.ok());
+    const { token, id } = await response.json();
+    const statusUrl = `${base}/booking/${token}?lang=en`;
+
+    try {
+      await studio.goto(base + "/studio");
+      await studio.getByLabel("Studio password", { exact: true }).fill(password);
+      await studio.getByRole("button", { name: "Open my studio" }).click();
+      await studio.getByRole("button", { name: /^Bookings/ }).waitFor();
+      assert.ok((await studio.request.patch(`${base}/api/bookings/${id}`, { data: { status: "confirmed" } })).ok());
+
+      await client.goto(statusUrl);
+      await client.getByRole("button", { name: "Request a reschedule" }).click();
+      await client.getByLabel("Proposed date").fill(proposed);
+      const timePicker = client.getByLabel("Proposed time");
+      const time = await timePicker.locator("option").nth(2).getAttribute("value");
+      await timePicker.selectOption(time);
+      await client.getByLabel("Note (optional)").fill("Could we move my appointment to the next day?");
+      await saveShot(client, "booking-status-reschedule-form", { fullPage: true });
+      await client.getByRole("button", { name: "Send change request" }).click();
+      await client.getByRole("status").getByText(/awaiting studio review/).waitFor();
+      assert.equal(await client.getByRole("button", { name: "Request a cancellation" }).count(), 0);
+
+      await studio.reload();
+      await studio.getByRole("button", { name: /^Bookings/ }).click();
+      await studio.getByRole("button", { name: "Change requests" }).click();
+      const row = studio.locator(".booking-row").filter({ hasText: "TEST Reschedule" });
+      await row.getByText("Reschedule requested").waitFor();
+      assert.ok(await row.getByText("Note: Could we move my appointment to the next day?").isVisible());
+      await saveShot(studio, "studio-pending-reschedule");
+      await row.getByRole("button", { name: "Approve" }).click();
+      await studio.getByText("Change request approved", { exact: true }).waitFor();
+
+      await client.reload();
+      await client.getByRole("status").getByText("The studio approved your change request.").waitFor();
+      const { booking } = await (await client.request.get(`${base}/api/booking/${token}`)).json();
+      assert.deepEqual([booking.date, booking.time, booking.status], [proposed, time, "confirmed"]);
+      assert.ok(await client.locator("section").filter({ has: client.getByRole("heading", { name: "Your booking request" }) }).getByText(new RegExp(` · ${time}`)).isVisible());
+      await saveShot(client, "booking-status-reschedule-approved", { fullPage: true });
+    } finally {
+      await Promise.all([client.context().close(), studio.context().close()]);
+    }
+  });
+
   await t.test("Studio can create, copy and regenerate the live calendar link", async () => {
     const page = await newPage(1440);
     try {
@@ -787,21 +843,21 @@ test("browser booking and Studio regressions", {
           address: "TEST makeup address", notes: "TEST private booking note",
         } });
         assert.ok(response.ok(), await response.text());
-        const { id } = await response.json();
+        const { id, token } = await response.json();
         if (status !== "pending") {
           const updated = await page.request.patch(`${base}/api/bookings/${id}`, { data: { status } });
           assert.ok(updated.ok(), await updated.text());
         }
-        return id;
+        return { id, token };
       }
 
       await addBooking("TEST Maya", "11:00", "confirmed");
-      const firstId = await addBooking("TEST Sari", "07:00", "confirmed", { phone: "0812-0000-0000" });
+      const { id: firstId } = await addBooking("TEST Sari", "07:00", "confirmed", { phone: "0812-0000-0000" });
       await addBooking("TEST Dita", "15:00", "confirmed", { phone: "(     )" });
       for (const status of ["pending", "cancelled", "completed"]) {
         await addBooking(`TEST ${status}`, "17:30", status);
       }
-      await addBooking("TEST day after tomorrow", "07:00", "confirmed", { date: addDays(today, 2) });
+      const moved = await addBooking("TEST day after tomorrow", "07:00", "confirmed", { date: addDays(today, 2) });
 
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       const first = queue.getByRole("link", { name: "WhatsApp reminder for TEST Sari" });
@@ -836,6 +892,27 @@ test("browser booking and Studio regressions", {
       assert.ok(cancelled.ok());
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await first.waitFor({ state: "detached" });
+      assert.equal(await queue.getByRole("link").count(), 1);
+
+      const clientPath = `${base}/api/booking/${moved.token}`;
+      const { slots } = await (await page.request.get(`${clientPath}/change-availability?date=${tomorrow}`)).json();
+      const time = slots[0];
+      assert.ok(time);
+      const approveChange = async (data) => {
+        const submitted = await page.request.post(clientPath + "/change-requests", { data });
+        assert.equal(submitted.status(), 201, await submitted.text());
+        const change = await submitted.json();
+        const approved = await page.request.patch(`${base}/api/bookings/${moved.id}/change-requests/${change.id}`, { data: { status: "approved" } });
+        assert.equal(approved.status(), 200, await approved.text());
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      };
+      await approveChange({ kind: "reschedule", date: tomorrow, time });
+      const reminder = queue.getByRole("link", { name: "WhatsApp reminder for TEST day after tomorrow" });
+      await reminder.waitFor();
+      const draftText = new URL(await reminder.getAttribute("href")).searchParams.get("text");
+      assert.ok(draftText.includes(`${time} WIB (Jakarta)`));
+      await approveChange({ kind: "cancel" });
+      await reminder.waitFor({ state: "detached" });
       assert.equal(await queue.getByRole("link").count(), 1);
     } finally {
       await page.context().close();
