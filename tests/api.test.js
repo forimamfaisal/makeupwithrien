@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
 
@@ -1100,6 +1101,11 @@ test("legacy paid invoices without ledger rows survive the expanded payment sche
 });
 
 test("login rate limit cannot be bypassed with path case or trailing slash", async () => {
+  if (testWorker) {
+    // Miniflare resets the 60-second rate limit on wall-clock minute boundaries.
+    const untilReset = 60000 - (Date.now() % 60000);
+    if (untilReset < 5000) await delay(untilReset + 100);
+  }
   const statuses = [];
   for (const path of ["/login", "/Login", "/LOGIN", "/login/", "/lOgIn/"])
     for (let i = 0; i < 5; i++)
