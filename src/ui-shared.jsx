@@ -178,7 +178,7 @@ export const variantLabel = (service) => {
   return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
 };
 
-export function Modal({ children, title, onClose, status, wide = false }) {
+export function Modal({ children, title, onClose, status, wide = false, pending = false }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const headingId = useId();
@@ -209,6 +209,7 @@ export function Modal({ children, title, onClose, status, wide = false }) {
       className={"modal " + (wide ? "wide" : "")}
       ref={dialog}
       aria-labelledby={headingId}
+      data-pending={pending ? "" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

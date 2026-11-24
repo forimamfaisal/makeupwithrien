@@ -180,7 +180,8 @@ function Client({ data, navigate, restoreFocus }) {
     event.preventDefault();
     if (location.hash !== hash) history.pushState({}, "", hash);
     setMenu(false);
-    section.scrollIntoView({ block: "start" });
+    const smooth = event.detail > 0 && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    section.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "instant" });
     section.querySelector("h2")?.focus({ preventScroll: true });
   }
   return localize(
@@ -553,7 +554,7 @@ function Client({ data, navigate, restoreFocus }) {
       </footer>
       {selected && (
         <Suspense fallback={
-          <Modal title={t("Checking availability…")} onClose={() => setSelected(null)} />
+          <Modal title={t("Checking availability…")} onClose={() => setSelected(null)} pending />
         }>
           <BookingModal
             service={selected}

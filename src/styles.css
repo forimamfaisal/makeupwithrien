@@ -3747,9 +3747,6 @@ td small {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
   .spin {
     animation: spin 7s linear infinite;
   }
