@@ -2,6 +2,8 @@
 
 A mobile-friendly first version of a makeup artist booking and studio-management app.
 
+See [Architecture](ARCHITECTURE.md) for diagrams of request routing, booking and change requests, and the booking and invoice data model.
+
 ## Run locally on Cloudflare Workers
 
 Requires Node.js 24 or later.
@@ -15,7 +17,7 @@ npx wrangler dev
 
 Open the URL printed by Wrangler for the client service menu and booking flow. `/studio` requires the one-time owner setup key to set a password on first use and only the password after that. For manual local setup, define synthetic local-only values for `RIEN_OWNER_SETUP_KEY` and `STUDIO_PASSWORD_PEPPER` in the gitignored `.dev.vars`. Never use the deployment secrets for manual local development.
 
-Run `npm test` for API integration tests with isolated databases. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the isolated tester workflow in [TESTING.md](TESTING.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
+Run `npm test` for unit, API integration and browser regression tests with isolated test data. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the isolated tester workflow in [TESTING.md](TESTING.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
 
 ## Lint
 
@@ -67,14 +69,14 @@ The currency locks after the first booking or financial record to avoid mixing c
 
 - Service catalog, categories, editable prices and durations.
 - Live availability in the studio timezone, 30-minute start increments, a configurable booking gap (15 minutes by default), a 90-day booking window, weekly hours, and blocked dates.
-- Client requests include contact details, a makeup address or Google Maps link, optional patokan (landmark), notes, a booking reference and a private status link. Rien quotes transport separately. Recent links are kept on the same device; no public lookup by name or reference is provided. Clients contact the studio to correct or cancel a request.
-- Rien’s 22 editable package variants use the supplied pricelists, with cream surfaces, burgundy accents and her own photography. The client page links to Rien’s designed PDFs; the unfinished Additional clause is omitted from the published terms pages. Source attachments are unchanged.
-- The editorial hero and swipeable portfolio use Rien’s eight supplied HD portraits, served locally as 480px and 853px WebP variants, plus a 1365px bridal highlight (no external image requests). The veil-and-jasmine bridal portrait leads the hero, portfolio and Bride service. Native scroll snapping preserves touch momentum, vertical page scrolling, keyboard access and pinch zoom; there is no autoplay or scroll hijacking. The hero reserves its aspect ratio before loading, and reduced-motion users get immediate controls without entrance or hover motion.
+- Client requests include contact details, a makeup address or Google Maps link, optional patokan (landmark), notes, a booking reference and a private status link. Rien quotes transport separately. Recent links are kept on the same device; no public lookup by name or reference is provided. For future pending or confirmed bookings, clients can request cancellation or rescheduling from the private status page. The booking changes only on Studio approval; clients contact the studio to correct other details.
+- Rien’s 22 editable package variants use the supplied pricelists, with cream surfaces, burgundy accents and her own photography. The HTML pricelists show current package prices, retain the unfinished Additional clause from the supplied terms, and link to Rien’s original PDFs.
+- The editorial hero and swipeable portfolio use Rien’s eight supplied HD portraits, served locally as 480px and 853px WebP variants, plus a 1365px bridal highlight and AVIF variants for the bridal portrait on the mobile homepage. The veil-and-jasmine bridal portrait leads the hero, portfolio and Bride service. Native scroll snapping preserves touch momentum, vertical page scrolling, keyboard access and pinch zoom; there is no autoplay or scroll hijacking. The hero reserves its aspect ratio before loading, and reduced-motion users get immediate controls without entrance or hover motion.
 - Client requests for 2–4 people in the same two-hour package reserve a consecutive two-hour block per person only after owner confirmation. A ready-by deadline filters starts and the total is per-person price × headcount. Public 5+ and retouch/custom-duration groups go to WhatsApp for an exact quote. Studio intake supports exact groups up to eight; there are no parallel artists.
 - Studio can enter WhatsApp bookings directly, edit their location, confirm, invoice, record deposits and open a WhatsApp reminder containing the date, time, address and on-the-day checklist. Overview lists all confirmed appointments for tomorrow in the Studio time zone with one-tap reminder drafts. Sending remains manual; there is no automated reminder service.
 - New studios default to 04:00–20:00 daily in Asia/Jakarta (WIB). Hours, days off, booking gap, services and payment details remain editable. Linked invoices default to H-7 (today when inside seven days). Terms require 50% DP before confirmation and full payment for bookings inside seven days; the owner checks receipt before manually confirming. Transport is calculated manually and can be included in the editable invoice total and description.
 - Standard makeup duration is two hours per person. Solo retouch packages conservatively reserve up to five hours including the three-hour retouch window; the owner can change service durations. Group retouch schedules require a separate studio quote.
-- Only owner-confirmed appointments reserve calendar time. Anonymous requests never hold slots, preventing fake requests from blocking availability. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Unconfirmed requests expire after 24 hours. Cancellations reopen availability. Completed bookings cannot be reopened.
+- Confirmed and completed bookings count toward availability; pending requests never hold slots. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Pending requests older than 24 hours are cancelled on the next API request. Cancellations release any held time. Cancelled and completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
 - Booking confirmation, cancellation, completion, and invoice creation.
 - In **Studio → Bookings**, create a private **Live booking calendar** link and subscribe in Google Calendar, or copy the URL into **Other calendars → From URL**. The feed updates as bookings change or are cancelled; Google controls how often it refreshes. Keep the URL private, and if it is exposed, regenerate it and re-subscribe. Existing one-off events added with **Add to Google Calendar** still do not update.
@@ -94,10 +96,10 @@ Invoices are accessible by unguessable bearer links. Anyone who has a link can s
 
 The Worker does not require Cloudflare or Devin authentication for client pages. The Studio API requires the owner's password session. Temporary tester login is not enabled on the Worker.
 
-Public hosting must terminate HTTPS at a trusted reverse proxy and prevent direct external access to Node's HTTP port. Direct HTTP is for localhost development only; never send studio passwords or session cookies over an unencrypted network. Initialize the owner account before allowing other visitors.
+Cloudflare provides HTTPS for the Worker deployment. The Node HTTP preview is for localhost development and isolated testing only; do not expose its port publicly or send Studio credentials over an unencrypted network.
 
 Payments are manually recorded; no money is collected in the app. Monthly income uses the recorded payment date and expenses use their expense date. The initial deposit on a new invoice uses its invoice date. Estimated profit is received payments minus recorded expenses; it excludes unrecorded costs and taxes and is not a tax report. The first version does not include automated WhatsApp notifications, two-way calendar synchronization, password recovery email, or public customer accounts.
 
 ## Assets
 
-Hero portrait and designed pricelists: supplied by Rien. Typography uses local system fallbacks (no render-blocking external font requests). Icons: Lucide. App icon: original SVG.
+Hero portrait and designed pricelists: supplied by Rien. The homepage serves Newsreader locally and uses system fallbacks; no external font download is required. Icons: Lucide. App icon: original SVG.
