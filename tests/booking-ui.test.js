@@ -727,7 +727,7 @@ test("browser booking and Studio regressions", {
         }), `Money values fit without overlap at ${width}px`);
       }
       for (const [control, title] of [
-        [record, "Record a down payment."],
+        [record, "Create a booking invoice."],
         [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View invoice" }), "Invoice details."],
         [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit location" }), "Makeup location"],
       ]) {
@@ -760,6 +760,17 @@ test("browser booking and Studio regressions", {
       assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await saveShot(page, "studio-390-invoices");
+
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await record.click();
+      const bookingInvoice = page.getByRole("dialog", { name: "Create a booking invoice." });
+      await bookingInvoice.getByRole("textbox", { name: /Down payment/ }).fill("");
+      await bookingInvoice.getByRole("button", { name: "Create unpaid invoice" }).click();
+      await page.getByRole("dialog", { name: "Invoice details." }).getByText("Unpaid", { exact: true }).waitFor();
+      const { invoices } = await (await page.request.get(base + "/api/studio")).json();
+      const linked = invoices.find((entry) => entry.booking_id === draft);
+      assert.equal(linked.paid, 0);
+      assert.equal(linked.amount, service.price);
     } finally {
       await page.context().close();
     }

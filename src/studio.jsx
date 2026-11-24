@@ -1405,22 +1405,21 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
   }
   if (initial.quick)
     return (
-      <Modal title="Record a down payment." onClose={onClose}>
+      <Modal title="Create a booking invoice." onClose={onClose}>
         <p>
           {values.client} · {values.description}
         </p>
         <p className="muted small-copy">
-          A linked invoice is created automatically for this payment. You can
-          view or share it later. Total:{" "}
+          Leave the down payment blank or at zero to create an unpaid invoice
+          you can share to request the deposit. Total:{" "}
           {money(Number(values.amount), currency)}.
         </p>
         <form onSubmit={submit}>
           <MoneyField
-            label={`Down payment (${currency})`}
+            label={`Down payment (${currency}, optional)`}
             currency={currency}
             value={values.paid}
             onChange={(e) => change("paid", e.target.value)}
-            required
           />
           <Field
             label="Payment / invoice date"
@@ -1437,8 +1436,8 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
               {error}
             </p>
           )}
-          <Button type="submit" disabled={busy || Number(values.paid) <= 0}>
-            {busy ? "Saving…" : "Save down payment"}
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : Number(values.paid) > 0 ? "Save down payment" : "Create unpaid invoice"}
           </Button>
         </form>
       </Modal>
