@@ -776,8 +776,7 @@ function BookingUtilityAction({ icon: Icon, href, next = false, children, ...pro
   const className = "small booking-utility-button" + (next ? " booking-next-step" : "");
   const content = (
     <>
-      {next && <small aria-hidden="true">Next step</small>}
-      <Icon size={14} aria-hidden="true" />
+      <Icon size={16} aria-hidden="true" />
       <span>{children}</span>
     </>
   );
@@ -794,9 +793,8 @@ function BookingUtilityAction({ icon: Icon, href, next = false, children, ...pro
 }
 function BookingUtilityGroup({ label, children }) {
   return (
-    <div className="booking-utility-group" role="group" aria-label={label}>
-      <span aria-hidden="true">{label}</span>
-      <div className="booking-utility-controls">{children}</div>
+    <div className="booking-utility-controls" role="group" aria-label={label}>
+      {children}
     </div>
   );
 }
@@ -921,72 +919,50 @@ function BookingChangeReview({ booking, action, paid, settings }) {
     </div>
   );
 }
-function BookingStatusActions({ booking: b, action, paid, settings }) {
-  if (!["pending", "confirmed"].includes(b.status)) return null;
+function BookingStatusAction({ booking: b, action, paid, settings }) {
   const pending = b.status === "pending";
+  function updateStatus() {
+    if (pending && !confirm(
+      [
+        `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time} ${timezoneLabel(settings.timezone)}?`,
+        bookingMessage("bookingConfirmation"),
+        paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
+        "This does not message the client.",
+      ].filter(Boolean).join("\n\n"),
+    )) return;
+    action(
+      "/bookings/" + b.id,
+      pending ? { status: "confirmed", date: b.date, time: b.time } : { status: "completed" },
+      "PATCH",
+      pending ? "Appointment confirmed" : "Appointment completed",
+    );
+  }
   return (
-    <div className="booking-status-actions" role="group" aria-label="Booking actions">
-      <span>Booking actions</span>
-      {pending ? (
-        <Button
-          type="button"
-          className="small"
-          onClick={() =>
-            confirm(
-              [
-                `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time} ${timezoneLabel(settings.timezone)}?`,
-                bookingMessage("bookingConfirmation"),
-                paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
-                "This does not message the client.",
-              ].filter(Boolean).join("\n\n"),
-            ) &&
-            action(
-              "/bookings/" + b.id,
-              { status: "confirmed", date: b.date, time: b.time },
-              "PATCH",
-              "Appointment confirmed",
-            )
-          }
-        >
-          <Check size={14} aria-hidden="true" /> Confirm
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          className="small"
-          onClick={() =>
-            action(
-              "/bookings/" + b.id,
-              { status: "completed" },
-              "PATCH",
-              "Appointment completed",
-            )
-          }
-        >
-          <Check size={14} aria-hidden="true" /> Complete
-        </Button>
-      )}
-      <Button
-        type="button"
-        secondary
-        className="small booking-cancel"
-        onClick={() => {
-          if (
-            confirm(
-              `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-            )
+    <Button type="button" className="small" onClick={updateStatus}>
+      <Check size={16} aria-hidden="true" /> {pending ? "Confirm" : "Complete"}
+    </Button>
+  );
+}
+function BookingCancelAction({ booking: b, action, paid, settings }) {
+  return (
+    <BookingUtilityAction
+      icon={X}
+      onClick={() => {
+        if (
+          confirm(
+            `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
           )
-            action(
-              "/bookings/" + b.id,
-              { status: "cancelled" },
-              "PATCH",
-              "Appointment cancelled",
-            );
-        }}
-      >
-        <X size={14} aria-hidden="true" /> Cancel
-      </Button>
-    </div>
+        )
+          action(
+            "/bookings/" + b.id,
+            { status: "cancelled" },
+            "PATCH",
+            "Appointment cancelled",
+          );
+      }}
+    >
+      Cancel
+    </BookingUtilityAction>
   );
 }
 function BookingList({ rows, data, action, invoiceFromBooking }) {
@@ -997,9 +973,17 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
           paid = invoice?.paid || 0,
           total = invoice?.amount || b.price;
         const confirmed = b.status === "confirmed";
+        const active = b.status === "pending" || confirmed;
         const tomorrow = b.date === addDays(data.today, 1);
         const reminderNext = confirmed && tomorrow && validWhatsApp(b.phone);
-        const paymentNext = !reminderNext && (b.status === "pending" || confirmed) && paid < total;
+        const paymentNext = !reminderNext && active && paid < total;
+        const reminder = confirmed && (
+          <BookingUtilityGroup label="Client">
+            <BookingUtilityAction icon={MessageCircle} href={reminderLink(b, data.settings)} next={reminderNext}>
+              WhatsApp reminder{tomorrow ? " · Tomorrow" : ""}
+            </BookingUtilityAction>
+          </BookingUtilityGroup>
+        );
         return (
           <article className="booking-row" key={b.id}>
             <div className="booking-date">
@@ -1014,7 +998,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                 {b.service_name} · {b.time} {timezoneLabel(data.settings.timezone)}
                 {" · "}{durationLabel(b.duration)}
               </span>
-              <span className="small-copy">
+              <span className="booking-contact">
                 <a
                   className="text-button"
                   href={bookingContactLink(b, data.settings.timezone)}
@@ -1049,26 +1033,20 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                   <strong>{money(total - paid, data.settings.currency)}</strong>
                 </span>
               </div>
-              <small>{b.id}</small>
               {b.changeRequest && (
                 <BookingChangeReview key={b.changeRequest.id} booking={b} action={action} paid={paid} settings={data.settings} />
               )}
             </div>
             <div className="booking-actions">
-              <Badge status={b.status} />
-              <strong>{money(total, data.settings.currency)}</strong>
-              <div className="booking-action-groups">
-                <BookingStatusActions booking={b} action={action} paid={paid} settings={data.settings} />
+              <div className="booking-status-summary">
+                <Badge status={b.status} />
+                <strong>{money(total, data.settings.currency)}</strong>
+              </div>
+              <div className="booking-action-groups" role="group" aria-label="Booking actions">
+                {active && <BookingStatusAction booking={b} action={action} paid={paid} settings={data.settings} />}
+                {reminderNext && reminder}
                 {(b.status !== "cancelled" || invoice) && (
                   <BookingUtilityGroup label="Payment">
-                    {!invoice && (
-                      <BookingUtilityAction
-                        icon={ReceiptText}
-                        onClick={fromTrigger(() => invoiceFromBooking(b))}
-                      >
-                        Create invoice
-                      </BookingUtilityAction>
-                    )}
                     <BookingUtilityAction
                       icon={invoice ? ReceiptText : CircleDollarSign}
                       next={paymentNext}
@@ -1076,19 +1054,14 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     >
                       {invoice ? "View DP / invoice" : "Record DP"}
                     </BookingUtilityAction>
+                    {!invoice && (
+                      <BookingUtilityAction icon={ReceiptText} onClick={fromTrigger(() => invoiceFromBooking(b))}>
+                        Create invoice
+                      </BookingUtilityAction>
+                    )}
                   </BookingUtilityGroup>
                 )}
-                {confirmed && (
-                  <BookingUtilityGroup label="Client">
-                    <BookingUtilityAction
-                      icon={MessageCircle}
-                      href={reminderLink(b, data.settings)}
-                      next={reminderNext}
-                    >
-                      WhatsApp reminder{tomorrow ? " · Tomorrow" : ""}
-                    </BookingUtilityAction>
-                  </BookingUtilityGroup>
-                )}
+                {!reminderNext && reminder}
                 <BookingUtilityGroup label="Schedule">
                   <BookingAddress booking={b} action={action} />
                   {confirmed && (
@@ -1097,7 +1070,13 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     </BookingUtilityAction>
                   )}
                 </BookingUtilityGroup>
+                {active && (
+                  <div className="booking-cancel">
+                    <BookingCancelAction booking={b} action={action} paid={paid} settings={data.settings} />
+                  </div>
+                )}
               </div>
+              <small className="booking-reference">{b.id}</small>
             </div>
           </article>
         );

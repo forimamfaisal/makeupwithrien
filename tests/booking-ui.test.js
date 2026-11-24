@@ -700,7 +700,7 @@ test("browser booking and Studio regressions", {
           page.getByRole("button", { name: "Sign out" }),
           page.getByRole("button", { name: "Add booking" }),
           page.getByRole("button", { name: "All", exact: true }),
-          ...await page.locator(".booking-status-actions .button, .booking-utility-button").all(),
+          ...await page.locator(".booking-action-groups .button").all(),
         ];
         for (const control of controls) {
           const target = await control.boundingBox();
@@ -724,6 +724,20 @@ test("browser booking and Studio regressions", {
         await control.click();
         const dialog = page.getByRole("dialog", { name: title });
         await dialog.waitFor();
+        if (title === "Invoice details.") {
+          await page.setViewportSize({ width: 320, height: 844 });
+          const amounts = dialog.locator(".invoice-item strong, .invoice-calculation p > :last-child, .payment-history strong");
+          assert.ok(await amounts.count() >= 4);
+          for (const amount of await amounts.all()) {
+            assert.ok(await amount.evaluate((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getClientRects().length === 1;
+            }), `Invoice amount should stay on one line: ${await amount.innerText()}`);
+          }
+          assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
+          await page.setViewportSize({ width: 390, height: 844 });
+        }
         await dialog.getByRole("button", { name: "Close dialog" }).click();
         await dialog.waitFor({ state: "hidden" });
         assert.ok(await control.evaluate((node) => node === document.activeElement));
@@ -775,9 +789,14 @@ test("browser booking and Studio regressions", {
       await search.fill(completedName);
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 844 });
-        for (const title of ["Confirm", "Cancel"]) {
-          const target = await button(completedName, title).boundingBox();
-          assert.ok(target && target.width >= 44 && target.height >= 44, `${title} is a 44px tap target at ${width}px`);
+        const group = actions(completedName);
+        const controls = group.getByRole("button");
+        assert.equal(await controls.last().textContent(), "Cancel");
+        const column = await group.boundingBox();
+        for (const control of await controls.all()) {
+          const target = await control.boundingBox();
+          assert.ok(target && target.height === 44 && target.width === column.width && target.x === column.x,
+            `Booking actions should be full-width 44px rows at ${width}px`);
         }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
@@ -787,12 +806,14 @@ test("browser booking and Studio regressions", {
       assert.ok(await status(completedName, "Confirmed").isVisible());
       await button(completedName, "Complete").tap();
       await status(completedName, "Completed").waitFor();
-      assert.equal(await actions(completedName).count(), 0);
+      assert.equal(await button(completedName, "Complete").count(), 0);
+      assert.equal(await button(completedName, "Cancel").count(), 0);
 
       await search.fill(cancelledName);
       assert.match(await answerDialog(button(cancelledName, "Cancel"), true), /permanently/);
       await status(cancelledName, "Cancelled").waitFor();
-      assert.equal(await actions(cancelledName).count(), 0);
+      assert.equal(await button(cancelledName, "Confirm").count(), 0);
+      assert.equal(await button(cancelledName, "Cancel").count(), 0);
     } finally {
       await page.context().close();
     }
