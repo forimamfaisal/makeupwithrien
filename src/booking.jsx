@@ -205,7 +205,7 @@ export function BookingModal({
     );
   if (result)
     return localize(
-      <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")}>
+      <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")} steadyBackdrop>
         <div key="booking-receipt" className="booking-success" data-animate={result.animateReceipt ? "" : undefined}>
           <span className="success-icon">
             <Clock3 size={32} />
@@ -267,6 +267,7 @@ export function BookingModal({
       }
       onClose={onClose}
       status={busy ? t("Sending your request…") : ""}
+      steadyBackdrop={!ownerMode}
     >
       <div className="booking-service">
         <CalendarDays size={23} aria-hidden="true" />

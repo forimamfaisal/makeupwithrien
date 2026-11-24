@@ -4,15 +4,15 @@
   --motion-release: 100ms;
   --motion-feedback: 160ms;
   --motion-menu: 180ms;
-  --motion-enter: 240ms;
+  --motion-enter: 200ms;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-input="pointer"] :is(.button, .icon-button, .filter, .date-button, .time-button) {
+  :root[data-input="pointer"] :is(.button, .icon-button) {
     transition: transform var(--motion-release) var(--ease-out);
   }
 
-  :root[data-input="pointer"] :is(.button, .icon-button, .filter, .date-button, .time-button):active:not(:disabled) {
+  :root[data-input="pointer"] :is(.button, .icon-button):active:not(:disabled) {
     transform: scale(0.97);
     transition-duration: var(--motion-press);
   }
@@ -21,44 +21,29 @@
     transition: opacity var(--motion-enter) var(--ease-out), transform var(--motion-enter) var(--ease-out);
   }
 
-  :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {
+  :root[data-input="pointer"] .modal[open]:not([data-pending], [data-steady-backdrop])::backdrop {
     transition: opacity var(--motion-enter) var(--ease-out);
   }
 
   @starting-style {
     :root[data-input="pointer"] .modal[open]:not([data-pending]) {
       opacity: 0;
-      transform: translateY(8px) scale(0.98);
+      transform: translateY(8px);
     }
 
-    :root[data-input="pointer"] .modal[open]:not([data-pending])::backdrop {
+    :root[data-input="pointer"] .modal[open]:not([data-pending], [data-steady-backdrop])::backdrop {
       opacity: 0;
-    }
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .button :is(.lucide-arrow-up-right, .lucide-arrow-right) {
-      transition: transform 180ms var(--ease-out);
-    }
-
-    .button:hover:not(:disabled) .lucide-arrow-up-right {
-      transform: translate(2px, -2px);
-    }
-
-    .button:hover:not(:disabled) .lucide-arrow-right {
-      transform: translateX(2px);
     }
   }
 
   @media (max-width: 1100px) {
     :root[data-input="pointer"] .client-header nav.open {
-      transition: opacity var(--motion-menu) var(--ease-out), transform var(--motion-menu) var(--ease-out);
+      transition: opacity var(--motion-menu) var(--ease-out);
     }
 
     @starting-style {
       :root[data-input="pointer"] .client-header nav.open {
         opacity: 0;
-        transform: translateY(-6px);
       }
     }
   }
@@ -66,12 +51,14 @@
 
 @media screen and (prefers-reduced-motion: no-preference) {
   :root[data-input="pointer"] #booking-request[data-step="1"],
+  :root[data-input="pointer"] .toast[data-animate],
   .booking-success[data-animate] {
     transition: opacity var(--motion-feedback) var(--ease-out);
   }
 
   @starting-style {
     :root[data-input="pointer"] #booking-request[data-step="1"],
+    :root[data-input="pointer"] .toast[data-animate],
     .booking-success[data-animate] {
       opacity: 0;
     }
@@ -79,7 +66,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, #booking-request, .client-header nav),
+:root[data-input="keyboard"] :is(.button, .icon-button, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

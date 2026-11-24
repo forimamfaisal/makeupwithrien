@@ -40,7 +40,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       getStored("sessionStorage", "rien-studio-page", "Overview"),
     ),
     [error, setError] = useState(""),
-    [toast, setToast] = useState(""),
+    [toast, setToast] = useState(null),
     [invoice, setInvoice] = useState(null),
     [newBooking, setNewBooking] = useState(false),
     [service, setService] = useState(null),
@@ -85,9 +85,15 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }, [auth?.authenticated]);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 4000);
+    const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+  function toastAfterAction() {
+    const animate = document.documentElement.dataset.input === "pointer";
+    return (message) => setToast((current) =>
+      current?.message === message ? current : { message, animate },
+    );
+  }
   async function action(
     path,
     body,
@@ -95,10 +101,11 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     message = "Saved successfully",
     reportError = setError,
   ) {
+    const showToast = toastAfterAction();
     try {
       await api(path, body, method);
       await load();
-      setToast(message);
+      showToast(message);
       return true;
     } catch (e) {
       reportError(e.message);
@@ -130,7 +137,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </>
         ) : (
           <>
-            <Flower2 className="spin" size={36} aria-hidden="true" />
+            <Flower2 size={36} aria-hidden="true" />
             <p role="status">Opening your studio…</p>
           </>
         )}
@@ -382,9 +389,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         </div>
       </main>
       {toast && (
-        <div className="toast" role="status">
+        <div className="toast" role="status" data-animate={toast.animate ? "" : undefined}>
           <CheckCircle2 size={18} />
-          {toast}
+          {toast.message}
         </div>
       )}
       {newBooking && (
@@ -407,12 +414,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           currency={s.currency}
           onClose={() => setInvoice(null)}
           onSave={async (values) => {
+            const showToast = toastAfterAction();
             const d = await api("/invoices", values);
             setInvoice(null);
             await load();
             setPage("Invoices");
             setViewInvoice(d.id);
-            setToast("Invoice created");
+            showToast("Invoice created");
           }}
         />
       )}
@@ -422,11 +430,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           currency={s.currency}
           onClose={() => setService(null)}
           onSave={async (values) => {
+            const showToast = toastAfterAction();
             await api("/services/" + (service.id || "new"), values, "PUT");
             setService(null);
             await load();
             await refreshPublic();
-            setToast("Service saved");
+            showToast("Service saved");
           }}
         />
       )}

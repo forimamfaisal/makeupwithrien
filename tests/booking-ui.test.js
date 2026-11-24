@@ -411,6 +411,8 @@ test("browser booking and Studio regressions", {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
+        } else {
+          assert.equal(await nav.evaluate((node) => getComputedStyle(node).transitionProperty), "opacity");
         }
         await nav.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
         await saveShot(page, `motion-390-menu-${reducedMotion}`);
@@ -584,7 +586,7 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("the lazy booking placeholder does not animate before the actual dialog", async () => {
+  await t.test("the booking dialog enters without fading the lazy placeholder's backdrop a second time", async () => {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
     let release;
     const pending = new Promise((resolve) => { release = resolve; });
@@ -604,7 +606,14 @@ test("browser booking and Studio regressions", {
       release();
       const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
       await dialog.locator(".date-grid").waitFor();
-      assert.equal(await dialog.evaluate((node) => getComputedStyle(node).transitionDuration), "0.24s, 0.24s");
+      assert.deepEqual(await dialog.evaluate((node) => {
+        const panel = getComputedStyle(node);
+        const backdrop = getComputedStyle(node, "::backdrop");
+        return [
+          [panel.transitionProperty, panel.transitionDuration, panel.transitionDelay],
+          [backdrop.opacity, backdrop.transitionDuration],
+        ];
+      }), [["opacity, transform", "0.2s, 0.2s", "0s, 0s"], ["1", "0s"]]);
       await dialog.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
       await saveShot(page, "motion-1440-booking");
     } finally {
@@ -1088,7 +1097,7 @@ test("browser booking and Studio regressions", {
   }
 
   await t.test("Studio reports a failed auth check and retries without reloading", async () => {
-    const page = await newPage(390);
+    const page = await newPage(390, { reducedMotion: "no-preference" });
     let release, attempts = 0;
     const pending = new Promise((resolve) => { release = resolve; });
     try {
@@ -1099,6 +1108,7 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/studio", { waitUntil: "domcontentloaded" });
       await page.getByRole("status").filter({ hasText: "Opening your studio" }).waitFor();
+      assert.equal(await page.locator("main.loading").evaluate((node) => node.getAnimations({ subtree: true }).length), 0);
       release();
       await page.getByRole("alert").getByText("Studio couldn’t load.").waitFor();
       await page.getByRole("button", { name: "Try again", exact: true }).click();
@@ -1271,6 +1281,45 @@ test("browser booking and Studio regressions", {
       }
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("Studio save feedback respects the initiating input and reduced motion", async () => {
+    for (const [input, reducedMotion, duration] of [
+      ["pointer", "no-preference", "0.16s"],
+      ["keyboard", "no-preference", "0s"],
+      ["pointer", "reduce", "0s"],
+    ]) {
+      const page = await newPage(1440, { reducedMotion });
+      let release;
+      const pending = new Promise((resolve) => { release = resolve; });
+      try {
+        assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+        await page.goto(base + "/studio");
+        await page.getByRole("button", { name: "Services", exact: true }).click();
+        await page.getByRole("button", { name: "Edit service" }).first().click();
+        const save = page.getByRole("dialog").getByRole("button", { name: "Save service" });
+        if (input === "keyboard") {
+          await page.route(/\/api\/services\/[^/]+$/, async (route) => {
+            await pending;
+            await route.continue();
+          });
+          const request = page.waitForRequest((req) => req.method() === "PUT" && req.url().includes("/api/services/"));
+          await save.focus();
+          await page.keyboard.press("Enter");
+          await request;
+          await page.locator(".workspace").dispatchEvent("pointerdown");
+          release();
+        } else {
+          await save.click();
+        }
+        const toast = page.getByRole("status").filter({ hasText: "Service saved" });
+        await toast.waitFor();
+        assert.equal(await toast.evaluate((node) => getComputedStyle(node).transitionDuration), duration);
+      } finally {
+        release();
+        await page.context().close();
+      }
     }
   });
 

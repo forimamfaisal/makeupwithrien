@@ -93,7 +93,7 @@ function App() {
   if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading">
-        <Flower2 className="spin" size={36} />
+        <Flower2 size={36} />
         <p>Making room for a beautiful moment…</p>
       </div>,
     );
