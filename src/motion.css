@@ -73,19 +73,21 @@
 }
 
 @media screen {
-  :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success[data-animate]) {
+  :root[data-input="pointer"] #booking-request[data-step="1"],
+  .booking-success[data-animate] {
     transition: opacity var(--motion-feedback) var(--ease-out);
   }
 
   @starting-style {
-    :root[data-input="pointer"] :is(#booking-request[data-step="1"], .booking-success[data-animate]) {
+    :root[data-input="pointer"] #booking-request[data-step="1"],
+    .booking-success[data-animate] {
       opacity: 0;
     }
   }
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.portrait-image, .button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, #booking-request, .booking-success, .client-header nav),
+:root[data-input="keyboard"] :is(.portrait-image, .button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }
