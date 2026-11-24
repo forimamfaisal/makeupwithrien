@@ -893,6 +893,74 @@ function BookingChangeReview({ booking, action, paid, settings }) {
     </div>
   );
 }
+function BookingStatusActions({ booking: b, action, paid, settings }) {
+  if (!["pending", "confirmed"].includes(b.status)) return null;
+  const pending = b.status === "pending";
+  return (
+    <div className="booking-status-actions" role="group" aria-label="Booking actions">
+      <span>Booking actions</span>
+      {pending ? (
+        <Button
+          type="button"
+          className="small"
+          onClick={() =>
+            confirm(
+              [
+                `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time} ${timezoneLabel(settings.timezone)}?`,
+                bookingMessage("bookingConfirmation"),
+                paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
+                "This does not message the client.",
+              ].filter(Boolean).join("\n\n"),
+            ) &&
+            action(
+              "/bookings/" + b.id,
+              { status: "confirmed", date: b.date, time: b.time },
+              "PATCH",
+              "Appointment confirmed",
+            )
+          }
+        >
+          <Check size={14} /> Confirm
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          className="small"
+          onClick={() =>
+            action(
+              "/bookings/" + b.id,
+              { status: "completed" },
+              "PATCH",
+              "Appointment completed",
+            )
+          }
+        >
+          <Check size={14} /> Complete
+        </Button>
+      )}
+      <Button
+        type="button"
+        secondary
+        className="small booking-cancel"
+        onClick={() => {
+          if (
+            confirm(
+              `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
+            )
+          )
+            action(
+              "/bookings/" + b.id,
+              { status: "cancelled" },
+              "PATCH",
+              "Appointment cancelled",
+            );
+        }}
+      >
+        <X size={14} /> Cancel
+      </Button>
+    </div>
+  );
+}
 function BookingList({ rows, data, action, invoiceFromBooking }) {
   return (
     <div className="booking-list">
@@ -958,44 +1026,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
               <Badge status={b.status} />
               <strong>{money(total, data.settings.currency)}</strong>
               <div>
-                {b.status === "pending" && (
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      confirm(
-                        [
-                          `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time} ${timezoneLabel(data.settings.timezone)}?`,
-                          bookingMessage("bookingConfirmation"),
-                          paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
-                          "This does not message the client.",
-                        ].filter(Boolean).join("\n\n"),
-                      ) &&
-                      action(
-                        "/bookings/" + b.id,
-                        { status: "confirmed", date: b.date, time: b.time },
-                        "PATCH",
-                        "Appointment confirmed",
-                      )
-                    }
-                  >
-                    Confirm <Check size={14} />
-                  </button>
-                )}
-                {b.status === "confirmed" && (
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      action(
-                        "/bookings/" + b.id,
-                        { status: "completed" },
-                        "PATCH",
-                        "Appointment completed",
-                      )
-                    }
-                  >
-                    Complete <Check size={14} />
-                  </button>
-                )}
+                <BookingStatusActions booking={b} action={action} paid={paid} settings={data.settings} />
                 {b.status === "confirmed" && (
                   <a
                     className="text-button"
@@ -1047,26 +1078,6 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                   >
                     {invoice ? "View DP / invoice" : "Record DP"}{" "}
                     <ReceiptText size={14} />
-                  </button>
-                )}
-                {["pending", "confirmed"].includes(b.status) && (
-                  <button
-                    className="text-button danger-text"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, data.settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-                        )
-                      )
-                        action(
-                          "/bookings/" + b.id,
-                          { status: "cancelled" },
-                          "PATCH",
-                          "Appointment cancelled",
-                        );
-                    }}
-                  >
-                    Cancel
                   </button>
                 )}
               </div>

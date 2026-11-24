@@ -720,6 +720,66 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Studio groups mobile booking actions and updates booking statuses", async () => {
+    const page = await newPage(390);
+    try {
+      const login = await page.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      const date = addDays(day, 21);
+      const availability = await page.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
+      const { slots } = await availability.json();
+      const completedName = "TEST Complete booking";
+      const cancelledName = "TEST Cancel booking";
+      for (const name of [completedName, cancelledName]) {
+        const response = await page.request.post(base + "/api/bookings", { data: {
+          service_id: service.id, quoted_price: service.price, name,
+          phone: "+620000000000", date, time: slots[0],
+        } });
+        assert.ok(response.ok());
+      }
+      await page.goto(base + "/studio");
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      const search = page.getByRole("textbox", { name: "Search bookings" });
+      const row = (name) => page.locator(".booking-row").filter({ hasText: name });
+      const actions = (name) => row(name).getByRole("group", { name: "Booking actions" });
+      const button = (name, title) => actions(name).getByRole("button", { name: title, exact: true });
+      const status = (name, label) => row(name).locator(".status").getByText(label, { exact: true });
+      async function answerDialog(control, accept) {
+        const opened = page.waitForEvent("dialog");
+        const clicked = control.tap();
+        const dialog = await opened;
+        if (accept) await dialog.accept();
+        else await dialog.dismiss();
+        await clicked;
+        return dialog.message();
+      }
+
+      await search.fill(completedName);
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const title of ["Confirm", "Cancel"]) {
+          const target = await button(completedName, title).boundingBox();
+          assert.ok(target && target.width >= 44 && target.height >= 44, `${title} is a 44px tap target at ${width}px`);
+        }
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+      await answerDialog(button(completedName, "Confirm"), true);
+      await status(completedName, "Confirmed").waitFor();
+      assert.match(await answerDialog(button(completedName, "Cancel"), false), /permanently/);
+      assert.ok(await status(completedName, "Confirmed").isVisible());
+      await button(completedName, "Complete").tap();
+      await status(completedName, "Completed").waitFor();
+      assert.equal(await actions(completedName).count(), 0);
+
+      await search.fill(cancelledName);
+      assert.match(await answerDialog(button(cancelledName, "Cancel"), true), /permanently/);
+      await status(cancelledName, "Cancelled").waitFor();
+      assert.equal(await actions(cancelledName).count(), 0);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("Studio loads separately, focuses route headings, exposes filters and fits a short desktop", async () => {
     const page = await newPage(1024);
     try {

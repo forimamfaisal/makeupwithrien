@@ -1878,8 +1878,31 @@ img {
   font-size: 12px;
   padding: 0;
 }
-.danger-text {
-  color: var(--error);
+.booking-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 10px;
+  background: var(--pale);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.booking-status-actions > span {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.booking-status-actions .button {
+  flex: 1 1 auto;
+  padding-inline: 10px;
+  gap: 6px;
+}
+.booking-status-actions .button.booking-cancel {
+  color: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .list-toolbar {
   padding: 20px 24px;
@@ -3358,6 +3381,9 @@ td small {
     gap: 0 12px;
     width: 100%;
     max-width: none;
+  }
+  .booking-status-actions {
+    grid-column: 1 / -1;
   }
   .booking-actions .text-button {
     justify-content: flex-start;
