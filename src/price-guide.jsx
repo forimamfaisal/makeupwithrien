@@ -52,7 +52,6 @@ function Bride({ data }) {
           {bridalAddOns.map(({ name, price, startsFrom }) => (
             <div key={name}><dt>{t(name)}</dt><dd>{startsFrom && copy("From ", "Mulai dari ")}{guidePrice(price)}</dd></div>
           ))}
-          <div><dt>{copy("Overtime or standby", "Tambahan waktu atau standby")}</dt><dd>{guidePrice(standbyFees.bridal)} {copy("per hour", "per jam")}</dd></div>
         </dl>
       </section>
       <section aria-labelledby="guide-engagement">

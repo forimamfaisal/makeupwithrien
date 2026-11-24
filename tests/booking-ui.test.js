@@ -574,7 +574,7 @@ test("browser booking and Studio regressions", {
         assert.ok(await prep.getByText("Make sure your hijab and inner cap are ironed.", { exact: true }).isVisible());
         assert.ok(await prep.getByText("Retouch is available for the time included in your package.", { exact: true }).isVisible());
         if (slug === "bride") {
-          assert.ok(await guide.getByText("Rp 150.000 per hour", { exact: true }).isVisible());
+          assert.equal(await guide.locator("section[aria-labelledby=guide-bride]").getByText("Overtime or standby costs Rp 150.000 per hour.").count(), 2);
           assert.equal(await guide.getByText("From Rp 350.000", { exact: true }).count(), 2);
           assert.ok(await guide.getByRole("heading", { name: "Engagement / Mom of Bride / Sister of Bride" }).isVisible());
         }
@@ -663,6 +663,7 @@ test("browser booking and Studio regressions", {
   await t.test("the bridal guide shows live inclusions and exclusions for each package", async () => {
     const page = await newPage(390);
     const customCopy = "Hairdo and bridal accessories are included in this package.";
+    const customFee = "Overtime or standby costs Rp 200.000 per hour.";
     const stockHairdo = "Hairdo and hijabdo are available separately with a professional stylist.";
     const stockExclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
     const edited = publicData.services.find((item) =>
@@ -671,13 +672,15 @@ test("browser booking and Studio regressions", {
     try {
       await page.route(base + "/api/public", (route) => route.fulfill({
         json: { ...publicData, services: publicData.services.map((item) => item.id === edited.id
-          ? { ...item, name: "The Bride \u2014 Makeup + Hairdo", description: customCopy }
+          ? { ...item, name: "The Bride \u2014 Makeup + Hairdo", description: `${customCopy} ${customFee}` }
           : item) },
       }));
       await page.goto(base + "/pricelists/bride?lang=en");
       const packages = page.locator("section[aria-labelledby=guide-bride]");
       const custom = packages.locator(".guide-rates > div").filter({ hasText: "Makeup + Hairdo" });
-      await custom.getByText(customCopy, { exact: true }).waitFor();
+      await custom.getByText(customCopy).waitFor();
+      assert.match(await custom.innerText(), /Rp 200\.000 per hour/);
+      assert.doesNotMatch(await page.locator("section[aria-labelledby=guide-add-ons]").innerText(), /Rp 150\.000/);
       assert.doesNotMatch(await custom.innerText(), /available separately|not included/);
       const retouch = packages.locator(".guide-rates > div").filter({ hasText: "With Retouch (max 3 hours)" });
       assert.ok((await retouch.innerText()).includes(stockHairdo));
