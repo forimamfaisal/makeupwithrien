@@ -411,6 +411,8 @@ test("browser booking and Studio regressions", {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
+        } else {
+          assert.equal(await nav.evaluate((node) => getComputedStyle(node).transitionProperty), "opacity");
         }
         await nav.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
         await saveShot(page, `motion-390-menu-${reducedMotion}`);
@@ -1046,7 +1048,7 @@ test("browser booking and Studio regressions", {
   }
 
   await t.test("Studio reports a failed auth check and retries without reloading", async () => {
-    const page = await newPage(390);
+    const page = await newPage(390, { reducedMotion: "no-preference" });
     let release, attempts = 0;
     const pending = new Promise((resolve) => { release = resolve; });
     try {
@@ -1057,6 +1059,7 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/studio", { waitUntil: "domcontentloaded" });
       await page.getByRole("status").filter({ hasText: "Opening your studio" }).waitFor();
+      assert.equal(await page.locator("main.loading").evaluate((node) => node.getAnimations({ subtree: true }).length), 0);
       release();
       await page.getByRole("alert").getByText("Studio couldn’t load.").waitFor();
       await page.getByRole("button", { name: "Try again", exact: true }).click();

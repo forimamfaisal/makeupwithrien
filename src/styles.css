@@ -1007,11 +1007,6 @@ img {
 .loading h2 {
   font-size: 30px;
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .modal {
   background: var(--surface);
   color: var(--text);
@@ -3718,11 +3713,6 @@ td small {
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .spin {
-    animation: spin 7s linear infinite;
   }
 }
 .invoice-history-title {

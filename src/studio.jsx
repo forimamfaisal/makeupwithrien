@@ -130,7 +130,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </>
         ) : (
           <>
-            <Flower2 className="spin" size={36} aria-hidden="true" />
+            <Flower2 size={36} aria-hidden="true" />
             <p role="status">Opening your studio…</p>
           </>
         )}
