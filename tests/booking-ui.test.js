@@ -652,8 +652,8 @@ test("browser booking and Studio regressions", {
         if (!offset) draft = id;
         else {
           const invoice = await page.request.post(base + "/api/invoices", { data: {
-            booking_id: id, client: name, description: service.name, amount: service.price,
-            paid: service.price / 2, date: publicData.today, due: date,
+            booking_id: id, client: name, description: service.name, amount: 12500000,
+            paid: 2250000, date: publicData.today, due: date,
           } });
           assert.ok(invoice.ok());
         }
@@ -713,18 +713,19 @@ test("browser booking and Studio regressions", {
       const record = payment.getByRole("button", { name: "Record DP" });
       assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
       const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
-      for (const width of [320, 360, 390]) {
+      for (const width of [320, 359, 360, 375, 390]) {
         await page.setViewportSize({ width, height: 844 });
         assert.ok(await withDeposit.locator(".booking-payment").evaluate((node) => {
-          const bounds = node.getBoundingClientRect();
+          const bounds = node.closest(".booking-actions").getBoundingClientRect();
           const amounts = [...node.querySelectorAll("strong")].map((amount) => {
             const range = document.createRange();
             range.selectNodeContents(amount);
             return range.getBoundingClientRect();
           });
-          return amounts.every((amount, i) => amount.right <= bounds.right &&
+          return amounts.every((amount, i) => amount.left >= bounds.left && amount.right <= bounds.right &&
             (!i || amount.top > amounts[i - 1].top || amount.left > amounts[i - 1].right));
         }), `Money values fit without overlap at ${width}px`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
       for (const [control, title] of [
         [record, "Create a booking invoice."],

@@ -2524,8 +2524,8 @@ td small {
   white-space: nowrap;
 }
 .booking-payment {
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px 8px;
   font-size: 13px;
   color: var(--booking-muted);
@@ -2539,11 +2539,13 @@ td small {
 }
 @media screen and (max-width: 359px) {
   .booking-payment {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 12px;
   }
-  .booking-total {
-    grid-column: 1 / -1;
+  .booking-payment > span {
+    flex: 1 1 0;
+  }
+  .booking-payment > .booking-total {
+    flex-basis: 100%;
   }
   .booking-payment strong {
     font-size: 15px;
