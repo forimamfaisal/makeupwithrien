@@ -44,7 +44,7 @@ import {
 } from "./i18n.jsx";
 import { parseWholeMoney } from "./money.js";
 import { getStored, setStored } from "./storage.js";
-import { bookingPolicy } from "../shared/catalog.js";
+import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
 
 async function api(path, body, method = "POST") {
   const r = await fetch(
@@ -382,6 +382,7 @@ const guideQuotes = {
 };
 function Client({ data, navigate }) {
   const { settings: s, services, today } = data;
+  const catalogNote = currentBookingNote(s.bookingNote);
   const [category, setCategory] = useState("All services"),
     [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
@@ -614,11 +615,15 @@ function Client({ data, navigate }) {
                 );
               })}
           </div>
-          {s.bookingNote && (
-            <p className="booking-note">
-              {s.bookingNote === bookingPolicy ? bookingMessage("policy") : s.bookingNote}
-            </p>
-          )}
+          <p className="booking-note">
+            {bookingMessage("policy")}
+            {catalogNote && catalogNote !== bookingPolicy && (
+              <>
+                <br />
+                {catalogNote}
+              </>
+            )}
+          </p>
         </section>
 
         <section className="container pricelist-section" id="pricelists">

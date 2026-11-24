@@ -68,9 +68,10 @@ const saveShot = async (page, name) => {
   if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`) });
 };
 
+const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
+
 test("only the legacy default booking note is normalized", () => {
-  const legacy = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
-  assert.equal(currentBookingNote(legacy), bookingPolicy);
+  assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
 });
 
@@ -97,6 +98,29 @@ test("browser booking and Studio regressions", {
     );
     return context.newPage();
   }
+
+  await t.test("catalog always shows the localized deposit policy and only adds custom notes", async () => {
+    const page = await newPage(390);
+    try {
+      const customNote = "Contact Rien about parking at the studio.";
+      let bookingNote;
+      await page.route(base + "/api/public", (route) => route.fulfill({ json: {
+        ...publicData,
+        settings: { ...publicData.settings, bookingNote },
+      } }));
+      const enPolicy = "Rien confirms the slot once she receives the 50% deposit. Bookings less than seven days ahead require full payment. Pay the balance no later than seven days before the appointment. Transport is not included. See Rien’s pricelist for cancellation and preparation terms.";
+      for (bookingNote of [customNote, bookingPolicy, legacyBookingNote, ""]) {
+        for (const [locale, policy] of [["en", enPolicy], ["id", bookingPolicy]]) {
+          await page.goto(`${base}/?lang=${locale}`);
+          const note = page.locator("#services .booking-note");
+          const expected = bookingNote === customNote ? `${policy}\n${customNote}` : policy;
+          assert.equal(await note.innerText(), expected);
+        }
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
 
   await t.test("320 px header fits and keeps navigation and language reachable", async () => {
     const page = await newPage(320);
