@@ -143,7 +143,7 @@ function Terms() {
 
 function Preparation() {
   return (
-    <section id="guide-appointment" aria-labelledby="guide-appointment-title">
+    <section id="guide-appointment" aria-labelledby="guide-appointment-title" tabIndex={-1}>
       <h2 id="guide-appointment-title">the Before &amp; the Day</h2>
       <h3>BEFORE APPOINTMENT</h3>
       <ul lang="id">
@@ -198,7 +198,14 @@ export default function PriceGuide({ guide }) {
   const detail = Object.hasOwn(guides, guide) ? guides[guide] : null;
   React.useEffect(() => {
     document.title = `${detail?.title || t("Pricelists")} | Makeup with Rien`;
-    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    function followFragment() {
+      const target = document.getElementById(location.hash.slice(1));
+      target?.scrollIntoView();
+      if (target?.id === "guide-appointment") target.focus({ preventScroll: true });
+    }
+    followFragment();
+    window.addEventListener("hashchange", followFragment);
+    return () => window.removeEventListener("hashchange", followFragment);
   }, [detail]);
   return (
     <main className="price-guide">

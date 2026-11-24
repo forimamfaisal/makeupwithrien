@@ -263,6 +263,8 @@ test("browser booking and Studio regressions", {
         assert.equal((await downloadPromise).suggestedFilename(), `${slug}.pdf`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       }
+      await page.goto(base + "/pricelists/moment?lang=en#guide-appointment");
+      await page.waitForFunction(() => document.activeElement?.id === "guide-appointment");
     } finally {
       await page.context().close();
     }
