@@ -235,6 +235,11 @@ body:has(#root:empty + #catalog-startup) {
   font-variant-numeric: tabular-nums;
 }
 
+.client-app .service-art {
+  width: min(100%, 10rem);
+  margin-block-start: 0.375rem;
+}
+
 .client-app .service-group-book {
   min-height: 44px;
   padding: 0;
@@ -420,6 +425,18 @@ body:has(#root:empty + #catalog-startup) {
   .client-app .service-bottom {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+  }
+
+  .client-app .service-bottom:has(.service-art) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.625rem;
+  }
+
+  .client-app .service-art {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    width: 3.5rem;
+    margin: 0;
   }
 
   .client-app .service-bottom h3 {

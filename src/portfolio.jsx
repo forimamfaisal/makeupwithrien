@@ -13,13 +13,13 @@ const portraits = [
   { key: "final-touch", title: "The final touch", alt: "A brush applying the finishing touches to luminous makeup" },
 ];
 
-export function Portrait({ name, alt, hero = false }) {
+export function Portrait({ name, alt, hero = false, size }) {
   const bridal = name === "the-bride";
   const image = <img
     className={hero ? "hero-image" : "portrait-image"}
     src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
     srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}`}
-    sizes={hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px"}
+    sizes={size ?? (hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px")}
     alt={t(alt)}
     width={bridal ? 2774 : 853}
     height={bridal ? 4160 : 1280}
