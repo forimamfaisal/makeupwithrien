@@ -1,5 +1,5 @@
 /* Hallmark · shape: Index-first · genre: editorial · theme: brand · redesign: full
- * paper: cream · accent: plum · display: Georgia · body: system sans · hero: Ledge · nav: slab · footer: letter close · signature: the bridal veil crop opening a price ledger
+ * paper: cream · accent: plum · display: Newsreader · body: system sans · hero: Ledge · nav: slab · footer: letter close · signature: the bridal veil crop opening a price ledger
  * axes: light/roman-serif/warm · posture: quiet · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: H, cut portrait height so package prices begin in the first viewport. */
 /* Hallmark · waive 44c · paid packages begin in the first viewport · the shorter hero gets visitors from the bridal portrait to actual prices sooner. */
@@ -13,11 +13,23 @@
   --home-ink: var(--text, #2a211a);
   --home-muted: var(--text-muted, #5f5747);
   --home-warm: var(--warm, #b7a67f);
-  --home-display: var(--display, Georgia, serif);
+  --home-display: "Newsreader", Georgia, serif;
   --home-font: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  --home-display-weight: 425;
+  --home-title-size: clamp(2.5rem, 5.25vw, 4.5rem);
+  --home-section-size: clamp(2.125rem, 3.5vw, 3.25rem);
+  --home-service-size: clamp(1.5rem, 2.2vw, 2rem);
   --home-width: 70rem;
   --home-gutter: 1.375rem;
   --home-gap: 1.5rem;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/newsreader-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 425;
+  font-display: optional;
 }
 
 @layer homepage-base {
@@ -69,8 +81,8 @@ body:has(#root:empty + #catalog-startup) {
 #catalog-startup h1,
 .client-app .hero h1 {
   color: var(--home-ink);
-  font: 400 clamp(2.25rem, 5vw, 4.25rem)/1.03 var(--home-display);
-  letter-spacing: -0.04em;
+  font: var(--home-display-weight) var(--home-title-size)/0.94 var(--home-display);
+  letter-spacing: -0.025em;
   margin: 0 0 1rem;
 }
 
@@ -84,6 +96,8 @@ body:has(#root:empty + #catalog-startup) {
 .client-app .hero-copy > p {
   color: var(--home-ink);
   font-size: 1rem;
+  line-height: 1.5;
+  max-width: 33ch;
   margin: 0 0 1.25rem;
 }
 
@@ -134,8 +148,18 @@ body:has(#root:empty + #catalog-startup) {
   padding-block: 2.5rem 3.5rem;
 }
 
+.client-app :is(.section-heading, .experience-intro, .recent-bookings, .contact-band) h2 {
+  font-family: var(--home-display);
+  font-weight: var(--home-display-weight);
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+}
+
+.client-app :is(.section-heading, .experience-intro) h2 {
+  font-size: var(--home-section-size);
+}
+
 .client-app .section-heading h2 {
-  font-size: clamp(2rem, 3.5vw, 3.25rem);
   margin-top: 0;
 }
 
@@ -202,11 +226,12 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .service-bottom h3 {
   color: var(--home-ink);
-  font: 400 clamp(1.375rem, 2.2vw, 1.875rem)/1.12 var(--home-display);
+  font: var(--home-display-weight) var(--home-service-size)/1.04 var(--home-display);
   margin-bottom: 0.25rem;
 }
 
 .client-app .service-bottom strong {
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
@@ -257,6 +282,11 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .service-variant-description,
+.client-app .booking-note {
+  line-height: 1.55;
+}
+
+.client-app .service-variant-description,
 .client-app .service-quotes,
 .client-app .service-quotes ul,
 .client-app .booking-note {
@@ -288,7 +318,7 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .pricelist-card a {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .client-app :is(.hero-band, .services-section, .pricelist-section, .portfolio-section) :is(a, button, select, [tabindex]):focus-visible {
@@ -350,12 +380,14 @@ body:has(#root:empty + #catalog-startup) {
     padding-top: 1.75rem;
   }
 
-  .client-app .services-section .section-heading > p {
-    display: none;
-  }
-
   .client-app .section-heading {
     gap: 0.5rem;
+  }
+
+  .client-app .section-heading > .service-location {
+    margin-top: 0;
+    padding-bottom: 0;
+    line-height: 1.4;
   }
 
   .client-app .filter-row {

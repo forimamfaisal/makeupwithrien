@@ -148,6 +148,42 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("homepage display type is preloaded without changing booking controls", async () => {
+    const page = await newPage(390);
+    try {
+      const fontResponse = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/fonts/newsreader-latin.woff2",
+      );
+      await page.goto(base + "/?lang=en");
+      assert.ok((await fontResponse).ok());
+      const hero = page.locator(".client-app .hero h1");
+      await hero.waitFor();
+      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^Newsreader,/);
+      await page.locator(".service-group-book").first().press("Enter");
+      const dialog = page.locator("dialog .date-grid");
+      await dialog.waitFor();
+      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Newsreader/);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the mobile homepage shows the configured service area", async () => {
+    const page = await newPage(390);
+    try {
+      const location = "Jakarta Selatan and Jakarta Pusat by appointment";
+      await page.route(base + "/api/public", async (route) => {
+        const data = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...data, settings: { ...data.settings, location } } });
+      });
+      await page.goto(base + "/?lang=en");
+      const serviceArea = page.locator("#services").getByText(location, { exact: true });
+      await serviceArea.waitFor({ state: "visible" });
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("public catalog outage keeps the portfolio and pricelists available and can retry", async () => {
     const page = await newPage(390);
     try {
@@ -412,6 +448,34 @@ test("browser booking and Studio regressions", {
     });
   }
 
+  await t.test("pricelist links fit their cards at 200 percent text size on mobile", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base + "/?lang=en");
+      const links = page.locator(".pricelist-card a");
+      await links.first().waitFor();
+      const boxes = await links.evaluateAll((anchors) => {
+        document.documentElement.style.fontSize = "200%";
+        return anchors.map((link) => {
+          const card = link.closest(".pricelist-card").getBoundingClientRect();
+          const text = document.createRange();
+          text.selectNodeContents(link);
+          const lines = [...text.getClientRects()];
+          return {
+            label: link.textContent.trim(),
+            fits: lines.every((line) => line.left >= card.left && line.right <= card.right),
+            lines: lines.length,
+          };
+        });
+      });
+      assert.equal(boxes.length, 8);
+      assert.ok(boxes.some(({ lines }) => lines > 1));
+      for (const { label, fits } of boxes) assert.ok(fits, `${label} is clipped`);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("pricelist covers stay still and common controls release faster than they press", async () => {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
     try {
@@ -439,11 +503,12 @@ test("browser booking and Studio regressions", {
   });
 
   await t.test("booking receipt feedback follows the submission, not later input", async () => {
-    for (const [input, pendingKey] of [
+    for (const [input, pendingKey, reducedMotion = "no-preference"] of [
       ["pointer"], ["keyboard"], ["synthetic click"],
       ["pointer", "Shift"], ["pointer", "Tab"],
+      ["pointer", undefined, "reduce"],
     ]) {
-      const page = await newPage(390);
+      const page = await newPage(390, { reducedMotion });
       let release;
       const pending = new Promise((resolve) => { release = resolve; });
       try {
@@ -457,6 +522,8 @@ test("browser booking and Studio regressions", {
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
         await dialog.getByRole("button", { name: "Continue to your details" }).click();
+        const duration = reducedMotion === "reduce" ? "0s" : "0.16s";
+        assert.equal(await dialog.locator("#booking-request").evaluate((node) => getComputedStyle(node).transitionDuration), duration);
         await dialog.getByLabel("Your name").fill("TEST Receipt");
         await dialog.getByLabel("WhatsApp / phone").fill("+620000000000");
         await dialog.getByLabel("Makeup location / address").fill("Test address");
@@ -481,7 +548,7 @@ test("browser booking and Studio regressions", {
         assert.deepEqual(await receipt.evaluate((node) => {
           const { transitionDuration, transform } = getComputedStyle(node);
           return [transitionDuration, transform];
-        }), [input === "pointer" ? "0.16s" : "0s", "none"], pendingKey || input);
+        }), [input === "pointer" ? duration : "0s", "none"], pendingKey || input);
       } finally {
         release();
         await page.context().close();
@@ -858,7 +925,7 @@ test("browser booking and Studio regressions", {
         assert.deepEqual(await dialog.locator("#booking-request").evaluate((node) => {
           const style = getComputedStyle(node);
           return [style.transitionProperty, style.transitionDuration, style.transform];
-        }), ["opacity", "0.16s", "none"]);
+        }), ["all", "0s", "none"]);
         assert.equal(await dialog.locator("summary").innerText(), terms);
         assert.ok((await dialog.locator("summary").boundingBox()).height >= 44);
         assert.equal(await dialog.locator(".booking-terms a").isVisible(), false);
