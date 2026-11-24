@@ -924,6 +924,60 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Studio shows and applies the booking invoice deadline when entering dates", async () => {
+    const page = await newPage(1440);
+    try {
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      let appointment, time;
+      for (let offset = 55; offset < 62 && !time; offset++) {
+        appointment = addDays(publicData.today, offset);
+        const { slots } = await (await page.request.get(
+          `${base}/api/availability?service=${service.id}&date=${appointment}`,
+        )).json();
+        time = slots[0];
+      }
+      assert.ok(time, "No available time for invoice deadline fixture");
+      const name = "TEST Invoice form deadline";
+      assert.ok((await page.request.post(base + "/api/bookings", { data: {
+        service_id: service.id, quoted_price: service.price, name,
+        phone: "+620000000000", date: appointment, time, address: "Studio",
+      } })).ok());
+      await page.goto(base + "/studio");
+      await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.locator(".booking-row").filter({ hasText: name })
+        .getByRole("button", { name: "Create invoice", exact: true }).click();
+
+      const dialog = page.getByRole("dialog");
+      const issue = dialog.getByLabel("Invoice date");
+      const due = dialog.getByLabel("Due date");
+      const h7 = addDays(appointment, -7);
+      assert.equal(await due.getAttribute("max"), h7);
+      assert.equal(await due.inputValue(), h7);
+      assert.ok(await dialog.getByText(/Balance is due 7 days before the appointment/).isVisible());
+      await due.fill(appointment);
+      assert.equal(await due.inputValue(), h7);
+      const earlyIssue = addDays(appointment, -16);
+      await issue.fill(earlyIssue);
+      const earlier = addDays(h7, -4);
+      await due.fill(earlier);
+      assert.equal(await due.inputValue(), earlier);
+      const lateIssue = addDays(h7, 6);
+      await issue.fill(lateIssue);
+      assert.equal(await due.getAttribute("max"), lateIssue);
+      assert.equal(await due.inputValue(), lateIssue);
+      await issue.fill(earlyIssue);
+      assert.equal(await due.getAttribute("max"), h7);
+      assert.equal(await due.inputValue(), earlier);
+      const saving = page.waitForRequest((request) =>
+        request.method() === "POST" && request.url() === base + "/api/invoices",
+      );
+      await dialog.getByRole("button", { name: "Create invoice", exact: true }).click();
+      assert.equal((await saving).postDataJSON().due, earlier);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("client requests a new slot from the status link and Studio approves", async () => {
     const client = await newPage(390);
     const studio = await newPage(1440);
