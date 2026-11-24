@@ -112,6 +112,15 @@ const priceGuides = [
   { key: "guest", title: "The Guest" },
   { key: "moment", title: "The Moments" },
 ];
+const serviceGuideCovers = new Map([
+  [engagementCategory, "bride"],
+  ["The Graduate", "graduation"],
+  ["The Companion", "graduation"],
+  ["The Guest", "guest"],
+  ["The Moments", "moment"],
+]);
+const serviceImageSize = "(max-width: 680px) 3.5rem, 10rem";
+
 function GuideCover({ guide, size }) {
   const cover = `/pricelists/${guide}-cover`;
   return (
@@ -313,6 +322,8 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                 )).map((item) => item.id));
                 const allStock = quotes.length > 0 && stockDescriptionIds.size === variants.length;
                 const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
+                const bridal = key === "The Bride";
+                const cover = serviceGuideCovers.get(key);
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-bottom">
@@ -329,6 +340,15 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                       >
                         Check dates
                       </button>
+                      {(bridal || cover) && (
+                        <div className="service-art">
+                          {bridal ? (
+                            <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" size={serviceImageSize} />
+                          ) : (
+                            <GuideCover guide={cover} size={serviceImageSize} />
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="service-content">
                       <ul className="service-variants">

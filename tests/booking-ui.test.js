@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
-import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
+import { bookingPolicy, currentBookingNote, engagementCategory } from "../shared/catalog.js";
 
 const chrome = [
   process.env.CHROME_PATH,
@@ -475,6 +475,42 @@ test("browser booking and Studio regressions", {
       for (const { label, fits } of boxes) assert.ok(fits, `${label} is clipped`);
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("known service groups show their original photos without pushing first prices below the fold", async () => {
+    const coverByGroup = new Map([
+      ["The Bride", "/looks/the-bride-1365.webp"],
+      [engagementCategory, "/pricelists/bride-cover.jpg"],
+      ["The Graduate", "/pricelists/graduation-cover.jpg"],
+      ["The Companion", "/pricelists/graduation-cover.jpg"],
+      ["The Guest", "/pricelists/guest-cover.jpg"],
+      ["The Moments", "/pricelists/moment-cover.jpg"],
+    ]);
+    for (const width of [390, 1440]) {
+      const page = await newPage(width);
+      try {
+        await page.goto(base + "/?lang=en");
+        const cards = page.locator(".service-card");
+        await cards.first().waitFor();
+        assert.equal(await cards.count(), coverByGroup.size);
+        const price = await cards.first().locator(".service-bottom strong").boundingBox();
+        assert.ok(price && price.y + price.height <= page.viewportSize().height);
+        for (const card of await cards.all()) {
+          const cover = card.locator(".service-art img");
+          const heading = await card.locator("h3").innerText();
+          assert.equal(await cover.count(), 1, heading);
+          assert.equal(await cover.getAttribute("src"), coverByGroup.get(heading));
+          await cover.scrollIntoViewIfNeeded();
+          assert.ok(await cover.evaluate(async (img) => {
+            await img.decode();
+            const { width, height } = img.getBoundingClientRect();
+            return img.naturalWidth > 0 && width > 0 && height > 0;
+          }), heading);
+        }
+      } finally {
+        await page.context().close();
+      }
     }
   });
 
