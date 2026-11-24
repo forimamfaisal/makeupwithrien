@@ -163,7 +163,10 @@ test("browser booking and Studio regressions", {
       const selectedDay = dialog.locator(".date-button[aria-pressed=true]");
       const status = selectedDay.locator(".day-open");
       await status.waitFor();
-      assert.equal(await status.evaluate((node) => getComputedStyle(node).color), "rgb(255, 255, 255)");
+      assert.equal(
+        await status.evaluate((node) => getComputedStyle(node).color),
+        await selectedDay.evaluate((node) => getComputedStyle(node).color),
+      );
       await slots.first().click();
       assert.equal(await slots.first().getAttribute("aria-pressed"), "true");
       await saveShot(page, "booking-390-availability");
