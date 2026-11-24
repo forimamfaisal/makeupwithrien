@@ -692,6 +692,34 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("the Indonesian bridal guide translates unchanged terms after a Studio edit", async () => {
+    const page = await newPage(390);
+    const stockHairdo = "Hairdo and hijabdo are available separately with a professional stylist.";
+    const customHairdo = "Hairdo and an extra consultation are included.";
+    try {
+      await page.route(base + "/api/public", async (route) => {
+        const data = await (await route.fetch()).json();
+        const bride = data.services.find((item) =>
+          item.category === "The Bride" && item.name.endsWith("Makeup Only"),
+        );
+        bride.description = bride.description.replace(stockHairdo, customHairdo);
+        await route.fulfill({ json: data });
+      });
+      await page.goto(base + "/pricelists/bride?lang=id");
+      const edited = page.locator("#guide-bride + .guide-rates > div").filter({
+        has: page.getByText("Rias saja", { exact: true }),
+      });
+      await edited.getByText(customHairdo).waitFor();
+      const description = await edited.innerText();
+      assert.match(description, /Makeup memerlukan waktu sekitar dua jam per orang\./);
+      assert.match(description, /Aksesori, busana pengantin, melati, dan lensa kontak tidak termasuk\./);
+      assert.match(description, /Biaya overtime atau standby adalah Rp 150\.000 per jam\./);
+      assert.doesNotMatch(description, /Makeup takes about|tersedia terpisah/);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("the alternate date input fits the booking sheet on narrow screens", async () => {
     for (const width of [320, 390]) {
       const page = await newPage(width);

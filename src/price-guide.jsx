@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { clientBookingMessage, clientLanguageQuery, clientLocale, clientText, t } from "./i18n.jsx";
+import { clientBookingMessage, clientGuideDescription, clientLanguageQuery, clientLocale, clientText, t } from "./i18n.jsx";
 import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, standbyFees } from "../shared/catalog.js";
 import { Button, money, variantLabel } from "./ui-shared.jsx";
 
@@ -75,7 +75,7 @@ function PackageRates({ category, data, showDescriptions = false }) {
           <div key={service.id}>
             <dt>{t(variantLabel(service))}</dt>
             <dd>{money(service.price, data.settings.currency).replaceAll("\u00a0", " ")}</dd>
-            {showDescriptions && service.description && <dd>{t(service.description)}</dd>}
+            {showDescriptions && service.description && <dd>{clientGuideDescription(service.description)}</dd>}
           </div>
         ))}
       </dl>
