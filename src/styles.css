@@ -1673,13 +1673,20 @@ img {
   color: var(--text-muted);
 }
 .stat-card > strong {
+  --stat-value-size: 29px;
   display: block;
   font-family: var(--display);
-  font-size: 29px;
+  font-size: var(--stat-value-size);
   font-weight: 400;
   line-height: 1.4;
   margin: 15px 0 7px;
   white-space: nowrap;
+}
+.stat-card-money {
+  container-type: inline-size;
+}
+.stat-card-money > strong {
+  font-size: min(var(--stat-value-size), 14cqi);
 }
 .stat-card > small {
   font-size: 12px;
@@ -2716,7 +2723,7 @@ td small {
     padding: 16px;
   }
   .stat-card > strong {
-    font-size: 25px;
+    --stat-value-size: 25px;
   }
   .stat-card > div > svg {
     display: none;
@@ -2835,7 +2842,7 @@ td small {
     gap: 12px;
   }
   .stat-card > strong {
-    font-size: 29px;
+    --stat-value-size: 29px;
   }
   .stat-card > small {
     font-size: 12px;
@@ -3341,7 +3348,7 @@ td small {
     padding: 15px 13px;
   }
   .stat-card > strong {
-    font-size: 25px;
+    --stat-value-size: 25px;
     margin: 12px 0 5px;
   }
   .stat-card > small {
@@ -3645,7 +3652,7 @@ td small {
     margin: 4px 0 -8px;
   }
   .stat-card > strong {
-    font-size: 22px;
+    --stat-value-size: 22px;
   }
   .workspace-title h1 {
     font-size: 26px;

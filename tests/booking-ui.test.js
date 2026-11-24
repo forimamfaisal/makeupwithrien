@@ -1426,13 +1426,21 @@ test("browser booking and Studio regressions", {
     try {
       const login = await page.request.post(base + "/api/login", { data: { password } });
       assert.ok(login.ok());
-      const { today, invoices } = await (await page.request.get(base + "/api/studio")).json();
-      const amount = 14950000;
+      const { today } = await (await page.request.get(base + "/api/studio")).json();
+      const paid = 12645678;
+      const balance = 90919754;
       const invoice = await page.request.post(base + "/api/invoices", { data: {
-        client: "TEST Overview balance", description: service.name, amount, date: today, due: today,
+        client: "TEST Overview balance", description: service.name, amount: paid + balance, paid, date: today, due: today,
       } });
       assert.ok(invoice.ok(), await invoice.text());
-      const total = invoices.reduce((sum, entry) => sum + entry.amount - entry.paid, amount);
+      const { id: invoiceId } = await invoice.json();
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.invoices = data.invoices.filter(({ id }) => id === invoiceId);
+        data.payments = data.payments.filter(({ invoice_id }) => invoice_id === invoiceId);
+        await route.fulfill({ response, json: data });
+      });
       const tomorrow = addDays(today, 1);
       await page.clock.setFixedTime(new Date(`${today}T00:00:00Z`));
       await page.goto(base + "/studio?lang=en");
@@ -1479,21 +1487,27 @@ test("browser booking and Studio regressions", {
       assert.ok(await queue.getByText(/WIB \(Jakarta\)/).isVisible());
       await saveShot(page, "studio-390-tomorrow-reminders");
 
-      await page.setViewportSize({ width: 320, height: 844 });
+      const values = page.locator(".stats-grid .stat-card > strong");
+      assert.equal(await values.count(), 4);
+      assert.ok(await values.getByText("Rp 12.645.678", { exact: true }).isVisible());
+      assert.ok(await values.getByText("Rp 90.919.754", { exact: true }).isVisible());
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [360, 390, 414, 680, 681, 768, 960, 961, 1280, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const value of await values.all()) {
+          assert.ok(await value.evaluate((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const [text, ...remaining] = range.getClientRects();
+            const content = node.getBoundingClientRect();
+            return remaining.length === 0 && text.left >= content.left && text.right <= content.right;
+          }), `${await value.innerText()} fits on one line inside its tile at ${width}px`);
+        }
+        assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
       const size = await first.boundingBox();
       assert.ok(size.height >= 44 && size.x >= 0 && size.x + size.width <= 320);
-      const balance = page.locator(".stat-card").filter({ hasText: "Unpaid invoice balance" }).locator("strong");
-      assert.equal(await balance.innerText(), `Rp\u00a0${total.toLocaleString("id-ID")}`);
-      await page.evaluate(() => document.fonts.ready);
-      assert.ok(await balance.evaluate((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const [text, ...remaining] = range.getClientRects();
-        const content = node.getBoundingClientRect();
-        return remaining.length === 0 && text.left >= content.left && text.right <= content.right;
-      }), "The unpaid balance fits on one line inside its tile at 320px");
-      assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 
       await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "Synthetic WhatsApp destination" }));
       const opened = page.waitForEvent("popup");
