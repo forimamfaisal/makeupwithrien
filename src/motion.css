@@ -37,14 +37,6 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .portrait-image {
-      transition: transform 160ms var(--ease-out);
-    }
-
-    .portrait-rail figure:hover .portrait-image {
-      transform: scale(1.025);
-      transition-duration: 240ms;
-    }
     .button :is(.lucide-arrow-up-right, .lucide-arrow-right) {
       transition: transform 180ms var(--ease-out);
     }
@@ -87,7 +79,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.portrait-image, .button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, #booking-request, .client-header nav),
+:root[data-input="keyboard"] :is(.button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

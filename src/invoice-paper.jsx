@@ -15,12 +15,12 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
       <div className="invoice-paper-top">
         <Logo name={s.businessName} />
         <Title className="invoice-kind">
-          INVOICE<strong>{i.id}</strong>
+          Invoice<strong>{i.id}</strong>
         </Title>
       </div>
       <div className="invoice-address">
         <div>
-          <span className="eyebrow">BILLED TO</span>
+          <span className="eyebrow">Billed to</span>
           <SectionHeading className="invoice-client">{i.client}</SectionHeading>
           <Badge
             status={
@@ -68,7 +68,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
       {i.booking_status === "pending" && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
       {!cancelled && i.bank_details && (
         <div className="bank-details">
-          <span className="eyebrow">PAYMENT DETAILS</span>
+          <span className="eyebrow">Payment details</span>
           <p>{i.bank_details}</p>
           <button
             className="text-button no-print"
