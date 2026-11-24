@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
 
@@ -140,6 +141,20 @@ test("Worker serves public SPA routes and requires the owner setup key", { skip:
   assert.equal((await request("/setup", { password: "a-long-enough-password" })).res.status, 403);
   assert.equal((await request("/setup", { password: "a-long-enough-password", setupKey: "incorrect" })).res.status, 403);
   assert.equal((await request("/auth")).data.configured, false);
+});
+
+test("only the catalog startup HTML includes the priority portrait", async () => {
+  const home = await fetch(base + "/?lang=en", { redirect: "manual" });
+  assert.equal(home.status, 200);
+  assert.match(
+    await home.text(),
+    /<img\s+src="\/beauty-hero\.jpg"[^>]+width="1000"[^>]+height="1041"[^>]+fetchpriority="high"/,
+  );
+  for (const path of ["/studio", "/booking/example", "/invoice/example"]) {
+    const response = await fetch(base + path, { redirect: "manual" });
+    assert.equal(response.status, 200, path);
+    assert.doesNotMatch(await response.text(), /\/beauty-hero\.jpg/, path);
+  }
 });
 
 test("a fresh catalog matches Rien's packages and public studio defaults", async () => {
@@ -1086,6 +1101,11 @@ test("legacy paid invoices without ledger rows survive the expanded payment sche
 });
 
 test("login rate limit cannot be bypassed with path case or trailing slash", async () => {
+  if (testWorker) {
+    // Miniflare resets the 60-second rate limit on wall-clock minute boundaries.
+    const untilReset = 60000 - (Date.now() % 60000);
+    if (untilReset < 5000) await delay(untilReset + 100);
+  }
   const statuses = [];
   for (const path of ["/login", "/Login", "/LOGIN", "/login/", "/lOgIn/"])
     for (let i = 0; i < 5; i++)

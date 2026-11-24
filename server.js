@@ -216,6 +216,7 @@ createApp({
     }
   },
   mountAssets(app) {
+    app.get("/", (req, res) => res.sendFile(join(root, "dist", "home.html")));
     app.use(express.static(join(root, "dist")));
     app.get("/{*path}", (req, res) =>
       res.sendFile(join(root, "dist", "index.html")),

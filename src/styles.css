@@ -256,7 +256,7 @@ img {
   }
 }
 .button.small {
-  min-height: 42px;
+  min-height: 44px;
   padding: 9px 17px;
   font-size: 12px;
 }
@@ -430,7 +430,11 @@ img {
   max-width: 480px;
   margin: 0 0 0 auto;
 }
-.hero-image {
+#root:not(:empty) + #catalog-startup {
+  display: none;
+}
+.hero-image,
+#catalog-startup img {
   width: 100%;
   height: auto;
   aspect-ratio: 1000 / 1041;
@@ -760,6 +764,7 @@ img {
   text-align: center;
   color: var(--accent);
 }
+.loading h1,
 .loading h2 {
   font-size: 30px;
 }
@@ -853,6 +858,21 @@ img {
   color: var(--text-muted);
   line-height: 1.8;
   margin: -9px 0 18px;
+}
+.booking-location {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.booking-location legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.booking-location input[aria-invalid="true"] {
+  border-color: var(--error);
 }
 .error {
   background: var(--error-bg);
@@ -2458,6 +2478,11 @@ td small {
   .client-header {
     min-height: 72px;
   }
+  .client-header > a:first-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   .client-header .logo {
     font-size: 20px;
   }
@@ -2629,7 +2654,6 @@ td small {
   }
   .contact-band > .button {
     margin-left: 0;
-    min-height: 41px;
     font-size: 11px;
     padding: 9px 16px;
   }
@@ -2663,6 +2687,7 @@ td small {
     gap: 10px;
   }
   .date-grid {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
     gap: 4px;
   }
   .date-button strong {
@@ -2743,11 +2768,16 @@ td small {
     padding: 18px 20px 0;
     border-right: 0;
     border-bottom: 1px solid var(--border);
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 8px;
   }
   .sidebar > a {
-    display: inline-block;
-    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+    margin-bottom: 0;
   }
   .sidebar .logo {
     font-size: 19px;
@@ -2759,11 +2789,13 @@ td small {
   .sidebar .logo-mark {
     width: 31px;
     height: 37px;
+    flex-shrink: 0;
   }
   .sidebar-caption {
     display: none;
   }
   .sidebar nav {
+    grid-column: 1 / -1;
     margin: 0;
     padding-bottom: 12px;
   }
@@ -2788,11 +2820,11 @@ td small {
     border-radius: 4px;
   }
   .sidebar-bottom {
-    position: absolute;
-    top: 20px;
-    right: 20px;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
     flex-direction: row;
-    gap: 10px;
+    gap: 6px;
     margin: 0;
     padding: 0;
     border: 0;
@@ -2810,8 +2842,8 @@ td small {
     display: none;
   }
   .sidebar-bottom > .text-button {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     justify-content: center;
   }
   .sidebar-bottom > .text-button:last-child {
@@ -2851,11 +2883,11 @@ td small {
     max-width: 260px;
   }
   .workspace-title > .button {
-    font-size: 0;
-    gap: 0;
-    width: 36px;
-    height: 36px;
-    padding: 0;
+    font-size: 12px;
+    gap: 5px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 10px;
     margin-top: 20px;
     flex-shrink: 0;
   }
@@ -2925,8 +2957,10 @@ td small {
     margin-bottom: 12px;
   }
   .list-toolbar .filter {
-    font-size: 8px;
-    padding: 7px 8px;
+    font-size: 12px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 10px;
   }
   .search {
     max-width: none;
@@ -2967,11 +3001,14 @@ td small {
     margin-left: 0;
     gap: 13px;
     width: 100%;
+    max-width: none;
     justify-content: flex-start;
   }
   .booking-actions .text-button {
-    font-size: 10px;
-    min-height: 26px;
+    font-size: 12px;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 8px;
   }
   .invoice-summary {
     font-size: 9px;
