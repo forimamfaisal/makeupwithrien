@@ -173,7 +173,12 @@ export const fromTrigger = (open) => (event) => {
   open();
 };
 
-export function Modal({ children, title, onClose, wide = false }) {
+export const variantLabel = (service) => {
+  const prefix = `${service.category} — `;
+  return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
+};
+
+export function Modal({ children, title, onClose, status, wide = false }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const headingId = useId();
@@ -226,6 +231,7 @@ export function Modal({ children, title, onClose, wide = false }) {
           <X size={20} />
         </button>
       </div>
+      {status !== undefined && <p className="sr-only" role="status">{status}</p>}
       {children}
     </dialog>
   );

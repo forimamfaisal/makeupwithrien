@@ -2,12 +2,7 @@ import React, { useState, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, Modal } from "./ui-shared.jsx";
-
-export const variantLabel = (service) => {
-  const prefix = `${service.category} — `;
-  return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
-};
+import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, Modal, variantLabel } from "./ui-shared.jsx";
 
 export function BookingModal({
   service: initialService,
@@ -197,7 +192,7 @@ export function BookingModal({
   }
   if (result && ownerMode)
     return (
-      <Modal title="Booking saved." onClose={onClose}>
+      <Modal title="Booking saved." onClose={onClose} status={bookingMessage("ownerBookingSaved")}>
         <p>{bookingMessage("ownerBookingSaved")}</p>
         <p>{bookingMessage("bookingConfirmation")}</p>
         <Button onClick={onClose}>
@@ -207,7 +202,7 @@ export function BookingModal({
     );
   if (result)
     return localize(
-      <Modal title="Request received, not confirmed yet." onClose={onClose}>
+      <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")}>
         <div key="booking-receipt" className="booking-success">
           <span className="success-icon">
             <Clock3 size={32} />
@@ -268,6 +263,7 @@ export function BookingModal({
           : "Your details for the request."
       }
       onClose={onClose}
+      status={busy ? t("Sending your request…") : ""}
     >
       <div className="booking-service">
         <CalendarDays size={23} aria-hidden="true" />
@@ -540,6 +536,7 @@ export function BookingModal({
               <Field
                 label={ownerMode ? "Client name" : "Your name"}
                 autoComplete="name"
+                enterKeyHint="next"
                 value={details.name}
                 onChange={(e) =>
                   setDetails({ ...details, name: e.target.value })
@@ -551,6 +548,7 @@ export function BookingModal({
                 label="WhatsApp / phone"
                 type="tel"
                 autoComplete="tel"
+                enterKeyHint="next"
                 placeholder="+62 812 3456 7890"
                 value={details.phone}
                 onChange={(e) =>
@@ -563,6 +561,7 @@ export function BookingModal({
               label="Email (optional)"
               type="email"
               autoComplete="email"
+              enterKeyHint="next"
               value={details.email}
               onChange={(e) =>
                 setDetails({ ...details, email: e.target.value })
@@ -614,11 +613,9 @@ export function BookingModal({
             </p>
           </>
         )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <div role="alert">
+          {error && <p className="error">{error}</p>}
+        </div>
         <Button
           type="submit"
           className="full"
@@ -689,6 +686,8 @@ export function BookingLocationFields({
       <Field
         ref={address}
         label="Makeup location / address"
+        autoComplete="street-address"
+        enterKeyHint="next"
         value={location.address}
         maxLength={500}
         placeholder="Studio, venue or home address"
@@ -700,6 +699,10 @@ export function BookingLocationFields({
         ref={maps}
         label="Google Maps link"
         type="url"
+        inputMode="url"
+        autoComplete="off"
+        autoCapitalize="none"
+        enterKeyHint="next"
         value={location.maps_url}
         maxLength={2000}
         aria-describedby={describedBy("maps_url")}

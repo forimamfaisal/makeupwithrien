@@ -51,11 +51,19 @@ export default function Portfolio() {
     return () => observer.disconnect();
   }, []);
 
-  function browse(direction, event) {
+  function browse(direction, immediate) {
     const list = rail.current;
     const step = list.children[1].offsetLeft - list.children[0].offsetLeft;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    list.scrollBy({ left: direction * step, behavior: reduced || event.detail === 0 ? "instant" : "smooth" });
+    list.scrollBy({ left: direction * step, behavior: reduced || immediate ? "instant" : "smooth" });
+  }
+
+  function browseWithKeys(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    browse(direction, true);
   }
 
   return <section className="portfolio-section" id="the-looks" aria-labelledby="portfolio-title">
@@ -70,11 +78,11 @@ export default function Portfolio() {
       <div className="portfolio-toolbar">
         <p id="portfolio-hint">{t("Eight portraits. Every detail, considered.")}</p>
         <div className="portfolio-controls">
-          <button type="button" className="icon-button" aria-label={t("Previous portrait")} aria-controls="portrait-rail" disabled={edges.start} onClick={(event) => browse(-1, event)}><ArrowLeft size={20} aria-hidden="true" /></button>
-          <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event)}><ArrowRight size={20} aria-hidden="true" /></button>
+          <button type="button" className="icon-button" aria-label={t("Previous portrait")} aria-controls="portrait-rail" disabled={edges.start} onClick={(event) => browse(-1, event.detail === 0)}><ArrowLeft size={20} aria-hidden="true" /></button>
+          <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event.detail === 0)}><ArrowRight size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint">
+      <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
         {portraits.map((portrait, index) => <li key={portrait.key}>
           <figure>
             <Portrait name={portrait.key} alt={portrait.alt} />

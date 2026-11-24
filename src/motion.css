@@ -7,21 +7,13 @@
 /* Keep the content visible by default, including in older browsers. */
 @media (prefers-reduced-motion: no-preference) {
   .client-app .hero-copy {
-    transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
-  }
-
-  .client-app .hero-visual {
-    transition: opacity 500ms ease 60ms;
+    transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
   }
 
   @starting-style {
     .client-app .hero-copy {
       opacity: 0;
       transform: translateY(8px);
-    }
-
-    .client-app .hero-visual {
-      opacity: 0;
     }
   }
 
@@ -59,11 +51,12 @@
 
   @media (hover: hover) and (pointer: fine) {
     .portrait-image {
-      transition: transform 280ms var(--ease-out);
+      transition: transform 160ms var(--ease-out);
     }
 
     .portrait-rail figure:hover .portrait-image {
       transform: scale(1.025);
+      transition-duration: 240ms;
     }
     .button :is(.lucide-arrow-up-right, .lucide-arrow-right),
     .pricelist-card {
@@ -88,12 +81,13 @@
       opacity: 0;
       transform: translateY(-6px) scale(0.98);
       transform-origin: top right;
-      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), display 180ms allow-discrete;
+      transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out), display 120ms allow-discrete;
     }
 
     :root[data-input="pointer"] .client-header nav.open {
       opacity: 1;
       transform: none;
+      transition-duration: 180ms;
     }
 
     @starting-style {
@@ -111,7 +105,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.hero-copy, .hero-visual, .portrait-image, .button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, .pricelist-card, #booking-request, .booking-success, .client-header nav),
+:root[data-input="keyboard"] :is(.hero-copy, .portrait-image, .button, .button svg, .icon-button, .filter, .date-button, .time-button, .modal, .pricelist-card, #booking-request, .booking-success, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

@@ -4,14 +4,14 @@ import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Do
 import "./motion.css";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, Field, fromTrigger } from "./ui-shared.jsx";
+import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, Field, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import { addDays } from "../shared/studio-time.js";
-import { BookingModal, variantLabel } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 import Portfolio, { Portrait } from "./portfolio.jsx";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
+const BookingModal = lazy(() => import("./booking.jsx").then(({ BookingModal }) => ({ default: BookingModal })));
 
 function App() {
   useEffect(() => {
@@ -110,6 +110,20 @@ const guideFor = (category) =>
     "The Guest": "guest",
     "The Moments": "moment",
   })[category];
+function GuideCover({ guide, size }) {
+  const cover = `/pricelists/${guide}-cover`;
+  return (
+    <img
+      src={`${cover}.jpg`}
+      srcSet={`${cover}-360.jpg 360w, ${cover}.jpg 600w`}
+      sizes={`auto, ${size}`}
+      alt=""
+      width="600"
+      height="750"
+      loading="lazy"
+    />
+  );
+}
 const catalogCategory = (category) =>
   category === "Engagement & Family"
     ? engagementCategory
@@ -331,13 +345,7 @@ function Client({ data, navigate, restoreFocus }) {
                       {key === "The Bride" ? (
                         <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" />
                       ) : guideFor(key) ? (
-                        <img
-                          src={`/pricelists/${guideFor(key)}-cover.jpg`}
-                          alt=""
-                          loading="lazy"
-                          width="600"
-                          height="750"
-                        />
+                        <GuideCover guide={guideFor(key)} size="(max-width: 960px) 46vw, 360px" />
                       ) : (
                         <span>{key}</span>
                       )}
@@ -412,13 +420,7 @@ function Client({ data, navigate, restoreFocus }) {
           <div className="pricelist-grid">
             {priceGuides.map((guide) => (
               <article className="pricelist-card" key={guide.key}>
-                <img
-                  src={"/pricelists/" + guide.key + "-cover.jpg"}
-                  alt=""
-                  width="600"
-                  height="750"
-                  loading="lazy"
-                />
+                <GuideCover guide={guide.key} size="(max-width: 640px) 46vw, 280px" />
                 <div>
                   <strong>{guide.title}</strong>
                   {guide.subtitle && <span>{guide.subtitle}</span>}
@@ -541,13 +543,17 @@ function Client({ data, navigate, restoreFocus }) {
         </div>
       </footer>
       {selected && (
-        <BookingModal
-          service={selected}
-          variants={groups.get(catalogCategory(selected.category))}
-          settings={s}
-          today={today}
-          onClose={() => setSelected(null)}
-        />
+        <Suspense fallback={
+          <Modal title={t("Checking availability…")} onClose={() => setSelected(null)} />
+        }>
+          <BookingModal
+            service={selected}
+            variants={groups.get(catalogCategory(selected.category))}
+            settings={s}
+            today={today}
+            onClose={() => setSelected(null)}
+          />
+        </Suspense>
       )}
     </div>,
   );
