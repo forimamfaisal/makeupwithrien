@@ -180,7 +180,8 @@ function Client({ data, navigate, restoreFocus }) {
     event.preventDefault();
     if (location.hash !== hash) history.pushState({}, "", hash);
     setMenu(false);
-    section.scrollIntoView({ block: "start" });
+    const smooth = event.detail > 0 && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    section.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "instant" });
     section.querySelector("h2")?.focus({ preventScroll: true });
   }
   return localize(
@@ -340,12 +341,11 @@ function Client({ data, navigate, restoreFocus }) {
                   item.price < lowest.price ? item : lowest,
                 );
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
-                const allStock = quotes.length > 0 && variants.every((variant) => rienCatalog.some((item) =>
+                const stockDescriptionIds = new Set(variants.filter((variant) => rienCatalog.some((item) =>
                   item.category === key && item.name === variant.name && item.description === variant.description,
-                ));
+                )).map((item) => item.id));
+                const allStock = quotes.length > 0 && stockDescriptionIds.size === variants.length;
                 const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
-                const description = t(service.description);
-                const rowDescription = exclusions ? description.replace(` ${exclusions} `, " ") : description;
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-art">
@@ -360,20 +360,23 @@ function Client({ data, navigate, restoreFocus }) {
                     <div className="service-content">
                       <h3>{key}</h3>
                       <ul className="service-variants">
-                        {variants.map((item) => (
-                          <li key={item.id}>
-                            <div className="service-variant-summary">
-                              <span>{variantLabel(item)}</span>
-                              <span>
-                                {money(item.price, s.currency)}
-                                <small>{durationLabel(item.duration)}</small>
-                              </span>
-                            </div>
-                            {item.id === service.id && rowDescription && (
-                              <p className="service-variant-description">{rowDescription}</p>
-                            )}
-                          </li>
-                        ))}
+                        {variants.map((item) => {
+                          const showDescription = item.id === service.id || !stockDescriptionIds.has(item.id);
+                          const description = showDescription ? t(item.description) : null;
+                          const rowDescription = description && exclusions ? description.replace(` ${exclusions} `, " ") : description;
+                          return (
+                            <li key={item.id}>
+                              <div className="service-variant-summary">
+                                <span>{variantLabel(item)}</span>
+                                <span>
+                                  {money(item.price, s.currency)}
+                                  <small>{durationLabel(item.duration)}</small>
+                                </span>
+                              </div>
+                              {rowDescription && <p className="service-variant-description">{rowDescription}</p>}
+                            </li>
+                          );
+                        })}
                       </ul>
                       {quotes.length > 0 && (
                         <div className="service-quotes">
@@ -551,7 +554,7 @@ function Client({ data, navigate, restoreFocus }) {
       </footer>
       {selected && (
         <Suspense fallback={
-          <Modal title={t("Checking availability…")} onClose={() => setSelected(null)} />
+          <Modal title={t("Checking availability…")} onClose={() => setSelected(null)} pending />
         }>
           <BookingModal
             service={selected}

@@ -1130,6 +1130,11 @@ img {
   color: var(--text);
   font-size: 12px;
 }
+.field input:is([type="date"], [type="time"], [type="month"]) {
+  appearance: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 .field input::placeholder,
 .field textarea::placeholder {
   color: var(--text-muted);
@@ -1994,6 +1999,7 @@ img {
   color: var(--text);
 }
 .table-scroll {
+  position: relative;
   width: 100%;
   overflow: auto;
   overscroll-behavior-x: contain;
@@ -2354,11 +2360,6 @@ td small {
 .income-toolbar .field {
   max-width: 230px;
   margin: 0;
-}
-.income-toolbar input[type="month"] {
-  appearance: none;
-  min-inline-size: 0;
-  max-inline-size: 100%;
 }
 .income-toolbar .button {
   min-height: 44px;
@@ -3787,9 +3788,6 @@ td small {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
   .spin {
     animation: spin 7s linear infinite;
   }

@@ -330,6 +330,18 @@ test("browser booking and Studio regressions", {
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
         }
+        await nav.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
+        await saveShot(page, `motion-390-menu-${reducedMotion}`);
+        const closedDisplay = await nav.evaluate((node) => new Promise((resolve) => {
+          const observer = new MutationObserver(() => {
+            observer.disconnect();
+            resolve(getComputedStyle(node).display);
+          });
+          observer.observe(node, { attributeFilter: ["class"] });
+          document.querySelector(".mobile-menu").click();
+        }));
+        assert.equal(closedDisplay, "none");
+        await menu.click();
 
         await menu.focus();
         await page.keyboard.press("Enter");
@@ -353,6 +365,63 @@ test("browser booking and Studio regressions", {
       }
     });
   }
+
+  await t.test("only deliberate pointer anchor navigation smooth-scrolls", async () => {
+    const page = await newPage(1440, { reducedMotion: "no-preference" });
+    try {
+      await page.goto(base + "/?lang=en");
+      const link = page.locator(".client-header .header-book");
+      await link.waitFor();
+      assert.equal(await page.locator("html").evaluate((node) => getComputedStyle(node).scrollBehavior), "auto");
+      await page.evaluate(() => {
+        const section = document.getElementById("services");
+        const scroll = section.scrollIntoView;
+        section.scrollIntoView = function (options) {
+          this.dataset.scrollBehavior = options.behavior;
+          scroll.call(this, options);
+        };
+      });
+      const services = page.locator("#services");
+      await link.press("Enter");
+      assert.equal(await services.getAttribute("data-scroll-behavior"), "instant");
+      await link.click();
+      assert.equal(await services.getAttribute("data-scroll-behavior"), "smooth");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await link.click();
+      assert.equal(await services.getAttribute("data-scroll-behavior"), "instant");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the lazy booking placeholder does not animate before the actual dialog", async () => {
+    const page = await newPage(1440, { reducedMotion: "no-preference" });
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    try {
+      await page.route(/\/assets\/booking-[^/]+\.js$/, async (route) => {
+        await pending;
+        await route.continue();
+      });
+      await page.goto(base + "/?lang=en");
+      await page.locator(".service-card").first().getByRole("button").click();
+      const loading = page.getByRole("dialog", { name: "Checking availability…" });
+      await loading.waitFor();
+      assert.deepEqual(await loading.evaluate((node) => [
+        getComputedStyle(node).transitionDuration,
+        getComputedStyle(node, "::backdrop").transitionDuration,
+      ]), ["0s", "0s"]);
+      release();
+      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      await dialog.locator(".date-grid").waitFor();
+      assert.equal(await dialog.evaluate((node) => getComputedStyle(node).transitionDuration), "0.24s, 0.24s");
+      await dialog.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
+      await saveShot(page, "motion-1440-booking");
+    } finally {
+      release();
+      await page.context().close();
+    }
+  });
 
   await t.test("all four pricelists have readable rates, terms and original PDF downloads", async () => {
     const page = await newPage(390);
@@ -394,6 +463,41 @@ test("browser booking and Studio regressions", {
       await page.locator("#guide-terms p[lang=id]").filter({ hasText: /DP tidak dapat dikembalikan.*Perubahan jadwal mengikuti ketersediaan/ }).waitFor();
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("the alternate date input fits the booking sheet on narrow screens", async () => {
+    for (const width of [320, 390]) {
+      const page = await newPage(width);
+      try {
+        await page.goto(base + "/?lang=en");
+        await page.locator(".service-card").first().getByRole("button").click();
+        const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+        const date = dialog.getByLabel("Or choose another date");
+        const layout = await date.evaluate((input) => {
+          const dialog = input.closest("dialog");
+          const field = input.parentElement.getBoundingClientRect();
+          const control = input.getBoundingClientRect();
+          return {
+            viewport: document.documentElement.scrollWidth,
+            sheetFits: dialog.scrollWidth === dialog.clientWidth,
+            controlFits: control.left >= field.left && control.right <= field.right,
+            appearance: getComputedStyle(input).appearance,
+            type: input.type,
+          };
+        });
+        assert.deepEqual(layout, {
+          viewport: width,
+          sheetFits: true,
+          controlFits: true,
+          appearance: "none",
+          type: "date",
+        }, `${width}px viewport`);
+        await date.fill(day);
+        assert.equal(await date.inputValue(), day);
+      } finally {
+        await page.context().close();
+      }
     }
   });
 
@@ -554,7 +658,14 @@ test("browser booking and Studio regressions", {
       edited = bride[1];
       await page.reload();
       await card.locator(".service-variant-description").filter({ hasText: exclusions }).waitFor();
+      const retouch = card.getByRole("listitem").filter({ hasText: "With Retouch (max 3 hours)" });
+      assert.ok(await retouch.getByText(customCopy, { exact: true }).isVisible());
+      assert.equal(await retouch.getByText(exclusions).count(), 0);
       assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
+      await card.getByRole("button", { name: "Check dates for The Bride" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Choose your package").selectOption(String(edited.id));
+      assert.ok(await dialog.getByText(customCopy, { exact: true }).isVisible());
     } finally {
       await page.context().close();
     }
@@ -586,6 +697,10 @@ test("browser booking and Studio regressions", {
         await dialog.getByRole("button", { name: next }).click();
         assert.equal(await dialog.getByRole("heading", { name: details }).count(), 1);
         assert.equal(await dialog.getByRole("heading").first().evaluate((node) => node === document.activeElement), true);
+        assert.deepEqual(await dialog.locator("#booking-request").evaluate((node) => {
+          const style = getComputedStyle(node);
+          return [style.transitionProperty, style.transitionDuration, style.transform];
+        }), ["opacity", "0.16s", "none"]);
         assert.equal(await dialog.locator("summary").innerText(), terms);
         assert.ok((await dialog.locator("summary").boundingBox()).height >= 44);
         assert.ok((await dialog.locator(".booking-terms a").boundingBox()).height >= 44);
@@ -1067,6 +1182,60 @@ test("browser booking and Studio regressions", {
     } finally {
       await client.context().close();
       await studio.context().close();
+    }
+  });
+
+  await t.test("Studio shows and applies the booking invoice deadline when entering dates", async () => {
+    const page = await newPage(1440);
+    try {
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      let appointment, time;
+      for (let offset = 55; offset < 62 && !time; offset++) {
+        appointment = addDays(publicData.today, offset);
+        const { slots } = await (await page.request.get(
+          `${base}/api/availability?service=${service.id}&date=${appointment}`,
+        )).json();
+        time = slots[0];
+      }
+      assert.ok(time, "No available time for invoice deadline fixture");
+      const name = "TEST Invoice form deadline";
+      assert.ok((await page.request.post(base + "/api/bookings", { data: {
+        service_id: service.id, quoted_price: service.price, name,
+        phone: "+620000000000", date: appointment, time, address: "Studio",
+      } })).ok());
+      await page.goto(base + "/studio");
+      await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.locator(".booking-row").filter({ hasText: name })
+        .getByRole("button", { name: "Create invoice", exact: true }).click();
+
+      const dialog = page.getByRole("dialog");
+      const issue = dialog.getByLabel("Invoice date");
+      const due = dialog.getByLabel("Due date");
+      const h7 = addDays(appointment, -7);
+      assert.equal(await due.getAttribute("max"), h7);
+      assert.equal(await due.inputValue(), h7);
+      assert.ok(await dialog.getByText(/Balance is due 7 days before the appointment/).isVisible());
+      await due.fill(appointment);
+      assert.equal(await due.inputValue(), h7);
+      const earlyIssue = addDays(appointment, -16);
+      await issue.fill(earlyIssue);
+      const earlier = addDays(h7, -4);
+      await due.fill(earlier);
+      assert.equal(await due.inputValue(), earlier);
+      const lateIssue = addDays(h7, 6);
+      await issue.fill(lateIssue);
+      assert.equal(await due.getAttribute("max"), lateIssue);
+      assert.equal(await due.inputValue(), lateIssue);
+      await issue.fill(earlyIssue);
+      assert.equal(await due.getAttribute("max"), h7);
+      assert.equal(await due.inputValue(), earlier);
+      const saving = page.waitForRequest((request) =>
+        request.method() === "POST" && request.url() === base + "/api/invoices",
+      );
+      await dialog.getByRole("button", { name: "Create invoice", exact: true }).click();
+      assert.equal((await saving).postDataJSON().due, earlier);
+    } finally {
+      await page.context().close();
     }
   });
 
