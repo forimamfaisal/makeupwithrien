@@ -17,6 +17,10 @@ Open the URL printed by Wrangler for the client service menu and booking flow. `
 
 Run `npm test` for API integration tests with isolated databases. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the isolated tester workflow in [TESTING.md](TESTING.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
 
+## Lint
+
+Run `npm run lint` to check that Oxlint and the shadcn plugin load. No lint rules are enabled. To opt into a rule, add it under `rules` in [`.oxlintrc.json`](.oxlintrc.json). See the [available rules](https://github.com/shadcn-ui/lint/blob/main/README.md#rules) and [configuration examples](https://github.com/shadcn-ui/lint/blob/main/docs/design-systems.md). The site uses plain CSS rather than Tailwind, so check each rule's requirements before enabling it.
+
 ## Deploy on the Cloudflare free plan
 
 1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
