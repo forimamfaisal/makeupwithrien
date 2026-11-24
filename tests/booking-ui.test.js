@@ -102,7 +102,7 @@ test("browser booking and Studio regressions", {
   }
 
   await t.test("the landing portrait loads before public catalog data", async () => {
-    const page = await newPage(390);
+    const page = await newPage(390, { reducedMotion: "no-preference" });
     const bookingChunks = [];
     const privateLinkChunks = [];
     page.on("request", (request) => {
@@ -129,6 +129,10 @@ test("browser booking and Studio regressions", {
       await page.locator(".hero-image").waitFor();
       await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource);
       assert.equal(await startup.isVisible(), false);
+      assert.deepEqual(await page.locator(".client-app .hero-copy").evaluate((node) => {
+        const { opacity, transform, transitionDuration } = getComputedStyle(node);
+        return [opacity, transform, transitionDuration];
+      }), ["1", "none", "0s"]);
       assert.equal(bookingChunks.length, 0);
       assert.deepEqual(privateLinkChunks, []);
       await page.locator(".service-card").first().getByRole("button").press("Enter");
@@ -365,6 +369,74 @@ test("browser booking and Studio regressions", {
       }
     });
   }
+
+  await t.test("pricelist covers stay still and common controls release faster than they press", async () => {
+    const page = await newPage(1440, { reducedMotion: "no-preference" });
+    try {
+      await page.goto(base + "/?lang=en");
+      const card = page.locator(".pricelist-card").first();
+      await card.locator("img").hover();
+      assert.deepEqual(await card.evaluate((node) => {
+        const { transform, transitionDuration } = getComputedStyle(node);
+        return [node.matches(":hover"), transform, transitionDuration];
+      }), [true, "none", "0s"]);
+
+      const button = page.getByRole("link", { name: "Explore services" });
+      await button.hover();
+      await page.mouse.down();
+      const duration = () => button.evaluate((node) => getComputedStyle(node).transitionDuration);
+      assert.equal(await duration(), "0.14s");
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+      assert.equal(await duration(), "0.1s");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(await duration(), "0s");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("booking receipt feedback follows the submission, not later input", async () => {
+    for (const input of ["pointer", "keyboard", "synthetic click"]) {
+      const page = await newPage(390);
+      let release;
+      const pending = new Promise((resolve) => { release = resolve; });
+      try {
+        await page.route(base + "/api/bookings", async (route) => {
+          await pending;
+          await route.fulfill({ json: { id: "TEST-RECEIPT", token: "test-receipt" } });
+        });
+        await page.goto(base + "/?lang=en");
+        await page.locator(".service-card").first().getByRole("button").click();
+        const dialog = page.getByRole("dialog");
+        await dialog.locator('input[type="date"]').fill(day);
+        await dialog.locator(".time-button").first().click();
+        await dialog.getByRole("button", { name: "Continue to your details" }).click();
+        await dialog.getByLabel("Your name").fill("TEST Receipt");
+        await dialog.getByLabel("WhatsApp / phone").fill("+620000000000");
+        await dialog.getByLabel("Makeup location / address").fill("Test address");
+        await dialog.getByRole("checkbox").check();
+        const submit = dialog.getByRole("button", { name: "Request appointment" });
+        const submitted = page.waitForRequest(base + "/api/bookings");
+        if (input === "pointer") await submit.click();
+        else if (input === "keyboard") await submit.press("Enter");
+        else await submit.evaluate((node) => node.click());
+        await submitted;
+        await dialog.getByRole("heading").click();
+        assert.equal(await page.locator("html").getAttribute("data-input"), "pointer", input);
+        release();
+        const receipt = dialog.locator(".booking-success");
+        await receipt.waitFor();
+        assert.deepEqual(await receipt.evaluate((node) => {
+          const { transitionDuration, transform } = getComputedStyle(node);
+          return [transitionDuration, transform];
+        }), [input === "pointer" ? "0.16s" : "0s", "none"], input);
+      } finally {
+        release();
+        await page.context().close();
+      }
+    }
+  });
 
   await t.test("only deliberate pointer anchor navigation smooth-scrolls", async () => {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
@@ -827,6 +899,10 @@ test("browser booking and Studio regressions", {
       const payment = unpaid.getByRole("group", { name: "Payment" });
       const record = payment.getByRole("button", { name: "Record DP" });
       assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await record.dispatchEvent("pointerdown");
+      assert.equal(await record.evaluate((node) => getComputedStyle(node).transitionDuration), "0.16s");
+      await page.emulateMedia({ reducedMotion: "reduce" });
       const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
       for (const [control, title] of [
         [record, "Create a booking invoice."],
@@ -1522,6 +1598,16 @@ test("browser booking and Studio regressions", {
         assert.equal(await client.getByRole("button", { name: "Copy payment details" }).count(), cancelled ? 0 : 1, status);
         assert.match(publicInvoice, /Payment received\s+Rp\s*100[.,]000/);
         assert.match(publicInvoice, /Payment history[\s\S]+Rp\s*100[.,]000/);
+        if (status === "pending") {
+          await client.emulateMedia({ media: "print" });
+          assert.equal(await client.locator(".print-toolbar").isVisible(), false);
+          assert.equal(await client.locator(".no-print").first().isVisible(), false);
+          assert.deepEqual(await client.locator(".invoice-paper").evaluate((node) => {
+            const { padding, borderTopWidth, opacity, transform } = getComputedStyle(node);
+            return [padding, borderTopWidth, opacity, transform];
+          }), ["20px", "0px", "1", "none"]);
+          await client.emulateMedia({ media: "screen" });
+        }
 
         await studio.goto(base + "/studio?lang=en");
         if (status === "confirmed") {
