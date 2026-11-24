@@ -1235,6 +1235,45 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Studio save feedback respects the initiating input and reduced motion", async () => {
+    for (const [input, reducedMotion, duration] of [
+      ["pointer", "no-preference", "0.16s"],
+      ["keyboard", "no-preference", "0s"],
+      ["pointer", "reduce", "0s"],
+    ]) {
+      const page = await newPage(1440, { reducedMotion });
+      let release;
+      const pending = new Promise((resolve) => { release = resolve; });
+      try {
+        assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+        await page.goto(base + "/studio");
+        await page.getByRole("button", { name: "Services", exact: true }).click();
+        await page.getByRole("button", { name: "Edit service" }).first().click();
+        const save = page.getByRole("dialog").getByRole("button", { name: "Save service" });
+        if (input === "keyboard") {
+          await page.route(/\/api\/services\/[^/]+$/, async (route) => {
+            await pending;
+            await route.continue();
+          });
+          const request = page.waitForRequest((req) => req.method() === "PUT" && req.url().includes("/api/services/"));
+          await save.focus();
+          await page.keyboard.press("Enter");
+          await request;
+          await page.locator(".workspace").dispatchEvent("pointerdown");
+          release();
+        } else {
+          await save.click();
+        }
+        const toast = page.getByRole("status").filter({ hasText: "Service saved" });
+        await toast.waitFor();
+        assert.equal(await toast.evaluate((node) => getComputedStyle(node).transitionDuration), duration);
+      } finally {
+        release();
+        await page.context().close();
+      }
+    }
+  });
+
   await t.test("Studio groups mobile booking actions and updates booking statuses", async () => {
     const page = await newPage(390);
     try {
