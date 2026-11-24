@@ -236,16 +236,31 @@ textarea,
 select {
   font: inherit;
 }
-button,
-a,
-input,
-select,
-textarea {
+@media screen {
+  body {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  #root:not(:empty, :has(.client-app)),
+  #catalog-startup {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  html:has(.studio-app, .modal[open]) {
+    overscroll-behavior: none;
+  }
+}
+:is(button, a[href], summary, [role="button"], select, input[type="checkbox"], input[type="radio"]) {
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-button,
-a {
-  touch-action: manipulation;
+:is(button, .button, summary, [role="button"]) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:where(button:not(.button, .icon-button), a[href]:not(.button), summary, [role="button"], select, input[type="checkbox"], input[type="radio"]):active:not(:disabled) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 button {
   -webkit-user-select: none;
@@ -390,8 +405,10 @@ img {
   padding: 7px 0;
   color: var(--accent);
 }
-.text-button:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .text-button:hover {
+    text-decoration: underline;
+  }
 }
 .icon-button {
   width: 44px;
@@ -459,12 +476,12 @@ img {
   background: var(--soft);
   color: var(--accent);
   font-size: 12px;
-  padding: 8px 15px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 15px 8px;
 }
 .skip-link {
   position: absolute;
-  top: 8px;
-  left: 12px;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
   z-index: 10;
   translate: 0 -150%;
   background: var(--surface);
@@ -497,8 +514,10 @@ img {
   margin-right: 25px;
   font-size: 12px;
 }
-.client-header nav > a:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .client-header nav > a:hover {
+    color: var(--accent);
+  }
 }
 .client-header .menu-language {
   display: none;
@@ -622,6 +641,10 @@ img {
   padding: 28px;
   color: var(--accent-fg);
 }
+.hero-caption,
+.portrait-rail figcaption {
+  background-color: color-mix(in srgb, var(--dark) 78%, transparent);
+}
 .image-label {
   font-size: 12px;
   letter-spacing: 0.08em;
@@ -673,7 +696,8 @@ img {
   padding: 0 0 16px;
   list-style: none;
   overflow-x: auto;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
+  touch-action: manipulation;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
@@ -794,8 +818,10 @@ img {
   border-color: var(--control-border);
   font-weight: 600;
 }
-.filter:not(.active):hover {
-  background: var(--soft);
+@media (hover: hover) and (pointer: fine) {
+  .filter:not(.active):hover {
+    background: var(--soft);
+  }
 }
 .currency-note {
   margin-left: auto;
@@ -854,12 +880,14 @@ img {
   font-weight: 400;
   font-size: 20px;
   margin: 12px 0 10px;
+  text-wrap: balance;
 }
 .service-variant-description {
   font-size: 14px;
   line-height: 1.65;
   color: var(--text-muted);
   margin: 6px 0 10px;
+  text-wrap: pretty;
 }
 .service-bottom {
   margin-top: auto;
@@ -905,6 +933,7 @@ img {
 .service-quotes ul,
 .service-quotes p {
   margin-top: 4px;
+  text-wrap: pretty;
 }
 .booking-note {
   text-align: center;
@@ -1012,7 +1041,7 @@ img {
   gap: 8px;
 }
 .loading {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1024,7 +1053,7 @@ img {
 }
 .route-startup {
   max-width: 32rem;
-  margin: 20vh auto;
+  margin: 20svh auto;
   padding: 24px;
   font-size: 1.125rem;
   text-align: center;
@@ -1044,10 +1073,12 @@ img {
   border: 1px solid var(--border);
   border-radius: 10px;
   max-width: 580px;
-  width: calc(100% - 32px);
+  --modal-gutter: 20px;
+  width: calc(100% - 2 * (var(--modal-gutter) + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
   padding: 30px;
-  max-height: calc(100dvh - 40px);
+  max-height: calc(100dvh - 2 * (var(--modal-gutter) + max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))));
   overflow: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--shadow);
 }
 .modal.wide {
@@ -1367,7 +1398,8 @@ img {
   color: var(--error);
 }
 .login-page {
-  min-height: 100vh;
+  min-height: 100dvh;
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
@@ -1434,14 +1466,14 @@ img {
 }
 .studio-app {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 .sidebar {
   width: 235px;
   position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  top: env(safe-area-inset-top, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1502,8 +1534,10 @@ img {
   color: var(--text);
   font-weight: 600;
 }
-.sidebar nav > button:not(.active):hover {
-  background: var(--pale);
+@media (hover: hover) and (pointer: fine) {
+  .sidebar nav > button:not(.active):hover {
+    background: var(--pale);
+  }
 }
 .sidebar nav > button small {
   font-size: 11px;
@@ -1896,6 +1930,7 @@ img {
 .table-scroll {
   width: 100%;
   overflow: auto;
+  overscroll-behavior-x: contain;
 }
 .invoice-mobile {
   display: none;
@@ -1941,9 +1976,11 @@ td small {
   min-height: 44px;
   text-align: left;
 }
-.table-link:hover {
-  color: var(--accent);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .table-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 .invoice-summary {
   display: flex;
@@ -1975,7 +2012,7 @@ td small {
 }
 .toast {
   position: fixed;
-  bottom: 25px;
+  bottom: calc(25px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;
@@ -1988,7 +2025,7 @@ td small {
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  max-width: calc(100vw - 30px);
+  max-width: calc(100% - 30px - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
 }
 .invoice-total {
   display: flex;
@@ -2233,6 +2270,11 @@ td small {
 .income-toolbar .field {
   max-width: 230px;
   margin: 0;
+}
+.income-toolbar input[type="month"] {
+  appearance: none;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .income-toolbar .button {
   min-height: 44px;
@@ -2794,12 +2836,10 @@ td small {
     padding-right: 35px;
   }
 }
-@media (max-width: 1024px) {
+@media (max-width: 1100px) {
   .header-book {
     display: none;
   }
-}
-@media (max-width: 760px) {
   .client-header {
     min-height: 72px;
   }
@@ -3014,8 +3054,7 @@ td small {
   }
   .modal {
     padding: 23px 20px;
-    max-height: calc(100dvh - 24px);
-    width: calc(100% - 24px);
+    --modal-gutter: 12px;
   }
   .modal-head h2 {
     font-size: 27px;
@@ -3904,8 +3943,7 @@ td small {
   }
   .modal,
   .modal.wide {
-    width: calc(100% - 20px);
-    max-width: calc(100% - 20px);
+    --modal-gutter: 10px;
     padding: 22px 16px;
   }
   .payment-form {
@@ -3965,5 +4003,16 @@ td small {
   .booking-contact {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+}
+@media screen and (pointer: coarse) {
+  :is(input, select, textarea),
+  .login-form .field input,
+  .field input[type="date"],
+  .field input[type="number"],
+  .income-toolbar .field input,
+  .settings-grid .field select,
+  .settings-grid .field input[type="time"] {
+    font-size: 16px;
   }
 }

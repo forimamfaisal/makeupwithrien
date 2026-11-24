@@ -1,17 +1,16 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
-import "./motion.css";
+import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, Field, fromTrigger } from "./ui-shared.jsx";
-import { addDays } from "../shared/studio-time.js";
-import { BookingModal, variantLabel } from "./booking.jsx";
-import { InvoicePaper } from "./invoice-paper.jsx";
+import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio, { Portrait } from "./portfolio.jsx";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
+const BookingModal = lazy(() => import("./booking.jsx").then(({ BookingModal }) => ({ default: BookingModal })));
+const PublicInvoice = lazy(() => import("./public-invoice.jsx"));
+const PublicBooking = lazy(() => import("./public-booking.jsx"));
 
 function App() {
   useEffect(() => {
@@ -60,9 +59,17 @@ function App() {
     if (!path.startsWith("/pricelists/")) refresh();
   }, []);
   if (path.startsWith("/invoice/"))
-    return <PublicInvoice token={path.split("/")[2]} />;
+    return (
+      <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
+        <PublicInvoice token={path.split("/")[2]} />
+      </Suspense>
+    );
   if (path.startsWith("/booking/"))
-    return <PublicBooking token={path.split("/")[2]} />;
+    return (
+      <Suspense fallback={<p className="loading" role="status">{t("Loading your private booking status…")}</p>}>
+        <PublicBooking token={path.split("/")[2]} />
+      </Suspense>
+    );
   if (path.startsWith("/pricelists/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening pricelist…")}</p>}>
@@ -110,6 +117,20 @@ const guideFor = (category) =>
     "The Guest": "guest",
     "The Moments": "moment",
   })[category];
+function GuideCover({ guide, size }) {
+  const cover = `/pricelists/${guide}-cover`;
+  return (
+    <img
+      src={`${cover}.jpg`}
+      srcSet={`${cover}-360.jpg 360w, ${cover}.jpg 600w`}
+      sizes={`auto, ${size}`}
+      alt=""
+      width="600"
+      height="750"
+      loading="lazy"
+    />
+  );
+}
 const catalogCategory = (category) =>
   category === "Engagement & Family"
     ? engagementCategory
@@ -331,13 +352,7 @@ function Client({ data, navigate, restoreFocus }) {
                       {key === "The Bride" ? (
                         <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" />
                       ) : guideFor(key) ? (
-                        <img
-                          src={`/pricelists/${guideFor(key)}-cover.jpg`}
-                          alt=""
-                          loading="lazy"
-                          width="600"
-                          height="750"
-                        />
+                        <GuideCover guide={guideFor(key)} size="(max-width: 960px) 46vw, 360px" />
                       ) : (
                         <span>{key}</span>
                       )}
@@ -412,13 +427,7 @@ function Client({ data, navigate, restoreFocus }) {
           <div className="pricelist-grid">
             {priceGuides.map((guide) => (
               <article className="pricelist-card" key={guide.key}>
-                <img
-                  src={"/pricelists/" + guide.key + "-cover.jpg"}
-                  alt=""
-                  width="600"
-                  height="750"
-                  loading="lazy"
-                />
+                <GuideCover guide={guide.key} size="(max-width: 640px) 46vw, 280px" />
                 <div>
                   <strong>{guide.title}</strong>
                   {guide.subtitle && <span>{guide.subtitle}</span>}
@@ -541,263 +550,31 @@ function Client({ data, navigate, restoreFocus }) {
         </div>
       </footer>
       {selected && (
-        <BookingModal
-          service={selected}
-          variants={groups.get(catalogCategory(selected.category))}
-          settings={s}
-          today={today}
-          onClose={() => setSelected(null)}
-        />
+        <Suspense fallback={
+          <Modal title={t("Checking availability…")} onClose={() => setSelected(null)} />
+        }>
+          <BookingModal
+            service={selected}
+            variants={groups.get(catalogCategory(selected.category))}
+            settings={s}
+            today={today}
+            onClose={() => setSelected(null)}
+          />
+        </Suspense>
       )}
     </div>,
   );
 }
 
-function PublicInvoice({ token }) {
-  const [data, setData] = useState(null),
-    [error, setError] = useState("");
-  useEffect(() => {
-    api("/invoice/" + token)
-      .then((d) => {
-        setData(d);
-        document.title = `${d.settings.businessName} - ${d.invoice.id} - ${d.invoice.date}`;
-      })
-      .catch((e) => setError(e.message));
-  }, [token]);
-  return localize(
-    <main className="public-invoice">
-      {error ? (
-        <Empty
-          icon={ReceiptText}
-          title="Invoice not found."
-          description={error}
-        />
-      ) : !data ? (
-        <p>Opening your invoice…</p>
-      ) : (
-        <>
-          <div className="print-toolbar">
-            <LanguagePicker />
-            <span>Your invoice, all in one place.</span>
-            <Button onClick={() => window.print()}>
-              <Download size={17} /> Print / save as PDF
-            </Button>
-          </div>
-          <InvoicePaper
-            standalone
-            invoice={data.invoice}
-            settings={data.settings}
-            payments={data.payments}
-          />
-          <a className="button secondary no-print" href="/#services">
-            Book again / browse services <ArrowRight size={16} />
-          </a>
-          <p className="muted small-copy no-print">
-            To save a copy, choose “Save as PDF” in your print options. On a
-            phone, use your browser’s print or share menu. Turn off “Headers and
-            footers” in print settings to omit the private invoice link from the
-            PDF. Anyone with the link can view this invoice.
-          </p>
-        </>
-      )}
-    </main>,
-  );
-}
-
-function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
-  const [kind, setKind] = useState(""),
-    [date, setDate] = useState(booking.date),
-    [time, setTime] = useState(""),
-    [note, setNote] = useState(""),
-    [availability, setAvailability] = useState(null),
-    [submitting, setSubmitting] = useState(false),
-    [submitError, setSubmitError] = useState("");
-  useEffect(() => {
-    if (kind !== "reschedule" || !date) return;
-    const controller = new AbortController();
-    api(`/booking/${token}/change-availability?date=${encodeURIComponent(date)}`, undefined, "GET", controller.signal)
-      .then((result) => setAvailability(result))
-      .catch((e) => {
-        if (!controller.signal.aborted) setAvailability({ error: e.message });
-      });
-    return () => controller.abort();
-  }, [token, kind, date]);
-
-  function choose(next) {
-    setTime("");
-    setNote("");
-    setAvailability(null);
-    setSubmitError("");
-    setKind(next);
-  }
-  async function submit(event) {
-    event.preventDefault();
-    setSubmitting(true);
-    setSubmitError("");
-    try {
-      onRequested(await api(`/booking/${token}/change-requests`, { kind, date, time, note }));
-    } catch (e) {
-      setSubmitError(e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-  const reschedule = kind === "reschedule";
-  return localize(
-    <>
-      <div className="booking-change-actions">
-        <Button secondary type="button" aria-pressed={reschedule} disabled={submitting} onClick={() => choose(reschedule ? "" : "reschedule")}>
-          Request a reschedule
-        </Button>
-        <Button secondary type="button" aria-pressed={kind === "cancel"} disabled={submitting} onClick={() => choose(kind === "cancel" ? "" : "cancel")}>
-          Request a cancellation
-        </Button>
-      </div>
-      {kind && (
-        <form className="booking-change-form" onSubmit={submit}>
-          {reschedule && (
-            <>
-              <Field
-                label="Proposed date"
-                type="date"
-                required
-                min={today}
-                max={addDays(today, 90)}
-                value={date}
-                disabled={submitting}
-                onChange={(event) => {
-                  setDate(event.target.value);
-                  setTime("");
-                  setAvailability(null);
-                  setSubmitError("");
-                }}
-              />
-              {date && !availability && <p role="status">Checking availability…</p>}
-              {availability?.error && <p role="alert">{availability.error}</p>}
-              {availability?.slots?.length ? (
-                <Field label="Proposed time">
-                  <select required value={time} disabled={submitting} onChange={(event) => setTime(event.target.value)}>
-                    <option value="">Choose a time</option>
-                    {availability.slots.map((slot) => (
-                      <option key={slot} value={slot}>{slot} {timezoneLabel(timezone)}</option>
-                    ))}
-                  </select>
-                </Field>
-              ) : availability?.slots && <p role="status">{availability.reason || "No other times are available on this date."}</p>}
-            </>
-          )}
-          <Field label={reschedule ? "Note (optional)" : "Reason (optional)"}>
-            <textarea value={note} maxLength={500} rows={2} disabled={submitting} onChange={(event) => setNote(event.target.value)} />
-          </Field>
-          {submitError && <p role="alert">{submitError}</p>}
-          <div>
-            <Button type="submit" disabled={submitting || (reschedule && !time)}>
-              {submitting ? "Sending…" : "Send change request"}
-            </Button>
-          </div>
-        </form>
-      )}
-    </>,
-  );
-}
-
-const changeStatusText = {
-  pending: "Your change request is awaiting studio review. Your booking has not changed.",
-  approved: "The studio approved your change request.",
-  declined: "The studio declined your change request. Your booking has not changed.",
-  closed: "This change request was closed because the booking is no longer active.",
-};
-
-function PublicBooking({ token }) {
-  const [data, setData] = useState(null),
-    [error, setError] = useState("");
-  useEffect(() => {
-    api("/booking/" + token)
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, [token]);
-  if (!data)
-    return localize(
-      <main className="public-invoice">
-        <p>{error || "Loading your private booking status…"}</p>
-        <a href="/">Back to services</a>
-      </main>,
-    );
-  const { booking: b, settings: s, changeRequest, canRequestChange, today } = data;
-  return localize(
-    <main className="public-invoice">
-      <Logo name={s.businessName} />
-      <section className="panel padded">
-        <h1>Your booking request</h1>
-        <Badge status={b.status} />
-        <h2>{b.service_name}</h2>
-        <p>
-          {dateLabel(b.date, { year: "numeric" })} · {b.time}{" "}
-          {timezoneLabel(s.timezone)}
-        </p>
-        <p>
-          {money(b.price, s.currency)} · {durationLabel(b.duration)} ·{" "}
-          {b.party_size || 1}{" "}
-          {t((b.party_size || 1) === 1 ? "person" : "people")}
-        </p>
-        <p>Reference: {b.id}</p>
-        <p>
-          {b.status === "pending"
-            ? bookingMessage("pendingStatus")
-            : b.status === "cancelled"
-              ? "This request is cancelled or expired. Contact the studio before submitting a new request."
-              : b.status === "confirmed"
-                ? "Your appointment is confirmed by the studio."
-                : "Appointment completed."}
-        </p>
-        {b.status === "pending" && <p>{bookingMessage("bookingConfirmation")}</p>}
-        <p>
-          To correct other details, contact the studio using this reference.
-          Keep this link private.
-        </p>
-        {validWhatsApp(s.phone) && (
-          <a
-            className="button"
-            target="_blank"
-            rel="noreferrer"
-            href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
-          >
-            Contact studio <MessageCircle size={16} />
-          </a>
-        )}
-      </section>
-      {(changeRequest || canRequestChange) && (
-        <section className="panel padded booking-change-panel" aria-labelledby="booking-change-title">
-          <h2 id="booking-change-title">Change your booking</h2>
-          {changeRequest && (
-            <div role="status">
-              <p><strong>{changeRequest.kind === "cancel" ? "Cancellation request" : "Reschedule request"}</strong></p>
-              {changeRequest.proposed_date && (
-                <p>{dateLabel(changeRequest.proposed_date, { year: "numeric" })} · {changeRequest.proposed_time} {timezoneLabel(s.timezone)}</p>
-              )}
-              <p>{changeStatusText[changeRequest.status]}</p>
-            </div>
-          )}
-          {canRequestChange && (
-            <>
-              <p>Changes take effect only after the studio approves your request.</p>
-              <BookingChangeForm
-                key={token}
-                token={token}
-                booking={b}
-                today={today}
-                timezone={s.timezone}
-                onRequested={(request) => setData((current) => ({ ...current, canRequestChange: false, changeRequest: request }))}
-              />
-            </>
-          )}
-        </section>
-      )}
-      <a className="button secondary" href="/#services">
-        Book again / browse services
-      </a>
-    </main>,
-  );
-}
 setInterfaceLanguage(location.pathname.startsWith("/studio"));
-createRoot(document.getElementById("root")).render(<App />);
+
+Promise.all([...document.querySelectorAll("[data-catalog-style]")].map(async (sheet) => {
+  if (!sheet.sheet && document.readyState !== "complete") {
+    await new Promise((resolve) => {
+      sheet.addEventListener("load", resolve, { once: true });
+      sheet.addEventListener("error", resolve, { once: true });
+      window.addEventListener("load", resolve, { once: true });
+    });
+  }
+  sheet.media = "all";
+})).then(() => createRoot(document.getElementById("root")).render(<App />));

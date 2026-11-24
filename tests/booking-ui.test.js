@@ -103,6 +103,12 @@ test("browser booking and Studio regressions", {
 
   await t.test("the landing portrait loads before public catalog data", async () => {
     const page = await newPage(390);
+    const bookingChunks = [];
+    const privateLinkChunks = [];
+    page.on("request", (request) => {
+      if (/\/assets\/booking-[^/]+\.js$/.test(request.url())) bookingChunks.push(request.url());
+      if (/\/assets\/public-(booking|invoice)-[^/]+\.js$/.test(request.url())) privateLinkChunks.push(request.url());
+    });
     let release;
     const pending = new Promise((resolve) => { release = resolve; });
     try {
@@ -115,10 +121,22 @@ test("browser booking and Studio regressions", {
       await startup.waitFor();
       await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
       assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-480\.webp 480w/);
+      const startupSource = await startup.locator("img").evaluate((image) => image.currentSrc);
+      assert.match(startupSource, /the-bride-480\.avif$/);
+      assert.deepEqual(await page.evaluate((url) => performance.getEntriesByName(url).map(({ initiatorType }) => initiatorType), startupSource), ["link"]);
       assert.equal(await page.locator(".service-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
+      await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource);
       assert.equal(await startup.isVisible(), false);
+      assert.equal(bookingChunks.length, 0);
+      assert.deepEqual(privateLinkChunks, []);
+      await page.locator(".service-card").first().getByRole("button").press("Enter");
+      const close = page.getByRole("button", { name: "Close dialog" });
+      await page.locator("dialog .date-grid").waitFor();
+      assert.equal(bookingChunks.length, 1);
+      await close.press("Escape");
+      assert.ok(await page.locator(".service-card").first().getByRole("button").evaluate((node) => node === document.activeElement));
     } finally {
       release();
       await page.context().close();
@@ -130,11 +148,22 @@ test("browser booking and Studio regressions", {
     try {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(base + "/?lang=en");
+      const guide = page.locator(".pricelist-card img").first();
+      await guide.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const cover = document.querySelector(".pricelist-card img");
+        return cover?.naturalWidth > 0 && cover.currentSrc.endsWith("-360.jpg");
+      });
       const rail = page.getByRole("list", { name: "Rien’s makeup portfolio" });
       await rail.scrollIntoViewIfNeeded();
       assert.equal(await rail.locator("li").count(), 8);
+      assert.equal(await rail.evaluate((list) => getComputedStyle(list).scrollSnapType), "x mandatory");
       const previous = page.getByRole("button", { name: "Previous portrait" });
       const next = page.getByRole("button", { name: "Next portrait" });
+      for (const control of [previous, next]) {
+        const { width, height } = await control.boundingBox();
+        assert.ok(width >= 44 && height >= 44);
+      }
       assert.ok(await previous.isDisabled());
       assert.ok(await next.isEnabled());
       await next.click();
@@ -147,6 +176,9 @@ test("browser booking and Studio regressions", {
       await previous.focus();
       await page.keyboard.press("Enter");
       await page.waitForFunction(() => !document.querySelector('[aria-label="Next portrait"]').disabled);
+      const position = await rail.evaluate((list) => list.scrollLeft);
+      await rail.press("ArrowLeft");
+      assert.ok(await rail.evaluate((list) => list.scrollLeft) < position);
       for (const width of [320, 680, 768, 1025, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -239,10 +271,34 @@ test("browser booking and Studio regressions", {
       for (const locale of ["en", "id"]) {
         await page.goto(`${base}/?lang=${locale}`);
         await page.locator("#services h2").waitFor();
-        for (const width of [681, 760, 761, 961, 1025, 1280]) {
+        const menu = page.getByRole("button", { name: locale === "en" ? "Toggle navigation" : "Buka menu" });
+        const nav = page.locator("#booking-navigation");
+        for (const width of [681, 760, 761, 768, 961, 1025, 1100, 1101, 1280]) {
           await page.setViewportSize({ width, height: 844 });
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          assert.equal(await menu.isVisible(), width <= 1100);
+          assert.equal(await nav.isVisible(), width > 1100);
+          if (width > 1100) {
+            assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo > span:last-child").evaluateAll((labels) =>
+              labels.every((label) => [...label.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).every((node) => {
+                const range = document.createRange();
+                range.selectNode(node);
+                return range.getClientRects().length === 1;
+              })),
+            ));
+          }
         }
+        await page.setViewportSize({ width: 1025, height: 844 });
+        await menu.press("Enter");
+        assert.equal(await menu.getAttribute("aria-expanded"), "true");
+        await page.keyboard.press("Tab");
+        assert.equal(await page.locator(":focus").getAttribute("href"), "#services");
+        await page.keyboard.press("Escape");
+        assert.equal(await menu.getAttribute("aria-expanded"), "false");
+        assert.equal(await nav.isVisible(), false);
+        assert.ok(await menu.evaluate((node) => node === document.activeElement));
+        await page.reload();
+        await page.locator("#services h2").waitFor();
         await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
         for (const width of [390, 761, 1025]) {
           await page.setViewportSize({ width, height: 844 });
@@ -392,7 +448,7 @@ test("browser booking and Studio regressions", {
         fail ? route.fulfill({ status: 503, json: { error: "Synthetic availability error" } }) : route.continue(),
       );
       await date.fill(targetDate);
-      const alert = dialog.getByRole("alert");
+      const alert = dialog.getByRole("alert").filter({ hasText: "Couldn’t check availability" });
       await alert.waitFor();
       assert.match(await alert.innerText(), /Couldn’t check availability/);
       assert.equal(await slots.count(), 0);
@@ -432,6 +488,7 @@ test("browser booking and Studio regressions", {
       const custom = card.locator(".service-variants li").filter({ hasText: "Custom copy" });
       assert.match(await custom.innerText(), /Makeup only[\s\S]*Custom copy/);
       await card.getByRole("button", { name: `Check dates for ${title}` }).click();
+      await page.getByLabel("Choose your package").waitFor();
       assert.equal(await page.getByLabel("Choose your package").locator("option").count(), 4);
     } finally {
       await page.context().close();
@@ -469,6 +526,7 @@ test("browser booking and Studio regressions", {
       assert.match(await customRow.innerText(), /^Afternoon\s/);
       await card.getByRole("button", { name: "Check dates for The Guest" }).click();
       const dialog = page.getByRole("dialog");
+      await dialog.getByText(inclusion, { exact: false }).waitFor();
       assert.ok(await dialog.getByText(inclusion, { exact: false }).isVisible());
       await dialog.getByLabel("Choose your package").selectOption(String(makeup.id));
       assert.equal(await dialog.getByText(inclusion, { exact: false }).count(), 0);
@@ -519,6 +577,7 @@ test("browser booking and Studio regressions", {
         const partySize = dialog.getByRole("combobox", {
           name: locale === "id" ? "Untuk berapa orang?" : "How many people?",
         });
+        await partySize.waitFor();
         assert.deepEqual(await partySize.locator("option").allTextContents(), locale === "id"
           ? ["1 orang", "2 orang (4 jam)", "3 orang (6 jam)", "4 orang (8 jam)", "5+ orang (tanya grup)"]
           : ["1 person", "2 people (4 hours)", "3 people (6 hours)", "4 people (8 hours)", "5+ people (group inquiry)"]);
@@ -564,7 +623,7 @@ test("browser booking and Studio regressions", {
       await page.getByRole("button", { name: "Try again", exact: true }).click();
       await page.getByRole("heading", { name: "Make the studio yours.", level: 1 }).waitFor();
       assert.equal(attempts, 2);
-      assert.equal(await page.getByRole("alert").count(), 0);
+      assert.equal(await page.getByRole("alert").textContent(), "");
     } finally {
       release();
       await page.context().close();
@@ -671,6 +730,7 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/?lang=en");
       const login = page.getByRole("button", { name: "Studio login" });
+      await page.getByRole("button", { name: "Toggle navigation" }).press("Enter");
       await login.waitFor();
       assert.ok(!scripts.some((path) => /\/assets\/studio-/.test(path)));
       await login.press("Enter");
@@ -700,6 +760,12 @@ test("browser booking and Studio regressions", {
       await picker.selectOption("Invoices");
       await main.getByRole("heading", { name: "Invoices", level: 1 }).waitFor();
       assert.ok(await picker.evaluate((node) => node === document.activeElement));
+      await picker.selectOption("Income");
+      const month = main.getByLabel("Month", { exact: true });
+      assert.ok(await month.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.right <= innerWidth;
+      }));
       await picker.selectOption("Settings");
       const sunday = main.getByRole("group", { name: "Working days" }).getByRole("button", { name: "Sun" });
       const { width, height } = await sunday.boundingBox();
@@ -761,6 +827,9 @@ test("browser booking and Studio regressions", {
       const location = dialog.getByRole("group", { name: "Makeup location (address or Google Maps link required)" });
       const address = location.getByLabel("Makeup location / address");
       const mapsInput = location.getByLabel("Google Maps link");
+      assert.equal(await mapsInput.getAttribute("inputmode"), "url");
+      assert.equal(await mapsInput.getAttribute("enterkeyhint"), "next");
+      assert.equal(await mapsInput.evaluate((node) => getComputedStyle(node).fontSize), "16px");
       const alertLocation = location.getByRole("alert");
       await submit.click();
       await alertLocation.waitFor();
@@ -783,7 +852,10 @@ test("browser booking and Studio regressions", {
       await mapsInput.fill(pin);
       assert.equal(await alertLocation.count(), 0);
       await submit.click();
-      await client.getByRole("heading", { name: "Request received, not confirmed yet." }).waitFor();
+      const receipt = client.getByRole("heading", { name: "Request received, not confirmed yet." });
+      await receipt.waitFor();
+      await client.waitForFunction(() => document.activeElement?.textContent === "Request received, not confirmed yet.");
+      assert.match(await dialog.getByRole("status").textContent(), /confirm/i);
 
       const login = await studio.request.post(base + "/api/login", { data: { password } });
       assert.ok(login.ok());

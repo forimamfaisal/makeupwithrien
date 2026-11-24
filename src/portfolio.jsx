@@ -15,11 +15,11 @@ const portraits = [
 
 export function Portrait({ name, alt, hero = false }) {
   const bridal = name === "the-bride";
-  return <img
+  const image = <img
     className={hero ? "hero-image" : "portrait-image"}
     src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
     srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}`}
-    sizes={hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1200px) 46vw, 550px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px"}
+    sizes={hero ? "(max-width: 680px) min(550px, 100vw - 44px), (max-width: 1200px) calc((100vw - 100px) / 2), 550px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px"}
     alt={t(alt)}
     width={bridal ? 2774 : 853}
     height={bridal ? 4160 : 1280}
@@ -27,6 +27,14 @@ export function Portrait({ name, alt, hero = false }) {
     fetchPriority={hero ? "high" : "auto"}
     decoding="async"
   />;
+  return hero ? (
+    <picture>
+      <source type="image/avif" media="(max-width: 680px)"
+        srcSet="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
+        sizes="min(550px, 100vw - 44px)" />
+      {image}
+    </picture>
+  ) : image;
 }
 
 export default function Portfolio() {
@@ -51,11 +59,19 @@ export default function Portfolio() {
     return () => observer.disconnect();
   }, []);
 
-  function browse(direction, event) {
+  function browse(direction, immediate) {
     const list = rail.current;
     const step = list.children[1].offsetLeft - list.children[0].offsetLeft;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    list.scrollBy({ left: direction * step, behavior: reduced || event.detail === 0 ? "instant" : "smooth" });
+    list.scrollBy({ left: direction * step, behavior: reduced || immediate ? "instant" : "smooth" });
+  }
+
+  function browseWithKeys(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!direction) return;
+    event.preventDefault();
+    browse(direction, true);
   }
 
   return <section className="portfolio-section" id="the-looks" aria-labelledby="portfolio-title">
@@ -70,11 +86,11 @@ export default function Portfolio() {
       <div className="portfolio-toolbar">
         <p id="portfolio-hint">{t("Eight portraits. Every detail, considered.")}</p>
         <div className="portfolio-controls">
-          <button type="button" className="icon-button" aria-label={t("Previous portrait")} aria-controls="portrait-rail" disabled={edges.start} onClick={(event) => browse(-1, event)}><ArrowLeft size={20} aria-hidden="true" /></button>
-          <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event)}><ArrowRight size={20} aria-hidden="true" /></button>
+          <button type="button" className="icon-button" aria-label={t("Previous portrait")} aria-controls="portrait-rail" disabled={edges.start} onClick={(event) => browse(-1, event.detail === 0)}><ArrowLeft size={20} aria-hidden="true" /></button>
+          <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event.detail === 0)}><ArrowRight size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint">
+      <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
         {portraits.map((portrait, index) => <li key={portrait.key}>
           <figure>
             <Portrait name={portrait.key} alt={portrait.alt} />

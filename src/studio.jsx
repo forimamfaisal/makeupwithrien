@@ -518,6 +518,8 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
               label="One-time owner setup key"
               type="password"
               autoComplete="one-time-code"
+              autoCapitalize="none"
+              enterKeyHint="next"
               value={setupKey}
               onChange={(e) => setSetupKey(e.target.value)}
               required
@@ -527,6 +529,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
             label={signingIn ? "Studio password" : "Create a studio password"}
             type="password"
             autoComplete={signingIn ? "current-password" : "new-password"}
+            enterKeyHint={signingIn ? "go" : "next"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             minLength={8}
@@ -538,17 +541,16 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
               label="Confirm your password"
               type="password"
               autoComplete="new-password"
+              enterKeyHint="go"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               minLength={8}
               required
             />
           )}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
+          <div role="alert">
+            {error && <p className="error">{error}</p>}
+          </div>
           <Button type="submit" className="full" disabled={busy}>
             {busy
               ? "Opening your studio…"
@@ -1155,6 +1157,9 @@ function Bookings({ data, action, invoiceFromBooking }) {
           <Search size={17} />
           <input
             placeholder="Search clients…"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -1308,6 +1313,9 @@ function Invoices({ data, onView, onNew }) {
             <Search size={17} />
             <input
               placeholder="Search invoices…"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
