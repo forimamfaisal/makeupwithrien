@@ -55,27 +55,42 @@ export const bridalAddOns = [
 ];
 export const guidePrice = (price) => `Rp ${price.toLocaleString("id-ID")}`;
 
+function packageCopy(category, occasion) {
+  const bridal = category === "The Bride";
+  return {
+    introduction: [occasion, "Makeup takes about two hours per person."],
+    notes: [
+      bridal && "Hairdo and hijabdo are available separately with a professional stylist.",
+      bridal
+        ? "Accessories, bridal attire, melati and soft lenses are not included."
+        : "Accessories, attire, melati and soft lenses are not included.",
+      !bridal && "Prices are non-negotiable.",
+      `Overtime or standby costs ${guidePrice(bridal ? standbyFees.bridal : standbyFees.standard)} per hour.`,
+      "Rien quotes transport separately based on location.",
+    ].filter(Boolean),
+  };
+}
+
+export const catalogOverviews = new Map(packages.map(([category, , occasion]) => {
+  const { introduction, notes } = packageCopy(category, occasion);
+  return [category, [...introduction, ...notes].join(" ")];
+}));
+
 export const rienCatalog = packages.flatMap(([category, prices, description]) =>
   prices.map((price, index) => {
     const bridal = category === "The Bride";
     const labels = bridal ? brideVariants : category === engagementCategory ? engagementVariants : variants;
+    const { introduction, notes } = packageCopy(category, description);
     return {
       name: `${category} — ${labels[index]}`,
       category,
       price,
       duration: index % 2 ? 300 : 120,
       description: [
-        description,
-        "Makeup takes about two hours per person.",
+        ...introduction,
         index % 2 && "Retouch is available for up to three hours after the initial makeup application is complete.",
-        bridal && "Hairdo and hijabdo are available separately with a professional stylist.",
         index >= 2 && "Hairdo or hijabdo is included and provided by a professional stylist.",
-        bridal
-          ? "Accessories, bridal attire, melati and soft lenses are not included."
-          : "Accessories, attire, melati and soft lenses are not included.",
-        !bridal && "Prices are non-negotiable.",
-        `Overtime or standby costs ${guidePrice(bridal ? standbyFees.bridal : standbyFees.standard)} per hour.`,
-        "Rien quotes transport separately based on location.",
+        ...notes,
       ].filter(Boolean).join(" "),
     };
   }),

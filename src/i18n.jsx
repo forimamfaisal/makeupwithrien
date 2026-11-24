@@ -1,7 +1,7 @@
 import React from "react";
 import { getStored, setStored } from "./storage.js";
 import { bookingText } from "./booking-messages.js";
-import { guidePrice, rienCatalog, standbyFees } from "../shared/catalog.js";
+import { catalogOverviews, guidePrice, rienCatalog, standbyFees } from "../shared/catalog.js";
 
 const requestedLanguage = new URLSearchParams(location.search).get("lang");
 const preferred = requestedLanguage || getStored("localStorage", "rien-language", "id");
@@ -321,7 +321,7 @@ const guideCopy = {
 for (const fee of Object.values(standbyFees))
   guideCopy[`Overtime or standby costs ${guidePrice(fee)} per hour.`] =
     `Biaya overtime atau standby adalah ${guidePrice(fee)} per jam.`;
-for (const { description } of rienCatalog)
+for (const description of [...catalogOverviews.values(), ...rienCatalog.map((service) => service.description)])
   id[description] = description.split(/(?<=\.) /).map((sentence) => guideCopy[sentence] ?? sentence).join(" ");
 const draftTranslations = [
   ["Check dates for {service}", "Cek jadwal {service}"],

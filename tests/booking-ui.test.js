@@ -372,6 +372,29 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("a lower-priced styling package does not change the category's inclusions", async () => {
+    const page = await newPage(390);
+    try {
+      const guest = publicData.services.filter((item) => item.category === "The Guest");
+      const makeup = guest.find((item) => item.name.endsWith("Makeup Only"));
+      const styling = guest.find((item) => item.name.endsWith("Makeup + Hairdo / Hijabdo"));
+      const services = publicData.services.map((item) => item.id === styling.id ? { ...item, price: 400000 } : item);
+      await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
+      await page.goto(base + "/?lang=en");
+      const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Guest", exact: true }) });
+      const inclusion = "Hairdo or hijabdo is included and provided by a professional stylist.";
+      await card.getByText(/^For bridesmaids/).waitFor();
+      assert.doesNotMatch(await card.innerText(), /Hairdo or hijabdo is included/);
+      await card.getByRole("button", { name: "Check dates for The Guest" }).click();
+      const dialog = page.getByRole("dialog");
+      assert.ok(await dialog.getByText(inclusion, { exact: false }).isVisible());
+      await dialog.getByLabel("Choose your package").selectOption(String(makeup.id));
+      assert.equal(await dialog.getByText(inclusion, { exact: false }).count(), 0);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Your details for the request.", "Continue to your details"],
     ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Data untuk pengajuan Anda.", "Lanjutkan ke data diri"],

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import "./motion.css";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
-import { bookingPolicy, currentBookingNote, engagementCategory } from "../shared/catalog.js";
+import { bookingPolicy, catalogOverviews, currentBookingNote, engagementCategory } from "../shared/catalog.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, fromTrigger } from "./ui-shared.jsx";
 import { BookingModal, variantLabel } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
@@ -316,6 +316,9 @@ function Client({ data, navigate, restoreFocus }) {
                 const service = variants.reduce((lowest, item) =>
                   item.price < lowest.price ? item : lowest,
                 );
+                const overview = variants.every((item) => item.description === service.description)
+                  ? service.description
+                  : catalogOverviews.get(key);
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
                 return (
                   <article className="service-card" key={key}>
@@ -334,7 +337,7 @@ function Client({ data, navigate, restoreFocus }) {
                     </div>
                     <div className="service-content">
                       <h3>{key}</h3>
-                      <p>{service.description}</p>
+                      {overview && <p>{overview}</p>}
                       <ul className="service-variants">
                         {variants.map((item) => (
                           <li key={item.id}>
@@ -350,7 +353,7 @@ function Client({ data, navigate, restoreFocus }) {
                         <div className="service-quotes">
                           <strong>{bookingMessage("quote")}</strong>
                           <ul>{quotes.map((item) => <li key={item}>{item}</li>)}</ul>
-                          {key !== "The Bride" && !service.description.includes("Accessories, attire, melati and soft lenses are not included.") && <p>{bookingMessage("excludes")}</p>}
+                          {key !== "The Bride" && !overview?.includes("Accessories, attire, melati and soft lenses are not included.") && <p>{bookingMessage("excludes")}</p>}
                         </div>
                       )}
                       <div className="service-bottom">
