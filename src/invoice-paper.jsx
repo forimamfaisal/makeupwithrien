@@ -5,6 +5,7 @@ import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, 
 
 export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
+  const cancelled = standalone && i.booking_status === "cancelled";
   const Title = standalone ? "h1" : "span";
   const SectionHeading = standalone ? "h2" : "h3";
   return localize(
@@ -21,7 +22,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
           <SectionHeading className="invoice-client">{i.client}</SectionHeading>
           <Badge
             status={
-              i.paid === i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"
+              cancelled ? "cancelled" : i.paid === i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"
             }
           />
           {i.appointment_date && (
@@ -34,7 +35,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
         </div>
         <div>
           <p>Issued {dateLabel(i.date, { year: "numeric" })}</p>
-          <p>Due {dateLabel(i.due, { year: "numeric" })}</p>
+          {!cancelled && <p>Due {dateLabel(i.due, { year: "numeric" })}</p>}
         </div>
       </div>
       <div className="invoice-item-head">
@@ -54,13 +55,16 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
           <span>Payment received</span>
           <span>{money(i.paid, s.currency)}</span>
         </p>
-        <p className="balance">
-          <span>Balance due</span>
-          <strong>{money(i.amount - i.paid, s.currency)}</strong>
-        </p>
+        {!cancelled && (
+          <p className="balance">
+            <span>Balance due</span>
+            <strong>{money(i.amount - i.paid, s.currency)}</strong>
+          </p>
+        )}
       </div>
+      {cancelled && <p className="small-copy">This booking is cancelled or expired. Please do not make a payment for this invoice.</p>}
       {i.booking_status === "pending" && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
-      {i.bank_details && (
+      {!cancelled && i.bank_details && (
         <div className="bank-details">
           <span className="eyebrow">PAYMENT DETAILS</span>
           <p>{i.bank_details}</p>
