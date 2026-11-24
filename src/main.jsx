@@ -31,20 +31,21 @@ function App() {
   }, []);
   const [data, setData] = useState(null),
     [publicStatus, setPublicStatus] = useState("initial");
-  const [path, setPath] = useState(location.pathname);
+  const [{ pathname: path, search }, setRoute] = useState(() => new URL(location.href));
   const restoreClientFocus = useRef(false);
-  function navigate(next) {
-    restoreClientFocus.current = next === "/" && location.pathname !== "/";
-    history.pushState({}, "", next);
-    setInterfaceLanguage(next.startsWith("/studio"));
-    setPath(next);
-    window.scrollTo(0, 0);
+  function navigate(next, { scroll = true } = {}) {
+    const url = new URL(next, location.href);
+    if (url.href !== location.href) history.pushState({}, "", url);
+    restoreClientFocus.current = url.pathname === "/" && path !== "/";
+    setInterfaceLanguage(url.pathname.startsWith("/studio"));
+    setRoute(url);
+    if (scroll) window.scrollTo(0, 0);
   }
   useEffect(() => {
     const fn = () => {
       restoreClientFocus.current = location.pathname === "/";
       setInterfaceLanguage(location.pathname.startsWith("/studio"));
-      setPath(location.pathname);
+      setRoute(new URL(location.href));
     };
     window.addEventListener("popstate", fn);
     return () => window.removeEventListener("popstate", fn);
@@ -101,7 +102,7 @@ function App() {
       <Studio publicData={data} refreshPublic={refresh} navigate={navigate} />
     </Suspense>
   ) : (
-    <Client data={data} status={publicStatus} retry={refresh} navigate={navigate} restoreFocus={restoreClientFocus} />
+    <Client data={data} status={publicStatus} retry={refresh} navigate={navigate} search={search} restoreFocus={restoreClientFocus} />
   );
 }
 
@@ -137,14 +138,13 @@ const guideQuotes = {
   "The Guest": ["Overtime or standby fee"],
   "The Moments": ["Overtime or standby fee"],
 };
-function Client({ data, status, retry, navigate, restoreFocus }) {
+function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const { settings: s, services, today } = data || {
     settings: { businessName: "Makeup with Rien", tagline: "Your moment, beautifully made.", location: "By appointment · Studio & on-location" },
     services: [],
   };
   const catalogNote = currentBookingNote(s.bookingNote);
-  const [category, setCategory] = useState(() => new URLSearchParams(location.search).get("service") || "All services"),
-    [selected, setSelected] = useState(null),
+  const [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
   const heading = useRef(null);
   const menuToggle = useRef(null);
@@ -158,7 +158,14 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
     "All services",
     ...groups.keys(),
   ];
+  const category = new URLSearchParams(search).get("service");
   const currentCategory = groups.has(category) ? category : "All services";
+  function selectCategory(next) {
+    const url = new URL(location.href);
+    if (next === "All services") url.searchParams.delete("service");
+    else url.searchParams.set("service", next);
+    navigate(url, { scroll: false });
+  }
   useEffect(() => {
     document.title = s.businessName + ": Makeup & moments";
   }, [s.businessName]);
@@ -195,10 +202,11 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <div className="client-header container">
           <a
-            href="/"
+            href={`/${clientLanguageQuery}`}
             onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
-              navigate("/");
+              navigate(e.currentTarget.href);
             }}
             aria-label="Home"
           >
@@ -284,7 +292,7 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
                   key={c}
                   className={currentCategory === c ? "filter active" : "filter"}
                   aria-pressed={currentCategory === c}
-                  onClick={() => setCategory(c)}
+                  onClick={() => selectCategory(c)}
                 >
                   {c === engagementCategory ? "Engagement & family" : c}
                 </button>

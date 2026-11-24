@@ -603,6 +603,42 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("service filters follow guide links, Home and browser history", async () => {
+    const page = await newPage(390);
+    const cards = page.locator(".service-card h3");
+    async function expectCategory(category, hash) {
+      await page.waitForFunction(({ category, hash }) =>
+        new URLSearchParams(location.search).get("service") === category &&
+        new URLSearchParams(location.search).get("lang") === "en" &&
+        location.hash === hash &&
+        document.querySelector(".filter[aria-pressed=true]")?.textContent === (category || "All services"),
+      { category, hash });
+      if (category) assert.deepEqual(await cards.allTextContents(), [category]);
+      else assert.ok((await cards.count()) > 1);
+    }
+    try {
+      await page.goto(base + "/pricelists/moment?lang=en");
+      await page.getByRole("link", { name: "Check dates: The Moments" }).click();
+      await expectCategory("The Moments", "#services");
+      await page.getByRole("link", { name: "Home", exact: true }).click();
+      await expectCategory(null, "");
+      await page.goBack();
+      await expectCategory("The Moments", "#services");
+      await page.getByRole("button", { name: "All services", exact: true }).click();
+      await expectCategory(null, "#services");
+      await page.goBack();
+      await expectCategory("The Moments", "#services");
+      await page.goForward();
+      await expectCategory(null, "#services");
+      await page.getByRole("button", { name: "The Guest", exact: true }).click();
+      await expectCategory("The Guest", "#services");
+      await page.reload();
+      await expectCategory("The Guest", "#services");
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("a changed public bridal price appears in the HTML guide", async () => {
     const page = await newPage(390);
     try {
@@ -619,6 +655,35 @@ test("browser booking and Studio regressions", {
         has: page.getByText("Rias saja", { exact: true }),
       });
       await rate.getByText("Rp 1.777.000", { exact: true }).waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the bridal guide shows live inclusions and exclusions for each package", async () => {
+    const page = await newPage(390);
+    const customCopy = "Hairdo and bridal accessories are included in this package.";
+    const stockHairdo = "Hairdo and hijabdo are available separately with a professional stylist.";
+    const stockExclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
+    const edited = publicData.services.find((item) =>
+      item.category === "The Bride" && item.name.endsWith("Makeup Only"),
+    );
+    try {
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, services: publicData.services.map((item) => item.id === edited.id
+          ? { ...item, name: "The Bride \u2014 Makeup + Hairdo", description: customCopy }
+          : item) },
+      }));
+      await page.goto(base + "/pricelists/bride?lang=en");
+      const packages = page.locator("section[aria-labelledby=guide-bride]");
+      const custom = packages.locator(".guide-rates > div").filter({ hasText: "Makeup + Hairdo" });
+      await custom.getByText(customCopy, { exact: true }).waitFor();
+      assert.doesNotMatch(await custom.innerText(), /available separately|not included/);
+      const retouch = packages.locator(".guide-rates > div").filter({ hasText: "With Retouch (max 3 hours)" });
+      assert.ok((await retouch.innerText()).includes(stockHairdo));
+      assert.ok((await retouch.innerText()).includes(stockExclusions));
+      assert.equal(await page.getByText(stockExclusions, { exact: false }).count(), 1);
+      assert.equal(await page.getByText("Book them separately", { exact: false }).count(), 0);
     } finally {
       await page.context().close();
     }
