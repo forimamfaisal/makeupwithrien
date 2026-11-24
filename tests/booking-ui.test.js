@@ -254,9 +254,17 @@ test("browser booking and Studio regressions", {
         await guide.getByRole("heading", { name: title, exact: true, level: 1 }).waitFor();
         assert.ok((await guide.locator(".guide-rates").allTextContents()).some((text) => text.includes(rate)));
         assert.ok(await guide.getByRole("heading", { name: "Terms & Condition" }).isVisible());
+        assert.equal(await guide.locator("#guide-terms p[lang=en]").filter({ hasText: /Deposits are non-refundable.*Rescheduling depends on availability/ }).count(), 1);
         assert.ok(await guide.getByRole("heading", { name: "the Before & the Day" }).isVisible());
         assert.ok(await guide.getByRole("heading", { name: "Product Used" }).isVisible());
-        assert.equal(await guide.locator("#guide-terms").getByText(/^Overtime, standby/).innerText(),
+        assert.ok(await guide.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
+        if (slug === "bride") {
+          assert.ok(await guide.getByText("Rp 150.000 per hour", { exact: true }).isVisible());
+          assert.equal(await guide.getByText("From Rp 350.000", { exact: true }).count(), 2);
+          assert.ok(await guide.getByRole("heading", { name: "Engagement / Mom of Bride / Sister of Bride" }).isVisible());
+        }
+        assert.ok(await guide.getByText("Overtime or standby costs Rp 100.000 per hour.", { exact: true }).isVisible());
+        assert.equal(await guide.locator("#guide-terms p[lang=id]").filter({ hasText: /^Overtime, standby/ }).innerText(),
           "Overtime, standby, special request, atau layanan di luar");
         const downloadPromise = page.waitForEvent("download");
         await guide.getByRole("link", { name: "Download PDF" }).click();
@@ -265,6 +273,8 @@ test("browser booking and Studio regressions", {
       }
       await page.goto(base + "/pricelists/moment?lang=en#guide-appointment");
       await page.waitForFunction(() => document.activeElement?.id === "guide-appointment");
+      await page.goto(base + "/pricelists/moment?lang=id");
+      await page.locator("#guide-terms p[lang=id]").filter({ hasText: /DP tidak dapat dikembalikan.*Perubahan jadwal mengikuti ketersediaan/ }).waitFor();
     } finally {
       await page.context().close();
     }
@@ -279,6 +289,9 @@ test("browser booking and Studio regressions", {
       assert.equal(await card.locator(".service-variants li").count(), 2);
       assert.match(await card.locator(".service-quotes").innerText(), /Ask Rien for a quote.*Hairdo with stylist/s);
       assert.doesNotMatch(await card.locator(".service-quotes").innerText(), /Rp\b/);
+      const bridalExclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
+      assert.ok(await card.locator(".service-quotes").getByText(bridalExclusions, { exact: true }).isVisible());
+      assert.equal(await card.getByText(bridalExclusions).count(), 1);
       const opener = card.getByRole("button");
       const initialRequests = [];
       const trackRequest = (request) => {
@@ -336,6 +349,93 @@ test("browser booking and Studio regressions", {
       await opener.click();
       await dialog.getByRole("button", { name: "Close dialog" }).click();
       assert.ok(await opener.evaluate((node) => node === document.activeElement));
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("keep legacy and updated engagement services together after a partial catalog refresh", async () => {
+    const page = await newPage(390);
+    try {
+      const title = "Engagement / Mom of Bride / Sister of Bride";
+      const services = publicData.services.map((item) => item.category === title && item.price === 700000
+        ? { ...item, category: "Engagement & Family", name: "Engagement & Family — Makeup only", description: "Custom copy" }
+        : item);
+      await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
+      await page.goto(base + "/?lang=en");
+      const heading = page.getByRole("heading", { name: title, exact: true });
+      await heading.waitFor();
+      assert.equal(await heading.count(), 1);
+      const card = page.locator(".service-card").filter({ has: heading });
+      assert.equal(await card.locator(".service-variants li").count(), 4);
+      const custom = card.locator(".service-variants li").filter({ hasText: "Custom copy" });
+      assert.match(await custom.innerText(), /Makeup only[\s\S]*Custom copy/);
+      await card.getByRole("button", { name: `Check dates for ${title}` }).click();
+      assert.equal(await page.getByLabel("Choose your package").locator("option").count(), 4);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the card shows the cheapest package's own description under its label", async () => {
+    const page = await newPage(390);
+    try {
+      const guest = publicData.services.filter((item) => item.category === "The Guest");
+      const makeup = guest.find((item) => item.name.endsWith("Makeup Only"));
+      const styling = guest.find((item) => item.name.endsWith("Makeup + Hairdo / Hijabdo"));
+      const menu = { id: 1000, category: "Custom makeup", active: 1, duration: 120 };
+      const services = [
+        ...publicData.services.map((item) => item.id === styling.id ? { ...item, price: 400000 } : item),
+        { ...menu, name: "Custom makeup — Afternoon", price: 450000, description: "Afternoon sessions include a skin consultation." },
+        { ...menu, id: 1001, name: "Custom makeup — Evening", price: 550000, description: "Evening sessions start after five." },
+      ];
+      await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
+      await page.goto(base + "/?lang=en");
+      const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Guest", exact: true }) });
+      const inclusion = "Hairdo or hijabdo is included and provided by a professional stylist.";
+      const rows = card.locator(".service-variants li");
+      const description = card.getByText(inclusion, { exact: false });
+      await description.waitFor();
+      const stylingRow = rows.filter({ hasText: inclusion });
+      assert.equal(await stylingRow.count(), 1);
+      assert.match(await stylingRow.innerText(), /^Makeup \+ Hairdo \/ Hijabdo\s/);
+      assert.doesNotMatch(await rows.first().innerText(), /Hairdo or hijabdo is included/);
+      const exclusions = "Accessories, attire, melati and soft lenses are not included.";
+      assert.ok(await card.locator(".service-quotes").getByText(exclusions, { exact: true }).isVisible());
+      assert.equal(await card.getByText(exclusions).count(), 1);
+      const customRow = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "Custom makeup", exact: true }) })
+        .locator(".service-variants li").filter({ hasText: "Afternoon sessions include a skin consultation." });
+      assert.match(await customRow.innerText(), /^Afternoon\s/);
+      await card.getByRole("button", { name: "Check dates for The Guest" }).click();
+      const dialog = page.getByRole("dialog");
+      assert.ok(await dialog.getByText(inclusion, { exact: false }).isVisible());
+      await dialog.getByLabel("Choose your package").selectOption(String(makeup.id));
+      assert.equal(await dialog.getByText(inclusion, { exact: false }).count(), 0);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("staff-edited bridal descriptions suppress the stock category exclusion", async () => {
+    const page = await newPage(390);
+    try {
+      const customCopy = "Bridal accessories are included.";
+      const bride = publicData.services.filter((item) => item.category === "The Bride");
+      let edited = bride[0];
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, services: publicData.services.map((item) => item.id === edited.id
+          ? { ...item, description: customCopy }
+          : item) },
+      }));
+      const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Bride", exact: true }) });
+      const exclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
+      await page.goto(base + "/?lang=en");
+      await card.getByText(customCopy, { exact: true }).waitFor();
+      assert.equal(await card.getByText(exclusions).count(), 0);
+      edited = bride[1];
+      await page.reload();
+      await card.locator(".service-variant-description").filter({ hasText: exclusions }).waitFor();
+      assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
     } finally {
       await page.context().close();
     }

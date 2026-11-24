@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, ReceiptText, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import "./motion.css";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
-import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
+import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Badge, Empty, Field, fromTrigger } from "./ui-shared.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { BookingModal, variantLabel } from "./booking.jsx";
@@ -103,19 +103,19 @@ const priceGuides = [
 const guideFor = (category) =>
   ({
     "The Bride": "bride",
-    "Engagement & Family": "bride",
+    [engagementCategory]: "bride",
     "The Graduate": "graduation",
     "The Companion": "graduation",
     "The Guest": "guest",
     "The Moments": "moment",
   })[category];
-const categoryLabel = (category) =>
+const catalogCategory = (category) =>
   category === "Engagement & Family"
-    ? "Engagement / Mom of Bride / Sister of Bride"
+    ? engagementCategory
     : category;
 const guideQuotes = {
   "The Bride": ["Hairdo with stylist", "Hijabdo with stylist", "Trial wedding makeup", "Standby fee"],
-  "Engagement & Family": ["Overtime or standby fee"],
+  [engagementCategory]: ["Overtime or standby fee"],
   "The Graduate": ["Overtime or standby fee"],
   "The Companion": ["Overtime or standby fee"],
   "The Guest": ["Overtime or standby fee"],
@@ -131,8 +131,9 @@ function Client({ data, navigate, restoreFocus }) {
   const menuToggle = useRef(null);
   const groups = new Map();
   for (const service of services) {
-    if (!groups.has(service.category)) groups.set(service.category, []);
-    groups.get(service.category).push(service);
+    const key = catalogCategory(service.category);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(service);
   }
   const categories = [
     "All services",
@@ -285,7 +286,6 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="services-section container" id="services">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">THE SERVICE MENU</span>
               <h2 tabIndex={-1}>
                 A look for <em>every occasion.</em>
               </h2>
@@ -304,7 +304,7 @@ function Client({ data, navigate, restoreFocus }) {
                 aria-pressed={category === c}
                 onClick={() => setCategory(c)}
               >
-                {categoryLabel(c)}
+                {c}
               </button>
             ))}
             <span className="currency-note">Prices in {s.currency}</span>
@@ -317,6 +317,12 @@ function Client({ data, navigate, restoreFocus }) {
                   item.price < lowest.price ? item : lowest,
                 );
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
+                const allStock = quotes.length > 0 && variants.every((variant) => rienCatalog.some((item) =>
+                  item.category === key && item.name === variant.name && item.description === variant.description,
+                ));
+                const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
+                const description = t(service.description);
+                const rowDescription = exclusions ? description.replace(` ${exclusions} `, " ") : description;
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-art">
@@ -329,20 +335,24 @@ function Client({ data, navigate, restoreFocus }) {
                           height="750"
                         />
                       ) : (
-                        <span>{categoryLabel(key)}</span>
+                        <span>{key}</span>
                       )}
                     </div>
                     <div className="service-content">
-                      <h3>{categoryLabel(key)}</h3>
-                      <p>{service.description}</p>
+                      <h3>{key}</h3>
                       <ul className="service-variants">
                         {variants.map((item) => (
                           <li key={item.id}>
-                            <span>{variantLabel(item)}</span>
-                            <span>
-                              {money(item.price, s.currency)}
-                              <small>{durationLabel(item.duration)}</small>
-                            </span>
+                            <div className="service-variant-summary">
+                              <span>{variantLabel(item)}</span>
+                              <span>
+                                {money(item.price, s.currency)}
+                                <small>{durationLabel(item.duration)}</small>
+                              </span>
+                            </div>
+                            {item.id === service.id && rowDescription && (
+                              <p className="service-variant-description">{rowDescription}</p>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -350,7 +360,7 @@ function Client({ data, navigate, restoreFocus }) {
                         <div className="service-quotes">
                           <strong>{bookingMessage("quote")}</strong>
                           <ul>{quotes.map((item) => <li key={item}>{item}</li>)}</ul>
-                          {key !== "The Bride" && <p>{bookingMessage("excludes")}</p>}
+                          {exclusions && <p>{exclusions}</p>}
                         </div>
                       )}
                       <div className="service-bottom">
@@ -362,7 +372,7 @@ function Client({ data, navigate, restoreFocus }) {
                           className="button secondary small"
                           onClick={fromTrigger(() => setSelected(service))}
                           aria-label={messageText("Check dates for {service}", {
-                            service: categoryLabel(key),
+                            service: key,
                           })}
                         >
                           Check dates
@@ -387,7 +397,6 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="container pricelist-section" id="pricelists">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">BY RIEN</span>
               <h2 tabIndex={-1}>{t("Rien’s pricelists.")}</h2>
             </div>
             <p>
@@ -426,9 +435,6 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
-              <span className="eyebrow">
-                LESS PLANNING. MORE LOOKING FORWARD.
-              </span>
               <h2 tabIndex={-1}>
                 Your next glow,
                 <br />
@@ -533,9 +539,7 @@ function Client({ data, navigate, restoreFocus }) {
       {selected && (
         <BookingModal
           service={selected}
-          variants={services.filter(
-            (item) => item.category === selected.category,
-          )}
+          variants={groups.get(catalogCategory(selected.category))}
           settings={s}
           today={today}
           onClose={() => setSelected(null)}

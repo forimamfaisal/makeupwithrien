@@ -7,6 +7,7 @@ import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWha
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
   client: "",
   phone: "",
@@ -245,11 +246,6 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         <div className="workspace-content">
           <div className="workspace-title">
             <div>
-              <span className="eyebrow">
-                {page === "Overview"
-                  ? "A LITTLE CLARITY FOR YOUR DAY"
-                  : "BEAUTIFULLY ORGANIZED"}
-              </span>
               <h1 ref={heading} tabIndex={-1}>{page === "Overview" ? "Welcome to your studio." : page}</h1>
               <p>
                 {
@@ -486,7 +482,6 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
         <ArrowLeft size={17} /> Back to booking page
       </button>
       <div className="login-art">
-        <span className="eyebrow">MORE ARTISTRY. LESS ADMIN.</span>
         <h1>
           Your business,
           <br />
@@ -597,7 +592,7 @@ function Stats({ data }) {
             invoices.reduce((n, i) => n + i.amount - i.paid, 0),
             s.currency,
           ),
-          `${invoices.filter((i) => i.paid < i.amount).length} unpaid or part-paid invoices; excludes uninvoiced bookings`,
+          `${plural(invoices.filter((i) => i.paid < i.amount).length, "unpaid or part-paid invoice")}; excludes uninvoiced bookings`,
         ],
         [
           CalendarDays,
@@ -702,7 +697,6 @@ function Overview({
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <span className="eyebrow">WHAT’S COMING UP</span>
               <h2>Your next appointments</h2>
             </div>
             <button className="text-button" onClick={() => setPage("Bookings")}>
@@ -729,7 +723,6 @@ function Overview({
           )}
         </section>
         <aside className="studio-note">
-          <span className="eyebrow">YOUR STUDIO, READY TO GROW</span>
           <h2>
             Let’s make
             <br />
@@ -753,7 +746,6 @@ function Overview({
       <section className="panel">
         <div className="panel-heading">
           <div>
-            <span className="eyebrow">LESS PAPERWORK, MORE PEACE OF MIND</span>
             <h2>Recent invoices</h2>
           </div>
           <button className="text-button" onClick={() => setPage("Invoices")}>
@@ -1283,7 +1275,7 @@ function Invoices({ data, onView, onNew }) {
   return (
     <>
       <div className="invoice-summary">
-        <span>{data.invoices.length} invoices</span>
+        <span>{plural(data.invoices.length, "invoice")}</span>
         <span>
           <i className="dot" />{" "}
           {data.invoices.filter((i) => i.paid >= i.amount).length} paid
@@ -2114,7 +2106,6 @@ function Availability({ data, action, onSettings }) {
   return (
     <div className="settings-grid">
       <section className="panel padded">
-        <span className="eyebrow">YOUR WEEKLY RHYTHM</span>
         <h2>Working hours</h2>
         <Button secondary onClick={onSettings}>
           Edit working days / hours <ArrowUpRight size={16} />
@@ -2152,7 +2143,6 @@ function Availability({ data, action, onSettings }) {
         </p>
       </section>
       <section className="panel padded">
-        <span className="eyebrow">KEEP SOME TIME FOR YOU</span>
         <h2>Days off</h2>
         <p className="muted">
           Block a whole day for a break, a private event, or anything else.
@@ -2223,7 +2213,6 @@ function Settings({ data, action }) {
     >
       <div className="settings-grid">
         <section className="panel padded">
-          <span className="eyebrow">THE PERSONAL TOUCH</span>
           <h2>Your studio details</h2>
           <Field
             label="Business name"
@@ -2273,7 +2262,6 @@ function Settings({ data, action }) {
         </section>
         <div>
           <section className="panel padded">
-            <span className="eyebrow">THE PRACTICAL DETAILS</span>
             <h2>Time & money</h2>
             <div className="form-grid">
               <Field label="Currency">
@@ -2347,7 +2335,6 @@ function Settings({ data, action }) {
             </p>
           </section>
           <section className="panel padded">
-            <span className="eyebrow">YOUR WEEKLY SCHEDULE</span>
             <h2>Make room for moments</h2>
             <div className="form-grid">
               <Field
