@@ -123,9 +123,9 @@ function calendarLink(booking, settings) {
   return `https://calendar.google.com/calendar/render?${params}`;
 }
 
-function Logo({ name, light = false }) {
+function Logo({ name }) {
   return (
-    <span className={"logo " + (light ? "light" : "")}>
+    <span className="logo">
       <span className="logo-mark">
         <Flower2 size={26} strokeWidth={1.3} />
       </span>
