@@ -92,6 +92,7 @@ test("browser booking and Studio regressions", {
       isMobile: width <= 680,
       hasTouch: width <= 680,
       reducedMotion: "reduce",
+      timezoneId: "Asia/Makassar",
     });
     await context.route("**/*", (route) =>
       route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
@@ -153,6 +154,7 @@ test("browser booking and Studio regressions", {
       assert.doesNotMatch(await card.locator(".service-quotes").innerText(), /Rp\b/);
       await card.getByRole("button").click();
       const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      await dialog.getByText("WIB (Jakarta)", { exact: true }).waitFor();
       const date = dialog.getByLabel("Or choose another date");
       await date.fill(day);
       const slots = dialog.locator(".time-button");
@@ -307,7 +309,12 @@ test("browser booking and Studio regressions", {
         service_id: service.id, quoted_price: service.price, name, phone, date, time: slots[0],
       } });
       assert.ok(booking.ok());
-      const { id: bookingId } = await booking.json();
+      const { id: bookingId, token: bookingToken } = await booking.json();
+      const appointmentTime = `${slots[0]} WIB (Jakarta)`;
+      await client.goto(`${base}/booking/${bookingToken}?lang=en`);
+      await client.getByText(appointmentTime, { exact: false }).waitFor();
+      const contact = new URL(await client.getByRole("link", { name: "Contact studio" }).getAttribute("href"));
+      assert.ok(contact.searchParams.get("text").includes(appointmentTime));
       const invoice = await studio.request.post(base + "/api/invoices", { data: {
         booking_id: bookingId, client: name, phone, description: service.name,
         amount: service.price, date: publicData.today, due: date,
@@ -331,9 +338,24 @@ test("browser booking and Studio regressions", {
         }
         const showPolicy = status === "pending";
         await client.goto(`${base}/invoice/${token}?lang=en`);
-        assert.equal((await client.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
+        const publicInvoice = await client.locator(".invoice-paper").innerText();
+        assert.ok(publicInvoice.includes(appointmentTime));
+        assert.equal(publicInvoice.includes(policy), showPolicy, status);
 
         await studio.goto(base + "/studio?lang=en");
+        if (status === "confirmed") {
+          await studio.getByRole("button", { name: "Availability", exact: true }).click();
+          await studio.getByText("Appointments fit entirely within these hours, in WIB (Jakarta).").waitFor();
+          await studio.getByRole("button", { name: /^Bookings/ }).click();
+          const row = studio.locator(".booking-row").filter({ hasText: name });
+          await row.getByText(appointmentTime, { exact: false }).waitFor();
+          const calendar = new URL(await row.getByRole("link", { name: "Add to Google Calendar" }).getAttribute("href"));
+          const calendarDay = date.replaceAll("-", "");
+          assert.equal(calendar.searchParams.get("ctz"), "Asia/Jakarta");
+          assert.equal(calendar.searchParams.get("dates"), `${calendarDay}T040000/${calendarDay}T060000`);
+          const reminder = new URL(await row.getByRole("link", { name: "WhatsApp reminder" }).getAttribute("href"));
+          assert.ok(reminder.searchParams.get("text").includes(appointmentTime));
+        }
         await studio.getByRole("button", { name: "Invoices", exact: true }).click();
         await studio.getByRole("button", { name, exact: true }).click();
         const dialog = studio.getByRole("dialog");
@@ -342,6 +364,7 @@ test("browser booking and Studio regressions", {
         const draftUrl = new URL(await studio.evaluate(() => window.invoiceDraftUrl));
         const draft = draftUrl.searchParams.get("text");
         assert.ok(draft.includes(invoiceId));
+        assert.ok(draft.includes(appointmentTime));
         assert.equal(draft.includes(policy), showPolicy, status);
       }
     } finally {

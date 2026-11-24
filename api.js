@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { currentBookingNote } from "./shared/catalog.js";
+import { addDays, todayAtStudio } from "./shared/studio-time.js";
 
 export function createApp({
   database,
@@ -75,13 +76,6 @@ export function createApp({
       throw error(400, "Groups with retouch or custom durations require a studio quote.");
     return { size, duration: service.duration * size, price: service.price * size };
   }
-  const todayAtStudio = (timezone) =>
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
   const nowAtStudio = (timezone) =>
     new Intl.DateTimeFormat("en-GB", {
       timeZone: timezone,
@@ -93,7 +87,7 @@ export function createApp({
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
     if (date < today) return { slots: [], reason: "This date has passed." };
-    if (date > new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10))
+    if (date > addDays(today, 90))
       return { slots: [], reason: "Bookings open up to 90 days ahead." };
     if (!s.openDays.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
       return { slots: [], reason: "The studio is closed on this weekday." };
