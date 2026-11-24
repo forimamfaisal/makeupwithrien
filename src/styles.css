@@ -1892,40 +1892,6 @@ td small {
 .income-toolbar .button {
   min-height: 43px;
 }
-.collection-summary {
-  padding: 30px 25px;
-}
-.collection-summary > div:first-child {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-.collection-summary strong {
-  font-family: var(--display);
-  font-size: 38px;
-  font-weight: 400;
-  color: var(--accent);
-}
-.collection-summary span {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.progress-track {
-  height: 8px;
-  background: var(--pale);
-  border-radius: 2px;
-  overflow: hidden;
-  margin: 18px 0;
-}
-.progress-track > span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-.collection-summary p {
-  font-size: 10px;
-  color: var(--text-muted);
-}
 .admin-service-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -3122,18 +3088,6 @@ td small {
   }
   .income-toolbar .field input {
     font-size: 13px;
-  }
-  .collection-summary {
-    padding: 22px 17px;
-  }
-  .collection-summary strong {
-    font-size: 34px;
-  }
-  .collection-summary span {
-    font-size: 10px;
-  }
-  .collection-summary p {
-    font-size: 9px;
   }
   .invoice-paper {
     padding: 20px 15px;
