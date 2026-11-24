@@ -1010,7 +1010,7 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" /> {b.phone}
           </a>
           {b.email && (
-            <a className="text-button" href={`mailto:${b.email}`}>
+            <a className="text-button" href={`mailto:${encodeURIComponent(b.email).replace("%40", "@")}`}>
               <Mail size={16} strokeWidth={1.75} aria-hidden="true" /> {b.email}
             </a>
           )}

@@ -787,6 +787,7 @@ test("browser booking and Studio regressions", {
       const { slots } = await availability.json();
       const completedName = "TEST Status flow: Complete";
       const cancelledName = "TEST Status flow: Cancel";
+      const email = "a#b?c@example.com";
       let completeId;
       for (const name of [completedName, cancelledName]) {
         const appointmentDate = name === completedName ? date : addDays(date, 1);
@@ -795,7 +796,7 @@ test("browser booking and Studio regressions", {
         )).json()).slots;
         const response = await page.request.post(base + "/api/bookings", { data: {
           service_id: service.id, quoted_price: service.price, name,
-          phone: "+620000000000", email: "test@example.com", date: appointmentDate, time: appointmentSlots[0],
+          phone: "+620000000000", email, date: appointmentDate, time: appointmentSlots[0],
         } });
         assert.ok(response.ok());
         if (name === completedName) completeId = (await response.json()).id;
@@ -818,6 +819,10 @@ test("browser booking and Studio regressions", {
       }
 
       await search.fill(completedName);
+      const emailLink = new URL(await row(completedName).getByRole("link", { name: email, exact: true }).getAttribute("href"));
+      assert.equal(emailLink.protocol, "mailto:");
+      assert.equal(decodeURIComponent(emailLink.pathname), email);
+      assert.equal(emailLink.hash + emailLink.search, "");
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 844 });
         const group = actions(completedName);
