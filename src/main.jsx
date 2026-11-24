@@ -970,7 +970,7 @@ function BookingModal({
   if (result)
     return localize(
       <Modal title="Request received, not confirmed yet." onClose={onClose}>
-        <div className="booking-success">
+        <div key="booking-receipt" className="booking-success">
           <span className="success-icon">
             <Clock3 size={32} />
           </span>
