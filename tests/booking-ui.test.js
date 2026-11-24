@@ -613,7 +613,7 @@ test("browser booking and Studio regressions", {
           [panel.transitionProperty, panel.transitionDuration, panel.transitionDelay],
           [backdrop.transitionProperty, backdrop.transitionDuration, backdrop.transitionDelay],
         ];
-      }), [["opacity, transform", "0.2s, 0.2s", "0s"], ["opacity", "0.2s", "0s"]]);
+      }), [["opacity, transform", "0.2s, 0.2s", "0s, 0s"], ["opacity", "0.2s", "0s"]]);
       await dialog.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
       await saveShot(page, "motion-1440-booking");
     } finally {
