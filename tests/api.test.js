@@ -94,7 +94,7 @@ function runLocalD1(...args) {
   ], { stdio: "pipe" });
 }
 
-test("temporary tester access preserves owner setup and is immediately revocable", { skip: testWorker }, async () => {
+function testerFixture() {
   const password = randomBytes(24).toString("hex"),
     salt = randomBytes(16).toString("hex");
   const access = {
@@ -103,6 +103,11 @@ test("temporary tester access preserves owner setup and is immediately revocable
     expires: Date.now() + 3600000,
   };
   const path = join(dir, "tester-access.json");
+  return { password, access, path };
+}
+
+test("temporary tester access preserves owner setup and is immediately revocable", { skip: testWorker }, async () => {
+  const { password, access, path } = testerFixture();
   assert.equal((await request("/tester-login", { password })).res.status, 404);
   await writeFile(path, JSON.stringify(access));
   assert.equal(
@@ -114,7 +119,11 @@ test("temporary tester access preserves owner setup and is immediately revocable
   const testerCookie = login.res.headers.get("set-cookie").split(";")[0];
   const get = (endpoint) =>
     fetch(base + "/api" + endpoint, { headers: { Cookie: testerCookie } });
-  assert.equal((await get("/studio")).status, 200);
+  const studio = await get("/studio");
+  assert.equal(studio.status, 200);
+  assert.equal(Object.hasOwn(await studio.json(), "calendarPath"), false);
+  const denied = await fetch(base + "/api/studio/calendar", { method: "POST", headers: { Cookie: testerCookie } });
+  assert.equal(denied.status, 403);
   assert.equal((await (await get("/auth")).json()).configured, false);
   await writeFile(path, JSON.stringify({ ...access, expires: Date.now() - 1 }));
   assert.equal((await get("/studio")).status, 401);
@@ -285,6 +294,28 @@ test("private booking calendar persists, updates events and revokes rotated URLs
   assert.notEqual(replacement, calendarPath);
   assert.equal((await fetch(base + calendarPath)).status, 404);
   assert.equal((await fetch(base + replacement)).status, 200);
+});
+
+test("tester sessions cannot see or rotate an existing owner calendar link", { skip: testWorker }, async () => {
+  const { calendarPath } = (await request("/studio")).data;
+  assert.ok(calendarPath);
+  const { password, access, path } = testerFixture();
+  await writeFile(path, JSON.stringify(access));
+  try {
+    const login = await request("/tester-login", { password }, "POST", false);
+    assert.equal(login.res.status, 200);
+    const headers = { Cookie: login.res.headers.get("set-cookie").split(";")[0] };
+    const studio = await fetch(base + "/api/studio", { headers });
+    assert.equal(studio.status, 200);
+    const workspace = await studio.text();
+    assert.equal(Object.hasOwn(JSON.parse(workspace), "calendarPath"), false);
+    assert.ok(!workspace.includes(calendarPath));
+    assert.equal((await fetch(base + "/api/studio/calendar", { method: "POST", headers })).status, 403);
+    assert.equal((await request("/studio")).data.calendarPath, calendarPath);
+    assert.equal((await fetch(base + calendarPath)).status, 200);
+  } finally {
+    await rm(path);
+  }
 });
 
 test("completed appointments retain their packing and travel buffer", async () => {

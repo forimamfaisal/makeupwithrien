@@ -319,7 +319,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           )}
           {page === "Bookings" && (
             <>
-              <BookingCalendar path={data.calendarPath} action={action} />
+              {Object.hasOwn(data, "calendarPath") && (
+                <BookingCalendar path={data.calendarPath} action={action} />
+              )}
               <Bookings
                 data={data}
                 action={action}
