@@ -2696,7 +2696,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
       bank: i.bank_details
         ? messageText("Bank details:\n{bank}", { bank: i.bank_details }, clientText)
         : "",
-      bookingPolicy: i.appointment_date ? "\n" + clientBookingMessage("bookingConfirmation") : "",
+      bookingPolicy: i.booking_status === "pending" ? "\n" + clientBookingMessage("bookingConfirmation") : "",
       url,
     },
     clientText,
@@ -2908,7 +2908,7 @@ function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
           <strong>{money(i.amount - i.paid, s.currency)}</strong>
         </p>
       </div>
-      {i.appointment_date && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
+      {i.booking_status === "pending" && <p className="small-copy">{bookingMessage("bookingConfirmation")}</p>}
       {i.bank_details && (
         <div className="bank-details">
           <span className="eyebrow">PAYMENT DETAILS</span>

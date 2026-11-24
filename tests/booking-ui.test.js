@@ -291,4 +291,61 @@ test("browser booking and Studio regressions", {
       await page.context().close();
     }
   });
+
+  await t.test("invoice and WhatsApp draft mention confirmation only while the booking is pending", async () => {
+    const studio = await newPage(1440);
+    const client = await newPage(390);
+    try {
+      const login = await studio.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      const name = "TEST Invoice status";
+      const date = addDays(day, 2);
+      const phone = "+620000000000";
+      const availability = await studio.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
+      const { slots } = await availability.json();
+      const booking = await studio.request.post(base + "/api/bookings", { data: {
+        service_id: service.id, quoted_price: service.price, name, phone, date, time: slots[0],
+      } });
+      assert.ok(booking.ok());
+      const { id: bookingId } = await booking.json();
+      const invoice = await studio.request.post(base + "/api/invoices", { data: {
+        booking_id: bookingId, client: name, phone, description: service.name,
+        amount: service.price, date: publicData.today, due: date,
+      } });
+      assert.ok(invoice.ok());
+      const { id: invoiceId } = await invoice.json();
+      const { invoices } = await (await studio.request.get(base + "/api/studio")).json();
+      const { token } = invoices.find((item) => item.id === invoiceId);
+      await studio.addInitScript(() => {
+        window.open = (url) => {
+          window.invoiceDraftUrl = url;
+          return { opener: null };
+        };
+      });
+      const policy = "Rien confirms the slot once she receives the 50% deposit.";
+
+      for (const status of ["pending", "confirmed", "cancelled"]) {
+        if (status !== "pending") {
+          const updated = await studio.request.patch(`${base}/api/bookings/${bookingId}`, { data: { status } });
+          assert.ok(updated.ok());
+        }
+        const showPolicy = status === "pending";
+        await client.goto(`${base}/invoice/${token}?lang=en`);
+        assert.equal((await client.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
+
+        await studio.goto(base + "/studio?lang=en");
+        await studio.getByRole("button", { name: "Invoices", exact: true }).click();
+        await studio.getByRole("button", { name, exact: true }).click();
+        const dialog = studio.getByRole("dialog");
+        assert.equal((await dialog.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
+        await dialog.getByRole("button", { name: "Open in WhatsApp" }).click();
+        const draftUrl = new URL(await studio.evaluate(() => window.invoiceDraftUrl));
+        const draft = draftUrl.searchParams.get("text");
+        assert.ok(draft.includes(invoiceId));
+        assert.equal(draft.includes(policy), showPolicy, status);
+      }
+    } finally {
+      await Promise.all([studio.context().close(), client.context().close()]);
+    }
+  });
 });
