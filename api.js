@@ -41,16 +41,15 @@ export function createApp({
   };
   const app = express();
   if (!edge) app.set("trust proxy", 1);
-  const settings = async () =>
+  const settingsQuery = () => db.prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'");
+  const parseSettings = (rows) =>
     Object.fromEntries(
-      (await db
-        .prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'")
-        .all())
-        .map(({ key, value }) => {
-          const parsed = JSON.parse(value);
-          return [key, key === "bookingNote" ? currentBookingNote(parsed) : parsed];
-        }),
+      rows.map(({ key, value }) => {
+        const parsed = JSON.parse(value);
+        return [key, key === "bookingNote" ? currentBookingNote(parsed) : parsed];
+      }),
     );
+  const settings = async () => parseSettings(await settingsQuery().all());
   const getPassword = async () =>
     (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
   const configured = async () => Boolean(await getPassword());
@@ -459,20 +458,25 @@ export function createApp({
     res.json({ booking, settings: { businessName, phone, timezone, currency } });
   });
   app.get("/api/studio", auth, async (req, res) => {
-    const s = await settings();
+    const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates] =
+      (await db.batch([
+        settingsQuery().bind(),
+        db.prepare("SELECT * FROM bookings ORDER BY date,time").bind(),
+        db.prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC").bind(),
+        db.prepare("SELECT * FROM payments ORDER BY date DESC").bind(),
+        db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
+        db.prepare("SELECT * FROM services").bind(),
+        db.prepare("SELECT date FROM blocked_dates ORDER BY date").bind(),
+      ])).map(({ results }) => results);
+    const s = parseSettings(rows);
     res.json({
-      bookings: await db.prepare("SELECT * FROM bookings ORDER BY date,time").all(),
-      invoices: await db
-        .prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC")
-        .all(),
-      payments: await db.prepare("SELECT * FROM payments WHERE voided_at IS NULL ORDER BY date DESC").all(),
-      paymentHistory: await db.prepare("SELECT * FROM payments ORDER BY date DESC").all(),
-      expenses: await db.prepare("SELECT * FROM expenses ORDER BY date DESC").all(),
-      services: await db.prepare("SELECT * FROM services").all(),
-      blockedDates: (await db
-        .prepare("SELECT date FROM blocked_dates ORDER BY date")
-        .all())
-        .map((x) => x.date),
+      bookings,
+      invoices,
+      payments: paymentHistory.filter((p) => p.voided_at === null),
+      paymentHistory,
+      expenses,
+      services,
+      blockedDates: blockedDates.map((x) => x.date),
       settings: s,
       today: todayAtStudio(s.timezone),
       now: nowAtStudio(s.timezone),

@@ -898,6 +898,8 @@ test("payment corrections retain an audit trail and restore the invoice balance"
     after.paymentHistory.find((p) => p.id === payment.id).void_reason,
     "Wrong amount",
   );
+  assert.ok(after.payments.length > 0);
+  assert.deepEqual(after.payments, after.paymentHistory.filter((p) => p.voided_at === null));
 });
 
 test("expense entries can be corrected without losing the selected record", async () => {

@@ -1,10 +1,13 @@
 export function sqliteAdapter(db) {
   function statement(query, values = []) {
+    const all = () => ({ results: query.all(...values) });
+    const run = () => ({ meta: { changes: query.run(...values).changes } });
     return {
       bind: (...params) => statement(query, params),
       first: () => query.get(...values) ?? null,
-      all: () => ({ results: query.all(...values) }),
-      run: () => ({ meta: { changes: query.run(...values).changes } }),
+      all,
+      run,
+      execute: () => query.columns().length ? all() : run(),
     };
   }
   return {
@@ -12,7 +15,7 @@ export function sqliteAdapter(db) {
     batch(queries) {
       db.exec("BEGIN");
       try {
-        const results = queries.map((query) => query.run());
+        const results = queries.map((query) => query.execute());
         db.exec("COMMIT");
         return results;
       } catch (error) {
