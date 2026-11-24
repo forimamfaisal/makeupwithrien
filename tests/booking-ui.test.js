@@ -148,6 +148,24 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("public catalog outage keeps the portfolio and pricelists available and can retry", async () => {
+    const page = await newPage(390);
+    try {
+      await page.route(base + "/api/public", (route) => route.abort());
+      await page.goto(base + "/?lang=en");
+      await page.getByText(/^Current prices and dates are unavailable/).waitFor();
+      assert.ok(await page.locator(".hero-image").isVisible());
+      assert.ok(await page.locator(".portrait-rail").isVisible());
+      assert.equal(await page.locator(".pricelist-card a[download]").count(), 4);
+      assert.equal(await page.locator(".service-card").count(), 0);
+      await page.unroute(base + "/api/public");
+      await page.getByRole("button", { name: "Try again" }).click();
+      await page.locator(".service-card").first().waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("HD portfolio keeps native scrolling, accessible bounds and reduced-motion controls", async () => {
     const page = await newPage(390);
     try {
@@ -520,6 +538,7 @@ test("browser booking and Studio regressions", {
         await card.getByRole("link", { name: /^Read pricelist/ }).click();
         const guide = page.getByRole("main");
         await guide.getByRole("heading", { name: title, exact: true, level: 1 }).waitFor();
+        await guide.locator(".guide-rates").getByText(rate, { exact: true }).first().waitFor();
         assert.ok((await guide.locator(".guide-rates").allTextContents()).some((text) => text.includes(rate)));
         assert.ok(await guide.getByRole("heading", { name: "Terms & Condition" }).isVisible());
         assert.equal(await guide.locator("#guide-terms p[lang=en]").filter({ hasText: /Deposits are non-refundable.*Rescheduling depends on availability/ }).count(), 1);
@@ -535,7 +554,7 @@ test("browser booking and Studio regressions", {
         assert.equal(await guide.locator("#guide-terms p[lang=id]").filter({ hasText: /^Overtime, standby/ }).innerText(),
           "Overtime, standby, special request, atau layanan di luar");
         const downloadPromise = page.waitForEvent("download");
-        await guide.getByRole("link", { name: "Download PDF" }).click();
+        await guide.getByRole("link", { name: /^Download PDF/ }).click();
         assert.equal((await downloadPromise).suggestedFilename(), `${slug}.pdf`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       }
@@ -543,6 +562,32 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.activeElement?.id === "guide-appointment");
       await page.goto(base + "/pricelists/moment?lang=id");
       await page.locator("#guide-terms p[lang=id]").filter({ hasText: /DP tidak dapat dikembalikan.*Perubahan jadwal mengikuti ketersediaan/ }).waitFor();
+      await page.getByRole("link", { name: "Cek jadwal: The Moments" }).click();
+      assert.equal(new URL(page.url()).searchParams.get("lang"), "id");
+      await page.locator(".service-card").first().waitFor();
+      assert.equal(await page.locator(".service-card").count(), 1);
+      assert.equal(await page.locator(".service-card h3").innerText(), "The Moments");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("a changed public bridal price appears in the HTML guide", async () => {
+    const page = await newPage(390);
+    try {
+      await page.route(base + "/api/public", async (route) => {
+        const data = await (await route.fetch()).json();
+        const bride = data.services.find((item) =>
+          item.category === "The Bride" && item.name.endsWith("Makeup Only"),
+        );
+        bride.price = 1777000;
+        await route.fulfill({ json: data });
+      });
+      await page.goto(base + "/pricelists/bride?lang=id");
+      const rate = page.locator("#guide-bride + .guide-rates > div").filter({
+        has: page.getByText("Rias saja", { exact: true }),
+      });
+      await rate.getByText("Rp 1.777.000", { exact: true }).waitFor();
     } finally {
       await page.context().close();
     }
@@ -785,7 +830,10 @@ test("browser booking and Studio regressions", {
         }), ["opacity", "0.16s", "none"]);
         assert.equal(await dialog.locator("summary").innerText(), terms);
         assert.ok((await dialog.locator("summary").boundingBox()).height >= 44);
+        assert.equal(await dialog.locator(".booking-terms a").isVisible(), false);
+        await dialog.locator("summary").click();
         assert.ok((await dialog.locator(".booking-terms a").boundingBox()).height >= 44);
+        await dialog.locator("summary").click();
         assert.ok(await dialog.getByLabel(locale === "id" ? "Patokan (opsional)" : "Landmark / patokan (optional)").isVisible());
         assert.ok(await dialog.getByText(locale === "id"
           ? "Layanan ke lokasi terutama mencakup Jakarta Selatan dan Jakarta Pusat. Untuk area lain, tanyakan ke Rien."
@@ -1410,6 +1458,7 @@ test("browser booking and Studio regressions", {
       assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
       await page.goto(base + "/studio");
       await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.getByText("Calendar subscription", { exact: true }).click();
       await page.getByRole("button", { name: "Create subscription link" }).click();
       const field = page.getByRole("textbox", { name: "Calendar subscription URL" });
       await field.waitFor();
@@ -1718,7 +1767,7 @@ test("browser booking and Studio regressions", {
       const text = await paper.innerText();
       assert.match(text, /Please do not make a payment for this invoice\./);
       assert.ok(!text.includes(bankDetails));
-      assert.doesNotMatch(text, /^Due |Balance due|PAYMENT DETAILS/m);
+      assert.doesNotMatch(text, /^Due |Balance due|Payment details/im);
       assert.match(text, /Payment history[\s\S]+Rp\s*100[.,]000/);
       assert.ok(await paper.getByRole("button", { name: "Correct entry" }).isVisible());
       await saveShot(page, "studio-expired-invoice", { fullPage: true });

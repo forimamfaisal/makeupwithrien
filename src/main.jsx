@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, MapPin, Menu, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
@@ -29,7 +29,7 @@ function App() {
     };
   }, []);
   const [data, setData] = useState(null),
-    [error, setError] = useState("");
+    [publicStatus, setPublicStatus] = useState("initial");
   const [path, setPath] = useState(location.pathname);
   const restoreClientFocus = useRef(false);
   function navigate(next) {
@@ -49,15 +49,18 @@ function App() {
     return () => window.removeEventListener("popstate", fn);
   }, []);
   async function refresh() {
+    setPublicStatus((status) => status === "initial" ? status : "loading");
     try {
       setData(await api("/public"));
-    } catch (e) {
-      setError(e.message);
+      setPublicStatus("ready");
+    } catch {
+      setPublicStatus("error");
     }
   }
+  const needsPublicData = !path.startsWith("/invoice/") && !path.startsWith("/booking/");
   useEffect(() => {
-    if (!path.startsWith("/pricelists/")) refresh();
-  }, []);
+    if (needsPublicData) refresh();
+  }, [needsPublicData]);
   if (path.startsWith("/invoice/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
@@ -73,20 +76,19 @@ function App() {
   if (path.startsWith("/pricelists/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening pricelist…")}</p>}>
-        <PriceGuide guide={path.split("/")[2]} />
+        <PriceGuide guide={path.split("/")[2]} data={data} status={publicStatus} retry={refresh} />
       </Suspense>
     );
-  if (error)
+  if (path.startsWith("/studio") && !data && publicStatus === "error")
     return localize(
       <div className="loading">
         <Flower2 size={36} />
         <h2>We couldn’t load the studio.</h2>
-        <p>{error}</p>
-        <Button onClick={() => location.reload()}>Try again</Button>
+        <Button onClick={refresh}>Try again</Button>
       </div>,
     );
-  if (!data && document.getElementById("catalog-startup")) return null;
-  if (!data)
+  if (!data && publicStatus === "initial" && document.getElementById("catalog-startup")) return null;
+  if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading">
         <Flower2 className="spin" size={36} />
@@ -98,7 +100,7 @@ function App() {
       <Studio publicData={data} refreshPublic={refresh} navigate={navigate} />
     </Suspense>
   ) : (
-    <Client data={data} navigate={navigate} restoreFocus={restoreClientFocus} />
+    <Client data={data} status={publicStatus} retry={refresh} navigate={navigate} restoreFocus={restoreClientFocus} />
   );
 }
 
@@ -143,10 +145,13 @@ const guideQuotes = {
   "The Guest": ["Overtime or standby fee"],
   "The Moments": ["Overtime or standby fee"],
 };
-function Client({ data, navigate, restoreFocus }) {
-  const { settings: s, services, today } = data;
+function Client({ data, status, retry, navigate, restoreFocus }) {
+  const { settings: s, services, today } = data || {
+    settings: { businessName: "Makeup with Rien", tagline: "Your moment, beautifully made.", location: "By appointment · Studio & on-location" },
+    services: [],
+  };
   const catalogNote = currentBookingNote(s.bookingNote);
-  const [category, setCategory] = useState("All services"),
+  const [category, setCategory] = useState(() => new URLSearchParams(location.search).get("service") || "All services"),
     [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
   const heading = useRef(null);
@@ -161,6 +166,7 @@ function Client({ data, navigate, restoreFocus }) {
     "All services",
     ...groups.keys(),
   ];
+  const currentCategory = groups.has(category) ? category : "All services";
   useEffect(() => {
     document.title = s.businessName + ": Makeup & moments";
   }, [s.businessName]);
@@ -195,9 +201,6 @@ function Client({ data, navigate, restoreFocus }) {
         }}
       >
         <a className="skip-link" href="#main-content">Skip to main content</a>
-        <div className="top-note">
-          A little time for yourself. A look you’ll love.
-        </div>
         <div className="client-header container">
           <a
             href="/"
@@ -249,93 +252,54 @@ function Client({ data, navigate, restoreFocus }) {
           <div className="hero container">
             <div className="hero-copy">
               <h1 ref={heading} tabIndex={-1}>
-                {s.tagline === "Your moment, beautifully made." ? (
-                  <>
-                    Your moment,
-                    <br />
-                    <em>beautifully</em> made.
-                  </>
-                ) : (
-                  s.tagline
-                )}
+                {s.tagline}
               </h1>
-              <span className="hero-tagline">A LITTLE GLOW, A LOT OF YOU</span>
-              <p>
-                Makeup that celebrates you. From life’s biggest days to
-                just-because moments, find your look and leave the rest to us.
-              </p>
+              <p>Makeup for weddings, graduations and the moments in between.</p>
               <div className="hero-actions">
                 <a href="#services" className="button" onClick={followSection}>
-                  Explore services <ArrowUpRight size={18} />
+                  Explore services
                 </a>
-                <a href="#the-looks" className="hero-work-link" onClick={followSection}>Discover the looks <ArrowRight size={17} /></a>
-              </div>
-              <div className="hero-location">
-                <MapPin size={16} />
-                <span>{s.location}</span>
-              </div>
-              <div className="hero-detail">
-                <p>
-                  Thoughtful artistry.
-                  <br />
-                  Effortless confidence.
-                </p>
+                <a href="#the-looks" className="hero-work-link" onClick={followSection}>Discover the looks</a>
               </div>
             </div>
             <figure className="hero-visual">
               <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" hero />
-              <figcaption className="hero-caption">
-                <p className="image-label">THE ART OF FEELING LIKE YOU</p>
-                <p className="visual-note">
-                  A beautiful look. <em>An even better feeling.</em>
-                </p>
-              </figcaption>
             </figure>
-          </div>
-        </section>
-        <section className="promise-strip">
-          <div className="container">
-            <span>
-              <Check size={17} /> Personalized to you
-            </span>
-            <span>
-              <Check size={17} /> Premium products
-            </span>
-            <span>
-              <Check size={17} /> Made for your moment
-            </span>
           </div>
         </section>
         <Portfolio />
         <section className="services-section container" id="services">
           <div className="section-heading">
             <div>
-              <h2 tabIndex={-1}>
-                A look for <em>every occasion.</em>
-              </h2>
+              <h2 tabIndex={-1}>Makeup services</h2>
             </div>
-            <p>
-              Find your perfect fit. Choose a service,
-              <br className="desktop-only" /> pick a time, and we’ll take it
-              from there.
-            </p>
+            <p className="service-location"><MapPin size={16} aria-hidden="true" /> {s.location}</p>
           </div>
+          {!data ? (
+            <div className="catalog-status">
+              <p role="status">{status === "error"
+                ? "Current prices and dates are unavailable. You can still browse Rien’s looks and original pricelists."
+                : "Loading current prices and dates…"}</p>
+              {status === "error" && <Button onClick={retry}>Try again</Button>}
+              <a href="#pricelists" onClick={followSection}>Original pricelists</a>
+            </div>
+          ) : <>
           <div className="filter-row">
             {categories.map((c) => (
               <button
                 key={c}
-                className={category === c ? "filter active" : "filter"}
-                aria-pressed={category === c}
+                className={currentCategory === c ? "filter active" : "filter"}
+                aria-pressed={currentCategory === c}
                 onClick={() => setCategory(c)}
               >
-                {c}
+                {c === engagementCategory ? "Engagement & family" : c}
               </button>
             ))}
             <span className="currency-note">Prices in {s.currency}</span>
           </div>
           <div className="service-grid">
             {[...groups]
-              .filter(([key]) => category === "All services" || key === category)
+              .filter(([key]) => currentCategory === "All services" || key === currentCategory)
               .map(([key, variants]) => {
                 const service = variants.reduce((lowest, item) =>
                   item.price < lowest.price ? item : lowest,
@@ -386,10 +350,6 @@ function Client({ data, navigate, restoreFocus }) {
                         </div>
                       )}
                       <div className="service-bottom">
-                        <strong>
-                          <small>{t("From")} </small>
-                          {money(service.price, s.currency)}
-                        </strong>
                         <button
                           className="button secondary small"
                           onClick={fromTrigger(() => setSelected(service))}
@@ -414,6 +374,7 @@ function Client({ data, navigate, restoreFocus }) {
               </>
             )}
           </p>
+          </>}
         </section>
 
         <section className="container pricelist-section" id="pricelists">
@@ -435,7 +396,7 @@ function Client({ data, navigate, restoreFocus }) {
                   <strong>{guide.title}</strong>
                   {guide.subtitle && <span>{guide.subtitle}</span>}
                   <a href={`/pricelists/${guide.key}${clientLanguageQuery}`} aria-label={`${t("Read pricelist")}: ${guide.title}`}>
-                    {t("Read pricelist")} <ArrowRight size={16} aria-hidden="true" />
+                    {t("Read pricelist")}
                   </a>
                   <a href={`/pricelists/${guide.key}.pdf`} download aria-label={`${t("Download PDF")}: ${guide.title}`}>
                     {t("Download PDF")} <Download size={16} aria-hidden="true" />
@@ -451,15 +412,7 @@ function Client({ data, navigate, restoreFocus }) {
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
-              <h2 tabIndex={-1}>
-                Your next glow,
-                <br />
-                <em>in three little steps.</em>
-              </h2>
-              <p>
-                We believe booking your makeup should feel as good as the
-                finished look.
-              </p>
+              <h2 tabIndex={-1}>How to book</h2>
             </div>
             <div className="steps">
               {[

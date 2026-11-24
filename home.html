@@ -22,15 +22,27 @@
     <link rel="stylesheet" href="/src/styles.css" media="print" data-catalog-style />
     <link rel="stylesheet" href="/src/motion.css?no-inline" media="print" data-catalog-style />
     <style>
+      :root {
+        --startup-bg: #f3f1ea;
+        --startup-text: #2a211a;
+        --startup-surface: #fdfbf6;
+        --startup-soft: #e8e2c480;
+        --startup-warm: #b7a67f;
+        --startup-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --startup-display: Georgia, serif;
+      }
+      html, body {
+        overflow-x: clip;
+      }
       body:has(#root:empty + #catalog-startup) {
         margin: 0;
-        background: #f3f1ea;
-        color: #2a211a;
-        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--startup-bg);
+        color: var(--startup-text);
+        font: 14px/1.6 var(--startup-font);
         padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
       }
       #catalog-startup {
-        background: linear-gradient(115deg, #fdfbf6 35%, #e8e2c480);
+        background: linear-gradient(115deg, var(--startup-surface) 35%, var(--startup-soft));
         padding-top: env(safe-area-inset-top, 0px);
       }
       #catalog-startup .hero {
@@ -44,8 +56,10 @@
         padding: 52px 40px;
       }
       #catalog-startup h1 {
-        font: 400 clamp(33px, 5.2vw, 72px)/1.09 Georgia, serif;
+        font: 400 clamp(33px, 5.2vw, 72px)/1.09 var(--startup-display);
         margin: 0 0 16px;
+        min-width: 0;
+        overflow-wrap: break-word;
       }
       #catalog-startup figure {
         width: 100%;
@@ -60,7 +74,7 @@
         aspect-ratio: 4 / 5;
         object-fit: cover;
         object-position: center 24%;
-        background: #b7a67f;
+        background: var(--startup-warm);
       }
       @media (max-width: 1200px) {
         #catalog-startup .hero { gap: 40px; padding-inline: 30px; }
@@ -69,7 +83,7 @@
         #catalog-startup .hero { gap: 30px; }
       }
       @media (max-width: 680px) {
-        #catalog-startup .hero { grid-template-columns: 1fr; gap: 24px; padding: 28px 22px; }
+        #catalog-startup .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 28px 22px; }
         #catalog-startup h1 { font-size: clamp(33px, 11vw, 52px); }
         #catalog-startup figure { margin-inline: auto; }
       }
@@ -82,8 +96,16 @@
       <div class="hero container">
         <div class="hero-copy">
           <h1>Makeup with Rien</h1>
-          <p role="status"><span lang="id">Memuat layanan dan jadwal…</span> / Loading services and availability…</p>
-          <noscript><span lang="id">Aktifkan JavaScript untuk memesan.</span> / Enable JavaScript to book.</noscript>
+          <p><span lang="id">Riasan untuk hari istimewa Anda.</span> / Makeup for your special day.</p>
+          <noscript>
+            <p><span lang="id">Aktifkan JavaScript untuk melihat harga terkini dan memesan.</span> / Enable JavaScript for current prices and booking.</p>
+            <nav aria-label="Original pricelists (PDF)">
+              <a href="/pricelists/bride.pdf">The Bride (PDF)</a> ·
+              <a href="/pricelists/graduation.pdf">The Graduation (PDF)</a> ·
+              <a href="/pricelists/guest.pdf">The Guest (PDF)</a> ·
+              <a href="/pricelists/moment.pdf">The Moments (PDF)</a>
+            </nav>
+          </noscript>
         </div>
         <figure class="hero-visual">
           <picture>

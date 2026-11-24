@@ -194,7 +194,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         >
           <Logo name={s.businessName} />
         </a>
-        <span className="sidebar-caption">YOUR WORKSPACE</span>
+        <span className="sidebar-caption">Your workspace</span>
         <nav aria-label="Studio sections">
           <label className="studio-section-picker">
             Studio section
@@ -317,14 +317,14 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           )}
           {page === "Bookings" && (
             <>
-              {Object.hasOwn(data, "calendarPath") && (
-                <BookingCalendar path={data.calendarPath} action={action} />
-              )}
               <Bookings
                 data={data}
                 action={action}
                 invoiceFromBooking={invoiceFromBooking}
               />
+              {Object.hasOwn(data, "calendarPath") && (
+                <BookingCalendar path={data.calendarPath} action={action} />
+              )}
             </>
           )}
           {page === "Invoices" && (
@@ -1118,8 +1118,8 @@ function BookingCalendar({ path, action }) {
     setBusy(false);
   }
   return (
-    <section className="panel padded booking-calendar" aria-labelledby="booking-calendar-title">
-      <h2 id="booking-calendar-title">Live booking calendar</h2>
+    <details className="panel padded booking-calendar">
+      <summary>Calendar subscription</summary>
       <p>Subscribe once to see new bookings, changes, and cancellations. Google Calendar controls when it refreshes, so updates may not appear right away.</p>
       <p>Keep this link private. Anyone with it can see booking details.</p>
       {path && (
@@ -1148,7 +1148,7 @@ function BookingCalendar({ path, action }) {
         </Button>
       </div>
       {message && <div className="small-copy muted" role="status">{message}</div>}
-    </section>
+    </details>
   );
 }
 

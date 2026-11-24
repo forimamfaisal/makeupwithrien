@@ -275,10 +275,12 @@ export function BookingModal({
           <span>
             {durationLabel(service.duration * partyCount)} ·{" "}
             {money(service.price * partyCount, s.currency)}
+            {step === 1 && partyCount > 1 && <> · {messageText("{count} people", { count: partyCount })}</>}
           </span>
         </div>
         <span className="step-indicator">{step + 1} / 2</span>
       </div>
+      {step === 0 && <>
       {variants.length > 1 && (
         <Field label="Choose your package">
           <select
@@ -382,6 +384,7 @@ export function BookingModal({
           )}
         </div>
       )}
+      </>}
       <form
         key={step}
         id="booking-request"
@@ -533,7 +536,7 @@ export function BookingModal({
                 className="text-button"
                 onClick={() => setStep(0)}
               >
-                Change
+                {t("Change date or package")}
               </button>
             </div>
             <div className="form-grid booking-contact">
@@ -594,7 +597,6 @@ export function BookingModal({
               }}
               publicRequest={!ownerMode}
             />
-            <BookingTerms />
             <Field label="Anything you’d like us to know? (optional)">
               <textarea
                 placeholder="Your occasion or preferred look…"
@@ -609,6 +611,7 @@ export function BookingModal({
               By requesting an appointment, you agree to be contacted by the
               studio about your booking. No payment is taken here.
             </p>
+            <BookingTerms />
             <label className="terms-consent">
               <input type="checkbox" required /> {bookingMessage("termsConsent")}
             </label>
@@ -640,18 +643,22 @@ export function BookingModal({
 
 function BookingTerms() {
   return (
-    <details className="booking-terms" open>
-      <summary>{bookingMessage("termsTitle")}</summary>
-      <ul>
-        {[
-          "termsDeposit", "termsPackage", "termsPayment", "termsCancellation",
-          "termsTiming", "termsSpace", "termsTransport", "termsPreparation",
-        ].map((key) => <li key={key}>{bookingMessage(key)}</li>)}
+    <div className="booking-terms">
+      <ul className="booking-terms-key">
+        {["termsDeposit", "termsPayment", "termsCancellation", "termsTransport"]
+          .map((key) => <li key={key}>{bookingMessage(key)}</li>)}
       </ul>
-      <a href={`/pricelists/moment${clientLanguageQuery}#guide-appointment`} target="_blank" rel="noreferrer">
-        {bookingMessage("termsGuide")}
-      </a>
-    </details>
+      <details>
+        <summary>{bookingMessage("termsTitle")}</summary>
+        <ul>
+          {["termsPackage", "termsTiming", "termsSpace", "termsPreparation"]
+            .map((key) => <li key={key}>{bookingMessage(key)}</li>)}
+        </ul>
+        <a href={`/pricelists/moment${clientLanguageQuery}#guide-appointment`} target="_blank" rel="noreferrer">
+          {bookingMessage("termsGuide")}
+        </a>
+      </details>
+    </div>
   );
 }
 export function BookingLocationFields({
