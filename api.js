@@ -1,6 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { currentBookingNote } from "./shared/catalog.js";
 
 export function createApp({
   database,
@@ -29,7 +30,10 @@ export function createApp({
       (await db
         .prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'")
         .all())
-        .map((row) => [row.key, JSON.parse(row.value)]),
+        .map(({ key, value }) => {
+          const parsed = JSON.parse(value);
+          return [key, key === "bookingNote" ? currentBookingNote(parsed) : parsed];
+        }),
     );
   const getPassword = async () =>
     (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;

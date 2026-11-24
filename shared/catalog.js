@@ -48,5 +48,16 @@ export const rienCatalog = packages.flatMap(([category, prices, description]) =>
     description: `${description} ${index % 2 ? "Retouch up to three hours after makeup application." : "Approx. two hours per person."} Transport is quoted separately.`,
   })),
 );
-export const bookingPolicy =
+const previousBookingPolicy =
   "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
+
+export const bookingConfirmation = {
+  en: "Rien confirms the slot once she receives the 50% deposit. Bookings less than seven days ahead require full payment.",
+  id: "Rien mengonfirmasi jadwal setelah menerima DP 50%. Pemesanan kurang dari tujuh hari sebelum acara wajib lunas.",
+};
+
+export const bookingPolicy =
+  `${bookingConfirmation.id} Pelunasan maksimal H-7. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.`;
+
+export const currentBookingNote = (note) =>
+  note === previousBookingPolicy ? bookingPolicy : note;
