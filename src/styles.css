@@ -631,20 +631,6 @@ img {
 .service-quotes p {
   margin-top: 4px;
 }
-.round-button {
-  border: 1px solid var(--border);
-  color: var(--accent);
-  background: none;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-}
-.round-button:hover {
-  background: var(--accent);
-  color: var(--accent-fg);
-}
 .booking-note {
   text-align: center;
   color: var(--text-muted);
@@ -2604,13 +2590,6 @@ td small {
   .service-bottom {
     padding-top: 12px;
   }
-  .round-button {
-    width: 28px;
-    height: 28px;
-  }
-  .round-button svg {
-    width: 16px;
-  }
   .experience-section {
     padding: 40px 0;
   }
@@ -3260,11 +3239,6 @@ td small {
   }
   .service-bottom {
     gap: 4px;
-  }
-  .round-button {
-    width: 25px;
-    height: 25px;
-    flex-shrink: 0;
   }
   .currency-note {
     width: 100%;
