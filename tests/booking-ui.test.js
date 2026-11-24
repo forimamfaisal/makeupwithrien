@@ -104,8 +104,10 @@ test("browser booking and Studio regressions", {
   await t.test("the landing portrait loads before public catalog data", async () => {
     const page = await newPage(390);
     const bookingChunks = [];
+    const privateLinkChunks = [];
     page.on("request", (request) => {
       if (/\/assets\/booking-[^/]+\.js$/.test(request.url())) bookingChunks.push(request.url());
+      if (/\/assets\/public-(booking|invoice)-[^/]+\.js$/.test(request.url())) privateLinkChunks.push(request.url());
     });
     let release;
     const pending = new Promise((resolve) => { release = resolve; });
@@ -119,11 +121,16 @@ test("browser booking and Studio regressions", {
       await startup.waitFor();
       await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
       assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-480\.webp 480w/);
+      const startupSource = await startup.locator("img").evaluate((image) => image.currentSrc);
+      assert.match(startupSource, /the-bride-480\.avif$/);
+      assert.deepEqual(await page.evaluate((url) => performance.getEntriesByName(url).map(({ initiatorType }) => initiatorType), startupSource), ["link"]);
       assert.equal(await page.locator(".service-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
+      await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource);
       assert.equal(await startup.isVisible(), false);
       assert.equal(bookingChunks.length, 0);
+      assert.deepEqual(privateLinkChunks, []);
       await page.locator(".service-card").first().getByRole("button").press("Enter");
       const close = page.getByRole("button", { name: "Close dialog" });
       await page.locator("dialog .date-grid").waitFor();
@@ -264,10 +271,34 @@ test("browser booking and Studio regressions", {
       for (const locale of ["en", "id"]) {
         await page.goto(`${base}/?lang=${locale}`);
         await page.locator("#services h2").waitFor();
-        for (const width of [681, 760, 761, 961, 1025, 1280]) {
+        const menu = page.getByRole("button", { name: locale === "en" ? "Toggle navigation" : "Buka menu" });
+        const nav = page.locator("#booking-navigation");
+        for (const width of [681, 760, 761, 768, 961, 1025, 1100, 1101, 1280]) {
           await page.setViewportSize({ width, height: 844 });
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+          assert.equal(await menu.isVisible(), width <= 1100);
+          assert.equal(await nav.isVisible(), width > 1100);
+          if (width > 1100) {
+            assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo > span:last-child").evaluateAll((labels) =>
+              labels.every((label) => [...label.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).every((node) => {
+                const range = document.createRange();
+                range.selectNode(node);
+                return range.getClientRects().length === 1;
+              })),
+            ));
+          }
         }
+        await page.setViewportSize({ width: 1025, height: 844 });
+        await menu.press("Enter");
+        assert.equal(await menu.getAttribute("aria-expanded"), "true");
+        await page.keyboard.press("Tab");
+        assert.equal(await page.locator(":focus").getAttribute("href"), "#services");
+        await page.keyboard.press("Escape");
+        assert.equal(await menu.getAttribute("aria-expanded"), "false");
+        assert.equal(await nav.isVisible(), false);
+        assert.ok(await menu.evaluate((node) => node === document.activeElement));
+        await page.reload();
+        await page.locator("#services h2").waitFor();
         await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
         for (const width of [390, 761, 1025]) {
           await page.setViewportSize({ width, height: 844 });
@@ -699,6 +730,7 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/?lang=en");
       const login = page.getByRole("button", { name: "Studio login" });
+      await page.getByRole("button", { name: "Toggle navigation" }).press("Enter");
       await login.waitFor();
       assert.ok(!scripts.some((path) => /\/assets\/studio-/.test(path)));
       await login.press("Enter");

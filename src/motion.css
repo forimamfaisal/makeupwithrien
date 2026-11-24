@@ -76,7 +76,7 @@
     }
   }
 
-  @media (max-width: 760px) {
+  @media (max-width: 1100px) {
     :root[data-input="pointer"] .client-header nav {
       opacity: 0;
       transform: translateY(-6px) scale(0.98);

@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#E8E2C4" />
+    <link rel="preload" as="image" type="image/avif" media="(max-width: 680px)" fetchpriority="high"
+      imagesrcset="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
+      imagesizes="min(550px, 100vw - 44px)" />
+    <link rel="preload" as="image" type="image/webp" media="(width > 680px)" fetchpriority="high"
+      imagesrcset="/looks/the-bride-480.webp 480w, /looks/the-bride-853.webp 853w, /looks/the-bride-1365.webp 1365w"
+      imagesizes="(max-width: 1200px) calc((100vw - 100px) / 2), 550px" />
     <meta
       name="description"
       content="Makeup with Rien. Explore makeup services, check dates, and request your appointment."
@@ -13,7 +19,61 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="preload" href="/api/public" as="fetch" crossorigin />
-    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/styles.css" media="print" data-catalog-style />
+    <link rel="stylesheet" href="/src/motion.css?no-inline" media="print" data-catalog-style />
+    <style>
+      body:has(#root:empty + #catalog-startup) {
+        margin: 0;
+        background: #f3f1ea;
+        color: #2a211a;
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+      }
+      #catalog-startup {
+        background: linear-gradient(115deg, #fdfbf6 35%, #e8e2c480);
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      #catalog-startup .hero {
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 72px;
+        max-width: 1220px;
+        margin: auto;
+        padding: 52px 40px;
+      }
+      #catalog-startup h1 {
+        font: 400 clamp(33px, 5.2vw, 72px)/1.09 Georgia, serif;
+        margin: 0 0 16px;
+      }
+      #catalog-startup figure {
+        width: 100%;
+        max-width: 550px;
+        margin: 0 0 0 auto;
+        overflow: hidden;
+      }
+      #catalog-startup img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 5;
+        object-fit: cover;
+        object-position: center 24%;
+        background: #b7a67f;
+      }
+      @media (max-width: 1200px) {
+        #catalog-startup .hero { gap: 40px; padding-inline: 30px; }
+      }
+      @media (max-width: 960px) {
+        #catalog-startup .hero { gap: 30px; }
+      }
+      @media (max-width: 680px) {
+        #catalog-startup .hero { grid-template-columns: 1fr; gap: 24px; padding: 28px 22px; }
+        #catalog-startup h1 { font-size: clamp(33px, 11vw, 52px); }
+        #catalog-startup figure { margin-inline: auto; }
+      }
+    </style>
     <title>Makeup with Rien: Your moment, beautifully made</title>
   </head>
   <body>
@@ -26,15 +86,20 @@
           <noscript><span lang="id">Aktifkan JavaScript untuk memesan.</span> / Enable JavaScript to book.</noscript>
         </div>
         <figure class="hero-visual">
-          <img
-            src="/looks/the-bride-1365.webp"
-            srcset="/looks/the-bride-480.webp 480w, /looks/the-bride-853.webp 853w, /looks/the-bride-1365.webp 1365w"
-            sizes="(max-width: 680px) calc(100vw - 44px), (max-width: 1200px) 46vw, 550px"
-            alt="Makeup by Rien / Riasan oleh Rien"
-            width="2774"
-            height="4160"
-            fetchpriority="high"
-          />
+          <picture>
+            <source type="image/avif" media="(max-width: 680px)"
+              srcset="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
+              sizes="min(550px, 100vw - 44px)" />
+            <img
+              src="/looks/the-bride-1365.webp"
+              srcset="/looks/the-bride-480.webp 480w, /looks/the-bride-853.webp 853w, /looks/the-bride-1365.webp 1365w"
+              sizes="(max-width: 680px) min(550px, 100vw - 44px), (max-width: 1200px) calc((100vw - 100px) / 2), 550px"
+              alt="Makeup by Rien / Riasan oleh Rien"
+              width="2774"
+              height="4160"
+              fetchpriority="high"
+            />
+          </picture>
         </figure>
       </div>
     </main>
