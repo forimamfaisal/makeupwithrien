@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail } from "lucide-react";
 import { bookingMessage, clientBookingMessage, clientText, t } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
@@ -706,24 +706,23 @@ function Overview({
               View all <ArrowRight size={16} />
             </button>
           </div>
-          {upcoming.length ? (
-            <BookingList
-              rows={upcoming}
-              data={data}
-              action={action}
-              invoiceFromBooking={invoiceFromBooking}
-            />
-          ) : (
-            <Empty
-              title="Room for beautiful things."
-              description="New booking requests will appear here. Start by making your service menu your own."
-              action={
-                <Button secondary onClick={() => setPage("Services")}>
-                  Customize services <ArrowUpRight size={16} />
-                </Button>
-              }
-            />
-          )}
+          <BookingList
+            rows={upcoming}
+            data={data}
+            action={action}
+            invoiceFromBooking={invoiceFromBooking}
+            empty={
+              <Empty
+                title="Room for beautiful things."
+                description="New booking requests will appear here. Start by making your service menu your own."
+                action={
+                  <Button secondary onClick={() => setPage("Services")}>
+                    Customize services <ArrowUpRight size={16} />
+                  </Button>
+                }
+              />
+            }
+          />
         </section>
         <aside className="studio-note">
           <h2>
@@ -920,20 +919,23 @@ function BookingChangeReview({ booking, action, paid, settings }) {
     </div>
   );
 }
-function BookingList({ rows, data, action, invoiceFromBooking }) {
+function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
   const list = useRef(null);
+  const [focusCandidates, setFocusCandidates] = useState(null);
   function focusAfterStatus(id) {
     const index = rows.findIndex((booking) => booking.id === id);
-    const candidates = [...rows.slice(index + 1), ...rows.slice(0, index).reverse(), rows[index]];
-    requestAnimationFrame(() => {
-      const names = [...(list.current?.querySelectorAll("[data-booking-name]") || [])];
-      const target = candidates.map((booking) => names.find((name) => name.dataset.bookingName === booking.id)).find(Boolean);
-      if (target) target.focus();
-      else if (document.activeElement === document.body) {
-        document.querySelector("main h1[tabindex]")?.focus();
-      }
-    });
+    setFocusCandidates([...rows.slice(index + 1), ...rows.slice(0, index).reverse(), rows[index]].map((booking) => booking.id));
   }
+  useLayoutEffect(() => {
+    if (!focusCandidates) return;
+    const names = [...(list.current?.querySelectorAll("[data-booking-name]") || [])];
+    const target = focusCandidates.map((id) => names.find((name) => name.dataset.bookingName === id)).find(Boolean);
+    if (target) target.focus();
+    else if (document.activeElement === document.body) {
+      document.querySelector("main h1[tabindex]")?.focus();
+    }
+  }, [focusCandidates]);
+  if (!rows.length) return empty;
   return (
     <div className="booking-list" ref={list}>
       {rows.map((booking) => (
@@ -960,16 +962,16 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
     inFlight.current = true;
     setBusy(true);
     setStatusError("");
+    let saved;
     try {
       const body = status === "confirmed" ? { status, date: b.date, time: b.time } : { status };
-      if (await action("/bookings/" + b.id, body, "PATCH", `Appointment ${status}`, setStatusError)) {
-        onStatusSaved(b.id);
-      }
+      saved = await action("/bookings/" + b.id, body, "PATCH", `Appointment ${status}`, setStatusError);
     } finally {
       inFlight.current = false;
       setBusy(false);
       setStatusDialog(false);
     }
+    if (saved) onStatusSaved(b.id);
   }
   function cancelBooking() {
     if (inFlight.current) return;
@@ -1191,19 +1193,18 @@ function Bookings({ data, action, invoiceFromBooking }) {
         </label>
       </div>
       <p className="sr-only" role="status">{rows.length} {rows.length === 1 ? "booking" : "bookings"} found</p>
-      {rows.length ? (
-        <BookingList
-          rows={rows}
-          data={data}
-          action={action}
-          invoiceFromBooking={invoiceFromBooking}
-        />
-      ) : (
-        <Empty
-          title="No appointments here just yet."
-          description={filter === "Change requests" ? "There are no matching change requests awaiting review." : "Bookings from your client page appear here, ready for you to confirm."}
-        />
-      )}
+      <BookingList
+        rows={rows}
+        data={data}
+        action={action}
+        invoiceFromBooking={invoiceFromBooking}
+        empty={
+          <Empty
+            title="No appointments here just yet."
+            description={filter === "Change requests" ? "There are no matching change requests awaiting review." : "Bookings from your client page appear here, ready for you to confirm."}
+          />
+        }
+      />
     </section>
   );
 }

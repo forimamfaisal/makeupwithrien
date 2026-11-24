@@ -992,7 +992,8 @@ test("browser booking and Studio regressions", {
         await page.route(patch, handler);
         try {
           await button(completedName, title).tap();
-          const submit = page.getByRole("button", { name: title + " booking", exact: true });
+          const dialog = page.getByRole("dialog");
+          const submit = dialog.getByRole("button", { name: title + " booking", exact: true });
           const sent = page.waitForRequest((req) => req.url().endsWith("/" + completeId) && req.method() === "PATCH");
           await submit.tap();
           await sent;
@@ -1003,6 +1004,10 @@ test("browser booking and Studio regressions", {
           }
           release();
           await status(completedName, title === "Confirm" ? "Confirmed" : "Completed").waitFor();
+          await dialog.waitFor({ state: "detached" });
+          const nextName = row(cancelledName).getByRole("heading", { name: cancelledName });
+          assert.ok(await nextName.evaluate((node) => node === document.activeElement),
+            `${title} moves focus to the next booking after the dialog closes`);
           assert.equal(count, 1);
         } finally {
           release();
@@ -1011,7 +1016,6 @@ test("browser booking and Studio regressions", {
       }
       await submitTwice("Confirm");
       await status(completedName, "Confirmed").waitFor();
-      await page.waitForFunction((name) => document.activeElement?.textContent === name, cancelledName);
       assert.equal(await page.locator('.toast[role="status"]').innerText(), "Appointment confirmed");
       assert.match(await answerDialog(button(completedName, "Cancel"), false), /permanently/);
       assert.ok(await status(completedName, "Confirmed").isVisible());
@@ -1026,7 +1030,13 @@ test("browser booking and Studio regressions", {
       assert.equal(await button(completedName, "Cancel").count(), 0);
 
       await search.fill(cancelledName);
+      const filters = page.getByRole("group", { name: "Booking status" });
+      await filters.getByRole("button", { name: "Pending", exact: true }).tap();
       assert.match(await answerDialog(button(cancelledName, "Cancel"), true), /permanently/);
+      await page.getByText("No appointments here just yet.", { exact: true }).waitFor();
+      assert.ok(await page.getByRole("heading", { name: "Bookings", level: 1 })
+        .evaluate((node) => node === document.activeElement));
+      await filters.getByRole("button", { name: "All", exact: true }).tap();
       await status(cancelledName, "Cancelled").waitFor();
       assert.equal(await button(cancelledName, "Confirm").count(), 0);
       assert.equal(await button(cancelledName, "Cancel").count(), 0);
