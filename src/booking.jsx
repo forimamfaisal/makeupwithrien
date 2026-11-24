@@ -536,7 +536,7 @@ export function BookingModal({
                 Change
               </button>
             </div>
-            <div className="form-grid">
+            <div className="form-grid booking-contact">
               <Field
                 label={ownerMode ? "Client name" : "Your name"}
                 autoComplete="name"

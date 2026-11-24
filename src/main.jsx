@@ -163,11 +163,7 @@ function Client({ data, navigate, restoreFocus }) {
   }
   return localize(
     <div className="client-app">
-      <div className="top-note">
-        A little time for yourself. A look you’ll love.
-      </div>
       <header
-        className="client-header container"
         onKeyDown={(e) => {
           if (!menu || e.key !== "Escape") return;
           e.preventDefault();
@@ -175,48 +171,54 @@ function Client({ data, navigate, restoreFocus }) {
           menuToggle.current?.focus();
         }}
       >
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("/");
-          }}
-          aria-label="Home"
-        >
-          <Logo name={s.businessName} />
-        </a>
-        <button
-          type="button"
-          className="icon-button mobile-menu"
-          aria-label="Toggle navigation"
-          aria-expanded={menu}
-          aria-controls="booking-navigation"
-          ref={menuToggle}
-          onClick={() => setMenu(!menu)}
-        >
-          <Menu />
-        </button>
-        <nav id="booking-navigation" className={menu ? "open" : ""}>
-          <a href="#services" onClick={followSection}>
-            Our services
+        <a className="skip-link" href="#main-content">Skip to main content</a>
+        <div className="top-note">
+          A little time for yourself. A look you’ll love.
+        </div>
+        <div className="client-header container">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/");
+            }}
+            aria-label="Home"
+          >
+            <Logo name={s.businessName} />
           </a>
-          <a href="#pricelists" onClick={followSection}>
-            Pricelists
-          </a>
-          <a href="#how-it-works" onClick={followSection}>
-            The experience
-          </a>
-          <button className="text-button" onClick={() => navigate("/studio")}>
-            Studio login <ArrowUpRight size={15} />
+          <button
+            type="button"
+            className="icon-button mobile-menu"
+            aria-label="Toggle navigation"
+            aria-expanded={menu}
+            aria-controls="booking-navigation"
+            ref={menuToggle}
+            onClick={() => setMenu(!menu)}
+          >
+            <Menu />
           </button>
-          <LanguagePicker className="menu-language" />
-        </nav>
-        <LanguagePicker className="header-language" />
-        <a href="#services" className="button small header-book">
-          Book your moment <ArrowUpRight size={16} />
-        </a>
+          <nav id="booking-navigation" className={menu ? "open" : ""}>
+            <a href="#services" onClick={followSection}>
+              Our services
+            </a>
+            <a href="#pricelists" onClick={followSection}>
+              Pricelists
+            </a>
+            <a href="#how-it-works" onClick={followSection}>
+              The experience
+            </a>
+            <button className="text-button" onClick={() => navigate("/studio")}>
+              Studio login <ArrowUpRight size={15} />
+            </button>
+            <LanguagePicker className="menu-language" />
+          </nav>
+          <LanguagePicker className="header-language" />
+          <a href="#services" className="button small header-book" onClick={followSection}>
+            Book your moment <ArrowUpRight size={16} />
+          </a>
+        </div>
       </header>
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="hero-band">
           <div className="hero container">
             <div className="hero-copy">
@@ -236,7 +238,7 @@ function Client({ data, navigate, restoreFocus }) {
                 Makeup that celebrates you. From life’s biggest days to
                 just-because moments, find your look and leave the rest to us.
               </p>
-              <a href="#services" className="button">
+              <a href="#services" className="button" onClick={followSection}>
                 Explore services <ArrowUpRight size={18} />
               </a>
               <div className="hero-location">
@@ -515,7 +517,7 @@ function Client({ data, navigate, restoreFocus }) {
               Let’s chat <MessageCircle size={17} />
             </a>
           ) : (
-            <a href="#services" className="button secondary">
+            <a href="#services" className="button secondary" onClick={followSection}>
               Find your service <ArrowUpRight size={17} />
             </a>
           )}
@@ -580,6 +582,7 @@ function PublicInvoice({ token }) {
             </Button>
           </div>
           <InvoicePaper
+            standalone
             invoice={data.invoice}
             settings={data.settings}
             payments={data.payments}

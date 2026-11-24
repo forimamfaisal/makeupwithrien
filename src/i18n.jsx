@@ -17,6 +17,7 @@ export function setInterfaceLanguage(studio) {
 export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
 export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
+  "Skip to main content": "Langsung ke konten utama",
   "One artist. Two hours per person, back to back.":
     "Satu MUA. Dua jam per orang, dikerjakan berurutan.",
   "The total shown covers everyone in the same package. Transport is quoted separately.":
