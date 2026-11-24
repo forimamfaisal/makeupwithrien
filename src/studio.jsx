@@ -403,6 +403,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       {invoice && (
         <InvoiceForm
           initial={invoice}
+          appointmentDate={data.bookings.find((b) => b.id === invoice.booking_id)?.date}
           currency={s.currency}
           onClose={() => setInvoice(null)}
           onSave={async (values) => {
@@ -1358,11 +1359,24 @@ function Invoices({ data, onView, onNew }) {
     </>
   );
 }
-function InvoiceForm({ initial, currency, onClose, onSave }) {
+function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
   const [values, setValues] = useState(initial),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const change = (key, value) => setValues((v) => ({ ...v, [key]: value }));
+  const h7 = appointmentDate ? addDays(appointmentDate, -7) : undefined;
+  const maxForIssueDate = (date) => h7 && (date > h7 ? date : h7);
+  const capDue = (due, max) => max && due > max ? max : due;
+  const maxDue = maxForIssueDate(values.date);
+  const due = capDue(values.due, maxDue);
+  function changeIssueDate(date) {
+    const nextDue = capDue(due, maxForIssueDate(date));
+    setValues((v) => ({
+      ...v,
+      date,
+      due: (h7 || initial.quick) && nextDue && nextDue < date ? date : nextDue,
+    }));
+  }
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -1370,6 +1384,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     try {
       await onSave({
         ...values,
+        due,
         amount: Number(values.amount),
         paid: Number(values.paid),
       });
@@ -1402,10 +1417,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
             label="Payment / invoice date"
             type="date"
             value={values.date}
-            onChange={(e) => {
-              change("date", e.target.value);
-              if (e.target.value > values.due) change("due", e.target.value);
-            }}
+            onChange={(e) => changeIssueDate(e.target.value)}
             required
           />
           {error && (
@@ -1487,17 +1499,24 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
             type="date"
             value={values.date}
             required
-            onChange={(e) => change("date", e.target.value)}
+            onChange={(e) => changeIssueDate(e.target.value)}
           />
           <Field
             label="Due date"
             type="date"
-            value={values.due}
+            value={due}
             min={values.date}
+            max={maxDue}
+            aria-describedby={h7 ? "invoice-due-hint" : undefined}
             required
-            onChange={(e) => change("due", e.target.value)}
+            onChange={(e) => change("due", capDue(e.target.value, maxDue))}
           />
         </div>
+        {h7 && (
+          <p className="field-hint" id="invoice-due-hint">
+            Balance is due 7 days before the appointment, or on the invoice date if issued later.
+          </p>
+        )}
         <div className="invoice-total">
           <span>Balance due</span>
           <strong>
