@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil } from "lucide-react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail } from "lucide-react";
 import { bookingMessage, clientBookingMessage, clientText, t } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
@@ -614,7 +614,7 @@ function Stats({ data }) {
           "New requests from your booking page",
         ],
       ].map(([Icon, label, value, detail]) => (
-        <div className="stat-card" key={label}>
+        <div className={typeof value === "string" ? "stat-card stat-card-money" : "stat-card"} key={label}>
           <div>
             <span>{label}</span>
             <Icon size={18} strokeWidth={1.4} />
@@ -706,24 +706,23 @@ function Overview({
               View all <ArrowRight size={16} />
             </button>
           </div>
-          {upcoming.length ? (
-            <BookingList
-              rows={upcoming}
-              data={data}
-              action={action}
-              invoiceFromBooking={invoiceFromBooking}
-            />
-          ) : (
-            <Empty
-              title="Room for beautiful things."
-              description="New booking requests will appear here. Start by making your service menu your own."
-              action={
-                <Button secondary onClick={() => setPage("Services")}>
-                  Customize services <ArrowUpRight size={16} />
-                </Button>
-              }
-            />
-          )}
+          <BookingList
+            rows={upcoming}
+            data={data}
+            action={action}
+            invoiceFromBooking={invoiceFromBooking}
+            empty={
+              <Empty
+                title="Room for beautiful things."
+                description="New booking requests will appear here. Start by making your service menu your own."
+                action={
+                  <Button secondary onClick={() => setPage("Services")}>
+                    Customize services <ArrowUpRight size={16} />
+                  </Button>
+                }
+              />
+            }
+          />
         </section>
         <aside className="studio-note">
           <h2>
@@ -773,6 +772,32 @@ function Overview({
     </>
   );
 }
+function BookingUtilityAction({ icon: Icon, href, next = false, children, ...props }) {
+  const className = "small booking-utility-button" + (next ? " booking-next-step" : "");
+  const content = (
+    <>
+      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span>{children}</span>
+    </>
+  );
+  const description = next ? "Suggested next step" : undefined;
+  return href ? (
+    <a className={"button secondary " + className} href={href} target="_blank" rel="noreferrer" aria-description={description}>
+      {content}
+    </a>
+  ) : (
+    <Button secondary type="button" className={className} aria-description={description} {...props}>
+      {content}
+    </Button>
+  );
+}
+function BookingUtilityGroup({ label, children }) {
+  return (
+    <div className="booking-utility-controls" role="group" aria-label={label}>
+      {children}
+    </div>
+  );
+}
 function BookingAddress({ booking, action }) {
   const [open, setOpen] = useState(false),
     [location, setLocation] = useState(null),
@@ -780,8 +805,8 @@ function BookingAddress({ booking, action }) {
     [busy, setBusy] = useState(false);
   return (
     <>
-      <button
-        className="text-button"
+      <BookingUtilityAction
+        icon={MapPin}
         onClick={fromTrigger(() => {
           setError("");
           setLocation({
@@ -792,8 +817,8 @@ function BookingAddress({ booking, action }) {
           setOpen(true);
         })}
       >
-        Edit location <MapPin size={14} />
-      </button>
+        Edit location
+      </BookingUtilityAction>
       {open && (
         <Modal title="Makeup location" onClose={() => setOpen(false)}>
           <form
@@ -894,188 +919,189 @@ function BookingChangeReview({ booking, action, paid, settings }) {
     </div>
   );
 }
-function BookingList({ rows, data, action, invoiceFromBooking }) {
+function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
+  const list = useRef(null);
+  const [focusCandidates, setFocusCandidates] = useState(null);
+  function focusAfterStatus(id) {
+    const index = rows.findIndex((booking) => booking.id === id);
+    setFocusCandidates([...rows.slice(index + 1), ...rows.slice(0, index).reverse(), rows[index]].map((booking) => booking.id));
+  }
+  useLayoutEffect(() => {
+    if (!focusCandidates) return;
+    const names = [...(list.current?.querySelectorAll("[data-booking-name]") || [])];
+    const target = focusCandidates.map((id) => names.find((name) => name.dataset.bookingName === id)).find(Boolean);
+    if (target) target.focus();
+    else if (document.activeElement === document.body) {
+      document.querySelector("main h1[tabindex]")?.focus();
+    }
+  }, [focusCandidates]);
+  if (!rows.length) return empty;
   return (
-    <div className="booking-list">
-      {rows.map((b) => {
-        const invoice = data.invoices.find((i) => i.booking_id === b.id),
-          paid = invoice?.paid || 0,
-          total = invoice?.amount || b.price;
-        return (
-          <article className="booking-row" key={b.id}>
-            <div className="booking-date">
-              <strong>{new Date(b.date + "T12:00").getDate()}</strong>
-              <span>
-                {dateLabel(b.date, { month: "short", day: undefined })}
-              </span>
-            </div>
-            <div className="booking-info">
-              <h3>{b.name}</h3>
-              <span>
-                {b.service_name} · {b.time} {timezoneLabel(data.settings.timezone)}
-                {" · "}{durationLabel(b.duration)}
-              </span>
-              <span className="small-copy">
-                <a
-                  className="text-button"
-                  href={bookingContactLink(b, data.settings.timezone)}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MessageCircle size={14} /> {b.phone}
-                </a>
-                {b.email && ` · ${b.email}`}
-              </span>
-              {b.notes && <p>{b.notes}</p>}
-              {b.address && (
-                <p>
-                  <MapPin size={13} /> {b.address}
-                </p>
-              )}
-              {b.patokan && <p><strong>Patokan:</strong> {b.patokan}</p>}
-              {b.maps_url && (
-                <p>
-                  <a className="text-button" href={b.maps_url} target="_blank" rel="noreferrer">
-                    <MapPin size={13} /> Open in Google Maps
-                  </a>
-                </p>
-              )}
-              <div className="booking-payment">
-                <span>
-                  DP / paid{" "}
-                  <strong>{money(paid, data.settings.currency)}</strong>
-                </span>
-                <span>
-                  Balance{" "}
-                  <strong>{money(total - paid, data.settings.currency)}</strong>
-                </span>
-              </div>
-              <small>{b.id}</small>
-              {b.changeRequest && (
-                <BookingChangeReview key={b.changeRequest.id} booking={b} action={action} paid={paid} settings={data.settings} />
-              )}
-            </div>
-            <div className="booking-actions">
-              <Badge status={b.status} />
-              <strong>{money(total, data.settings.currency)}</strong>
-              <div>
-                {b.status === "pending" && (
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      confirm(
-                        [
-                          `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time} ${timezoneLabel(data.settings.timezone)}?`,
-                          bookingMessage("bookingConfirmation"),
-                          paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
-                          "This does not message the client.",
-                        ].filter(Boolean).join("\n\n"),
-                      ) &&
-                      action(
-                        "/bookings/" + b.id,
-                        { status: "confirmed", date: b.date, time: b.time },
-                        "PATCH",
-                        "Appointment confirmed",
-                      )
-                    }
-                  >
-                    Confirm <Check size={14} />
-                  </button>
-                )}
-                {b.status === "confirmed" && (
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      action(
-                        "/bookings/" + b.id,
-                        { status: "completed" },
-                        "PATCH",
-                        "Appointment completed",
-                      )
-                    }
-                  >
-                    Complete <Check size={14} />
-                  </button>
-                )}
-                {b.status === "confirmed" && (
-                  <a
-                    className="text-button"
-                    href={calendarLink(b, data.settings)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <CalendarDays size={13} /> Add to Google Calendar
-                  </a>
-                )}
-                {!invoice && b.status !== "cancelled" && (
-                  <a
-                    className="text-button"
-                    href={reminderLink(b, data.settings)}
-                    target="_blank"
-                    rel="noreferrer"
-                    hidden={b.status !== "confirmed"}
-                  >
-                    <MessageCircle size={14} /> WhatsApp reminder
-                    {b.date === addDays(data.today, 1) ? " · Tomorrow" : ""}
-                  </a>
-                )}
-                {invoice && b.status === "confirmed" && (
-                  <a
-                    className="text-button"
-                    href={reminderLink(b, data.settings)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <MessageCircle size={14} /> WhatsApp reminder
-                    {b.date === addDays(data.today, 1) ? " · Tomorrow" : ""}
-                  </a>
-                )}
-                <BookingAddress booking={b} action={action} />
-                {!invoice && b.status !== "cancelled" && (
-                  <button
-                    className="text-button"
-                    onClick={fromTrigger(() => invoiceFromBooking(b))}
-                  >
-                    Create invoice <ReceiptText size={14} />
-                  </button>
-                )}
-                {(b.status !== "cancelled" || invoice) && (
-                  <button
-                    className="text-button"
-                    onClick={fromTrigger(() =>
-                      invoiceFromBooking({ ...b, quick: !invoice })
-                    )}
-                  >
-                    {invoice ? "View DP / invoice" : "Record DP"}{" "}
-                    <ReceiptText size={14} />
-                  </button>
-                )}
-                {["pending", "confirmed"].includes(b.status) && (
-                  <button
-                    className="text-button danger-text"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, data.settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-                        )
-                      )
-                        action(
-                          "/bookings/" + b.id,
-                          { status: "cancelled" },
-                          "PATCH",
-                          "Appointment cancelled",
-                        );
-                    }}
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </div>
-          </article>
-        );
-      })}
+    <div className="booking-list" ref={list}>
+      {rows.map((booking) => (
+        <BookingCard key={booking.id} booking={booking} data={data} action={action}
+          invoiceFromBooking={invoiceFromBooking} onStatusSaved={focusAfterStatus} />
+      ))}
     </div>
+  );
+}
+function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved }) {
+  const [statusDialog, setStatusDialog] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [statusError, setStatusError] = useState("");
+  const inFlight = useRef(false);
+  const invoice = data.invoices.find((i) => i.booking_id === b.id),
+    paid = invoice?.paid || 0,
+    total = invoice?.amount || b.price;
+  const confirmed = b.status === "confirmed";
+  const active = b.status === "pending" || confirmed;
+  const primary = confirmed ? "Complete" : "Confirm";
+  const statusControls = { disabled: busy, "aria-busy": busy || undefined };
+  async function updateStatus(status) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setStatusError("");
+    let saved;
+    try {
+      const body = status === "confirmed" ? { status, date: b.date, time: b.time } : { status };
+      saved = await action("/bookings/" + b.id, body, "PATCH", `Appointment ${status}`, setStatusError);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+      setStatusDialog(false);
+    }
+    if (saved) onStatusSaved(b.id);
+  }
+  function cancelBooking() {
+    if (inFlight.current) return;
+    if (confirm(
+      `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, data.settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
+    )) updateStatus("cancelled");
+  }
+  const tomorrow = b.date === addDays(data.today, 1);
+  const reminderNext = confirmed && tomorrow && validWhatsApp(b.phone);
+  const paymentNext = !reminderNext && active && paid < total;
+  const reminder = confirmed && (
+    <BookingUtilityGroup label="Client">
+      <BookingUtilityAction icon={BellRing} href={reminderLink(b, data.settings)} next={reminderNext}>
+        WhatsApp reminder{tomorrow ? " · Tomorrow" : ""}
+      </BookingUtilityAction>
+    </BookingUtilityGroup>
+  );
+  return (
+    <article className="booking-row">
+      <div className="booking-date">
+        <strong>{new Date(b.date + "T12:00").getDate()}</strong>
+        <span>
+          {dateLabel(b.date, { month: "short", day: undefined })}
+        </span>
+      </div>
+      <div className="booking-info">
+        <h3 tabIndex={-1} data-booking-name={b.id}>{b.name}</h3>
+        <span>
+          {b.service_name} · {b.time} {timezoneLabel(data.settings.timezone)}
+          {" · "}{durationLabel(b.duration)}
+        </span>
+        <div className="booking-card-contact">
+          <a
+            className="text-button"
+            href={bookingContactLink(b, data.settings.timezone)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" /> {b.phone}
+          </a>
+          {b.email && (
+            <a className="text-button" href={`mailto:${encodeURIComponent(b.email).replace("%40", "@")}`}>
+              <Mail size={16} strokeWidth={1.75} aria-hidden="true" /> {b.email}
+            </a>
+          )}
+        </div>
+        {b.notes && <p className="booking-note">{b.notes}</p>}
+        {b.address && (
+          <p>
+            <MapPin size={16} strokeWidth={1.75} aria-hidden="true" /> {b.address}
+          </p>
+        )}
+        {b.patokan && <p><strong>Patokan:</strong> {b.patokan}</p>}
+        {b.maps_url && (
+          <p>
+            <a className="text-button booking-maps" href={b.maps_url} target="_blank" rel="noreferrer">
+              <MapPin size={16} strokeWidth={1.75} aria-hidden="true" /> Open in Google Maps
+            </a>
+          </p>
+        )}
+        {b.changeRequest && (
+          <BookingChangeReview key={b.changeRequest.id} booking={b} action={action} paid={paid} settings={data.settings} />
+        )}
+      </div>
+      <div className="booking-actions">
+        <div className="booking-status-summary">
+          <Badge status={b.status} />
+        </div>
+        <div className="booking-payment">
+          <span className="booking-total">
+            Total <strong>{money(total, data.settings.currency)}</strong>
+          </span>
+          {paid ? (
+            <>
+              <span>Paid <strong>{money(paid, data.settings.currency)}</strong></span>
+              <span>Balance <strong>{money(total - paid, data.settings.currency)}</strong></span>
+            </>
+          ) : <span>No DP yet</span>}
+        </div>
+        <div className="booking-action-groups" role="group" aria-label="Booking actions">
+          {active && (
+            <Button type="button" className="small" {...statusControls} onClick={fromTrigger(() => setStatusDialog(true))}>
+              <Check size={16} strokeWidth={1.75} aria-hidden="true" /> {primary}
+            </Button>
+          )}
+          {reminderNext && reminder}
+          {(b.status !== "cancelled" || invoice) && (
+            <BookingUtilityGroup label="Payment">
+              <BookingUtilityAction
+                icon={invoice ? ReceiptText : CircleDollarSign}
+                next={paymentNext}
+                onClick={fromTrigger(() => invoiceFromBooking({ ...b, quick: !invoice }))}
+              >
+                {invoice ? "View invoice" : "Record DP"}
+              </BookingUtilityAction>
+            </BookingUtilityGroup>
+          )}
+          {!reminderNext && reminder}
+          <BookingUtilityGroup label="Schedule">
+            <BookingAddress booking={b} action={action} />
+            {confirmed && (
+              <BookingUtilityAction icon={CalendarDays} href={calendarLink(b, data.settings)}>
+                Add to Google Calendar
+              </BookingUtilityAction>
+            )}
+          </BookingUtilityGroup>
+          {active && (
+            <div className="booking-cancel">
+              <BookingUtilityAction icon={X} {...statusControls} onClick={cancelBooking}>Cancel</BookingUtilityAction>
+            </div>
+          )}
+        </div>
+        {statusError && <p className="error booking-action-error" role="alert">{statusError}</p>}
+        <small className="booking-reference">{b.id}</small>
+      </div>
+      {active && statusDialog && (
+        <Modal title={primary + " appointment"} onClose={() => setStatusDialog(false)}>
+          <p>{b.name} · {dateLabel(b.date)} at {b.time} {timezoneLabel(data.settings.timezone)}</p>
+          {confirmed ? (
+            <p>This marks the appointment complete and cannot be undone.</p>
+          ) : (
+            <p>{paid === 0 && "No deposit or payment is recorded. "}{bookingMessage("bookingConfirmation")}</p>
+          )}
+          <p>This does not message the client.</p>
+          <Button type="button" {...statusControls} onClick={() => updateStatus(confirmed ? "completed" : "confirmed")}>
+            {primary} booking
+          </Button>
+        </Modal>
+      )}
+    </article>
   );
 }
 function BookingCalendar({ path, action }) {
@@ -1167,19 +1193,18 @@ function Bookings({ data, action, invoiceFromBooking }) {
         </label>
       </div>
       <p className="sr-only" role="status">{rows.length} {rows.length === 1 ? "booking" : "bookings"} found</p>
-      {rows.length ? (
-        <BookingList
-          rows={rows}
-          data={data}
-          action={action}
-          invoiceFromBooking={invoiceFromBooking}
-        />
-      ) : (
-        <Empty
-          title="No appointments here just yet."
-          description={filter === "Change requests" ? "There are no matching change requests awaiting review." : "Bookings from your client page appear here, ready for you to confirm."}
-        />
-      )}
+      <BookingList
+        rows={rows}
+        data={data}
+        action={action}
+        invoiceFromBooking={invoiceFromBooking}
+        empty={
+          <Empty
+            title="No appointments here just yet."
+            description={filter === "Change requests" ? "There are no matching change requests awaiting review." : "Bookings from your client page appear here, ready for you to confirm."}
+          />
+        }
+      />
     </section>
   );
 }
@@ -1369,6 +1394,34 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
   let due = values.due;
   if (due && (h7 || initial.quick) && due < values.date) due = values.date;
   if (maxDue && due > maxDue) due = maxDue;
+  const invoiceDates = (
+    <>
+      <div className="form-grid">
+        <Field
+          label="Invoice date"
+          type="date"
+          value={values.date}
+          required
+          onChange={(e) => change("date", e.target.value)}
+        />
+        <Field
+          label="Due date"
+          type="date"
+          value={due}
+          min={values.date}
+          max={maxDue}
+          aria-describedby={h7 ? "invoice-due-hint" : undefined}
+          required
+          onChange={(e) => change("due", e.target.value)}
+        />
+      </div>
+      {h7 && (
+        <p className="field-hint" id="invoice-due-hint">
+          Balance is due 7 days before the appointment, or on the invoice date if issued later.
+        </p>
+      )}
+    </>
+  );
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -1388,37 +1441,30 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
   }
   if (initial.quick)
     return (
-      <Modal title="Record a down payment." onClose={onClose}>
+      <Modal title="Create a booking invoice." onClose={onClose}>
         <p>
           {values.client} · {values.description}
         </p>
         <p className="muted small-copy">
-          A linked invoice is created automatically for this payment. You can
-          view or share it later. Total:{" "}
+          Leave the down payment blank or at zero to create an unpaid invoice
+          you can share to request the deposit. Total:{" "}
           {money(Number(values.amount), currency)}.
         </p>
         <form onSubmit={submit}>
           <MoneyField
-            label={`Down payment (${currency})`}
+            label={`Down payment (${currency}, optional)`}
             currency={currency}
             value={values.paid}
             onChange={(e) => change("paid", e.target.value)}
-            required
           />
-          <Field
-            label="Payment / invoice date"
-            type="date"
-            value={values.date}
-            onChange={(e) => change("date", e.target.value)}
-            required
-          />
+          {invoiceDates}
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <Button type="submit" disabled={busy || Number(values.paid) <= 0}>
-            {busy ? "Saving…" : "Save down payment"}
+          <Button type="submit" disabled={busy}>
+            {busy ? "Saving…" : Number(values.paid) > 0 ? "Save down payment" : "Create unpaid invoice"}
           </Button>
         </form>
       </Modal>
@@ -1485,30 +1531,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
             onChange={(e) => change("paid", e.target.value)}
           />
         </div>
-        <div className="form-grid">
-          <Field
-            label="Invoice date"
-            type="date"
-            value={values.date}
-            required
-            onChange={(e) => change("date", e.target.value)}
-          />
-          <Field
-            label="Due date"
-            type="date"
-            value={due}
-            min={values.date}
-            max={maxDue}
-            aria-describedby={h7 ? "invoice-due-hint" : undefined}
-            required
-            onChange={(e) => change("due", e.target.value)}
-          />
-        </div>
-        {h7 && (
-          <p className="field-hint" id="invoice-due-hint">
-            Balance is due 7 days before the appointment, or on the invoice date if issued later.
-          </p>
-        )}
+        {invoiceDates}
         <div className="invoice-total">
           <span>Balance due</span>
           <strong>

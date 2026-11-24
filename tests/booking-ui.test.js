@@ -787,20 +787,18 @@ test("browser booking and Studio regressions", {
       const button = (name) => page.locator(".booking-row").filter({ hasText: name })
         .getByRole("button", { name: "Confirm", exact: true });
       async function confirm(name, accept) {
-        const opened = page.waitForEvent("dialog");
-        const clicked = button(name).click();
-        const dialog = await opened;
-        const message = dialog.message();
-        if (accept) await dialog.accept();
-        else await dialog.dismiss();
-        await clicked;
+        await button(name).click();
+        const dialog = page.getByRole("dialog", { name: "Confirm appointment" });
+        const message = await dialog.innerText();
+        await dialog.getByRole("button", { name: accept ? "Confirm booking" : "Close dialog" }).click();
+        await dialog.waitFor({ state: "hidden" });
         return message;
       }
       const status = async () => {
         const { bookings } = await (await page.request.get(base + "/api/studio")).json();
         return bookings.find((booking) => booking.id === draft).status;
       };
-      assert.match(await confirm("TEST Unpaid", false), /No deposit or payment is recorded.*Confirm anyway/);
+      assert.match(await confirm("TEST Unpaid", false), /No deposit or payment is recorded/);
       assert.equal(await status(), "pending");
       assert.doesNotMatch(await confirm("TEST With deposit", false), /No deposit or payment is recorded/);
       assert.match(await confirm("TEST Unpaid", true), /receives the 50% deposit/);
@@ -815,7 +813,7 @@ test("browser booking and Studio regressions", {
           page.getByRole("button", { name: "Sign out" }),
           page.getByRole("button", { name: "Add booking" }),
           page.getByRole("button", { name: "All", exact: true }),
-          ...await page.locator(".booking-actions .text-button").all(),
+          ...await page.locator(".booking-action-groups .button").all(),
         ];
         for (const control of controls) {
           const target = await control.boundingBox();
@@ -825,11 +823,223 @@ test("browser booking and Studio regressions", {
         assert.ok(brand.x + brand.width <= (await controls[1].boundingBox()).x);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
+      const unpaid = page.locator(".booking-row").filter({ hasText: "TEST Unpaid" });
+      const payment = unpaid.getByRole("group", { name: "Payment" });
+      const record = payment.getByRole("button", { name: "Record DP" });
+      assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
+      const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
+      for (const [control, title] of [
+        [record, "Create a booking invoice."],
+        [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View invoice" }), "Invoice details."],
+        [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit location" }), "Makeup location"],
+      ]) {
+        await control.click();
+        const dialog = page.getByRole("dialog", { name: title });
+        await dialog.waitFor();
+        if (title === "Invoice details.") {
+          await page.setViewportSize({ width: 320, height: 844 });
+          const amounts = dialog.locator(".invoice-item strong, .invoice-calculation p > :last-child, .payment-history strong");
+          assert.ok(await amounts.count() >= 4);
+          for (const amount of await amounts.all()) {
+            assert.ok(await amount.evaluate((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return range.getClientRects().length === 1;
+            }), `Invoice amount should stay on one line: ${await amount.innerText()}`);
+          }
+          assert.ok(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth));
+          const invoiceNumber = dialog.locator(".invoice-kind strong");
+          assert.equal(await invoiceNumber.evaluate((node) => getComputedStyle(node).whiteSpace), "nowrap");
+          assert.equal(await dialog.locator(".invoice-paper-top").evaluate((node) => getComputedStyle(node).flexDirection), "column");
+          await page.setViewportSize({ width: 390, height: 844 });
+        }
+        await dialog.getByRole("button", { name: "Close dialog" }).click();
+        await dialog.waitFor({ state: "hidden" });
+        assert.ok(await control.evaluate((node) => node === document.activeElement));
+      }
       await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Invoices");
       const invoice = page.locator(".invoice-mobile > li");
       assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await saveShot(page, "studio-390-invoices");
+
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await record.click();
+      const bookingInvoice = page.getByRole("dialog", { name: "Create a booking invoice." });
+      await bookingInvoice.getByRole("textbox", { name: /Down payment/ }).fill("");
+      await bookingInvoice.getByRole("button", { name: "Create unpaid invoice" }).click();
+      await page.getByRole("dialog", { name: "Invoice details." }).getByText("Unpaid", { exact: true }).waitFor();
+      const { invoices } = await (await page.request.get(base + "/api/studio")).json();
+      const linked = invoices.find((entry) => entry.booking_id === draft);
+      assert.equal(linked.paid, 0);
+      assert.equal(linked.amount, service.price);
+
+      await page.getByRole("dialog", { name: "Invoice details." }).getByRole("button", { name: "Close dialog" }).click();
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const invoice = data.invoices.find((entry) => entry.client === "TEST With deposit");
+        Object.assign(invoice, { amount: 12500000, paid: 2250000 });
+        await route.fulfill({ response, json: data });
+      });
+      await page.reload();
+      await withDeposit.getByText(/12\.500\.000/).waitFor();
+      for (const width of [320, 359, 360, 375, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok(await withDeposit.locator(".booking-payment").evaluate((node) => {
+          const bounds = node.closest(".booking-actions").getBoundingClientRect();
+          const amounts = [...node.querySelectorAll("strong")].map((amount) => {
+            const range = document.createRange();
+            range.selectNodeContents(amount);
+            return range.getBoundingClientRect();
+          });
+          return amounts.every((amount, i) => amount.left >= bounds.left && amount.right <= bounds.right &&
+            (!i || amount.top > amounts[i - 1].top || amount.left > amounts[i - 1].right));
+        }), `Money values fit without overlap at ${width}px`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("Studio groups mobile booking actions and updates booking statuses", async () => {
+    const page = await newPage(390);
+    try {
+      const login = await page.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      const date = addDays(day, 21);
+      const availability = await page.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
+      const { slots } = await availability.json();
+      const completedName = "TEST Status flow: Complete";
+      const cancelledName = "TEST Status flow: Cancel";
+      const email = "a#b?c@example.com";
+      let completeId;
+      for (const name of [completedName, cancelledName]) {
+        const appointmentDate = name === completedName ? date : addDays(date, 1);
+        const appointmentSlots = name === completedName ? slots : (await (await page.request.get(
+          `${base}/api/availability?service=${service.id}&date=${appointmentDate}`,
+        )).json()).slots;
+        const response = await page.request.post(base + "/api/bookings", { data: {
+          service_id: service.id, quoted_price: service.price, name,
+          phone: "+620000000000", email, date: appointmentDate, time: appointmentSlots[0],
+        } });
+        assert.ok(response.ok());
+        if (name === completedName) completeId = (await response.json()).id;
+      }
+      await page.goto(base + "/studio");
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      const search = page.getByRole("textbox", { name: "Search bookings" });
+      const row = (name) => page.locator(".booking-row").filter({ hasText: name });
+      const actions = (name) => row(name).getByRole("group", { name: "Booking actions" });
+      const button = (name, title) => actions(name).getByRole("button", { name: title, exact: true });
+      const status = (name, label) => row(name).locator(".status").getByText(label, { exact: true });
+      async function answerDialog(control, accept) {
+        const opened = page.waitForEvent("dialog");
+        const clicked = control.tap();
+        const dialog = await opened;
+        if (accept) await dialog.accept();
+        else await dialog.dismiss();
+        await clicked;
+        return dialog.message();
+      }
+
+      await search.fill(completedName);
+      const emailLink = new URL(await row(completedName).getByRole("link", { name: email, exact: true }).getAttribute("href"));
+      assert.equal(emailLink.protocol, "mailto:");
+      assert.equal(decodeURIComponent(emailLink.pathname), email);
+      assert.equal(emailLink.hash + emailLink.search, "");
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const group = actions(completedName);
+        const controls = group.getByRole("button");
+        assert.equal(await controls.last().textContent(), "Cancel");
+        const column = await group.boundingBox();
+        for (const control of await controls.all()) {
+          const target = await control.boundingBox();
+          assert.ok(target && target.height === 44 && target.width === column.width && target.x === column.x,
+            `Booking actions should be full-width 44px rows at ${width}px`);
+        }
+        for (const link of await row(completedName).locator(".booking-card-contact a").all()) {
+          assert.ok((await link.boundingBox()).height >= 44);
+        }
+        assert.ok(await row(completedName).getByText("No DP yet", { exact: true }).isVisible());
+        assert.equal(await row(completedName).getByText("Balance", { exact: true }).count(), 0);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+
+      await search.fill("TEST Status flow");
+      const patch = `**/api/bookings/${completeId}`;
+      await page.route(patch, (route) => route.fulfill({ status: 409, json: { error: "Test: the time is unavailable." } }), { times: 1 });
+      await button(completedName, "Confirm").tap();
+      await page.getByRole("button", { name: "Confirm booking", exact: true }).tap();
+      const alert = row(completedName).getByRole("alert");
+      await alert.waitFor();
+      assert.equal(await alert.innerText(), "Test: the time is unavailable.");
+      assert.equal(await page.getByRole("alert").count(), 1);
+      assert.ok(await status(completedName, "Awaiting confirmation").isVisible());
+
+      async function submitTwice(title) {
+        let count = 0;
+        let release;
+        const gate = new Promise((resolve) => { release = resolve; });
+        const handler = async (route) => {
+          count++;
+          await gate;
+          await route.continue();
+        };
+        await page.route(patch, handler);
+        try {
+          await button(completedName, title).tap();
+          const dialog = page.getByRole("dialog");
+          const submit = dialog.getByRole("button", { name: title + " booking", exact: true });
+          const sent = page.waitForRequest((req) => req.url().endsWith("/" + completeId) && req.method() === "PATCH");
+          await submit.tap();
+          await sent;
+          await submit.dispatchEvent("click");
+          for (const control of [submit, button(completedName, title), button(completedName, "Cancel")]) {
+            assert.equal(await control.getAttribute("aria-busy"), "true");
+            assert.ok(await control.isDisabled());
+          }
+          release();
+          await status(completedName, title === "Confirm" ? "Confirmed" : "Completed").waitFor();
+          await dialog.waitFor({ state: "detached" });
+          const nextName = row(cancelledName).getByRole("heading", { name: cancelledName });
+          assert.ok(await nextName.evaluate((node) => node === document.activeElement),
+            `${title} moves focus to the next booking after the dialog closes`);
+          assert.equal(count, 1);
+        } finally {
+          release();
+          await page.unroute(patch, handler);
+        }
+      }
+      await submitTwice("Confirm");
+      await status(completedName, "Confirmed").waitFor();
+      assert.equal(await page.locator('.toast[role="status"]').innerText(), "Appointment confirmed");
+      assert.match(await answerDialog(button(completedName, "Cancel"), false), /permanently/);
+      assert.ok(await status(completedName, "Confirmed").isVisible());
+      await button(completedName, "Complete").tap();
+      const complete = page.getByRole("dialog", { name: "Complete appointment" });
+      assert.match(await complete.innerText(), /cannot be undone/);
+      await complete.getByRole("button", { name: "Close dialog" }).tap();
+      assert.ok(await status(completedName, "Confirmed").isVisible());
+      await submitTwice("Complete");
+      await status(completedName, "Completed").waitFor();
+      assert.equal(await button(completedName, "Complete").count(), 0);
+      assert.equal(await button(completedName, "Cancel").count(), 0);
+
+      await search.fill(cancelledName);
+      const filters = page.getByRole("group", { name: "Booking status" });
+      await filters.getByRole("button", { name: "Pending", exact: true }).tap();
+      assert.match(await answerDialog(button(cancelledName, "Cancel"), true), /permanently/);
+      await page.getByText("No appointments here just yet.", { exact: true }).waitFor();
+      assert.ok(await page.getByRole("heading", { name: "Bookings", level: 1 })
+        .evaluate((node) => node === document.activeElement));
+      await filters.getByRole("button", { name: "All", exact: true }).tap();
+      await status(cancelledName, "Cancelled").waitFor();
+      assert.equal(await button(cancelledName, "Confirm").count(), 0);
+      assert.equal(await button(cancelledName, "Cancel").count(), 0);
     } finally {
       await page.context().close();
     }
@@ -1018,9 +1228,9 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/studio");
       await page.getByRole("button", { name: /^Bookings/ }).click();
       await page.locator(".booking-row").filter({ hasText: name })
-        .getByRole("button", { name: "Create invoice", exact: true }).click();
+        .getByRole("button", { name: "Record DP", exact: true }).click();
 
-      const dialog = page.getByRole("dialog");
+      const dialog = page.getByRole("dialog", { name: "Create a booking invoice." });
       const issue = dialog.getByLabel("Invoice date");
       const due = dialog.getByLabel("Due date");
       const h7 = addDays(appointment, -7);
@@ -1044,7 +1254,7 @@ test("browser booking and Studio regressions", {
       const saving = page.waitForRequest((request) =>
         request.method() === "POST" && request.url() === base + "/api/invoices",
       );
-      await dialog.getByRole("button", { name: "Create invoice", exact: true }).click();
+      await dialog.getByRole("button", { name: "Create unpaid invoice", exact: true }).click();
       assert.equal((await saving).postDataJSON().due, earlier);
     } finally {
       await page.context().close();
@@ -1140,7 +1350,13 @@ test("browser booking and Studio regressions", {
     try {
       const login = await page.request.post(base + "/api/login", { data: { password } });
       assert.ok(login.ok());
-      const { today } = await (await page.request.get(base + "/api/studio")).json();
+      const { today, invoices } = await (await page.request.get(base + "/api/studio")).json();
+      const amount = 14950000;
+      const invoice = await page.request.post(base + "/api/invoices", { data: {
+        client: "TEST Overview balance", description: service.name, amount, date: today, due: today,
+      } });
+      assert.ok(invoice.ok(), await invoice.text());
+      const total = invoices.reduce((sum, entry) => sum + entry.amount - entry.paid, amount);
       const tomorrow = addDays(today, 1);
       await page.clock.setFixedTime(new Date(`${today}T00:00:00Z`));
       await page.goto(base + "/studio?lang=en");
@@ -1173,6 +1389,12 @@ test("browser booking and Studio regressions", {
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       const first = queue.getByRole("link", { name: "WhatsApp reminder for TEST Sari" });
       await first.waitFor();
+      const booking = page.locator(".booking-row").filter({ hasText: "TEST Sari" });
+      const reminderAction = booking.getByRole("group", { name: "Client" })
+        .getByRole("link", { name: "WhatsApp reminder · Tomorrow" });
+      assert.equal(await reminderAction.getAttribute("href"), await first.getAttribute("href"));
+      assert.equal(await reminderAction.getAttribute("aria-description"), "Suggested next step");
+      assert.equal(await booking.locator(".booking-next-step").count(), 1);
       assert.deepEqual(await queue.locator("li strong").allTextContents(), ["TEST Sari", "TEST Maya", "TEST Dita"]);
       assert.equal(await queue.getByRole("link").count(), 2);
       assert.ok(await queue.getByText("No valid WhatsApp number").isVisible());
@@ -1184,6 +1406,17 @@ test("browser booking and Studio regressions", {
       await page.setViewportSize({ width: 320, height: 844 });
       const size = await first.boundingBox();
       assert.ok(size.height >= 44 && size.x >= 0 && size.x + size.width <= 320);
+      const balance = page.locator(".stat-card").filter({ hasText: "Unpaid invoice balance" }).locator("strong");
+      assert.equal(await balance.innerText(), `Rp\u00a0${total.toLocaleString("id-ID")}`);
+      await page.evaluate(() => document.fonts.ready);
+      assert.ok(await balance.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const [text, ...remaining] = range.getClientRects();
+        const content = node.getBoundingClientRect();
+        return remaining.length === 0 && text.left >= content.left && text.right <= content.right;
+      }), "The unpaid balance fits on one line inside its tile at 320px");
+      assert.equal(await page.evaluate(() => document.body.scrollWidth), 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
 
       await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "Synthetic WhatsApp destination" }));

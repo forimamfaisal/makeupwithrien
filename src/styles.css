@@ -312,7 +312,7 @@ summary:focus-visible {
 th,
 td,
 .stat-card > strong,
-.booking-actions > strong,
+.booking-payment strong,
 .booking-info strong,
 .expense-row > strong,
 .invoice-item,
@@ -1806,10 +1806,11 @@ img {
   padding: 0 24px;
 }
 .booking-row {
+  --booking-muted: #6b6b47;
   display: flex;
   align-items: flex-start;
-  gap: 15px;
-  padding: 22px 0;
+  gap: 16px;
+  padding: 24px 0;
   border-bottom: 1px solid var(--border);
 }
 .booking-row:last-child {
@@ -1824,7 +1825,7 @@ img {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 5px;
+  padding: 4px;
 }
 .booking-date strong {
   font-size: 21px;
@@ -1834,57 +1835,122 @@ img {
 }
 .booking-date span {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--booking-muted);
 }
 .booking-info {
   flex: 1;
   min-width: 0;
 }
 .booking-info h3 {
-  font-weight: 550;
-  font-size: 13px;
-  margin: 0 0 5px;
-}
-.booking-info > span,
-.booking-info > small {
-  display: block;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.8;
+  font-weight: 600;
+  font-size: 18px;
+  margin: 0 0 4px;
   overflow-wrap: anywhere;
 }
-.booking-info > small {
-  font-size: 11px;
-  margin-top: 6px;
+.booking-info > span {
+  display: block;
+  color: var(--booking-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.booking-card-contact {
+  display: grid;
+  justify-items: start;
+}
+.booking-card-contact .text-button,
+.booking-info .booking-maps {
+  min-height: 44px;
+  padding-block: 12px;
+  justify-content: flex-start;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .booking-info p {
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 1.5;
   margin: 8px 0;
-  color: var(--text-muted);
+  color: var(--booking-muted);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.booking-info .booking-note {
+  color: var(--text);
+  text-align: start;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 8px;
 }
 .booking-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 9px;
+  display: grid;
+  gap: 8px;
+  flex: 0 0 304px;
+  min-width: 0;
+  container-type: inline-size;
 }
-.booking-actions > strong {
-  font-weight: 550;
+.booking-status-summary .status {
   font-size: 12px;
+  padding: 2px 8px;
 }
-.booking-actions > div {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+.booking-action-groups {
+  --motion-press: 160ms;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
-.booking-actions .text-button {
-  font-size: 12px;
-  padding: 0;
+.booking-utility-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-.danger-text {
+.booking-action-groups > .button,
+.booking-action-groups .booking-utility-button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.booking-action-groups > .button {
+  font-weight: 600;
+}
+.booking-action-groups .booking-utility-button {
+  font-weight: 400;
+  background: transparent;
+  border-color: transparent;
+}
+.booking-action-groups .booking-next-step {
+  font-weight: 600;
+  background: var(--soft);
+}
+.booking-action-groups .booking-utility-button:active:not(:disabled) {
+  background: var(--pale);
+}
+@media (hover: hover) and (pointer: fine) {
+  .booking-action-groups .booking-utility-button:hover:not(:disabled) {
+    background: var(--pale);
+  }
+}
+.booking-action-groups .booking-cancel .booking-utility-button {
   color: var(--error);
+}
+.booking-row svg {
+  flex: none;
+}
+.booking-action-error {
+  margin: 0;
+  font-size: 14px;
+}
+.booking-reference {
+  color: var(--booking-muted);
+  font-size: 12px;
 }
 .list-toolbar {
   padding: 20px 24px;
@@ -2105,6 +2171,9 @@ td small {
   color: var(--text-muted);
   margin-top: 7px;
 }
+.modal .invoice-kind strong {
+  white-space: nowrap;
+}
 .invoice-paper .logo {
   font-size: 19px;
 }
@@ -2159,6 +2228,13 @@ td small {
   font-weight: 500;
   white-space: nowrap;
 }
+.modal .invoice-item {
+  gap: 8px;
+}
+.modal .invoice-item strong {
+  width: 1%;
+  min-width: max-content;
+}
 .invoice-calculation {
   width: 60%;
   margin: 18px 0 0 auto;
@@ -2166,9 +2242,17 @@ td small {
 }
 .invoice-calculation p {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 15px;
+  gap: 4px 15px;
   padding: 7px 0;
+}
+.invoice-calculation p > :last-child,
+.payment-history strong {
+  white-space: nowrap;
+}
+.invoice-calculation p > :last-child {
+  margin-left: auto;
 }
 .invoice-calculation strong {
   font-weight: 550;
@@ -2442,17 +2526,43 @@ td small {
 }
 .booking-payment {
   display: flex;
-  gap: 17px;
   flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 10px;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--booking-muted);
 }
 .booking-payment strong {
-  font-weight: 550;
+  font-size: clamp(15px, 5cqi, 17px);
+  font-weight: 600;
   color: var(--accent);
   display: block;
-  margin-top: 3px;
+  white-space: nowrap;
+}
+@media screen and (max-width: 359px) {
+  .booking-payment {
+    column-gap: 12px;
+  }
+  .booking-payment > span {
+    flex: 1 1 0;
+  }
+  .booking-payment > .booking-total {
+    flex-basis: 100%;
+  }
+  .booking-payment strong {
+    font-size: 15px;
+  }
+  .modal .invoice-paper-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .modal .invoice-kind {
+    text-align: left;
+  }
+}
+@media screen and (min-width: 360px) {
+  .booking-payment:has(> :nth-child(3)) {
+    justify-content: space-between;
+  }
 }
 .income-explainer {
   font-size: 12px;
@@ -2504,23 +2614,11 @@ td small {
   font-weight: 500;
   white-space: nowrap;
 }
-.booking-actions > div {
-  max-width: 300px;
-  row-gap: 0;
-}
 .overview-grid .booking-row {
   flex-wrap: wrap;
 }
 .overview-grid .booking-actions {
-  width: 100%;
-  flex-direction: row;
-  max-width: none;
-  flex-wrap: wrap;
-  padding-left: 63px;
-}
-.overview-grid .booking-actions > div {
-  max-width: none;
-  justify-content: flex-start;
+  flex-basis: 100%;
 }
 @media (max-width: 680px) {
   .expense-list {
@@ -2555,15 +2653,6 @@ td small {
   }
   .income-toolbar .field {
     flex: 1 0 180px;
-    max-width: none;
-  }
-  .booking-payment {
-    font-size: 11px;
-  }
-  .overview-grid .booking-actions {
-    padding-left: 54px;
-  }
-  .booking-actions > div {
     max-width: none;
   }
 }
@@ -2654,9 +2743,6 @@ td small {
   }
   .booking-list {
     padding: 0 18px;
-  }
-  .booking-actions {
-    max-width: 135px;
   }
   .settings-grid {
     gap: 16px;
@@ -2808,16 +2894,7 @@ td small {
     flex-wrap: wrap;
   }
   .booking-actions {
-    max-width: none;
-    width: 100%;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    padding-left: 63px;
-    gap: 12px;
-  }
-  .booking-actions > div {
-    margin-left: auto;
+    flex-basis: 100%;
   }
   .stats-grid.three {
     grid-template-columns: repeat(3, 1fr);
@@ -3328,45 +3405,9 @@ td small {
   .booking-list {
     padding: 0 15px;
   }
-  .booking-row {
-    gap: 12px;
-    padding: 20px 0;
-  }
   .booking-date {
     width: 42px;
     min-width: 42px;
-  }
-  .booking-info h3 {
-    font-size: 12px;
-  }
-  .booking-info > span {
-    font-size: 12px;
-  }
-  .booking-actions {
-    padding-left: 54px;
-    gap: 9px;
-  }
-  .booking-actions > strong {
-    font-size: 12px;
-  }
-  .booking-actions .status {
-    font-size: 11px;
-  }
-  .booking-actions > div {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-left: 0;
-    gap: 0 12px;
-    width: 100%;
-    max-width: none;
-  }
-  .booking-actions .text-button {
-    justify-content: flex-start;
-    font-size: 13px;
-    min-width: 44px;
-    min-height: 44px;
-    padding-inline: 0;
-    text-align: left;
   }
   .invoice-summary {
     font-size: 12px;
@@ -3611,6 +3652,9 @@ td small {
   .stats-grid {
     gap: 8px;
   }
+  .stat-card-money {
+    grid-column: 1 / -1;
+  }
   .stat-card {
     padding: 13px 11px;
   }
@@ -3755,8 +3799,6 @@ td small {
   font: 700 1.17em/1.35 var(--font);
 }
 @media screen {
-  .booking-info p,
-  .booking-info span,
   .small-copy,
   .field-hint {
     font-size: 14px;
@@ -3968,6 +4010,9 @@ td small {
   .invoice-calculation p {
     font-size: 14px;
     overflow-wrap: anywhere;
+  }
+  .modal .invoice-item p {
+    font-size: inherit;
   }
   .invoice-paper .eyebrow,
   .invoice-item-head,
