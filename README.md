@@ -43,11 +43,17 @@ Run `npm test` for API integration tests with isolated databases. The existing S
 
 5. Open the `https://makeup-with-rien.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
 
+### Switching an existing D1 studio to Jakarta time
+
+The timezone migration changes the old `Asia/Makassar` setting to `Asia/Jakarta` (WIB). Other timezones and all booking and invoice rows stay unchanged. Bookings store a date and clock time, not a UTC instant: a stored 10:00 is still displayed as 10:00, but it now means 03:00 UTC instead of 02:00 UTC.
+
+Before applying the migration, check pending and confirmed appointments with Rien. If 10:00 WITA was agreed, the equivalent is 09:00 WIB; reconcile those appointments with the client rather than shifting every booking. Previously sent WhatsApp messages and events already saved in Google Calendar do not update automatically.
+
 ## First setup
 
 1. Use the one-time owner setup key to create a private studio password and save it securely.
 2. Set the business name, contact number, timezone, working hours, bank details, and currency in Settings.
-3. Review Rien’s supplied package prices and durations in Services; defaults use IDR and Asia/Makassar.
+3. Review Rien’s supplied package prices and durations in Services; defaults use IDR and Asia/Jakarta (WIB).
 4. Review booking terms, manual transport quotes, contact and payment details before sharing with clients.
 5. Test a synthetic booking in a local environment, confirm it, then create an invoice from it.
 
@@ -61,7 +67,7 @@ The currency locks after the first booking or financial record to avoid mixing c
 - Rien’s 22 editable package variants use the supplied pricelists, with burgundy/olive/champagne glass styling and her own bridal photograph. Designed PDFs are available on the client page; the unfinished Additional clause is omitted from the published terms pages. Source attachments are unchanged.
 - Client requests for 2–4 people in the same two-hour package reserve a consecutive two-hour block per person only after owner confirmation. A ready-by deadline filters starts and the total is per-person price × headcount. Public 5+ and retouch/custom-duration groups go to WhatsApp for an exact quote. Studio intake supports exact groups up to eight; there are no parallel artists.
 - Studio can enter WhatsApp bookings directly, edit their location, confirm, invoice, record deposits and open a WhatsApp reminder containing the date, time, address and on-the-day checklist. Sending remains manual; there is no automated reminder service.
-- New studios default to 04:00–20:00 daily in Asia/Makassar. Hours, days off, booking gap, services and payment details remain editable. Linked invoices default to H-7 (today when inside seven days). Terms require 50% DP before confirmation and full payment for bookings inside seven days; the owner checks receipt before manually confirming. Transport is calculated manually and can be included in the editable invoice total and description.
+- New studios default to 04:00–20:00 daily in Asia/Jakarta (WIB). Hours, days off, booking gap, services and payment details remain editable. Linked invoices default to H-7 (today when inside seven days). Terms require 50% DP before confirmation and full payment for bookings inside seven days; the owner checks receipt before manually confirming. Transport is calculated manually and can be included in the editable invoice total and description.
 - Standard makeup duration is two hours per person. Solo retouch packages conservatively reserve up to five hours including the three-hour retouch window; the owner can change service durations. Group retouch schedules require a separate studio quote.
 - Only owner-confirmed appointments reserve calendar time. Anonymous requests never hold slots, preventing fake requests from blocking availability. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Unconfirmed requests expire after 24 hours. Cancellations reopen availability. Completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.

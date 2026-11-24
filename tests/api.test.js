@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
+import { addDays, todayAtStudio } from "../shared/studio-time.js";
 
 let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
 const testWorker = process.env.TEST_WORKER === "1";
@@ -25,10 +26,7 @@ async function request(path, body, method = "POST", owner = true) {
   );
   return { res, data: await res.json() };
 }
-const tomorrow = (n = 1) => {
-  const date = new Date(Date.now() + n * 86400000);
-  return date.toISOString().slice(0, 10);
-};
+const tomorrow = (n = 1) => addDays(todayAtStudio(), n);
 async function startServer() {
   if (testWorker) {
     const { unstable_dev } = await import("wrangler");
@@ -145,7 +143,7 @@ test("Worker serves public SPA routes and requires the owner setup key", { skip:
 });
 
 test("a fresh catalog matches Rien's packages and public studio defaults", async () => {
-  const { settings, services } = (await request("/public")).data;
+  const { settings, services, today } = (await request("/public")).data;
   assert.deepEqual(
     services.map(({ name, category, description, price, duration }) =>
       ({ name, category, description, price, duration }),
@@ -153,11 +151,16 @@ test("a fresh catalog matches Rien's packages and public studio defaults", async
     rienCatalog,
   );
   assert.equal(settings.bookingNote, bookingPolicy);
+  assert.equal(settings.timezone, "Asia/Jakarta");
   assert.equal(settings.hoursStart, "04:00");
   assert.equal(settings.hoursEnd, "20:00");
   assert.deepEqual(settings.openDays, [0, 1, 2, 3, 4, 5, 6]);
   assert.ok(settings.phone);
   assert.equal(settings.bankDetails, undefined);
+  const availability = async (days) =>
+    (await request(`/availability?service=${services[0].id}&date=${addDays(today, days)}`)).data;
+  assert.ok((await availability(90)).slots.includes("04:00"));
+  assert.equal((await availability(91)).reason, "Bookings open up to 90 days ahead.");
 });
 
 test("private workspace requires authentication and setup cannot be overwritten", async () => {
@@ -183,6 +186,7 @@ test("private workspace requires authentication and setup cannot be overwritten"
   );
   assert.equal((await request("/studio")).res.status, 200);
   const fixtureSettings = (await request("/studio")).data.settings;
+  assert.equal(fixtureSettings.timezone, "Asia/Jakarta");
   assert.equal(
     (
       await request(
@@ -522,6 +526,7 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
   assert.equal(shared.payments.length, 2);
   assert.equal(shared.payments.reduce((total, payment) => total + payment.amount, 0), shared.invoice.paid);
   assert.equal(shared.invoice.bank_details, settings.bankDetails);
+  assert.equal(shared.settings.timezone, "Asia/Jakarta");
   assert.ok(!("email" in shared.invoice));
   assert.ok(!("phone" in shared.invoice));
   assert.ok(!("token" in shared.invoice));
@@ -974,6 +979,7 @@ test("catalog upgrades preserve saved bank/schedule settings and customized desc
 test("reapplying D1 migrations preserves saved Studio settings", { skip: !testWorker }, async () => {
   const { settings } = (await request("/studio")).data;
   const saved = {
+    timezone: "Asia/Makassar",
     phone: "+620000000099",
     email: "studio@example.test",
     bankDetails: "TEST saved bank",

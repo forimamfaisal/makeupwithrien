@@ -1,5 +1,6 @@
 import express from "express";
 import { rienCatalog, bookingPolicy } from "./shared/catalog.js";
+import { DEFAULT_STUDIO_TIMEZONE } from "./shared/studio-time.js";
 import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
@@ -117,7 +118,7 @@ const initial = {
   tagline: "Your moment, beautifully made.",
   location: "By appointment · Studio & on-location",
   currency: "IDR",
-  timezone: "Asia/Makassar",
+  timezone: DEFAULT_STUDIO_TIMEZONE,
   phone: "081779902804",
   email: "",
   bankDetails: "BCA\nNama pemilik: RIENDIA\nNomor rekening: 081289041956",

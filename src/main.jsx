@@ -45,6 +45,7 @@ import {
 import { parseWholeMoney } from "./money.js";
 import { getStored, setStored } from "./storage.js";
 import { bookingPolicy, currentBookingNote } from "../shared/catalog.js";
+import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
 
 async function api(path, body, method = "POST") {
   const r = await fetch(
@@ -76,19 +77,12 @@ const dateLabel = (date, options = {}) =>
     month: "short",
     ...options,
   });
-const timezoneLabel = (timezone) =>
+const timezoneLabel = (timezone = DEFAULT_STUDIO_TIMEZONE) =>
   ({
     "Asia/Makassar": "WITA (Makassar)",
     "Asia/Jakarta": "WIB (Jakarta)",
     "Asia/Jayapura": "WIT (Jayapura)",
   })[timezone] || timezone.replaceAll("_", " ");
-const dateISO = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const addDays = (date, n) => {
-  const d = new Date(date + "T12:00:00");
-  d.setDate(d.getDate() + n);
-  return dateISO(d);
-};
 const durationLabel = (n) =>
   clientLocale === "id-ID"
     ? `${Math.floor(n / 60) ? Math.floor(n / 60) + " jam " : ""}${n % 60 ? (n % 60) + " menit" : ""}`
@@ -2116,7 +2110,8 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
             <div className="booking-info">
               <h3>{b.name}</h3>
               <span>
-                {b.service_name} · {b.time} · {durationLabel(b.duration)}
+                {b.service_name} · {b.time} {timezoneLabel(data.settings.timezone)}
+                {" · "}{durationLabel(b.duration)}
               </span>
               <span className="small-copy">
                 <a
@@ -2157,7 +2152,7 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
                     onClick={() =>
                       confirm(
                         [
-                          `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time}?`,
+                          `Confirm ${b.name} for ${dateLabel(b.date)} at ${b.time} ${timezoneLabel(data.settings.timezone)}?`,
                           bookingMessage("bookingConfirmation"),
                           paid === 0 && "No deposit or payment is recorded for this booking. Confirm anyway?",
                           "This does not message the client.",
@@ -2646,14 +2641,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
 }
 function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
   const [payment, setPayment] = useState(""),
-    [paymentDate, setPaymentDate] = useState(
-      new Intl.DateTimeFormat("en-CA", {
-        timeZone: s.timezone || "UTC",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date()),
-    ),
+    [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
     [busy, setBusy] = useState(false);
@@ -2798,7 +2786,9 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
         )}
         <p className="small-copy muted">
           {i.shared_at
-            ? `WhatsApp opened ${new Date(i.shared_at).toLocaleString()}. `
+            ? `WhatsApp opened ${new Date(i.shared_at).toLocaleString(undefined, {
+                timeZone: s.timezone || DEFAULT_STUDIO_TIMEZONE,
+              })} ${timezoneLabel(s.timezone)}. `
             : ""}
           You still tap Send in WhatsApp. Delivery is not tracked. These invoice
           links are private. Share them only with the intended client.
@@ -2861,7 +2851,7 @@ function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
             <p>
               Appointment: {dateLabel(i.appointment_date, { year: "numeric" })}{" "}
               · {i.appointment_time}{" "}
-              {timezoneLabel(s.timezone || "Asia/Makassar")}
+              {timezoneLabel(s.timezone)}
             </p>
           )}
         </div>
@@ -3484,7 +3474,7 @@ function Availability({ data, action, onSettings }) {
         </Button>
         <p className="muted">
           Appointments fit entirely within these hours, in{" "}
-          {data.settings.timezone}.
+          {timezoneLabel(data.settings.timezone)}.
         </p>
         <div className="schedule-days">
           {[
@@ -3663,8 +3653,8 @@ function Settings({ data, action }) {
                 >
                   {[
                     ...new Set([
+                      DEFAULT_STUDIO_TIMEZONE,
                       "Asia/Makassar",
-                      "Asia/Jakarta",
                       "Asia/Jayapura",
                       "Asia/Singapore",
                       "Asia/Kuala_Lumpur",
