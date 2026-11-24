@@ -1365,18 +1365,10 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
     [error, setError] = useState("");
   const change = (key, value) => setValues((v) => ({ ...v, [key]: value }));
   const h7 = appointmentDate ? addDays(appointmentDate, -7) : undefined;
-  const maxForIssueDate = (date) => h7 && (date > h7 ? date : h7);
-  const capDue = (due, max) => max && due > max ? max : due;
-  const maxDue = maxForIssueDate(values.date);
-  const due = capDue(values.due, maxDue);
-  function changeIssueDate(date) {
-    const nextDue = capDue(due, maxForIssueDate(date));
-    setValues((v) => ({
-      ...v,
-      date,
-      due: (h7 || initial.quick) && nextDue && nextDue < date ? date : nextDue,
-    }));
-  }
+  const maxDue = h7 && (values.date > h7 ? values.date : h7);
+  let due = values.due;
+  if (due && (h7 || initial.quick) && due < values.date) due = values.date;
+  if (maxDue && due > maxDue) due = maxDue;
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
@@ -1417,7 +1409,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
             label="Payment / invoice date"
             type="date"
             value={values.date}
-            onChange={(e) => changeIssueDate(e.target.value)}
+            onChange={(e) => change("date", e.target.value)}
             required
           />
           {error && (
@@ -1499,7 +1491,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
             type="date"
             value={values.date}
             required
-            onChange={(e) => changeIssueDate(e.target.value)}
+            onChange={(e) => change("date", e.target.value)}
           />
           <Field
             label="Due date"
@@ -1509,7 +1501,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
             max={maxDue}
             aria-describedby={h7 ? "invoice-due-hint" : undefined}
             required
-            onChange={(e) => change("due", capDue(e.target.value, maxDue))}
+            onChange={(e) => change("due", e.target.value)}
           />
         </div>
         {h7 && (

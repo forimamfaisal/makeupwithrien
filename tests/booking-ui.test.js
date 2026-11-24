@@ -956,21 +956,23 @@ test("browser booking and Studio regressions", {
       assert.ok(await dialog.getByText(/Balance is due 7 days before the appointment/).isVisible());
       await due.fill(appointment);
       assert.equal(await due.inputValue(), h7);
-      const earlier = addDays(h7, -1);
+      const earlyIssue = addDays(appointment, -16);
+      await issue.fill(earlyIssue);
+      const earlier = addDays(h7, -4);
       await due.fill(earlier);
       assert.equal(await due.inputValue(), earlier);
-      const lateIssue = addDays(h7, 2);
+      const lateIssue = addDays(h7, 6);
       await issue.fill(lateIssue);
       assert.equal(await due.getAttribute("max"), lateIssue);
       assert.equal(await due.inputValue(), lateIssue);
-      await issue.fill(publicData.today);
+      await issue.fill(earlyIssue);
       assert.equal(await due.getAttribute("max"), h7);
-      assert.equal(await due.inputValue(), h7);
+      assert.equal(await due.inputValue(), earlier);
       const saving = page.waitForRequest((request) =>
         request.method() === "POST" && request.url() === base + "/api/invoices",
       );
       await dialog.getByRole("button", { name: "Create invoice", exact: true }).click();
-      assert.equal((await saving).postDataJSON().due, h7);
+      assert.equal((await saving).postDataJSON().due, earlier);
     } finally {
       await page.context().close();
     }
