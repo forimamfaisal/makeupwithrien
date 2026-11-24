@@ -1285,18 +1285,24 @@ test("browser booking and Studio regressions", {
   });
 
   await t.test("Studio save feedback respects the initiating input and reduced motion", async () => {
-    for (const [input, reducedMotion, duration] of [
+    for (const [input, reducedMotion, duration, pendingKey, width = 1440] of [
       ["pointer", "no-preference", "0.16s"],
+      ["pointer", "no-preference", "0.16s", "Shift", 390],
+      ["pointer", "no-preference", "0.16s", "Tab"],
       ["keyboard", "no-preference", "0s"],
       ["pointer", "reduce", "0s"],
     ]) {
-      const page = await newPage(1440, { reducedMotion });
+      const page = await newPage(width, { reducedMotion });
       let release;
       const pending = new Promise((resolve) => { release = resolve; });
       try {
         assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
         await page.goto(base + "/studio");
-        await page.getByRole("button", { name: "Services", exact: true }).click();
+        if (width === 390) {
+          await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Services");
+        } else {
+          await page.getByRole("button", { name: "Services", exact: true }).click();
+        }
         await page.getByRole("button", { name: "Edit service" }).first().click();
         const save = page.getByRole("dialog").getByRole("button", { name: "Save service" });
         if (input === "keyboard") {
@@ -1311,11 +1317,28 @@ test("browser booking and Studio regressions", {
           await page.locator(".workspace").dispatchEvent("pointerdown");
           release();
         } else {
+          if (pendingKey) {
+            await page.route(/\/api\/services\/[^/]+$/, async (route) => {
+              const response = await route.fetch();
+              await pending;
+              await route.fulfill({ response });
+            });
+          }
+          const submitted = pendingKey
+            ? page.waitForRequest((req) => req.method() === "PUT" && req.url().includes("/api/services/"))
+            : undefined;
           await save.click();
+          if (submitted) {
+            await submitted;
+            await page.keyboard.press(pendingKey);
+            assert.equal(await page.locator("html").getAttribute("data-input"), "keyboard");
+            release();
+          }
         }
         const toast = page.getByRole("status").filter({ hasText: "Service saved" });
         await toast.waitFor();
-        assert.equal(await toast.evaluate((node) => getComputedStyle(node).transitionDuration), duration);
+        assert.equal(await toast.getAttribute("data-animate"), input === "pointer" ? "" : null);
+        assert.equal(await toast.evaluate((node) => getComputedStyle(node).transitionDuration), duration, pendingKey || input);
       } finally {
         release();
         await page.context().close();
