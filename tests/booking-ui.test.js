@@ -197,6 +197,31 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("the catalog header reflows at tablet widths and has a keyboard bypass", async () => {
+    const page = await newPage(681);
+    try {
+      for (const locale of ["en", "id"]) {
+        await page.goto(`${base}/?lang=${locale}`);
+        await page.locator("#services h2").waitFor();
+        for (const width of [681, 760, 761, 961, 1025, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        }
+        await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+        for (const width of [390, 761, 1025]) {
+          await page.setViewportSize({ width, height: 844 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        }
+        await page.keyboard.press("Tab");
+        assert.ok(await page.locator(".skip-link").evaluate((node) => node === document.activeElement));
+        await page.keyboard.press("Enter");
+        assert.ok(await page.getByRole("main").evaluate((node) => node === document.activeElement));
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
   for (const reducedMotion of ["no-preference", "reduce"]) {
     await t.test(`motion can be interrupted and keyboard actions stay immediate (${reducedMotion})`, async () => {
       const page = await newPage(390, { reducedMotion });
@@ -467,6 +492,8 @@ test("browser booking and Studio regressions", {
         assert.equal(await dialog.getByRole("heading", { name: details }).count(), 1);
         assert.equal(await dialog.getByRole("heading").first().evaluate((node) => node === document.activeElement), true);
         assert.equal(await dialog.locator("summary").innerText(), terms);
+        assert.ok((await dialog.locator("summary").boundingBox()).height >= 44);
+        assert.ok((await dialog.locator(".booking-terms a").boundingBox()).height >= 44);
         assert.ok(await dialog.getByLabel(locale === "id" ? "Patokan (opsional)" : "Landmark / patokan (optional)").isVisible());
         assert.ok(await dialog.getByText(locale === "id"
           ? "Layanan ke lokasi terutama mencakup Jakarta Selatan dan Jakarta Pusat. Untuk area lain, tanyakan ke Rien."
@@ -499,7 +526,7 @@ test("browser booking and Studio regressions", {
       release();
       await page.getByRole("alert").getByText("Studio couldn’t load.").waitFor();
       await page.getByRole("button", { name: "Try again", exact: true }).click();
-      await page.getByRole("heading", { name: "Make the studio yours." }).waitFor();
+      await page.getByRole("heading", { name: "Make the studio yours.", level: 1 }).waitFor();
       assert.equal(attempts, 2);
       assert.equal(await page.getByRole("alert").count(), 0);
     } finally {
@@ -637,6 +664,13 @@ test("browser booking and Studio regressions", {
       await picker.selectOption("Invoices");
       await main.getByRole("heading", { name: "Invoices", level: 1 }).waitFor();
       assert.ok(await picker.evaluate((node) => node === document.activeElement));
+      await picker.selectOption("Settings");
+      const sunday = main.getByRole("group", { name: "Working days" }).getByRole("button", { name: "Sun" });
+      const { width, height } = await sunday.boundingBox();
+      assert.ok(width >= 44 && height >= 44);
+      const wasOpen = await sunday.getAttribute("aria-pressed");
+      await sunday.click();
+      assert.equal(await sunday.getAttribute("aria-pressed"), wasOpen === "true" ? "false" : "true");
       await page.setViewportSize({ width: 1024, height: 500 });
 
       await page.getByRole("button", { name: /^Bookings/ }).click();
@@ -886,6 +920,7 @@ test("browser booking and Studio regressions", {
         }
         const showPolicy = status === "pending";
         await client.goto(`${base}/invoice/${token}?lang=en`);
+        await client.getByRole("heading", { level: 1, name: new RegExp(invoiceId) }).waitFor();
         const publicInvoice = await client.locator(".invoice-paper").innerText();
         assert.ok(publicInvoice.includes(appointmentTime));
         assert.equal(publicInvoice.includes(policy), showPolicy, status);

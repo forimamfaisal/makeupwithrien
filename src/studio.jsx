@@ -182,7 +182,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }
   return (
     <div className="studio-app">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Studio workspace">
         <a
           href="/"
           onClick={(e) => {
@@ -343,7 +343,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                     <span>{x.category}</span>
                     <Badge status={x.active ? "active" : "hidden"} />
                   </div>
-                  <h3>{x.name}</h3>
+                  <h2>{x.name}</h2>
                   <p>{x.description}</p>
                   <div>
                     <strong>{money(x.price, s.currency)}</strong>
@@ -480,11 +480,11 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
         <ArrowLeft size={17} /> Back to booking page
       </button>
       <div className="login-art">
-        <h1>
+        <p className="login-art-title">
           Your business,
           <br />
           <em>beautifully balanced.</em>
-        </h1>
+        </p>
         <p>
           A little space to bring your appointments,
           <br />
@@ -496,13 +496,13 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
         <span className="lock-circle">
           <LockKeyhole size={24} strokeWidth={1.3} />
         </span>
-        <h2 ref={heading} tabIndex={-1}>
+        <h1 ref={heading} tabIndex={-1}>
           {tester
             ? "Temporary tester access."
             : auth.configured
               ? "Welcome back."
               : "Make the studio yours."}
-        </h2>
+        </h1>
         <p>
           {tester
             ? "Use the temporary test password. This does not set or change the studio owner’s password."
@@ -631,10 +631,10 @@ function ReminderQueue({ data }) {
     <section className="panel reminder-queue" aria-labelledby="reminder-queue-title">
       <div className="panel-heading">
         <div>
-          <span className="eyebrow">
-            {dateLabel(tomorrow, { weekday: "long" })} · {zone}
-          </span>
           <h2 id="reminder-queue-title">Tomorrow’s WhatsApp reminders</h2>
+          <p className="reminder-date">
+            {dateLabel(tomorrow, { weekday: "long" })} · {zone}
+          </p>
         </div>
       </div>
       {bookings.length ? (
@@ -2314,16 +2314,17 @@ function Settings({ data, action }) {
                 required
               />
             </div>
-            <label className="field">
+            <div className="field" id="working-days-label">
               <span>Working days</span>
-            </label>
-            <div className="weekday-picker">
+            </div>
+            <div className="weekday-picker" role="group" aria-labelledby="working-days-label">
               {days.map((d, i) => (
                 <button
                   type="button"
                   className={
                     "filter " + (v.openDays.includes(i) ? "active" : "")
                   }
+                  aria-pressed={v.openDays.includes(i)}
                   key={d}
                   onClick={() =>
                     change(

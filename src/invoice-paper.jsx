@@ -3,20 +3,22 @@ import { Copy, MessageCircle } from "lucide-react";
 import { bookingMessage, localize } from "./i18n.jsx";
 import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, Logo, Badge } from "./ui-shared.jsx";
 
-export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid }) {
+export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
+  const Title = standalone ? "h1" : "span";
+  const SectionHeading = standalone ? "h2" : "h3";
   return localize(
     <article className="invoice-paper">
       <div className="invoice-paper-top">
         <Logo name={s.businessName} />
-        <span>
+        <Title className="invoice-kind">
           INVOICE<strong>{i.id}</strong>
-        </span>
+        </Title>
       </div>
       <div className="invoice-address">
         <div>
           <span className="eyebrow">BILLED TO</span>
-          <h3>{i.client}</h3>
+          <SectionHeading className="invoice-client">{i.client}</SectionHeading>
           <Badge
             status={
               i.paid === i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"
@@ -95,7 +97,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid })
       )}
       {!!payments.length && (
         <div className="payment-history">
-          <h3>Payment history</h3>
+          <SectionHeading className="invoice-history-title">Payment history</SectionHeading>
           {payments.map((p, index) => (
             <div key={p.id || index}>
               <p>
