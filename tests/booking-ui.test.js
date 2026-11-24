@@ -1237,6 +1237,9 @@ test("browser booking and Studio regressions", {
       const login = await studio.request.post(base + "/api/login", { data: { password } });
       assert.ok(login.ok());
       const name = "TEST Invoice status";
+      const bankDetails = "TEST BANK — NOT FOR PAYMENT";
+      const { settings } = await (await studio.request.get(base + "/api/studio")).json();
+      assert.ok((await studio.request.put(base + "/api/settings", { data: { ...settings, bankDetails } })).ok());
       const date = addDays(day, 2);
       const phone = "+620000000000";
       const availability = await studio.request.get(`${base}/api/availability?service=${service.id}&date=${date}`);
@@ -1253,7 +1256,7 @@ test("browser booking and Studio regressions", {
       assert.ok(contact.searchParams.get("text").includes(appointmentTime));
       const invoice = await studio.request.post(base + "/api/invoices", { data: {
         booking_id: bookingId, client: name, phone, description: service.name,
-        amount: service.price, date: publicData.today, due: date,
+        amount: service.price, paid: 100000, date: publicData.today, due: date,
       } });
       assert.ok(invoice.ok());
       const { id: invoiceId } = await invoice.json();
@@ -1278,6 +1281,14 @@ test("browser booking and Studio regressions", {
         const publicInvoice = await client.locator(".invoice-paper").innerText();
         assert.ok(publicInvoice.includes(appointmentTime));
         assert.equal(publicInvoice.includes(policy), showPolicy, status);
+        const cancelled = status === "cancelled";
+        assert.equal(publicInvoice.includes("Please do not make a payment for this invoice."), cancelled, status);
+        assert.equal(publicInvoice.includes(bankDetails), !cancelled, status);
+        assert.equal(publicInvoice.includes("Balance due"), !cancelled, status);
+        assert.equal(/^Due /m.test(publicInvoice), !cancelled, status);
+        assert.equal(await client.getByRole("button", { name: "Copy payment details" }).count(), cancelled ? 0 : 1, status);
+        assert.match(publicInvoice, /Payment received\s+Rp\s*100[.,]000/);
+        assert.match(publicInvoice, /Payment history[\s\S]+Rp\s*100[.,]000/);
 
         await studio.goto(base + "/studio?lang=en");
         if (status === "confirmed") {

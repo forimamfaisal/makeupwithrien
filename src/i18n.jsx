@@ -269,6 +269,8 @@ const id = {
   Total: "Total",
   "Payment received": "Pembayaran diterima",
   "Balance due": "Sisa tagihan",
+  "This booking is cancelled or expired. Please do not make a payment for this invoice.":
+    "Pemesanan ini dibatalkan atau kedaluwarsa. Jangan lakukan pembayaran untuk tagihan ini.",
   "PAYMENT DETAILS": "DETAIL PEMBAYARAN",
   "Payment history": "Riwayat pembayaran",
   "Copy payment details": "Salin detail pembayaran",
