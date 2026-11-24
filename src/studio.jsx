@@ -772,6 +772,34 @@ function Overview({
     </>
   );
 }
+function BookingUtilityAction({ icon: Icon, href, next = false, children, ...props }) {
+  const className = "small booking-utility-button" + (next ? " booking-next-step" : "");
+  const content = (
+    <>
+      {next && <small aria-hidden="true">Next step</small>}
+      <Icon size={14} aria-hidden="true" />
+      <span>{children}</span>
+    </>
+  );
+  const description = next ? "Suggested next step" : undefined;
+  return href ? (
+    <a className={"button secondary " + className} href={href} target="_blank" rel="noreferrer" aria-description={description}>
+      {content}
+    </a>
+  ) : (
+    <Button secondary type="button" className={className} aria-description={description} {...props}>
+      {content}
+    </Button>
+  );
+}
+function BookingUtilityGroup({ label, children }) {
+  return (
+    <div className="booking-utility-group" role="group" aria-label={label}>
+      <span aria-hidden="true">{label}</span>
+      <div className="booking-utility-controls">{children}</div>
+    </div>
+  );
+}
 function BookingAddress({ booking, action }) {
   const [open, setOpen] = useState(false),
     [location, setLocation] = useState(null),
@@ -779,8 +807,8 @@ function BookingAddress({ booking, action }) {
     [busy, setBusy] = useState(false);
   return (
     <>
-      <button
-        className="text-button"
+      <BookingUtilityAction
+        icon={MapPin}
         onClick={fromTrigger(() => {
           setError("");
           setLocation({
@@ -791,8 +819,8 @@ function BookingAddress({ booking, action }) {
           setOpen(true);
         })}
       >
-        Edit location <MapPin size={14} />
-      </button>
+        Edit location
+      </BookingUtilityAction>
       {open && (
         <Modal title="Makeup location" onClose={() => setOpen(false)}>
           <form
@@ -920,7 +948,7 @@ function BookingStatusActions({ booking: b, action, paid, settings }) {
             )
           }
         >
-          <Check size={14} /> Confirm
+          <Check size={14} aria-hidden="true" /> Confirm
         </Button>
       ) : (
         <Button
@@ -935,7 +963,7 @@ function BookingStatusActions({ booking: b, action, paid, settings }) {
             )
           }
         >
-          <Check size={14} /> Complete
+          <Check size={14} aria-hidden="true" /> Complete
         </Button>
       )}
       <Button
@@ -956,7 +984,7 @@ function BookingStatusActions({ booking: b, action, paid, settings }) {
             );
         }}
       >
-        <X size={14} /> Cancel
+        <X size={14} aria-hidden="true" /> Cancel
       </Button>
     </div>
   );
@@ -968,6 +996,10 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
         const invoice = data.invoices.find((i) => i.booking_id === b.id),
           paid = invoice?.paid || 0,
           total = invoice?.amount || b.price;
+        const confirmed = b.status === "confirmed";
+        const tomorrow = b.date === addDays(data.today, 1);
+        const reminderNext = confirmed && tomorrow && validWhatsApp(b.phone);
+        const paymentNext = !reminderNext && (b.status === "pending" || confirmed) && paid < total;
         return (
           <article className="booking-row" key={b.id}>
             <div className="booking-date">
@@ -1025,61 +1057,46 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
             <div className="booking-actions">
               <Badge status={b.status} />
               <strong>{money(total, data.settings.currency)}</strong>
-              <div>
+              <div className="booking-action-groups">
                 <BookingStatusActions booking={b} action={action} paid={paid} settings={data.settings} />
-                {b.status === "confirmed" && (
-                  <a
-                    className="text-button"
-                    href={calendarLink(b, data.settings)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <CalendarDays size={13} /> Add to Google Calendar
-                  </a>
-                )}
-                {!invoice && b.status !== "cancelled" && (
-                  <a
-                    className="text-button"
-                    href={reminderLink(b, data.settings)}
-                    target="_blank"
-                    rel="noreferrer"
-                    hidden={b.status !== "confirmed"}
-                  >
-                    <MessageCircle size={14} /> WhatsApp reminder
-                    {b.date === addDays(data.today, 1) ? " · Tomorrow" : ""}
-                  </a>
-                )}
-                {invoice && b.status === "confirmed" && (
-                  <a
-                    className="text-button"
-                    href={reminderLink(b, data.settings)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <MessageCircle size={14} /> WhatsApp reminder
-                    {b.date === addDays(data.today, 1) ? " · Tomorrow" : ""}
-                  </a>
-                )}
-                <BookingAddress booking={b} action={action} />
-                {!invoice && b.status !== "cancelled" && (
-                  <button
-                    className="text-button"
-                    onClick={fromTrigger(() => invoiceFromBooking(b))}
-                  >
-                    Create invoice <ReceiptText size={14} />
-                  </button>
-                )}
                 {(b.status !== "cancelled" || invoice) && (
-                  <button
-                    className="text-button"
-                    onClick={fromTrigger(() =>
-                      invoiceFromBooking({ ...b, quick: !invoice })
+                  <BookingUtilityGroup label="Payment">
+                    {!invoice && (
+                      <BookingUtilityAction
+                        icon={ReceiptText}
+                        onClick={fromTrigger(() => invoiceFromBooking(b))}
+                      >
+                        Create invoice
+                      </BookingUtilityAction>
                     )}
-                  >
-                    {invoice ? "View DP / invoice" : "Record DP"}{" "}
-                    <ReceiptText size={14} />
-                  </button>
+                    <BookingUtilityAction
+                      icon={invoice ? ReceiptText : CircleDollarSign}
+                      next={paymentNext}
+                      onClick={fromTrigger(() => invoiceFromBooking({ ...b, quick: !invoice }))}
+                    >
+                      {invoice ? "View DP / invoice" : "Record DP"}
+                    </BookingUtilityAction>
+                  </BookingUtilityGroup>
                 )}
+                {confirmed && (
+                  <BookingUtilityGroup label="Client">
+                    <BookingUtilityAction
+                      icon={MessageCircle}
+                      href={reminderLink(b, data.settings)}
+                      next={reminderNext}
+                    >
+                      WhatsApp reminder{tomorrow ? " · Tomorrow" : ""}
+                    </BookingUtilityAction>
+                  </BookingUtilityGroup>
+                )}
+                <BookingUtilityGroup label="Schedule">
+                  <BookingAddress booking={b} action={action} />
+                  {confirmed && (
+                    <BookingUtilityAction icon={CalendarDays} href={calendarLink(b, data.settings)}>
+                      Add to Google Calendar
+                    </BookingUtilityAction>
+                  )}
+                </BookingUtilityGroup>
               </div>
             </div>
           </article>

@@ -700,7 +700,7 @@ test("browser booking and Studio regressions", {
           page.getByRole("button", { name: "Sign out" }),
           page.getByRole("button", { name: "Add booking" }),
           page.getByRole("button", { name: "All", exact: true }),
-          ...await page.locator(".booking-actions .text-button").all(),
+          ...await page.locator(".booking-status-actions .button, .booking-utility-button").all(),
         ];
         for (const control of controls) {
           const target = await control.boundingBox();
@@ -709,6 +709,24 @@ test("browser booking and Studio regressions", {
         const brand = await controls[0].boundingBox();
         assert.ok(brand.x + brand.width <= (await controls[1].boundingBox()).x);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      }
+      const unpaid = page.locator(".booking-row").filter({ hasText: "TEST Unpaid" });
+      const payment = unpaid.getByRole("group", { name: "Payment" });
+      const record = payment.getByRole("button", { name: "Record DP" });
+      assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
+      const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
+      for (const [control, title] of [
+        [payment.getByRole("button", { name: "Create invoice" }), "A new invoice."],
+        [record, "Record a down payment."],
+        [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View DP / invoice" }), "Invoice details."],
+        [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit location" }), "Makeup location"],
+      ]) {
+        await control.click();
+        const dialog = page.getByRole("dialog", { name: title });
+        await dialog.waitFor();
+        await dialog.getByRole("button", { name: "Close dialog" }).click();
+        await dialog.waitFor({ state: "hidden" });
+        assert.ok(await control.evaluate((node) => node === document.activeElement));
       }
       await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Invoices");
       const invoice = page.locator(".invoice-mobile > li");
@@ -1064,6 +1082,12 @@ test("browser booking and Studio regressions", {
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       const first = queue.getByRole("link", { name: "WhatsApp reminder for TEST Sari" });
       await first.waitFor();
+      const booking = page.locator(".booking-row").filter({ hasText: "TEST Sari" });
+      const reminderAction = booking.getByRole("group", { name: "Client" })
+        .getByRole("link", { name: "WhatsApp reminder · Tomorrow" });
+      assert.equal(await reminderAction.getAttribute("href"), await first.getAttribute("href"));
+      assert.equal(await reminderAction.getAttribute("aria-description"), "Suggested next step");
+      assert.equal(await booking.locator(".booking-next-step").count(), 1);
       assert.deepEqual(await queue.locator("li strong").allTextContents(), ["TEST Sari", "TEST Maya", "TEST Dita"]);
       assert.equal(await queue.getByRole("link").count(), 2);
       assert.ok(await queue.getByText("No valid WhatsApp number").isVisible());
