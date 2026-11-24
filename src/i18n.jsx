@@ -421,8 +421,14 @@ for (const fee of Object.values(standbyFees))
     `Biaya overtime atau standby adalah ${guidePrice(fee)} per jam.`;
 for (const exclusion of Object.values(packageExclusions))
   id[exclusion] = guideCopy[exclusion];
+const translateGuideDescription = (description) => description
+  .split(/((?<=[.!?])\s+|\r?\n)/)
+  .map((sentence) => Object.hasOwn(guideCopy, sentence) ? guideCopy[sentence] : sentence)
+  .join("");
 for (const { description } of rienCatalog)
-  id[description] = description.split(/(?<=\.) /).map((sentence) => guideCopy[sentence] ?? sentence).join(" ");
+  id[description] = translateGuideDescription(description);
+export const clientGuideDescription = (description) =>
+  language === "id" ? translateGuideDescription(description) : description;
 const draftTranslations = [
   ["Check dates for {service}", "Cek jadwal {service}"],
   ["MAKEUP WITH RIEN · YOUR STUDIO", "MAKEUP WITH RIEN · STUDIO ANDA"],

@@ -641,7 +641,7 @@ test("browser booking and Studio regressions", {
         assert.ok(await prep.getByText("Make sure your hijab and inner cap are ironed.", { exact: true }).isVisible());
         assert.ok(await prep.getByText("Retouch is available for the time included in your package.", { exact: true }).isVisible());
         if (slug === "bride") {
-          assert.ok(await guide.getByText("Rp 150.000 per hour", { exact: true }).isVisible());
+          assert.equal(await guide.locator("section[aria-labelledby=guide-bride]").getByText("Overtime or standby costs Rp 150.000 per hour.").count(), 2);
           assert.equal(await guide.getByText("From Rp 350.000", { exact: true }).count(), 2);
           assert.ok(await guide.getByRole("heading", { name: "Engagement / Mom of Bride / Sister of Bride" }).isVisible());
         }
@@ -670,6 +670,42 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("service filters follow guide links, Home and browser history", async () => {
+    const page = await newPage(390);
+    const cards = page.locator(".service-card h3");
+    async function expectCategory(category, hash) {
+      await page.waitForFunction(({ category, hash }) =>
+        new URLSearchParams(location.search).get("service") === category &&
+        new URLSearchParams(location.search).get("lang") === "en" &&
+        location.hash === hash &&
+        document.querySelector(".filter[aria-pressed=true]")?.textContent === (category || "All services"),
+      { category, hash });
+      if (category) assert.deepEqual(await cards.allTextContents(), [category]);
+      else assert.ok((await cards.count()) > 1);
+    }
+    try {
+      await page.goto(base + "/pricelists/moment?lang=en");
+      await page.getByRole("link", { name: "Check dates: The Moments" }).click();
+      await expectCategory("The Moments", "#services");
+      await page.getByRole("link", { name: "Home", exact: true }).click();
+      await expectCategory(null, "");
+      await page.goBack();
+      await expectCategory("The Moments", "#services");
+      await page.getByRole("button", { name: "All services", exact: true }).click();
+      await expectCategory(null, "#services");
+      await page.goBack();
+      await expectCategory("The Moments", "#services");
+      await page.goForward();
+      await expectCategory(null, "#services");
+      await page.getByRole("button", { name: "The Guest", exact: true }).click();
+      await expectCategory("The Guest", "#services");
+      await page.reload();
+      await expectCategory("The Guest", "#services");
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("a changed public bridal price appears in the HTML guide", async () => {
     const page = await newPage(390);
     try {
@@ -686,6 +722,66 @@ test("browser booking and Studio regressions", {
         has: page.getByText("Rias saja", { exact: true }),
       });
       await rate.getByText("Rp 1.777.000", { exact: true }).waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the bridal guide shows live inclusions and exclusions for each package", async () => {
+    const page = await newPage(390);
+    const customCopy = "Hairdo and bridal accessories are included in this package.";
+    const customFee = "Overtime or standby costs Rp 200.000 per hour.";
+    const stockHairdo = "Hairdo and hijabdo are available separately with a professional stylist.";
+    const stockExclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
+    const edited = publicData.services.find((item) =>
+      item.category === "The Bride" && item.name.endsWith("Makeup Only"),
+    );
+    try {
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, services: publicData.services.map((item) => item.id === edited.id
+          ? { ...item, name: "The Bride \u2014 Makeup + Hairdo", description: `${customCopy} ${customFee}` }
+          : item) },
+      }));
+      await page.goto(base + "/pricelists/bride?lang=en");
+      const packages = page.locator("section[aria-labelledby=guide-bride]");
+      const custom = packages.locator(".guide-rates > div").filter({ hasText: "Makeup + Hairdo" });
+      await custom.getByText(customCopy).waitFor();
+      assert.match(await custom.innerText(), /Rp 200\.000 per hour/);
+      assert.doesNotMatch(await page.locator("section[aria-labelledby=guide-add-ons]").innerText(), /Rp 150\.000/);
+      assert.doesNotMatch(await custom.innerText(), /available separately|not included/);
+      const retouch = packages.locator(".guide-rates > div").filter({ hasText: "With Retouch (max 3 hours)" });
+      assert.ok((await retouch.innerText()).includes(stockHairdo));
+      assert.ok((await retouch.innerText()).includes(stockExclusions));
+      assert.equal(await page.getByText(stockExclusions, { exact: false }).count(), 1);
+      assert.equal(await page.getByText("Book them separately", { exact: false }).count(), 0);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("the Indonesian bridal guide translates unchanged terms after a Studio edit", async () => {
+    const page = await newPage(390);
+    const stockHairdo = "Hairdo and hijabdo are available separately with a professional stylist.";
+    const customHairdo = "Hairdo and an extra consultation are included.";
+    try {
+      await page.route(base + "/api/public", async (route) => {
+        const data = await (await route.fetch()).json();
+        const bride = data.services.find((item) =>
+          item.category === "The Bride" && item.name.endsWith("Makeup Only"),
+        );
+        bride.description = bride.description.replace(stockHairdo, customHairdo);
+        await route.fulfill({ json: data });
+      });
+      await page.goto(base + "/pricelists/bride?lang=id");
+      const edited = page.locator("#guide-bride + .guide-rates > div").filter({
+        has: page.getByText("Rias saja", { exact: true }),
+      });
+      await edited.getByText(customHairdo).waitFor();
+      const description = await edited.innerText();
+      assert.match(description, /Makeup memerlukan waktu sekitar dua jam per orang\./);
+      assert.match(description, /Aksesori, busana pengantin, melati, dan lensa kontak tidak termasuk\./);
+      assert.match(description, /Biaya overtime atau standby adalah Rp 150\.000 per jam\./);
+      assert.doesNotMatch(description, /Makeup takes about|tersedia terpisah/);
     } finally {
       await page.context().close();
     }

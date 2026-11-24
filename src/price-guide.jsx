@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { clientBookingMessage, clientLanguageQuery, clientLocale, clientText, t } from "./i18n.jsx";
+import { clientBookingMessage, clientGuideDescription, clientLanguageQuery, clientLocale, clientText, t } from "./i18n.jsx";
 import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, standbyFees } from "../shared/catalog.js";
 import { Button, money, variantLabel } from "./ui-shared.jsx";
 
@@ -24,16 +24,6 @@ function DatesLink({ category }) {
   </a>;
 }
 
-function BridalNote() {
-  return (
-    <>
-      <h3>{copy("Small note", "Catatan")}</h3>
-      <p>{copy("Retouch is available for up to three hours after the initial makeup application is complete.", "Retouch tersedia hingga tiga jam setelah riasan awal selesai.")}</p>
-      <p>{t(packageExclusions.bridal)}</p>
-    </>
-  );
-}
-
 function PackageNote() {
   return (
     <>
@@ -54,9 +44,7 @@ function Bride({ data }) {
     <>
       <section aria-labelledby="guide-bride">
         <h2 id="guide-bride">the Bride</h2>
-        <PackageRates category="The Bride" data={data} />
-        <p>{copy("Hairdo and hijabdo are not included in bridal makeup packages. Book them separately with a professional stylist.", "Hairdo dan hijabdo tidak termasuk dalam paket rias pengantin. Pesan terpisah melalui penata profesional.")}</p>
-        <BridalNote />
+        <PackageRates category="The Bride" data={data} showDescriptions />
       </section>
       <section aria-labelledby="guide-add-ons">
         <h2 id="guide-add-ons">{copy("Add-ons for The Bride", "Layanan tambahan untuk pengantin")}</h2>
@@ -64,9 +52,7 @@ function Bride({ data }) {
           {bridalAddOns.map(({ name, price, startsFrom }) => (
             <div key={name}><dt>{t(name)}</dt><dd>{startsFrom && copy("From ", "Mulai dari ")}{guidePrice(price)}</dd></div>
           ))}
-          <div><dt>{copy("Overtime or standby", "Tambahan waktu atau standby")}</dt><dd>{guidePrice(standbyFees.bridal)} {copy("per hour", "per jam")}</dd></div>
         </dl>
-        <BridalNote />
       </section>
       <section aria-labelledby="guide-engagement">
         <h2 id="guide-engagement">{localizedCategory(engagementCategory)}</h2>
@@ -77,7 +63,7 @@ function Bride({ data }) {
   );
 }
 
-function PackageRates({ category, data }) {
+function PackageRates({ category, data, showDescriptions = false }) {
   if (!data) return <DatesLink category={category} />;
   const services = data.services.filter((service) => service.category === category ||
     (category === engagementCategory && service.category === "Engagement & Family"));
@@ -86,7 +72,11 @@ function PackageRates({ category, data }) {
     <>
       <dl className="guide-rates">
         {services.map((service) => (
-          <div key={service.id}><dt>{t(variantLabel(service))}</dt><dd>{money(service.price, data.settings.currency).replaceAll("\u00a0", " ")}</dd></div>
+          <div key={service.id}>
+            <dt>{t(variantLabel(service))}</dt>
+            <dd>{money(service.price, data.settings.currency).replaceAll("\u00a0", " ")}</dd>
+            {showDescriptions && service.description && <dd>{clientGuideDescription(service.description)}</dd>}
+          </div>
         ))}
       </dl>
       <DatesLink category={category} />
