@@ -798,7 +798,12 @@ test("public bookings need an address or a Google Maps link", async () => {
   const missing = await request("/bookings", { ...payload, address: "   ", patokan: "TEST Landmark" }, "POST", false);
   assert.equal(missing.res.status, 400);
   assert.equal(missing.data.error, "Enter a makeup address or a Google Maps link.");
-  for (const maps_url of ["javascript:alert(1)", "https://maps.app.goo.gl.example.com/pin"]) {
+  for (const maps_url of [
+    "javascript:alert(1)",
+    "https://maps.app.goo.gl.example.com/pin",
+    "https://www.google.co.id.example.com/maps",
+    "https://www.google.co.id:8443/maps",
+  ]) {
     const invalid = await request("/bookings", { ...payload, maps_url }, "POST", false);
     assert.equal(invalid.res.status, 400);
     assert.equal(invalid.data.error, "Please enter a valid Google Maps link.");
@@ -812,6 +817,14 @@ test("public bookings need an address or a Google Maps link", async () => {
   assert.equal(row.maps_url, maps_url);
   assert.equal(row.address, "");
   assert.equal(row.price, payload.quoted_price);
+  for (const maps_url of [
+    "https://www.google.co.id/maps/place/Jakarta",
+    "https://google.co.id/maps?q=Jakarta",
+    "https://maps.google.co.uk/?q=London",
+  ]) {
+    const updated = await request("/bookings/" + row.id + "/address", { maps_url }, "PATCH");
+    assert.equal(updated.res.status, 200, maps_url);
+  }
 });
 test("payment corrections retain an audit trail and restore the invoice balance", async () => {
   const before = (await request("/studio", undefined, true)).data;
