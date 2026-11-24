@@ -1,33 +1,37 @@
 :root {
-  --bg: #faf7ee;
-  --surface: #ffffffcf;
-  --glass: #fffaf5b8;
-  --glass-border: #ffffffd6;
-  --glass-shadow: 0 14px 45px #492c1820, inset 0 1px 0 #ffffff;
-  --text: #302c28;
-  --text-muted: #756e66;
-  --border: #e6e0d9;
-  --accent: #6b2938;
-  --accent-fg: #fff;
+  color-scheme: dark;
+  --bg: #28281e;
+  --surface: #2a211a;
+  --glass: #e8d4bb14;
+  --glass-border: #b7a67f55;
+  --glass-shell: #28281eea;
+  --glass-dialog: #2a211aee;
+  --glass-shadow: inset 0 1px 0 #f3f1ea13;
+  --glass-blur: 14px;
+  --text: #f3f1ea;
+  --text-muted: #e8d4bb;
+  --border: #b7a67f55;
+  --control-border: #b7a67f;
+  --accent: #e8e2c4;
+  --accent-fg: #2a211a;
   --primary-action: var(--accent);
   --primary-action-fg: var(--accent-fg);
   --radius: 10px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --display: "DM Serif Display", Georgia, serif;
-  --soft: #f0e7df;
-  --soft-green: #e6ebe4;
-  --warm: #e7d9bd;
-  --dark: #342c27;
-  --success: #3b6750;
-  --success-bg: #edf4ed;
-  --warning: #986b25;
-  --warning-bg: #faf2e1;
-  --error: #a44337;
-  --error-bg: #fff0ec;
-  --shadow: 0 12px 45px #302c2809;
-  --overlay: #29211bb3;
-  --muted-rose: #d9bac1;
-  --pale: #f5f1eb;
+  --soft: #4a2a20;
+  --warm: #6b6b47;
+  --dark: #111312;
+  --success: #deebc7;
+  --success-bg: #38432c;
+  --warning: #f1d5a6;
+  --warning-bg: #4d3820;
+  --error: #f6cbd0;
+  --error-bg: #49252f;
+  --shadow: 0 12px 30px #11131245;
+  --overlay: #111312b3;
+  --pale: #383326;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 * {
   box-sizing: border-box;
@@ -42,7 +46,7 @@
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #ffffff73;
+  background: var(--pale);
   font-size: 14px;
   line-height: 1.65;
 }
@@ -108,23 +112,6 @@
   color: var(--accent);
   font-size: 13px;
 }
-.service-art > img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 24%;
-  opacity: 0.94;
-}
-.service-art:has(> img) > span {
-  z-index: 1;
-  color: #fff7e6;
-  text-shadow: 0 1px 8px #281a18;
-}
-.service-art:has(> img) .service-number {
-  display: none;
-}
 @media (max-width: 640px) {
   .pricelist-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -150,30 +137,13 @@
 .day-full {
   color: var(--text-muted);
 }
-.panel,
-.stat-card,
-.service-card,
-.sidebar,
-.client-header,
-.modal,
-.login-card,
-.print-toolbar {
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
-  backdrop-filter: blur(22px) saturate(135%);
-}
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 30px;
 }
 body {
   margin: 0;
-  background:
-    radial-gradient(ellipse at 5% 10%, #e7d5ce 0, transparent 48%),
-    radial-gradient(ellipse at 95% 35%, #d8ddd1 0, transparent 45%), var(--bg);
-  background-attachment: fixed;
+  background: var(--bg) linear-gradient(145deg, var(--bg), var(--surface) 48%, var(--dark));
   color: var(--text);
   font-family: var(--font);
   font-size: 14px;
@@ -209,6 +179,9 @@ h2,
 h3,
 p {
   margin: 0;
+}
+.client-app p {
+  text-wrap: pretty;
 }
 h1,
 h2 {
@@ -269,22 +242,24 @@ img {
   border-radius: 5px;
   font-weight: 550;
   font-size: 13px;
-  transition:
-    background 0.2s,
-    transform 0.2s;
+  transition: transform 140ms var(--ease-out);
   white-space: nowrap;
 }
-.button:hover:not(:disabled) {
-  filter: brightness(0.94);
-  transform: translateY(-1px);
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .button.secondary {
   background: transparent;
   color: var(--accent);
-  border-color: var(--border);
+  border-color: var(--control-border);
 }
-.button.secondary:hover {
-  background: var(--soft);
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+  .button.secondary:hover:not(:disabled) {
+    background: var(--soft);
+  }
 }
 .button.small {
   min-height: 42px;
@@ -319,17 +294,23 @@ img {
   align-items: center;
   justify-content: center;
   border-radius: 5px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .icon-button:hover {
   background: var(--soft);
 }
 .eyebrow {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 550;
-  letter-spacing: 2px;
   line-height: 1.7;
   color: var(--accent);
+  text-transform: lowercase;
+}
+.eyebrow::first-letter,
+.sidebar-caption::first-letter {
+  text-transform: uppercase;
 }
 .muted {
   color: var(--text-muted);
@@ -359,26 +340,16 @@ img {
 }
 .logo small {
   font-family: var(--font);
-  font-size: 6.5px;
-  letter-spacing: 2.3px;
+  font-size: 12px;
   display: block;
   margin-top: 7px;
   color: var(--text-muted);
-}
-.little-line {
-  height: 1px;
-  background: var(--accent);
-  width: 24px;
-  display: inline-block;
-  margin-right: 12px;
-  vertical-align: middle;
 }
 .top-note {
   text-align: center;
   background: var(--soft);
   color: var(--accent);
-  font-size: 10px;
-  letter-spacing: 1px;
+  font-size: 13px;
   padding: 8px 15px;
 }
 .client-header {
@@ -422,11 +393,12 @@ img {
 }
 .hero h1 em {
   color: var(--accent);
+  font-style: normal;
 }
 .hero-copy > p {
   max-width: 365px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.9;
   margin-bottom: 28px;
 }
@@ -435,73 +407,41 @@ img {
   align-items: center;
   gap: 8px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 22px;
 }
 .hero-detail {
-  display: flex;
-  gap: 14px;
-  margin-top: 39px;
-  align-items: center;
+  margin-top: 25px;
   color: var(--text-muted);
-  font-size: 10px;
-}
-.hero-detail > span {
-  font-size: 11px;
-  letter-spacing: 2px;
-  padding-right: 15px;
-  border-right: 1px solid var(--border);
-}
-.hero-detail p {
-  line-height: 1.6;
+  font-size: 13px;
 }
 .hero-visual {
   height: 510px;
-  position: relative;
-  margin-right: 20px;
+  display: flex;
+  flex-direction: column;
+  margin: 0 20px 0 0;
 }
 .hero-image {
   width: 100%;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   object-fit: cover;
   object-position: 50% 40%;
   border-radius: 170px 170px 5px 5px;
   background: var(--warm);
 }
-.image-label {
-  position: absolute;
-  top: 30px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 7px;
-  letter-spacing: 2.4px;
-  white-space: nowrap;
-  color: var(--accent-fg);
-  text-shadow: 0 1px 8px var(--dark);
-}
 .visual-note {
-  position: absolute;
-  bottom: 29px;
-  left: -35px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px 25px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  border: 1px solid var(--border);
+  padding: 12px 16px;
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 0 0 var(--radius) var(--radius);
   font-family: var(--display);
   font-size: 17px;
   line-height: 1.4;
   color: var(--accent);
 }
-.vertical-caption {
-  position: absolute;
-  right: -32px;
-  top: 43%;
-  writing-mode: vertical-rl;
-  font-size: 7px;
-  letter-spacing: 2.5px;
+.visual-note .eyebrow {
+  font-family: var(--font);
   color: var(--text-muted);
 }
 .promise-strip {
@@ -516,7 +456,7 @@ img {
   padding-bottom: 20px;
 }
 .promise-strip span {
-  font-size: 10px;
+  font-size: 12px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -545,7 +485,7 @@ img {
   color: var(--accent);
 }
 .section-heading > p {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.9;
   padding-bottom: 3px;
@@ -564,7 +504,7 @@ img {
   border: 1px solid transparent;
   background: none;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 .filter.active {
@@ -577,7 +517,7 @@ img {
 .currency-note {
   margin-left: auto;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .service-grid {
   display: grid;
@@ -589,45 +529,16 @@ img {
   border-radius: 7px;
   overflow: hidden;
   background: var(--surface);
-  transition: transform 0.2s;
-}
-.service-card:hover {
-  transform: translateY(-3px);
 }
 .service-art {
   height: 145px;
-  background: var(--soft);
-  position: relative;
   overflow: hidden;
-  padding: 17px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  color: var(--accent);
 }
-.service-art > span:first-child {
-  font-size: 7px;
-  letter-spacing: 2px;
-  align-self: flex-start;
-  z-index: 1;
-}
-.service-flower {
-  position: absolute;
-  right: 21px;
-  top: 27px;
-  transform: rotate(-18deg);
-}
-.service-number {
-  font-size: 10px;
-  letter-spacing: 2px;
-  z-index: 1;
-}
-.art-bridal {
-  background: var(--soft-green);
-  color: var(--success);
-}
-.art-everyday {
-  background: var(--warm);
+.service-art > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
 }
 .service-content {
   padding: 20px 18px 15px;
@@ -636,7 +547,7 @@ img {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 9px;
+  font-size: 13px;
   color: var(--text-muted);
   align-items: center;
 }
@@ -644,10 +555,6 @@ img {
   display: flex;
   align-items: center;
   gap: 4px;
-}
-.service-meta > span:first-child {
-  text-transform: uppercase;
-  letter-spacing: 1px;
 }
 .service-content h3 {
   font-family: var(--display);
@@ -690,7 +597,7 @@ img {
 .booking-note {
   text-align: center;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 13px;
   margin-top: 22px;
 }
 .experience-section {
@@ -710,7 +617,7 @@ img {
   color: var(--accent);
 }
 .experience-intro p {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   max-width: 300px;
 }
@@ -737,7 +644,7 @@ img {
   margin-bottom: 6px;
 }
 .step p {
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.8;
   color: var(--text-muted);
   max-width: 300px;
@@ -749,14 +656,11 @@ img {
   padding-top: 50px;
   padding-bottom: 50px;
 }
-.contact-band > svg {
-  color: var(--accent);
-}
 .contact-band h2 {
   font-size: 26px;
 }
 .contact-band p {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 8px;
 }
@@ -782,12 +686,9 @@ img {
 .client-footer .logo-mark svg {
   width: 22px;
 }
-.client-footer .logo small {
-  font-size: 5px;
-}
 .client-footer > span,
 .client-footer > a {
-  font-size: 9px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 .loading {
@@ -841,9 +742,6 @@ img {
   font-size: 31px;
   margin-top: 7px;
 }
-.modal-head .eyebrow {
-  font-size: 8px;
-}
 .modal-head .icon-button {
   margin-top: 2px;
   flex-shrink: 0;
@@ -865,7 +763,7 @@ img {
   width: 100%;
   padding: 11px 12px;
   min-height: 43px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
   background: var(--surface);
   color: var(--text);
@@ -874,7 +772,7 @@ img {
 .field input::placeholder,
 .field textarea::placeholder {
   color: var(--text-muted);
-  opacity: 0.7;
+  opacity: 1;
 }
 .field textarea {
   min-height: 95px;
@@ -958,7 +856,7 @@ img {
 }
 .date-button {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 5px;
   padding: 8px 2px;
   display: flex;
@@ -967,20 +865,23 @@ img {
   gap: 1px;
 }
 .date-button span {
-  font-size: 9px;
+  font-size: 11px;
 }
 .date-button strong {
   font-size: 19px;
   font-weight: 500;
 }
 .date-button small {
-  font-size: 8px;
+  font-size: 11px;
 }
 .date-button.selected,
 .time-button.selected {
   background: var(--accent);
   color: var(--accent-fg);
   border-color: var(--accent);
+}
+.date-button.selected :is(.day-open, .day-full) {
+  color: inherit;
 }
 .time-grid {
   display: grid;
@@ -990,7 +891,7 @@ img {
 }
 .time-button {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
   padding: 9px;
   font-size: 12px;
@@ -1130,10 +1031,6 @@ img {
   justify-content: center;
   padding: 100px 13%;
 }
-.login-art > svg {
-  color: var(--accent);
-  margin-bottom: 45px;
-}
 .login-art h1 {
   font-size: 53px;
   line-height: 1.12;
@@ -1208,13 +1105,9 @@ img {
   width: 34px;
   height: 40px;
 }
-.sidebar .logo small {
-  font-size: 5.5px;
-  letter-spacing: 2px;
-}
 .sidebar-caption {
-  font-size: 8px;
-  letter-spacing: 1.7px;
+  font-size: 13px;
+  text-transform: lowercase;
   color: var(--text-muted);
   margin: 0 12px 15px;
 }
@@ -1330,13 +1223,9 @@ img {
   letter-spacing: -0.5px;
 }
 .workspace-title p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
   margin-top: 10px;
-}
-.workspace-title .eyebrow {
-  font-size: 8px;
-  letter-spacing: 1.5px;
 }
 .workspace-title .button {
   font-size: 11px;
@@ -1365,7 +1254,7 @@ img {
   align-items: flex-start;
 }
 .stat-card span {
-  font-size: 9px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 .stat-card svg {
@@ -1381,7 +1270,7 @@ img {
   white-space: nowrap;
 }
 .stat-card > small {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--text-muted);
   display: block;
 }
@@ -1413,12 +1302,10 @@ img {
   font-size: 22px;
 }
 .panel-heading .eyebrow {
-  font-size: 7px;
-  letter-spacing: 1.5px;
   margin-bottom: 8px;
 }
 .panel-heading .text-button {
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .studio-note {
@@ -1429,11 +1316,7 @@ img {
   color: var(--accent);
 }
 .studio-note > .eyebrow {
-  font-size: 7px;
-  letter-spacing: 1.5px;
-}
-.studio-note > svg {
-  margin: 25px 0 18px;
+  margin-bottom: 12px;
 }
 .studio-note h2 {
   font-size: 34px;
@@ -1449,7 +1332,7 @@ img {
   font-size: 10px;
 }
 .note-divider {
-  border-top: 1px solid var(--muted-rose);
+  border-top: 1px solid var(--glass-border);
   margin: 22px 0 14px;
 }
 .studio-note > small {
@@ -1571,7 +1454,7 @@ img {
   display: flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 4px;
   padding: 7px 10px;
   color: var(--text-muted);
@@ -1584,6 +1467,14 @@ img {
   font-size: 10px;
   width: 135px;
   color: var(--text);
+}
+.search input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+.search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .table-scroll {
   width: 100%;
@@ -1659,7 +1550,7 @@ td small {
   border-top: 1px solid var(--border);
   padding-top: 20px;
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 13px;
 }
 .workspace-footer > span:first-child {
   display: flex;
@@ -1673,7 +1564,7 @@ td small {
   transform: translateX(-50%);
   z-index: 100;
   background: var(--dark);
-  color: var(--accent-fg);
+  color: var(--text);
   border-radius: 6px;
   padding: 14px 20px;
   box-shadow: var(--shadow);
@@ -1725,6 +1616,16 @@ td small {
   margin-top: 15px;
 }
 .invoice-paper {
+  color-scheme: light;
+  --surface: #f3f1ea;
+  --text: #28281e;
+  --text-muted: #4a2a20;
+  --accent: #49252f;
+  --border: #b7a67f;
+  --control-border: #847860;
+  --soft: #e8e2c4;
+  --pale: #e8d4bb;
+  color: var(--text);
   background: var(--surface);
   padding: 32px;
   border: 1px solid var(--border);
@@ -2333,20 +2234,8 @@ td small {
   .hero {
     gap: 30px;
   }
-  .hero-copy > p {
-    font-size: 12px;
-  }
   .hero-detail {
     margin-top: 30px;
-  }
-  .hero .eyebrow {
-    font-size: 8px;
-  }
-  .visual-note {
-    left: -20px;
-    font-size: 14px;
-    padding: 17px;
-    gap: 10px;
   }
   .promise-strip .container {
     gap: 65px;
@@ -2389,10 +2278,6 @@ td small {
     width: 28px;
     height: 34px;
   }
-  .sidebar .logo small {
-    font-size: 4.5px;
-    letter-spacing: 1.6px;
-  }
   .sidebar .logo svg {
     width: 23px;
   }
@@ -2418,12 +2303,6 @@ td small {
   .stat-card > strong {
     font-size: 29px;
   }
-  .stat-card > small {
-    font-size: 9px;
-  }
-  .stat-card span {
-    font-size: 10px;
-  }
   .overview-grid {
     grid-template-columns: 1fr;
   }
@@ -2439,12 +2318,6 @@ td small {
   }
   .workspace-title h1 {
     font-size: 29px;
-  }
-  .workspace-title p {
-    font-size: 10px;
-  }
-  .workspace-title .eyebrow {
-    font-size: 7px;
   }
   .workspace-title > .button {
     font-size: 10px;
@@ -2511,7 +2384,6 @@ td small {
     padding-right: 22px;
   }
   .top-note {
-    font-size: 8px;
     padding: 7px;
   }
   .client-header {
@@ -2560,45 +2432,25 @@ td small {
     margin: 18px 0 20px;
     letter-spacing: -1px;
   }
-  .hero .eyebrow {
-    font-size: 8px;
-    letter-spacing: 1.7px;
-  }
   .hero-copy > p {
     max-width: 340px;
-    font-size: 12px;
     margin-bottom: 22px;
   }
   .hero-location {
-    font-size: 9px;
     margin-top: 17px;
   }
   .hero-detail {
     display: none;
   }
   .hero-visual {
-    height: 370px;
-    width: calc(100% - 17px);
+    height: 430px;
+    width: 100%;
     max-width: 480px;
     margin: 0 auto;
   }
   .hero-image {
     border-radius: 150px 150px 4px 4px;
     object-position: 50% 35%;
-  }
-  .visual-note {
-    left: -10px;
-    bottom: 20px;
-    font-size: 16px;
-    padding: 15px 20px;
-  }
-  .vertical-caption {
-    font-size: 6px;
-    right: -22px;
-  }
-  .image-label {
-    font-size: 6px;
-    top: 20px;
   }
   .promise-strip .container {
     gap: 10px;
@@ -2607,7 +2459,6 @@ td small {
     padding-bottom: 15px;
   }
   .promise-strip span {
-    font-size: 7px;
     gap: 4px;
   }
   .promise-strip svg {
@@ -2625,7 +2476,6 @@ td small {
     margin-top: 10px;
   }
   .section-heading > p {
-    font-size: 11px;
     margin-top: 15px;
   }
   .desktop-only {
@@ -2637,37 +2487,16 @@ td small {
   }
   .filter {
     padding: 7px 10px;
-    font-size: 9px;
     min-height: 33px;
-  }
-  .currency-note {
-    font-size: 8px;
   }
   .service-grid {
     gap: 12px;
   }
   .service-art {
     height: 120px;
-    padding: 12px;
-  }
-  .service-art > span:first-child {
-    font-size: 5px;
-    letter-spacing: 1.5px;
-  }
-  .service-flower {
-    width: 85px;
-    height: 85px;
-    right: 10px;
-    top: 22px;
-  }
-  .service-number {
-    font-size: 8px;
   }
   .service-content {
     padding: 15px 12px;
-  }
-  .service-meta {
-    font-size: 7px;
   }
   .service-meta svg {
     width: 10px;
@@ -2698,7 +2527,6 @@ td small {
     width: 16px;
   }
   .booking-note {
-    font-size: 8px;
     line-height: 1.8;
   }
   .experience-section {
@@ -2711,11 +2539,7 @@ td small {
   .experience-intro h2 {
     font-size: 33px;
   }
-  .experience-intro .eyebrow {
-    font-size: 8px;
-  }
   .experience-intro p {
-    font-size: 11px;
     max-width: 320px;
   }
   .step {
@@ -2725,7 +2549,6 @@ td small {
     font-size: 13px;
   }
   .step p {
-    font-size: 10px;
     max-width: none;
   }
   .steps {
@@ -2737,18 +2560,14 @@ td small {
     gap: 15px;
     flex-wrap: wrap;
   }
-  .contact-band > svg {
-    width: 35px;
-  }
   .contact-band h2 {
     font-size: 23px;
   }
   .contact-band p {
-    font-size: 9px;
     max-width: 245px;
   }
   .contact-band > .button {
-    margin-left: 50px;
+    margin-left: 0;
     min-height: 41px;
     font-size: 11px;
     padding: 9px 16px;
@@ -2763,13 +2582,11 @@ td small {
     font-size: 15px;
   }
   .client-footer > span {
-    font-size: 8px;
     width: 130px;
     text-align: right;
     margin-left: auto;
   }
   .client-footer > a {
-    font-size: 8px;
     margin-left: auto;
   }
   .modal {
@@ -2779,10 +2596,6 @@ td small {
   }
   .modal-head h2 {
     font-size: 27px;
-  }
-  .modal-head .eyebrow {
-    font-size: 7px;
-    letter-spacing: 1.5px;
   }
   .form-grid {
     gap: 10px;
@@ -2883,10 +2696,6 @@ td small {
   .sidebar .logo {
     font-size: 19px;
   }
-  .sidebar .logo small {
-    font-size: 5px;
-    letter-spacing: 2px;
-  }
   .sidebar .logo-mark {
     width: 31px;
     height: 37px;
@@ -2976,13 +2785,8 @@ td small {
     margin-top: 7px;
   }
   .workspace-title p {
-    font-size: 10px;
     line-height: 1.8;
     max-width: 260px;
-  }
-  .workspace-title .eyebrow {
-    font-size: 6px;
-    letter-spacing: 1.4px;
   }
   .workspace-title > .button {
     font-size: 0;
@@ -3003,15 +2807,11 @@ td small {
   .stat-card {
     padding: 15px 13px;
   }
-  .stat-card span {
-    font-size: 8px;
-  }
   .stat-card > strong {
     font-size: 25px;
     margin: 12px 0 5px;
   }
   .stat-card > small {
-    font-size: 7px;
     line-height: 1.8;
   }
   .overview-grid {
@@ -3024,12 +2824,7 @@ td small {
   .panel-heading h2 {
     font-size: 21px;
   }
-  .panel-heading .eyebrow {
-    font-size: 6px;
-    letter-spacing: 1.2px;
-  }
   .panel-heading .text-button {
-    font-size: 8px;
     gap: 4px;
   }
   .panel-heading .text-button svg {
@@ -3153,9 +2948,6 @@ td small {
   .padded > h2 {
     font-size: 25px;
   }
-  .padded > .eyebrow {
-    font-size: 8px;
-  }
   .padded > p {
     font-size: 10px;
   }
@@ -3247,10 +3039,6 @@ td small {
   }
   .invoice-paper .logo-mark svg {
     width: 21px;
-  }
-  .invoice-paper .logo small {
-    font-size: 4px;
-    letter-spacing: 1.4px;
   }
   .invoice-paper-top {
     gap: 10px;
@@ -3345,11 +3133,18 @@ td small {
   }
 }
 @media (max-width: 370px) {
+  .client-header {
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .language-picker select {
+    max-width: 86px;
+  }
   .hero h1 {
     font-size: 46px;
   }
   .hero-visual {
-    height: 320px;
+    height: 390px;
   }
   .service-grid {
     gap: 8px;
@@ -3362,9 +3157,6 @@ td small {
   }
   .service-content > p {
     min-height: 115px;
-  }
-  .service-meta {
-    font-size: 6px;
   }
   .service-bottom strong {
     font-size: 10px;
@@ -3402,7 +3194,7 @@ td small {
 }
 @media print {
   body {
-    background: var(--surface);
+    background: #f3f1ea;
   }
   .public-invoice {
     padding: 0;
@@ -3473,6 +3265,9 @@ td small {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+  .button:active:not(:disabled) {
+    transform: none;
+  }
 }
 @media screen {
   .panel,
@@ -3484,13 +3279,18 @@ td small {
   .login-form,
   .print-toolbar {
     background: var(--glass);
-    border-color: var(--glass-border);
+    border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(22px) saturate(135%);
-    backdrop-filter: blur(22px) saturate(135%);
+  }
+  .sidebar,
+  .client-header,
+  .modal {
+    background: var(--glass-shell);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
   }
   .modal {
-    background: #fffaf5ed;
+    background: var(--glass-dialog);
   }
   .service-content p,
   .booking-info p,
@@ -3558,10 +3358,10 @@ td small {
   color: var(--text-muted);
 }
 .language-picker select {
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px;
-  background: var(--white);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -3575,11 +3375,14 @@ td small {
   grid-template-columns: 42px minmax(0, 1fr) auto auto auto;
 }
 @media screen and (max-width: 600px) {
+  :root {
+    --glass-blur: 10px;
+  }
   .language-picker {
     font-size: 10px;
   }
   .language-picker select {
-    width: 112px;
+    width: 102px;
   }
   .client-header {
     gap: 10px;
@@ -3595,10 +3398,6 @@ td small {
   .client-header .logo-mark {
     width: 26px;
     height: 36px;
-  }
-  .client-header .logo small {
-    font-size: 7px;
-    letter-spacing: 1px;
   }
   .expense-row {
     grid-template-columns: 30px minmax(0, 1fr) auto auto;
