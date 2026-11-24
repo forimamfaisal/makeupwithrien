@@ -3,7 +3,7 @@ import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus,
 import { bookingMessage, clientBookingMessage, clientText, t } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, appointmentInvoiceDue, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
+import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 
@@ -623,6 +623,57 @@ function Stats({ data }) {
     </div>
   );
 }
+function ReminderQueue({ data }) {
+  const tomorrow = addDays(data.today, 1);
+  const bookings = data.bookings.filter(
+    (booking) => booking.date === tomorrow && booking.status === "confirmed",
+  );
+  const zone = timezoneLabel(data.settings.timezone);
+  return (
+    <section className="panel reminder-queue" aria-labelledby="reminder-queue-title">
+      <div className="panel-heading">
+        <div>
+          <span className="eyebrow">
+            {dateLabel(tomorrow, { weekday: "long" })} · {zone}
+          </span>
+          <h2 id="reminder-queue-title">Tomorrow’s WhatsApp reminders</h2>
+        </div>
+      </div>
+      {bookings.length ? (
+        <>
+          <p className="reminder-queue-note">Open a draft, then send it in WhatsApp.</p>
+          <ul className="reminder-list" role="list">
+            {bookings.map((booking) => (
+              <li key={booking.id}>
+                <div>
+                  <strong>{booking.name}</strong>
+                  <span className="small-copy muted">
+                    {booking.time} · {booking.service_name}
+                  </span>
+                </div>
+                {validWhatsApp(booking.phone) ? (
+                  <a
+                    className="button secondary small"
+                    href={reminderLink(booking, data.settings)}
+                    aria-label={`WhatsApp reminder for ${booking.name}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+                  </a>
+                ) : (
+                  <span className="small-copy muted">No valid WhatsApp number</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="reminder-queue-note">No confirmed appointments tomorrow.</p>
+      )}
+    </section>
+  );
+}
 function Overview({
   data,
   setPage,
@@ -640,6 +691,7 @@ function Overview({
     .slice(0, 5);
   return (
     <>
+      <ReminderQueue data={data} />
       <Stats data={data} />
       <div className="overview-grid">
         <section className="panel">

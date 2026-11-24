@@ -1472,6 +1472,44 @@ img {
   font-size: 10px;
   white-space: nowrap;
 }
+.reminder-queue {
+  margin-bottom: 24px;
+}
+.reminder-queue > .panel-heading,
+.reminder-queue-note,
+.reminder-list {
+  padding-inline: clamp(15px, 3vw, 25px);
+}
+.reminder-queue-note {
+  padding-block: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.reminder-list {
+  list-style: none;
+}
+.reminder-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--border);
+}
+.reminder-list > li > div {
+  flex: 1 1 100px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reminder-list strong,
+.reminder-list > li > div > span {
+  display: block;
+}
+.reminder-list strong {
+  font-size: 14px;
+  font-weight: 550;
+}
 .studio-note {
   background: var(--soft);
   border: 1px solid var(--border);
