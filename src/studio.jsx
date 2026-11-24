@@ -45,12 +45,15 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
   const heading = useRef(null);
+  const pageFromPicker = useRef(null);
   const ready = !!data && !!auth?.authenticated;
   useEffect(() => {
     document.title = `${ready ? page : "Studio"} | ${publicData.settings.businessName}`;
   }, [ready, page, publicData.settings.businessName]);
   useEffect(() => {
-    if (ready) heading.current?.focus();
+    if (!ready) return;
+    if (pageFromPicker.current !== page) heading.current?.focus();
+    pageFromPicker.current = null;
   }, [ready, page]);
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
@@ -153,7 +156,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [Settings2, "Settings"],
   ];
   const pending = data.bookings.filter((b) => b.status === "pending").length;
-  function changePage(title) {
+  function changePage(title, fromPicker = false) {
+    if (fromPicker && title !== page) pageFromPicker.current = title;
     setPage(title);
     setError("");
   }
@@ -191,7 +195,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         <nav aria-label="Studio sections">
           <label className="studio-section-picker">
             Studio section
-            <select value={page} onChange={(e) => changePage(e.target.value)}>
+            <select value={page} onChange={(e) => changePage(e.target.value, true)}>
               {nav.map(([, title]) => (
                 <option key={title} value={title}>
                   {title === "Bookings" && pending ? `Bookings (${pending} pending)` : title}

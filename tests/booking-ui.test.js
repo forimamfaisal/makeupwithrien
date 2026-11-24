@@ -526,6 +526,17 @@ test("browser booking and Studio regressions", {
       assert.equal(await page.evaluate(() => scrollY), 0);
       await saveShot(page, "studio-1024x500-account");
 
+      await page.setViewportSize({ width: 390, height: 844 });
+      const picker = page.getByRole("combobox", { name: "Studio section" });
+      await picker.focus();
+      await picker.selectOption("Bookings");
+      await main.getByRole("heading", { name: "Bookings", level: 1 }).waitFor();
+      assert.ok(await picker.evaluate((node) => node === document.activeElement));
+      await picker.selectOption("Invoices");
+      await main.getByRole("heading", { name: "Invoices", level: 1 }).waitFor();
+      assert.ok(await picker.evaluate((node) => node === document.activeElement));
+      await page.setViewportSize({ width: 1024, height: 500 });
+
       await page.getByRole("button", { name: /^Bookings/ }).click();
       assert.ok(await main.getByRole("heading", { name: "Bookings", level: 1 }).evaluate((node) => node === document.activeElement));
       const bookingFilters = main.getByRole("group", { name: "Booking status" });
