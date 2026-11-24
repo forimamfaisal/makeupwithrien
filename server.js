@@ -26,8 +26,8 @@ CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT 
 CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL REFERENCES invoices(id), amount INTEGER NOT NULL, date TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, description TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, date TEXT NOT NULL);
 `);
-db.exec(readFileSync(join(root, "migrations/0004_booking_change_requests.sql"), "utf8"));
-db.exec(readFileSync(join(root, "migrations/0005_reschedule_invoice_due.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0005_booking_change_requests.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0006_reschedule_invoice_due.sql"), "utf8"));
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")
@@ -90,6 +90,10 @@ for (const row of db
     randomBytes(24).toString("hex"),
     row.id,
   );
+if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name === "calendar_sequence")) {
+  const calendarMigration = readFileSync(join(root, "migrations/0004_booking_calendar.sql"), "utf8");
+  db.exec(`BEGIN; ${calendarMigration} COMMIT;`);
+}
 const columns = db
   .prepare("PRAGMA table_info(invoices)")
   .all()

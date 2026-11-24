@@ -320,11 +320,16 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           {page === "Bookings" && (
-            <Bookings
-              data={data}
-              action={action}
-              invoiceFromBooking={invoiceFromBooking}
-            />
+            <>
+              {Object.hasOwn(data, "calendarPath") && (
+                <BookingCalendar path={data.calendarPath} action={action} />
+              )}
+              <Bookings
+                data={data}
+                action={action}
+                invoiceFromBooking={invoiceFromBooking}
+              />
+            </>
           )}
           {page === "Invoices" && (
             <Invoices
@@ -1078,6 +1083,54 @@ function BookingList({ rows, data, action, invoiceFromBooking }) {
     </div>
   );
 }
+function BookingCalendar({ path, action }) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const url = path ? new URL(path, window.location.origin).href : "";
+  const googleUrl = "https://calendar.google.com/calendar/r?cid=" +
+    encodeURIComponent(url.replace(/^https?:/, "webcal:"));
+  async function changeLink() {
+    if (path && !confirm("Regenerate the calendar link? The old link will stop updating. Subscribe again using the new link.")) return;
+    setBusy(true);
+    setMessage("");
+    await action("/studio/calendar", {}, "POST", path ? "Calendar link regenerated" : "Calendar link created");
+    setBusy(false);
+  }
+  return (
+    <section className="panel padded booking-calendar" aria-labelledby="booking-calendar-title">
+      <h2 id="booking-calendar-title">Live booking calendar</h2>
+      <p>Subscribe once to see new bookings, changes, and cancellations. Google Calendar controls when it refreshes, so updates may not appear right away.</p>
+      <p>Keep this link private. Anyone with it can see booking details.</p>
+      {path && (
+        <Field label="Calendar subscription URL" value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
+      )}
+      <div className="button-row">
+        {path && (
+          <>
+            <a className="button" href={googleUrl} target="_blank" rel="noreferrer">
+              <CalendarDays size={16} /> Subscribe in Google Calendar
+            </a>
+            <Button secondary onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                setMessage("Calendar link copied.");
+              } catch {
+                setMessage("Could not copy automatically. Select and copy the subscription URL above.");
+              }
+            }}>
+              <Copy size={16} /> Copy subscription URL
+            </Button>
+          </>
+        )}
+        <Button secondary={!!path} onClick={changeLink} disabled={busy}>
+          {path ? "Regenerate link" : "Create subscription link"}
+        </Button>
+      </div>
+      {message && <div className="small-copy muted" role="status">{message}</div>}
+    </section>
+  );
+}
+
 function Bookings({ data, action, invoiceFromBooking }) {
   const [filter, setFilter] = useState("All"),
     [search, setSearch] = useState("");
