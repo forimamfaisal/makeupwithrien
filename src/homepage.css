@@ -350,10 +350,6 @@ body:has(#root:empty + #catalog-startup) {
     padding-top: 1.75rem;
   }
 
-  .client-app .services-section .section-heading > p {
-    display: none;
-  }
-
   .client-app .section-heading {
     gap: 0.5rem;
   }

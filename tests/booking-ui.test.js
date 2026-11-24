@@ -148,6 +148,22 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("the mobile homepage shows the configured service area", async () => {
+    const page = await newPage(390);
+    try {
+      const location = "Jakarta Selatan and Jakarta Pusat by appointment";
+      await page.route(base + "/api/public", async (route) => {
+        const data = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...data, settings: { ...data.settings, location } } });
+      });
+      await page.goto(base + "/?lang=en");
+      const serviceArea = page.locator("#services").getByText(location, { exact: true });
+      await serviceArea.waitFor({ state: "visible" });
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("public catalog outage keeps the portfolio and pricelists available and can retry", async () => {
     const page = await newPage(390);
     try {
