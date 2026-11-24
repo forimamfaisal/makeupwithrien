@@ -96,6 +96,7 @@ const id = {
   Home: "Beranda",
   "A LITTLE GLOW, A LOT OF YOU": "SEDIKIT GLOW, TETAP DIRI ANDA",
   "Your moment,": "Momen Anda,",
+  "beautifully made.": "dirias sepenuh hati.",
   beautifully: "dirias",
   "made.": "sepenuh hati.",
   "Makeup that celebrates you. From life’s biggest days to just-because moments, find your look and leave the rest to us.":
@@ -186,6 +187,7 @@ const id = {
   Services: "Layanan",
   "How it works": "Cara pesan",
   "Studio login": "Masuk studio",
+  Footer: "Navigasi bawah",
   "Book your moment": "Pesan jadwal",
   "Explore services": "Lihat layanan",
   "Find your service": "Pilih layanan",

@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, ArrowRight, MapPin, Check, Menu, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, ArrowRight, MapPin, Menu, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
@@ -157,6 +157,15 @@ function Client({ data, navigate, restoreFocus }) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(service);
   }
+  const recentBookings = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  })();
+  const bridalFrom = groups.get("The Bride")?.reduce((lowest, item) => Math.min(lowest, item.price), Infinity);
   const categories = [
     "All services",
     ...groups.keys(),
@@ -185,7 +194,7 @@ function Client({ data, navigate, restoreFocus }) {
     section.querySelector("h2")?.focus({ preventScroll: true });
   }
   return localize(
-    <div className="client-app">
+    <div className="client-app editorial">
       <header
         onKeyDown={(e) => {
           if (!menu || e.key !== "Escape") return;
@@ -251,16 +260,14 @@ function Client({ data, navigate, restoreFocus }) {
               <h1 ref={heading} tabIndex={-1}>
                 {s.tagline === "Your moment, beautifully made." ? (
                   <>
-                    Your moment,
-                    <br />
-                    <em>beautifully</em> made.
+                    Your moment,{" "}
+                    <span className="head-turn">beautifully made.</span>
                   </>
                 ) : (
                   s.tagline
                 )}
               </h1>
-              <span className="hero-tagline">A LITTLE GLOW, A LOT OF YOU</span>
-              <p>
+              <p className="hero-lede">
                 Makeup that celebrates you. From life’s biggest days to
                 just-because moments, find your look and leave the rest to us.
               </p>
@@ -270,40 +277,18 @@ function Client({ data, navigate, restoreFocus }) {
                 </a>
                 <a href="#the-looks" className="hero-work-link" onClick={followSection}>Discover the looks <ArrowRight size={17} /></a>
               </div>
-              <div className="hero-location">
-                <MapPin size={16} />
+              <p className="hero-location">
+                <MapPin size={16} aria-hidden="true" />
                 <span>{s.location}</span>
-              </div>
-              <div className="hero-detail">
-                <p>
-                  Thoughtful artistry.
-                  <br />
-                  Effortless confidence.
-                </p>
-              </div>
+              </p>
             </div>
             <figure className="hero-visual">
               <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" hero />
               <figcaption className="hero-caption">
-                <p className="image-label">THE ART OF FEELING LIKE YOU</p>
-                <p className="visual-note">
-                  A beautiful look. <em>An even better feeling.</em>
-                </p>
+                <span>The Bride</span>
+                {bridalFrom && <span>{t("From")} {money(bridalFrom, s.currency)}</span>}
               </figcaption>
             </figure>
-          </div>
-        </section>
-        <section className="promise-strip">
-          <div className="container">
-            <span>
-              <Check size={17} /> Personalized to you
-            </span>
-            <span>
-              <Check size={17} /> Premium products
-            </span>
-            <span>
-              <Check size={17} /> Made for your moment
-            </span>
           </div>
         </section>
         <Portfolio />
@@ -311,7 +296,7 @@ function Client({ data, navigate, restoreFocus }) {
           <div className="section-heading">
             <div>
               <h2 tabIndex={-1}>
-                A look for <em>every occasion.</em>
+                A look for <span className="head-turn">every occasion.</span>
               </h2>
             </div>
             <p>
@@ -416,6 +401,9 @@ function Client({ data, navigate, restoreFocus }) {
           </p>
         </section>
 
+        <figure className="plate">
+          <Portrait name="pearl-detail" alt="Shimmering eye makeup and rose lips with an ivory hijab" />
+        </figure>
         <section className="container pricelist-section" id="pricelists">
           <div className="section-heading">
             <div>
@@ -444,17 +432,13 @@ function Client({ data, navigate, restoreFocus }) {
               </article>
             ))}
           </div>
-          <p className="booking-note">
-            {bookingMessage("policy")}
-          </p>
         </section>
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
               <h2 tabIndex={-1}>
-                Your next glow,
-                <br />
-                <em>in three little steps.</em>
+                Your next glow,{" "}
+                <span className="head-turn">in three little steps.</span>
               </h2>
               <p>
                 We believe booking your makeup should feel as good as the
@@ -464,57 +448,47 @@ function Client({ data, navigate, restoreFocus }) {
             <div className="steps">
               {[
                 [
-                  "01",
                   "Find your look",
                   "Explore the menu and choose the service that feels right for your occasion.",
                 ],
                 [
-                  "02",
                   "Make it a date",
                   "See live availability and request the time that works for you.",
                 ],
                 [
-                  "03",
                   "Leave it to us",
                   "We’ll confirm your appointment. All you need to do is look forward to it.",
                 ],
-              ].map(([n, title, copy]) => (
-                <div className="step" key={n}>
-                  <span>{n}</span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{copy}</p>
-                  </div>
-                </div>
+              ].map(([title, copy]) => (
+                <p className="step" key={title}>
+                  <strong>{title}.</strong> {copy}
+                </p>
               ))}
             </div>
           </div>
         </section>
-        <section className="container recent-bookings">
-          <h2>Your recent requests on this device</h2>
-          <p className="muted">
-            Keep your private status link to check your booking or request a
-            change.
-          </p>
-          {(() => {
-            try {
-              return JSON.parse(
-                localStorage.getItem("rien-bookings") || "[]",
-              ).map((b) => (
-                <a
-                  className="button secondary small"
-                  key={b.token}
-                  href={"/booking/" + b.token + clientLanguageQuery}
-                >
-                  {b.service} · {dateLabel(b.date)} · {b.id}
-                </a>
-              ));
-            } catch {
-              return null;
-            }
-          })()}
-        </section>
+        {recentBookings.length > 0 && (
+          <section className="container recent-bookings">
+            <h2>Your recent requests on this device</h2>
+            <p className="muted">
+              Keep your private status link to check your booking or request a
+              change.
+            </p>
+            {recentBookings.map((b) => (
+              <a
+                className="button secondary small"
+                key={b.token}
+                href={"/booking/" + b.token + clientLanguageQuery}
+              >
+                {b.service} · {dateLabel(b.date)} · {b.id}
+              </a>
+            ))}
+          </section>
+        )}
         <section className="contact-band container">
+          <figure className="contact-photo">
+            <Portrait name="final-touch" alt="A brush applying the finishing touches to luminous makeup" />
+          </figure>
           <div>
             <h2>Something special in mind?</h2>
             <p>
@@ -537,19 +511,52 @@ function Client({ data, navigate, restoreFocus }) {
           )}
         </section>
       </main>
+      <div className="booking-bar">
+        <a href="#services" className="button" onClick={followSection}>
+          Book your moment <ArrowUpRight size={17} />
+        </a>
+      </div>
       <footer className="footer-band">
         <div className="client-footer container">
-          <Logo name={s.businessName} />
-          <span>Made with care. Worn with confidence.</span>
-          <a
-            href="/studio"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/studio");
-            }}
-          >
-            Studio login <LockKeyhole size={13} />
-          </a>
+          <div className="footer-mark">
+            <Logo name={s.businessName} />
+            <span>Made with care. Worn with confidence.</span>
+          </div>
+          <nav className="footer-index" aria-label="Footer">
+            <div>
+              <h2>Our services</h2>
+              <ul>
+                {categories.slice(1).map((key) => (
+                  <li key={key}><a href="#services" onClick={(e) => { setCategory(key); followSection(e); }}>{key}</a></li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h2>Pricelists</h2>
+              <ul>
+                {priceGuides.map((guide) => (
+                  <li key={guide.key}><a href={`/pricelists/${guide.key}${clientLanguageQuery}`}>{guide.title}</a></li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h2>Studio</h2>
+              <ul>
+                <li>{s.location}</li>
+                <li>
+                  <a
+                    href="/studio"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate("/studio");
+                    }}
+                  >
+                    Studio login <LockKeyhole size={13} />
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </nav>
         </div>
       </footer>
       {selected && (

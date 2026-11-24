@@ -79,7 +79,7 @@ export default function Portfolio() {
       <div className="section-heading">
         <div>
           <span className="eyebrow">{t("SELECTED WORK / BY RIEN")}</span>
-          <h2 id="portfolio-title" tabIndex={-1}>{t("Different looks.")} <em>{t("Always you.")}</em></h2>
+          <h2 id="portfolio-title" tabIndex={-1}>{t("Different looks.")} <span className="head-turn">{t("Always you.")}</span></h2>
         </div>
         <p>{t("A closer look at Rien’s artistry, from soft definition to the final touch.")}</p>
       </div>

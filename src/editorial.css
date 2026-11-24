@@ -1,0 +1,675 @@
+/* Hallmark · shape: Photographic (swapped from Letter: no first-person copy was supplied) · genre: editorial · theme: Specimen (deal specimen,editorial,vellum) · job: book · draw: 6e1d79
+ * hero: Ledge · nav: bar with the booking action (swapped from search-led: nothing to search) · footer: index columns · imagery: photographs, Rien's own looks · signature: the bridal veil portrait at full height with its real price set under it like a plate caption
+ * axes: light/high-contrast-serif/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: P, a booking page argues little, so the photographs and real prices carry it and the slogans, badges and check strip are cut */
+/* Hallmark · waive 49b · links are Rien's real category and pricelist titles in the footer index and pricelist cards · shortening them would change her copy, so they wrap at 320px and 1024px */
+/* Hallmark · answered: accent is Rien's plum, not Specimen's ink blue, because the owner fixed the existing palette */
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodoni-moda-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  src: url("/fonts/bodoni-moda-italic-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/geist-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --color-paper: #f3f1ea;
+  --color-paper-2: #e8e2c4;
+  --color-paper-3: #fdfbf6;
+  --color-ink: #2a211a;
+  --color-ink-2: #28281e;
+  --color-muted: #5f5747;
+  --color-rule: #d8cfbb;
+  --color-rule-2: #847860;
+  --color-accent: #49252f;
+  --color-accent-hover: #4a2a20;
+  --color-accent-ink: #f3f1ea;
+  --color-focus: #49252f;
+  --font-display: "Bodoni Moda", ui-serif, Georgia, serif;
+  --font-body: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --tracking-display: -0.02em;
+  --rule-hair: 1px;
+  --ed-container: 1320px;
+  --ed-gutter: 48px;
+  --ed-section: 120px;
+  --ed-header: 107px;
+}
+html,
+body {
+  overflow-x: clip;
+}
+.editorial {
+  --bg: var(--color-paper);
+  --surface: var(--color-paper-3);
+  --text: var(--color-ink);
+  --text-muted: var(--color-muted);
+  --border: var(--color-rule);
+  --control-border: var(--color-rule-2);
+  --accent: var(--color-accent);
+  --accent-hover: var(--color-accent-hover);
+  --accent-fg: var(--color-accent-ink);
+  --soft: var(--color-paper-2);
+  --font: var(--font-body);
+  --display: var(--font-display);
+  --radius: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+.editorial :focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.editorial .container {
+  max-width: var(--ed-container);
+  padding-inline: var(--ed-gutter);
+}
+.editorial :is(h1, h2) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-variation-settings: "opsz" 96;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.editorial .head-turn {
+  display: block;
+  color: var(--color-accent);
+}
+.editorial ::selection {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
+html {
+  scrollbar-color: var(--color-rule-2) var(--color-paper);
+}
+.editorial .button {
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.editorial .button.secondary {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+.editorial .button:active:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+.editorial .button.secondary:active:not(:disabled),
+.editorial .filter:active:not(:disabled) {
+  background: var(--color-paper-2);
+}
+.editorial .icon-button:disabled {
+  color: var(--color-muted);
+  border-color: var(--color-rule);
+}
+
+/* masthead */
+.editorial .top-note {
+  background: transparent;
+  color: var(--color-muted);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  font-size: 13px;
+}
+.editorial header {
+  border-bottom: var(--rule-hair) solid var(--color-ink);
+}
+.editorial .client-header {
+  min-height: 72px;
+}
+.editorial .client-header nav {
+  font-size: 14px;
+  gap: 28px;
+}
+.editorial .logo {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+.editorial .logo small {
+  display: none;
+}
+.editorial .logo-mark {
+  background: transparent;
+  color: var(--color-accent);
+}
+
+/* hero: the portrait at full height, the head resting at its base */
+.editorial .hero-band {
+  background: var(--color-paper);
+  border-top: 0;
+}
+.editorial .hero {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 48px;
+  align-items: stretch;
+  height: clamp(560px, calc(100svh - var(--ed-header)), 860px);
+  padding-block: 0;
+}
+.editorial .hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 48px 0 56px;
+}
+.editorial .hero h1 {
+  font-size: clamp(3.25rem, 5.4vw, 5.75rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+  margin: 0 0 28px;
+  max-width: none;
+}
+.editorial .hero-copy > .hero-lede {
+  color: var(--color-muted);
+  font-size: 18px;
+  line-height: 1.55;
+  max-width: 34ch;
+  margin-bottom: 32px;
+}
+.editorial .hero-work-link {
+  font-size: 14px;
+  text-decoration-thickness: 1px;
+}
+.editorial .hero-location {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: var(--rule-hair) solid var(--color-rule);
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.editorial .hero-visual {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-width: none;
+  margin: 0;
+  background: transparent;
+  overflow: visible;
+  border-inline-start: var(--rule-hair) solid var(--color-ink);
+  padding: 24px 0 0 24px;
+}
+.editorial .hero-visual::after {
+  content: none;
+}
+.editorial .hero-visual picture {
+  position: relative;
+  display: block;
+  min-height: 0;
+}
+.editorial .hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: center 28%;
+  background: var(--color-paper-2);
+}
+.editorial .hero-caption {
+  position: static;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 16px 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 14px;
+}
+.editorial .hero-caption > span:first-child {
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.editorial .hero-caption > span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+/* section heads */
+.editorial .section-heading {
+  align-items: end;
+  border-top: var(--rule-hair) solid var(--color-ink);
+  padding-top: 28px;
+  margin-bottom: 40px;
+}
+.editorial .section-heading h2 {
+  font-size: clamp(2.25rem, 3.6vw, 3.75rem);
+}
+.editorial .section-heading > p {
+  color: var(--color-muted);
+  font-size: 16px;
+}
+.editorial .eyebrow {
+  display: none;
+}
+
+/* the looks */
+.editorial .portfolio-section {
+  background: var(--color-paper);
+  padding-block: var(--ed-section) 0;
+}
+.editorial .portrait-rail figure,
+.editorial .portrait-image {
+  border-radius: 0;
+}
+.editorial .portrait-rail figure {
+  background: transparent;
+}
+.editorial .portrait-rail figure::after {
+  content: none;
+}
+.editorial .portrait-rail figcaption {
+  position: static;
+  background: transparent;
+  color: var(--color-ink);
+  padding: 12px 0 0;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.editorial .portrait-rail figcaption > span {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.editorial .portrait-rail figcaption > p {
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.editorial .portfolio-toolbar,
+.editorial .portfolio-footnote {
+  color: var(--color-muted);
+}
+.editorial .icon-button {
+  border-radius: 0;
+}
+
+/* services as a price list */
+.editorial .services-section {
+  padding-top: var(--ed-section);
+}
+.editorial .filter-row {
+  gap: 4px 24px;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  margin-bottom: 0;
+}
+.editorial .filter {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 12px 0;
+  min-height: 44px;
+  color: var(--color-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.editorial .filter.active {
+  background: transparent;
+  color: var(--color-ink);
+  border-bottom-color: var(--color-accent);
+}
+.editorial .currency-note {
+  color: var(--color-muted);
+}
+.editorial .service-grid {
+  display: block;
+}
+.editorial .service-card {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: 48px;
+  padding: 48px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+.editorial .service-art {
+  aspect-ratio: 4 / 5;
+  border-radius: 0;
+  background: var(--color-paper-2);
+}
+.editorial .service-art > img {
+  border-radius: 0;
+}
+.editorial .service-content {
+  padding: 0;
+}
+.editorial .service-content h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  line-height: 1.05;
+  letter-spacing: var(--tracking-display);
+  margin-bottom: 20px;
+}
+.editorial .service-variants {
+  border-top: var(--rule-hair) solid var(--color-ink);
+}
+.editorial .service-variants li {
+  padding: 16px 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+.editorial .service-variant-summary {
+  font-size: 16px;
+}
+.editorial .service-variant-summary > :last-child {
+  font-variant-numeric: tabular-nums;
+}
+.editorial .service-variant-description,
+.editorial .service-quotes {
+  color: var(--color-muted);
+}
+.editorial .service-variant-description {
+  max-width: 65ch;
+}
+.editorial .service-quotes {
+  background: transparent;
+  border-radius: 0;
+  padding: 16px 0 0;
+}
+.editorial .service-bottom {
+  border-top: 0;
+  padding-top: 24px;
+}
+.editorial .service-bottom strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.editorial .service-bottom strong small {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.editorial .booking-note {
+  color: var(--color-muted);
+}
+
+/* the full-bleed plate */
+.editorial .plate {
+  margin: var(--ed-section) 0 0;
+}
+.editorial .plate .portrait-image {
+  width: 100%;
+  height: clamp(320px, 56vw, 760px);
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+/* pricelists */
+.editorial .pricelist-section {
+  padding-top: var(--ed-section);
+}
+.editorial .pricelist-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.editorial .pricelist-card img {
+  border-radius: 0;
+  outline: var(--rule-hair) solid var(--color-rule);
+}
+.editorial .pricelist-card a {
+  white-space: nowrap;
+}
+.editorial .pricelist-card strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+}
+
+/* how booking works, as prose */
+.editorial .experience-section {
+  background: var(--color-paper-2);
+  margin-top: var(--ed-section);
+  padding-block: 96px;
+}
+.editorial .experience-section > .container {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 48px;
+  align-items: start;
+}
+.editorial .experience-intro h2 {
+  font-size: clamp(2.25rem, 3.6vw, 3.75rem);
+}
+.editorial .experience-intro p {
+  color: var(--color-muted);
+  font-size: 16px;
+  margin-top: 20px;
+}
+.editorial .steps {
+  display: block;
+  border-top: var(--rule-hair) solid var(--color-ink);
+}
+.editorial .step {
+  display: block;
+  padding: 20px 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+  font-size: 18px;
+  line-height: 1.55;
+  max-width: 48ch;
+  color: var(--color-ink);
+}
+.editorial .step strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 24px;
+}
+
+/* close: booking beside one last photograph */
+.editorial .contact-band {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-rows: auto auto;
+  column-gap: 48px;
+  align-content: center;
+  margin-block: var(--ed-section);
+  padding-block: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.editorial .contact-photo {
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+.editorial .contact-photo .portrait-image {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.editorial .contact-band h2 {
+  font-size: clamp(2.5rem, 4.4vw, 4.5rem);
+  margin-bottom: 20px;
+}
+.editorial .contact-band p {
+  color: var(--color-muted);
+  font-size: 18px;
+}
+.editorial .contact-band > div,
+.editorial .contact-band > .button {
+  grid-column: 2;
+}
+.editorial .contact-band > div {
+  align-self: end;
+}
+.editorial .contact-band > .button {
+  align-self: start;
+  justify-self: start;
+  margin: 32px 0 0;
+}
+
+/* footer: index columns */
+.editorial .footer-band {
+  background: var(--color-paper);
+  border-top: var(--rule-hair) solid var(--color-ink);
+}
+.editorial .client-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 48px;
+  align-items: start;
+  padding-block: 56px;
+}
+.editorial .footer-mark {
+  display: grid;
+  gap: 12px;
+  color: var(--color-muted);
+}
+.editorial .footer-index {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 3fr);
+  gap: 48px;
+}
+.editorial .footer-index h2 {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-muted);
+  margin-bottom: 12px;
+}
+.editorial .footer-index ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.editorial .footer-index li {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.editorial .footer-index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--color-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .editorial .footer-index a:hover,
+  .editorial .client-header nav > a:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.editorial .booking-bar {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  :root {
+    --ed-gutter: 24px;
+    --ed-section: 88px;
+  }
+  .editorial .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    height: auto;
+  }
+  .editorial .hero-visual {
+    order: -1;
+    width: auto;
+    border-inline-start: 0;
+    padding: 0;
+    margin-inline: calc(var(--ed-gutter) * -1);
+  }
+  .editorial .hero-image {
+    position: static;
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+  .editorial .hero-caption {
+    padding-inline: var(--ed-gutter);
+    border-bottom: var(--rule-hair) solid var(--color-ink);
+  }
+  .editorial .hero-copy {
+    padding: 32px 0 48px;
+  }
+  .editorial .service-card,
+  .editorial .experience-section > .container,
+  .editorial .client-footer,
+  .editorial .footer-index {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .editorial .contact-band {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 0;
+  }
+  .editorial .contact-photo {
+    grid-row: auto;
+    margin-bottom: 32px;
+  }
+  .editorial .contact-band > div,
+  .editorial .contact-band > .button {
+    grid-column: auto;
+  }
+}
+@media (max-width: 680px) {
+  :root {
+    --ed-gutter: 20px;
+    --ed-section: 72px;
+  }
+  .editorial .hero h1 {
+    font-size: clamp(2.75rem, 13vw, 4rem);
+  }
+  .editorial .logo {
+    font-size: 19px;
+  }
+  .editorial .service-art {
+    aspect-ratio: 3 / 2;
+  }
+  .editorial .filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .editorial .footer-index {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .editorial .booking-bar {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding: 12px var(--ed-gutter) calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-paper);
+    border-top: var(--rule-hair) solid var(--color-ink);
+  }
+  .editorial .booking-bar .button {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editorial *,
+  .editorial *::before,
+  .editorial *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
