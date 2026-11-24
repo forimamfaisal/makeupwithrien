@@ -1,10 +1,11 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, MapPin, Menu, Flower2, Download, MessageCircle, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, MapPin, Menu, Flower2, MessageCircle, LockKeyhole } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio, { Portrait } from "./portfolio.jsx";
+import "./homepage.css";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
@@ -110,15 +111,6 @@ const priceGuides = [
   { key: "guest", title: "The Guest" },
   { key: "moment", title: "The Moments" },
 ];
-const guideFor = (category) =>
-  ({
-    "The Bride": "bride",
-    [engagementCategory]: "bride",
-    "The Graduate": "graduation",
-    "The Companion": "graduation",
-    "The Guest": "guest",
-    "The Moments": "moment",
-  })[category];
 function GuideCover({ guide, size }) {
   const cover = `/pricelists/${guide}-cover`;
   return (
@@ -243,7 +235,7 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
           </nav>
           <LanguagePicker className="header-language" />
           <a href="#services" className="button small header-book" onClick={followSection}>
-            Book your moment <ArrowUpRight size={16} />
+            Book your moment
           </a>
         </div>
       </header>
@@ -267,11 +259,12 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
             </figure>
           </div>
         </section>
-        <Portfolio />
         <section className="services-section container" id="services">
           <div className="section-heading">
             <div>
-              <h2 tabIndex={-1}>Makeup services</h2>
+              <h2 tabIndex={-1}>
+                Our services
+              </h2>
             </div>
             <p className="service-location"><MapPin size={16} aria-hidden="true" /> {s.location}</p>
           </div>
@@ -285,16 +278,18 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
             </div>
           ) : <>
           <div className="filter-row">
-            {categories.map((c) => (
-              <button
-                key={c}
-                className={currentCategory === c ? "filter active" : "filter"}
-                aria-pressed={currentCategory === c}
-                onClick={() => setCategory(c)}
-              >
-                {c === engagementCategory ? "Engagement & family" : c}
-              </button>
-            ))}
+            <div className="category-tabs" role="group" aria-label="Our services">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  className={currentCategory === c ? "filter active" : "filter"}
+                  aria-pressed={currentCategory === c}
+                  onClick={() => setCategory(c)}
+                >
+                  {c === engagementCategory ? "Engagement & family" : c}
+                </button>
+              ))}
+            </div>
             <span className="currency-note">Prices in {s.currency}</span>
           </div>
           <div className="service-grid">
@@ -312,17 +307,22 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
                 const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
                 return (
                   <article className="service-card" key={key}>
-                    <div className="service-art">
-                      {key === "The Bride" ? (
-                        <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" />
-                      ) : guideFor(key) ? (
-                        <GuideCover guide={guideFor(key)} size="(max-width: 960px) 46vw, 360px" />
-                      ) : (
-                        <span>{key}</span>
-                      )}
+                    <div className="service-bottom">
+                      <h3>{key}</h3>
+                      <strong>
+                        <small>{t("From")} </small>
+                        {money(service.price, s.currency)}
+                      </strong>
+                      <button
+                        type="button"
+                        className="service-group-book"
+                        onClick={fromTrigger(() => setSelected(service))}
+                        aria-label={messageText("Check dates for {service}", { service: key })}
+                      >
+                        Check dates
+                      </button>
                     </div>
                     <div className="service-content">
-                      <h3>{key}</h3>
                       <ul className="service-variants">
                         {variants.map((item) => {
                           const showDescription = item.id === service.id || !stockDescriptionIds.has(item.id);
@@ -336,6 +336,14 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
                                   {money(item.price, s.currency)}
                                   <small>{durationLabel(item.duration)}</small>
                                 </span>
+                                <button
+                                  type="button"
+                                  className="button small service-variant-book"
+                                  onClick={fromTrigger(() => setSelected(item))}
+                                  aria-label={`${t("Check dates")}: ${t(key)}, ${t(variantLabel(item))}`}
+                                >
+                                  Check dates
+                                </button>
                               </div>
                               {rowDescription && <p className="service-variant-description">{rowDescription}</p>}
                             </li>
@@ -349,17 +357,6 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
                           {exclusions && <p>{exclusions}</p>}
                         </div>
                       )}
-                      <div className="service-bottom">
-                        <button
-                          className="button secondary small"
-                          onClick={fromTrigger(() => setSelected(service))}
-                          aria-label={messageText("Check dates for {service}", {
-                            service: key,
-                          })}
-                        >
-                          Check dates
-                        </button>
-                      </div>
                     </div>
                   </article>
                 );
@@ -399,7 +396,7 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
                     {t("Read pricelist")}
                   </a>
                   <a href={`/pricelists/${guide.key}.pdf`} download aria-label={`${t("Download PDF")}: ${guide.title}`}>
-                    {t("Download PDF")} <Download size={16} aria-hidden="true" />
+                    {t("Download PDF")}
                   </a>
                 </div>
               </article>
@@ -409,6 +406,7 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
             {bookingMessage("policy")}
           </p>
         </section>
+        <Portfolio />
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
@@ -459,7 +457,7 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
                   key={b.token}
                   href={"/booking/" + b.token + clientLanguageQuery}
                 >
-                  {b.service} · {dateLabel(b.date)} · {b.id}
+                  {b.service}, {dateLabel(b.date)} ({b.id})
                 </a>
               ));
             } catch {
@@ -485,7 +483,7 @@ function Client({ data, status, retry, navigate, restoreFocus }) {
             </a>
           ) : (
             <a href="#services" className="button secondary" onClick={followSection}>
-              Find your service <ArrowUpRight size={17} />
+              Find your service
             </a>
           )}
         </section>

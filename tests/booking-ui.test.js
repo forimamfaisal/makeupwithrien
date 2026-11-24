@@ -136,12 +136,12 @@ test("browser booking and Studio regressions", {
       }), ["1", "none", "0s"]);
       assert.equal(bookingChunks.length, 0);
       assert.deepEqual(privateLinkChunks, []);
-      await page.locator(".service-card").first().getByRole("button").press("Enter");
+      await page.locator(".service-group-book").first().press("Enter");
       const close = page.getByRole("button", { name: "Close dialog" });
       await page.locator("dialog .date-grid").waitFor();
       assert.equal(bookingChunks.length, 1);
       await close.press("Escape");
-      assert.ok(await page.locator(".service-card").first().getByRole("button").evaluate((node) => node === document.activeElement));
+      assert.ok(await page.locator(".service-group-book").first().evaluate((node) => node === document.activeElement));
     } finally {
       release();
       await page.context().close();
@@ -215,6 +215,29 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("a package's price row opens availability for that exact package", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base + "/?lang=en");
+      const bride = publicData.services.filter((item) => item.category === "The Bride");
+      const opener = page.locator(".service-card").first().locator(".service-variant-book").nth(1);
+      const availability = page.waitForRequest((request) => {
+        const url = new URL(request.url());
+        return url.pathname === "/api/availability" && url.searchParams.get("service") === String(bride[1].id);
+      });
+      await opener.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      await dialog.waitFor();
+      assert.equal(await dialog.getByLabel("Choose your package").inputValue(), String(bride[1].id));
+      await availability;
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.ok(await opener.evaluate((node) => node === document.activeElement));
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("catalog always shows the localized deposit policy and only adds custom notes", async () => {
     const page = await newPage(390);
     try {
@@ -249,7 +272,7 @@ test("browser booking and Studio regressions", {
       assert.ok(box.x + box.width <= 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
       for (const control of await page.locator(
-        ".client-header > a:first-child, .service-bottom .button, .contact-band > .button",
+        ".client-header > a:first-child, .service-group-book, .service-variant-book, .contact-band > .button",
       ).all()) {
         const { width, height } = await control.boundingBox();
         assert.ok(width >= 44 && height >= 44, `Catalog target: ${width} × ${height}`);
@@ -272,7 +295,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await menu.getAttribute("aria-expanded"), "false");
       assert.equal(await link.isVisible(), false);
       assert.ok(await menu.evaluate((node) => node === document.activeElement));
-      await page.locator(".service-card").first().getByRole("button").click();
+      await page.locator(".service-group-book").first().click();
       const dates = page.locator(".date-button");
       await dates.first().waitFor();
       assert.equal(await dates.count(), 7);
@@ -369,7 +392,7 @@ test("browser booking and Studio regressions", {
         await menu.focus();
         await page.keyboard.press("Enter");
         assert.equal(await nav.isVisible(), false);
-        const book = page.locator(".service-card").first().getByRole("button");
+        const book = page.locator(".service-group-book").first();
         await book.click();
         const dialog = page.getByRole("dialog");
         await dialog.waitFor();
@@ -429,7 +452,7 @@ test("browser booking and Studio regressions", {
           await route.fulfill({ json: { id: "TEST-RECEIPT", token: "test-receipt" } });
         });
         await page.goto(base + "/?lang=en");
-        await page.locator(".service-card").first().getByRole("button").click();
+        await page.locator(".service-group-book").first().click();
         const dialog = page.getByRole("dialog");
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
@@ -504,7 +527,7 @@ test("browser booking and Studio regressions", {
         await route.continue();
       });
       await page.goto(base + "/?lang=en");
-      await page.locator(".service-card").first().getByRole("button").click();
+      await page.locator(".service-group-book").first().click();
       const loading = page.getByRole("dialog", { name: "Checking availability…" });
       await loading.waitFor();
       assert.deepEqual(await loading.evaluate((node) => [
@@ -606,7 +629,7 @@ test("browser booking and Studio regressions", {
       const page = await newPage(width);
       try {
         await page.goto(base + "/?lang=en");
-        await page.locator(".service-card").first().getByRole("button").click();
+        await page.locator(".service-group-book").first().click();
         const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
         const date = dialog.getByLabel("Or choose another date");
         const layout = await date.evaluate((input) => {
@@ -648,7 +671,7 @@ test("browser booking and Studio regressions", {
       const bridalExclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
       assert.ok(await card.locator(".service-quotes").getByText(bridalExclusions, { exact: true }).isVisible());
       assert.equal(await card.getByText(bridalExclusions).count(), 1);
-      const opener = card.getByRole("button");
+      const opener = card.locator(".service-group-book");
       const initialRequests = [];
       const trackRequest = (request) => {
         if (new URL(request.url()).pathname === "/api/availability") initialRequests.push(request.url());
@@ -818,7 +841,7 @@ test("browser booking and Studio regressions", {
         await card.waitFor();
         if (locale === "en") await saveShot(page, "booking-desktop");
         if (locale === "id") assert.match(await card.locator(".service-quotes").innerText(), /Tanyakan harga kepada Rien/);
-        await card.getByRole("button").click();
+        await card.locator(".service-group-book").click();
         const dialog = page.getByRole("dialog");
         const partySize = dialog.getByRole("combobox", {
           name: locale === "id" ? "Untuk berapa orang?" : "How many people?",
@@ -1281,7 +1304,7 @@ test("browser booking and Studio regressions", {
     const pin = "https://maps.app.goo.gl/example";
     try {
       await client.goto(base + "/?lang=en");
-      await client.locator(".service-card").first().getByRole("button").click();
+      await client.locator(".service-group-book").first().click();
       const dialog = client.getByRole("dialog");
       await dialog.locator('input[type="date"]').fill(addDays(day, 3));
       await dialog.locator(".time-button").first().click();
