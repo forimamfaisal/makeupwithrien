@@ -168,6 +168,13 @@ test("browser booking and Studio regressions", {
       assert.equal(await menu.getAttribute("aria-expanded"), "true");
       assert.ok(await page.getByRole("combobox", { name: "Bahasa / Language" }).isVisible());
       await saveShot(page, "booking-320-menu");
+      await menu.focus();
+      await page.keyboard.press("Tab");
+      assert.equal(await page.locator(":focus").getAttribute("href"), "#services");
+      await page.keyboard.press("Enter");
+      assert.equal(await menu.getAttribute("aria-expanded"), "false");
+      assert.equal(await page.locator(":focus").evaluate((node) => node.closest("section").id), "services");
+      await menu.click();
       const link = page.getByRole("link", { name: "Our services" });
       await link.focus();
       await page.keyboard.press("Escape");
@@ -230,6 +237,37 @@ test("browser booking and Studio regressions", {
     });
   }
 
+  await t.test("all four pricelists have readable rates, terms and original PDF downloads", async () => {
+    const page = await newPage(390);
+    try {
+      for (const [slug, title, rate] of [
+        ["bride", "the Bride", "Rp 2.200.000"],
+        ["graduation", "The Graduation", "Rp 1.500.000"],
+        ["guest", "The Guest", "Rp 1.300.000"],
+        ["moment", "The Moments", "Rp 1.500.000"],
+      ]) {
+        await page.goto(base + "/?lang=en#pricelists");
+        const card = page.locator(".pricelist-card").filter({ has: page.locator(`a[href="/pricelists/${slug}.pdf"]`) });
+        assert.notEqual(await card.getByRole("link", { name: /^Download PDF/ }).getAttribute("download"), null);
+        await card.getByRole("link", { name: /^Read pricelist/ }).click();
+        const guide = page.getByRole("main");
+        await guide.getByRole("heading", { name: title, exact: true, level: 1 }).waitFor();
+        assert.ok((await guide.locator(".guide-rates").allTextContents()).some((text) => text.includes(rate)));
+        assert.ok(await guide.getByRole("heading", { name: "Terms & Condition" }).isVisible());
+        assert.ok(await guide.getByRole("heading", { name: "the Before & the Day" }).isVisible());
+        assert.ok(await guide.getByRole("heading", { name: "Product Used" }).isVisible());
+        assert.equal(await guide.locator("#guide-terms").getByText(/^Overtime, standby/).innerText(),
+          "Overtime, standby, special request, atau layanan di luar");
+        const downloadPromise = page.waitForEvent("download");
+        await guide.getByRole("link", { name: "Download PDF" }).click();
+        assert.equal((await downloadPromise).suggestedFilename(), `${slug}.pdf`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+      }
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("show matching slots, expose selection and retry after availability fails", async () => {
     const page = await newPage(390);
     try {
@@ -239,9 +277,23 @@ test("browser booking and Studio regressions", {
       assert.equal(await card.locator(".service-variants li").count(), 2);
       assert.match(await card.locator(".service-quotes").innerText(), /Ask Rien for a quote.*Hairdo with stylist/s);
       assert.doesNotMatch(await card.locator(".service-quotes").innerText(), /Rp\b/);
-      await card.getByRole("button").click();
+      const opener = card.getByRole("button");
+      const initialRequests = [];
+      const trackRequest = (request) => {
+        if (new URL(request.url()).pathname === "/api/availability") initialRequests.push(request.url());
+      };
+      page.on("request", trackRequest);
+      await opener.click();
       const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
       await dialog.getByText("WIB (Jakarta)", { exact: true }).waitFor();
+      await page.waitForFunction(() => {
+        const labels = [...document.querySelectorAll(".date-button > small:last-child")];
+        return labels.length === 7 && labels.every((node) => node.textContent !== "…");
+      });
+      page.off("request", trackRequest);
+      assert.equal(initialRequests.length, 7);
+      assert.equal(new Set(initialRequests).size, 7);
+      assert.ok(await dialog.locator(".date-button small").first().evaluate((node) => parseFloat(getComputedStyle(node).fontSize) >= 12));
       const date = dialog.getByLabel("Or choose another date");
       await date.fill(day);
       const slots = dialog.locator(".time-button");
@@ -276,6 +328,12 @@ test("browser booking and Studio regressions", {
       await slots.first().waitFor();
       assert.equal(await alert.count(), 0);
       assert.equal(await slots.first().getAttribute("aria-pressed"), "false");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.ok(await opener.evaluate((node) => node === document.activeElement));
+      await opener.click();
+      await dialog.getByRole("button", { name: "Close dialog" }).click();
+      assert.ok(await opener.evaluate((node) => node === document.activeElement));
     } finally {
       await page.context().close();
     }
@@ -353,6 +411,9 @@ test("browser booking and Studio regressions", {
     try {
       const setup = await page.request.post(base + "/api/setup", { data: { setupKey, password } });
       assert.ok(setup.ok());
+      await page.goto(base + "/studio");
+      await page.getByRole("button", { name: "Invoices", exact: true }).click();
+      assert.ok(await page.getByRole("button", { name: "Create invoice" }).isVisible());
       let draft = null;
       for (const [offset, name] of [[0, "TEST Unpaid"], [1, "TEST With deposit"]]) {
         const date = addDays(day, offset);
@@ -430,6 +491,69 @@ test("browser booking and Studio regressions", {
       assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await saveShot(page, "studio-390-invoices");
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("Studio loads separately, focuses route headings, exposes filters and fits a short desktop", async () => {
+    const page = await newPage(1024);
+    try {
+      await page.setViewportSize({ width: 1024, height: 500 });
+      const scripts = [];
+      page.on("request", (request) => {
+        if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname);
+      });
+      await page.goto(base + "/?lang=en");
+      const login = page.getByRole("button", { name: "Studio login" });
+      await login.waitFor();
+      assert.ok(!scripts.some((path) => /\/assets\/studio-/.test(path)));
+      await login.press("Enter");
+      await page.waitForFunction(() => document.activeElement?.textContent === "Welcome back.");
+      assert.ok(scripts.some((path) => /\/assets\/studio-/.test(path)));
+      assert.match(await page.title(), /^Studio \|/);
+      await page.getByLabel("Studio password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Open my studio" }).click();
+      const main = page.getByRole("main");
+      await page.waitForFunction(() => document.activeElement?.textContent === "Welcome to your studio.");
+      const sidebar = page.locator(".sidebar");
+      const signOut = page.getByRole("button", { name: "Sign out" });
+      await sidebar.hover();
+      await page.mouse.wheel(0, 1000);
+      await page.waitForFunction(() => document.querySelector(".sidebar").scrollTop > 0);
+      assert.ok(await signOut.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight));
+      assert.ok(await page.getByRole("button", { name: "Client booking page" }).evaluate((node) => node.getBoundingClientRect().top >= 0));
+      assert.equal(await page.evaluate(() => scrollY), 0);
+      await saveShot(page, "studio-1024x500-account");
+
+      await page.getByRole("button", { name: /^Bookings/ }).click();
+      assert.ok(await main.getByRole("heading", { name: "Bookings", level: 1 }).evaluate((node) => node === document.activeElement));
+      const bookingFilters = main.getByRole("group", { name: "Booking status" });
+      assert.equal(await bookingFilters.getByRole("button", { name: "All" }).getAttribute("aria-pressed"), "true");
+      await bookingFilters.getByRole("button", { name: "Confirmed" }).click();
+      assert.equal(await bookingFilters.getByRole("button", { name: "Confirmed" }).getAttribute("aria-pressed"), "true");
+
+      await page.getByRole("button", { name: "Invoices" }).click();
+      assert.match(await page.title(), /^Invoices \|/);
+      const filters = main.getByRole("group", { name: "Invoice status" });
+      await filters.getByRole("button", { name: "Paid", exact: true }).click();
+      assert.equal(await filters.getByRole("button", { name: "Paid", exact: true }).getAttribute("aria-pressed"), "true");
+      assert.ok(await main.getByText("No matching invoices", { exact: true }).isVisible());
+      assert.equal(await main.getByRole("button", { name: "Create invoice", exact: true }).count(), 0);
+      const search = main.getByRole("textbox", { name: "Search invoices" });
+      await search.fill("a query with no hits");
+      assert.ok(await main.getByText(/Status: Paid\. Search:/).isVisible());
+      await main.getByRole("button", { name: "Clear filters and search" }).click();
+      const all = filters.getByRole("button", { name: "All" });
+      assert.equal(await all.getAttribute("aria-pressed"), "true");
+      assert.ok(await all.evaluate((node) => node === document.activeElement));
+      assert.equal(await search.inputValue(), "");
+      assert.ok(await main.getByRole("button", { name: "TEST With deposit", exact: true }).isVisible());
+
+      await signOut.click();
+      await page.waitForFunction(() => document.activeElement?.textContent === "Welcome back.");
+      await page.getByRole("button", { name: "Back to booking page" }).click();
+      await page.waitForFunction(() => document.activeElement?.matches(".hero h1"));
     } finally {
       await page.context().close();
     }
