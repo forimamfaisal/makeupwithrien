@@ -16,8 +16,6 @@
   --soft: #e8e2c4;
   --warm: #b7a67f;
   --dark: #28281e;
-  --text-on-dark: #f3f1ea;
-  --muted-on-dark: #e8d4bb;
   --success: #3b6750;
   --success-bg: #edf4ed;
   --warning: #76531d;
@@ -370,12 +368,8 @@ img {
 }
 .hero-band,
 .footer-band {
-  background: var(--dark);
-  color: var(--text-on-dark);
-}
-.hero-band :focus-visible,
-.footer-band :focus-visible {
-  outline-color: var(--text-on-dark);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 .hero {
   display: grid;
@@ -395,16 +389,15 @@ img {
   margin: 0 0 16px;
   color: inherit;
 }
-.hero h1 em,
+.hero h1 em {
+  color: var(--accent);
+}
 .hero-tagline,
 .hero-copy > p,
 .hero-location,
 .hero-detail,
 .hero-caption {
-  color: var(--muted-on-dark);
-}
-.hero .button {
-  border-color: var(--muted-on-dark);
+  color: var(--text-muted);
 }
 .hero-tagline {
   display: block;
@@ -729,14 +722,9 @@ img {
   padding-top: 25px;
   padding-bottom: 25px;
 }
-.client-footer .logo-mark,
-.client-footer .logo small,
 .client-footer > span,
 .client-footer > a {
-  color: var(--muted-on-dark);
-}
-.client-footer .logo-mark {
-  border-color: var(--muted-on-dark);
+  color: var(--text-muted);
 }
 .client-footer .logo {
   font-size: 17px;
