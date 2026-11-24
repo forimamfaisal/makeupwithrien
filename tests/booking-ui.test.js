@@ -397,7 +397,10 @@ test("browser booking and Studio regressions", {
   });
 
   await t.test("booking receipt feedback follows the submission, not later input", async () => {
-    for (const input of ["pointer", "keyboard", "synthetic click"]) {
+    for (const [input, pendingKey] of [
+      ["pointer"], ["keyboard"], ["synthetic click"],
+      ["pointer", "Shift"], ["pointer", "Tab"],
+    ]) {
       const page = await newPage(390);
       let release;
       const pending = new Promise((resolve) => { release = resolve; });
@@ -418,19 +421,25 @@ test("browser booking and Studio regressions", {
         await dialog.getByRole("checkbox").check();
         const submit = dialog.getByRole("button", { name: "Request appointment" });
         const submitted = page.waitForRequest(base + "/api/bookings");
-        if (input === "pointer") await submit.click();
+        if (pendingKey) await submit.tap();
+        else if (input === "pointer") await submit.click();
         else if (input === "keyboard") await submit.press("Enter");
         else await submit.evaluate((node) => node.click());
         await submitted;
-        await dialog.getByRole("heading").click();
-        assert.equal(await page.locator("html").getAttribute("data-input"), "pointer", input);
+        if (pendingKey) {
+          await page.keyboard.press(pendingKey);
+          assert.equal(await page.locator("html").getAttribute("data-input"), "keyboard", pendingKey);
+        } else {
+          await dialog.getByRole("heading").click();
+          assert.equal(await page.locator("html").getAttribute("data-input"), "pointer", input);
+        }
         release();
         const receipt = dialog.locator(".booking-success");
         await receipt.waitFor();
         assert.deepEqual(await receipt.evaluate((node) => {
           const { transitionDuration, transform } = getComputedStyle(node);
           return [transitionDuration, transform];
-        }), [input === "pointer" ? "0.16s" : "0s", "none"], input);
+        }), [input === "pointer" ? "0.16s" : "0s", "none"], pendingKey || input);
       } finally {
         release();
         await page.context().close();
