@@ -23,6 +23,45 @@ Run `npm test` for unit, API integration and browser regression tests with isola
 
 Run `npm run lint` to check that Oxlint and the shadcn plugin load. No lint rules are enabled. To opt into a rule, add it under `rules` in [`.oxlintrc.json`](.oxlintrc.json). See the [available rules](https://github.com/shadcn-ui/lint/blob/main/README.md#rules) and [configuration examples](https://github.com/shadcn-ui/lint/blob/main/docs/design-systems.md). The site uses plain CSS rather than Tailwind, so check each rule's requirements before enabling it.
 
+## Impeccable design skills
+
+The project-local [Impeccable](https://impeccable.style/docs) skill for Devin
+lives in [`.devin/skills/impeccable/`](.devin/skills/impeccable/SKILL.md).
+It was installed with Impeccable 4.10.0 and includes the Apache-2.0
+[license](.devin/skills/impeccable/LICENSE); its launcher uses engine 0.1.27.
+This is agent tooling, not an application dependency or a deployed feature.
+
+Init has captured the existing product brief in [`PRODUCT.md`](PRODUCT.md),
+without changing the app or Rien's branding. Future landing pages and showcase
+surfaces default to code-first in [`.impeccable/config.json`](.impeccable/config.json).
+No new visual system or `DESIGN.md` is created by init.
+
+In a Devin chat for this repository, use `/impeccable init` to revisit the brief,
+`/impeccable critique <target>` to review a surface, or `/impeccable polish <target>`
+for a finishing pass. These are agent commands, not terminal commands. Reload
+the coding tool if it has not discovered the new skill. Impeccable account
+login is optional and is not required for this setup. Devin has no automatic
+Impeccable edit hook; the skill directs agents to run its detector after UI edits.
+
+To reinstall or refresh the project-local skill, run this from the project root
+and review the generated diff before committing:
+
+```sh
+npx --yes impeccable@4.10.0 install --providers=devin --scope=project --yes
+```
+
+The [live configuration](.impeccable/live/config.json) covers both Vite HTML
+entry points. Use live mode only against an isolated local preview following
+[`TESTING.md`](TESTING.md), with the API on the port expected by Vite's proxy.
+Vite has no development CSP configured; production CSP headers remain unchanged.
+Live mode was configured, not started or browser-tested, during init.
+
+Commit the skill, `PRODUCT.md`, and shared Impeccable configuration. If later
+commands create `DESIGN.md`, `.impeccable/surfaces/`, `.impeccable/design.json`, or
+`.impeccable/critique/ignore.md`, keep those shared artifacts tracked too.
+The scoped ignore rules exclude local overrides, screenshots, and runtime state;
+do not blanket-ignore `.impeccable/`.
+
 ## Deploy on the Cloudflare free plan
 
 1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
