@@ -2289,8 +2289,12 @@ td small {
     padding: 9px;
     gap: 4px;
   }
+  .income-toolbar {
+    flex-wrap: wrap;
+  }
   .income-toolbar .field {
-    min-width: 135px;
+    flex: 1 0 180px;
+    max-width: none;
   }
   .expense-row .icon-button {
     width: 25px;
@@ -3205,7 +3209,7 @@ td small {
     padding: 9px 12px;
   }
   .income-toolbar .field {
-    max-width: 185px;
+    max-width: none;
   }
   .income-toolbar .field input {
     font-size: 13px;
