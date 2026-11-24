@@ -416,6 +416,31 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("staff-edited bridal descriptions suppress the stock category exclusion", async () => {
+    const page = await newPage(390);
+    try {
+      const customCopy = "Bridal accessories are included.";
+      const bride = publicData.services.filter((item) => item.category === "The Bride");
+      let edited = bride[0];
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, services: publicData.services.map((item) => item.id === edited.id
+          ? { ...item, description: customCopy }
+          : item) },
+      }));
+      const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Bride", exact: true }) });
+      const exclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
+      await page.goto(base + "/?lang=en");
+      await card.getByText(customCopy, { exact: true }).waitFor();
+      assert.equal(await card.getByText(exclusions).count(), 0);
+      edited = bride[1];
+      await page.reload();
+      await card.locator(".service-variant-description").filter({ hasText: exclusions }).waitFor();
+      assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Your details for the request.", "Continue to your details"],
     ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Data untuk pengajuan Anda.", "Lanjutkan ke data diri"],

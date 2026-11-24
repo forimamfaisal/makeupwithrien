@@ -317,12 +317,12 @@ function Client({ data, navigate, restoreFocus }) {
                   item.price < lowest.price ? item : lowest,
                 );
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
-                const exclusions = quotes.length > 0 ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
+                const allStock = quotes.length > 0 && variants.every((variant) => rienCatalog.some((item) =>
+                  item.category === key && item.name === variant.name && item.description === variant.description,
+                ));
+                const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
                 const description = t(service.description);
-                const usesGuideCopy = exclusions && rienCatalog.some((item) =>
-                  item.name === service.name && item.description === service.description,
-                );
-                const rowDescription = usesGuideCopy ? description.replace(` ${exclusions} `, " ") : description;
+                const rowDescription = exclusions ? description.replace(` ${exclusions} `, " ") : description;
                 return (
                   <article className="service-card" key={key}>
                     <div className="service-art">
@@ -360,7 +360,7 @@ function Client({ data, navigate, restoreFocus }) {
                         <div className="service-quotes">
                           <strong>{bookingMessage("quote")}</strong>
                           <ul>{quotes.map((item) => <li key={item}>{item}</li>)}</ul>
-                          <p>{exclusions}</p>
+                          {exclusions && <p>{exclusions}</p>}
                         </div>
                       )}
                       <div className="service-bottom">
