@@ -445,61 +445,57 @@ function Client({ data, navigate }) {
         </button>
       </header>
       <main>
-        <section className="hero container">
-          <div className="hero-copy">
-            <span className="eyebrow">
-              <span className="little-line" /> A LITTLE GLOW, A LOT OF YOU
-            </span>
-            <h1>
-              {s.tagline === "Your moment, beautifully made." ? (
-                <>
-                  Your moment,
-                  <br />
-                  <em>beautifully</em> made.
-                </>
-              ) : (
-                s.tagline
-              )}
-            </h1>
-            <p>
-              Makeup that celebrates you. From life’s biggest days to
-              just-because moments, find your look and leave the rest to us.
-            </p>
-            <a href="#services" className="button">
-              Explore services <ArrowUpRight size={18} />
-            </a>
-            <div className="hero-location">
-              <MapPin size={16} />
-              <span>{s.location}</span>
-            </div>
-            <div className="hero-detail">
-              <span>01 /</span>
+        <section className="hero-band">
+          <div className="hero container">
+            <div className="hero-copy">
+              <h1>
+                {s.tagline === "Your moment, beautifully made." ? (
+                  <>
+                    Your moment,
+                    <br />
+                    <em>beautifully</em> made.
+                  </>
+                ) : (
+                  s.tagline
+                )}
+              </h1>
+              <span className="hero-tagline">A LITTLE GLOW, A LOT OF YOU</span>
               <p>
-                Thoughtful artistry.
-                <br />
-                Effortless confidence.
+                Makeup that celebrates you. From life’s biggest days to
+                just-because moments, find your look and leave the rest to us.
               </p>
+              <a href="#services" className="button">
+                Explore services <ArrowUpRight size={18} />
+              </a>
+              <div className="hero-location">
+                <MapPin size={16} />
+                <span>{s.location}</span>
+              </div>
+              <div className="hero-detail">
+                <p>
+                  Thoughtful artistry.
+                  <br />
+                  Effortless confidence.
+                </p>
+              </div>
             </div>
-          </div>
-          <div className="hero-visual">
-            <img
-              className="hero-image"
-              src="/beauty-hero.jpg"
-              alt="Bridal makeup by Rien, from her own pricelist"
-              width="1000"
-              height="1041"
-              fetchPriority="high"
-            />
-            <span className="image-label">THE ART OF FEELING LIKE YOU</span>
-            <div className="visual-note">
-              <Flower2 size={32} strokeWidth={1} />
-              <span>
-                A beautiful look.
-                <br />
-                <em>An even better feeling.</em>
-              </span>
-            </div>
-            <div className="vertical-caption">YOUR BEAUTY, NEVER A FORMULA</div>
+            <figure className="hero-visual">
+              <img
+                className="hero-image"
+                src="/beauty-hero.jpg"
+                alt="Bridal makeup by Rien, from her own pricelist"
+                width="1000"
+                height="1041"
+                fetchPriority="high"
+              />
+              <figcaption className="hero-caption">
+                <p className="image-label">THE ART OF FEELING LIKE YOU</p>
+                <p className="visual-note">
+                  A beautiful look. <em>An even better feeling.</em>
+                </p>
+                <p className="image-label">YOUR BEAUTY, NEVER A FORMULA</p>
+              </figcaption>
+            </figure>
           </div>
         </section>
         <section className="promise-strip">
@@ -552,8 +548,7 @@ function Client({ data, navigate }) {
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
                 return (
                   <article className="service-card" key={key}>
-                    <div className={"service-art art-" + key.toLowerCase()}>
-                      <span>{key.toUpperCase()}</span>
+                    <div className="service-art">
                       {guideFor(key) ? (
                         <img
                           src={`/pricelists/${guideFor(key)}-cover.jpg`}
@@ -563,18 +558,10 @@ function Client({ data, navigate }) {
                           height="750"
                         />
                       ) : (
-                        <Flower2
-                          className="service-flower"
-                          size={110}
-                          strokeWidth={0.65}
-                        />
+                        <span>{categoryLabel(key)}</span>
                       )}
-                      <span className="service-number">0{service.id}</span>
                     </div>
                     <div className="service-content">
-                      <div className="service-meta">
-                        <span>{key}</span>
-                      </div>
                       <h3>{categoryLabel(key)}</h3>
                       <p>{service.description}</p>
                       <ul className="service-variants">
@@ -607,7 +594,7 @@ function Client({ data, navigate }) {
                             service: categoryLabel(key),
                           })}
                         >
-                          Check dates <ArrowUpRight size={16} />
+                          Check dates
                         </button>
                       </div>
                     </div>
@@ -738,7 +725,6 @@ function Client({ data, navigate }) {
           })()}
         </section>
         <section className="contact-band container">
-          <Flower2 size={48} strokeWidth={0.8} />
           <div>
             <h2>Something special in mind?</h2>
             <p>
@@ -761,18 +747,20 @@ function Client({ data, navigate }) {
           )}
         </section>
       </main>
-      <footer className="client-footer container">
-        <Logo name={s.businessName} />
-        <span>Made with care. Worn with confidence.</span>
-        <a
-          href="/studio"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate("/studio");
-          }}
-        >
-          Studio login <LockKeyhole size={13} />
-        </a>
+      <footer className="footer-band">
+        <div className="client-footer container">
+          <Logo name={s.businessName} />
+          <span>Made with care. Worn with confidence.</span>
+          <a
+            href="/studio"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/studio");
+            }}
+          >
+            Studio login <LockKeyhole size={13} />
+          </a>
+        </div>
       </footer>
       {selected && (
         <BookingModal
@@ -1016,7 +1004,7 @@ function BookingModal({
       onClose={onClose}
     >
       <div className="booking-service">
-        <Flower2 size={26} strokeWidth={1} />
+        <CalendarDays size={23} aria-hidden="true" />
         <div>
           <strong>{service.name}</strong>
           <span>
@@ -1680,9 +1668,7 @@ function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           <footer className="workspace-footer">
-            <span>
-              <Flower2 size={14} /> A calmer kind of business.
-            </span>
+            <span>A calmer kind of business.</span>
             <span>{s.businessName} · Studio</span>
           </footer>
         </div>
@@ -1784,7 +1770,6 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
         <ArrowLeft size={17} /> Back to booking page
       </button>
       <div className="login-art">
-        <Flower2 size={150} strokeWidth={0.4} />
         <span className="eyebrow">MORE ARTISTRY. LESS ADMIN.</span>
         <h1>
           Your business,
@@ -1977,7 +1962,6 @@ function Overview({
         </section>
         <aside className="studio-note">
           <span className="eyebrow">YOUR STUDIO, READY TO GROW</span>
-          <Flower2 size={75} strokeWidth={0.55} />
           <h2>
             Let’s make
             <br />
