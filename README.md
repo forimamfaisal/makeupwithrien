@@ -86,7 +86,51 @@ do not blanket-ignore `.impeccable/`.
    npx wrangler secret put RIEN_OWNER_SETUP_KEY
    ```
 
-5. Open the `https://makeup-with-rien.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
+5. Open the `https://byriendiaa.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
+
+### Move the existing production address
+
+Do not run the cutover commands until Faisal approves. To prepare, build and dry-run both Workers:
+
+```sh
+npm run build
+npx wrangler deploy --config wrangler.jsonc --dry-run
+npx wrangler deploy --config redirect/wrangler.jsonc --dry-run
+```
+
+Rename the existing Worker in place; do not deploy a new app Worker under the new name. Cloudflare's [Workers API changelog](https://developers.cloudflare.com/changelog/post/2025-09-03-new-workers-api/) describes renaming without recreation: the Worker keeps its UUID, and its version holds the code and bindings, including [secrets](https://developers.cloudflare.com/workers/configuration/secrets/). The [`workers.dev` route](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) follows the new Worker name; the old address will be unavailable between the rename and the redirect deployment. Wrangler has no in-place rename command, and changing `name` in its config only changes the deployment target.
+
+After approval, run the following from the repository root with credentials for the existing Cloudflare account:
+
+1. Build with `npm run build`, confirm `byriendiaa` is not already used, and record the current app version ID from `npx wrangler deployments list --config redirect/wrangler.jsonc` for rollback.
+2. In Cloudflare Workers & Pages, open `makeup-with-rien` and change **Settings > Name** to `byriendiaa`. If the dashboard does not offer the rename, use the documented [Edit Worker beta API](https://developers.cloudflare.com/api/resources/workers/subresources/beta/subresources/workers/methods/edit/): send `PATCH /accounts/{account_id}/workers/workers/{worker_id}` for the existing app Worker with only `{"name":"byriendiaa"}`. Do not delete or recreate the app Worker.
+3. Before deploying, confirm the renamed Worker's active version and bindings are intact, and that `npx wrangler secret list --config wrangler.jsonc` shows `STUDIO_PASSWORD_PEPPER`. An initialized Studio does not need `RIEN_OWNER_SETUP_KEY`; its absence is not a reason to roll back. Verify the owner can sign in with the existing password on the new host. If a required check fails, stop and roll back the rename; do not copy, replace, or rotate secrets.
+4. Deploy the repo to the renamed Worker. [Wrangler preserves existing secrets on deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/#deploy). The D1 binding is unchanged; do not run migrations or create a database for the move.
+
+   ```sh
+   npx wrangler deploy --config wrangler.jsonc
+   ```
+
+   At `https://byriendiaa.forimamfaisal.workers.dev`, check the homepage and booking catalog, recheck Studio sign-in, and verify an authorized existing invoice link in private. Do not paste real bearer links into logs or the PR. On the new host, Studio needs a fresh sign-in and browser-local history and preferences do not carry over.
+5. Only once the app is verified, deploy the redirect Worker under the freed `makeup-with-rien` name:
+
+   ```sh
+   npx wrangler deploy --config redirect/wrangler.jsonc
+   curl -sSI 'https://makeup-with-rien.forimamfaisal.workers.dev/invoice/example?lang=id'
+   ```
+
+   Check for HTTP 301 and `Location: https://byriendiaa.forimamfaisal.workers.dev/invoice/example?lang=id`. Check the old homepage and follow an authorized existing invoice link privately. Existing Studio tabs should reload on the new URL before submitting changes.
+
+To roll back, first free the old name if the redirect was deployed: confirm `makeup-with-rien` is the redirect Worker, then delete **only** that Worker with `npx wrangler delete makeup-with-rien --config redirect/wrangler.jsonc`. Rename the existing app Worker from `byriendiaa` back to `makeup-with-rien` using the same dashboard or API procedure. If the app deployment itself needs reverting, restore the version recorded in step 1 with `npx wrangler rollback <previous-app-version-id> --config redirect/wrangler.jsonc`. Verify the old homepage and Studio sign-in again. Leave D1 and the app secrets intact.
+
+Once the original address serves the app again, deploy the redirect in reverse so invoice and calendar links shared on `byriendiaa` still work:
+
+```sh
+npx wrangler deploy --config redirect/wrangler.jsonc --name byriendiaa --var REDIRECT_HOST:makeup-with-rien.forimamfaisal.workers.dev
+curl -sSI 'https://byriendiaa.forimamfaisal.workers.dev/invoice/example?lang=id'
+```
+
+Check for HTTP 301 and `Location: https://makeup-with-rien.forimamfaisal.workers.dev/invoice/example?lang=id`. Before attempting the cutover again, confirm `byriendiaa` is the reverse redirect Worker and delete only that Worker to free the name.
 
 ### Switching an existing D1 studio to Jakarta time
 
