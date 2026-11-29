@@ -158,17 +158,18 @@ test("only the catalog startup HTML includes the priority portrait", async () =>
   assert.equal(home.status, 200);
   assert.match(
     await home.text(),
-    /<img\s+src="\/looks\/the-bride-1365\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w"[^>]+width="2774"[^>]+height="4160"[^>]+fetchpriority="high"/,
+    /<img\s+src="\/looks\/the-bride-portrait-1365\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w"[^>]+width="2774"[^>]+height="4160"[^>]+fetchpriority="high"/,
   );
   for (const path of ["/studio", "/booking/example", "/invoice/example"]) {
     const response = await fetch(base + path, { redirect: "manual" });
     assert.equal(response.status, 200, path);
-    assert.doesNotMatch(await response.text(), /\/looks\/the-bride-\d+\.webp/, path);
+    assert.doesNotMatch(await response.text(), /\/looks\/the-bride(?:-portrait)?-\d+\.webp/, path);
   }
 });
 
 test("a fresh catalog matches Rien's packages and public studio defaults", async () => {
   const { settings, services, today } = (await request("/public")).data;
+  assert.equal(settings.businessName, "byriendiaa");
   assert.deepEqual(
     services.map(({ name, category, description, price, duration }) =>
       ({ name, category, description, price, duration }),

@@ -8,11 +8,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-input="pointer"] :is(.button, .icon-button) {
+  :root[data-input="pointer"] :is(.button, .icon-button, .gallery-book) {
     transition: transform var(--motion-release) var(--ease-out);
   }
 
-  :root[data-input="pointer"] :is(.button, .icon-button):active:not(:disabled) {
+  :root[data-input="pointer"] :is(.button, .icon-button, .gallery-book):active:not(:disabled) {
     transform: scale(0.97);
     transition-duration: var(--motion-press);
   }
@@ -66,7 +66,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.button, .icon-button, .modal, #booking-request, .client-header nav),
+:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

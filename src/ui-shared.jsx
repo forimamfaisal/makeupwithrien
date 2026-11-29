@@ -62,7 +62,7 @@ export function Logo({ name }) {
         <Flower2 size={26} strokeWidth={1.3} />
       </span>
       <span>
-        {name || "Makeup with Rien"}
+        {name || "byriendiaa"}
         <small>MAKEUP & MOMENTS</small>
       </span>
     </span>

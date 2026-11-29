@@ -47,7 +47,7 @@ export function bookingCalendar(bookings, settings) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Makeup with Rien//Studio Bookings//EN",
+    "PRODID:-//byriendiaa//Studio Bookings//EN",
     "CALSCALE:GREGORIAN",
     "X-WR-CALNAME:" + text(settings.businessName + " · Bookings"),
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",

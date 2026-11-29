@@ -124,7 +124,7 @@ for (const invoice of db
   );
 }
 const initial = {
-  businessName: "Makeup with Rien",
+  businessName: "byriendiaa",
   tagline: "Your moment, beautifully made.",
   location: "By appointment · Studio & on-location",
   currency: "IDR",
@@ -144,8 +144,8 @@ for (const [key, value] of Object.entries(initial))
     JSON.stringify(value),
   );
 db.prepare(
-  "UPDATE settings SET value=? WHERE key='businessName' AND value=?",
-).run(JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
+  "UPDATE settings SET value=? WHERE key='businessName' AND value IN (?, ?)",
+).run(JSON.stringify("byriendiaa"), JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
 // Preserve all booking/invoice snapshots and never overwrite a customized menu.
 const currentServices = db.prepare("SELECT * FROM services").all();
 const placeholders = [
@@ -231,5 +231,5 @@ createApp({
     );
   },
 }).listen(port, "0.0.0.0", () =>
-  console.log(`Makeup with Rien is serving on port ${port}`),
+  console.log(`byriendiaa is serving on port ${port}`),
 );
