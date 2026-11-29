@@ -166,6 +166,8 @@
 
 .gallery-look-bride .gallery-book { grid-column: 1 / -1; }
 
+.client-app .pricelist-section { padding-block: 2.25rem 4.875rem; }
+
 @media (hover: hover) and (pointer: fine) {
   .gallery-book:hover { text-decoration: underline; text-underline-offset: .2em; }
 }
