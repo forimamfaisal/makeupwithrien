@@ -222,6 +222,7 @@ test("browser booking and Studio regressions", {
       const rail = page.getByRole("list", { name: "Rien’s makeup portfolio" });
       await rail.scrollIntoViewIfNeeded();
       assert.equal(await rail.locator("li").count(), 8);
+      await page.waitForFunction(() => [...document.querySelectorAll("#portrait-rail img")].every((image) => image.complete && image.naturalWidth > 0));
       assert.equal(await rail.evaluate((list) => getComputedStyle(list).scrollSnapType), "x mandatory");
       const previous = page.getByRole("button", { name: "Previous portrait" });
       const next = page.getByRole("button", { name: "Next portrait" });
@@ -254,6 +255,41 @@ test("browser booking and Studio regressions", {
       assert.match(await page.locator(".hero-image").getAttribute("alt"), /Riasan/);
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("homepage sections share edges, keep heading hierarchy and expose keyboard focus", async () => {
+    for (const width of [390, 768, 1440]) {
+      const page = await newPage(width);
+      try {
+        await page.goto(base + "/?lang=en");
+        await page.locator(".service-card").first().waitFor();
+        const layout = await page.evaluate(() => {
+          const edge = (node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
+          const containers = [".client-header", ".gallery-opening", "#services", "#pricelists", "#the-looks .container", "#how-it-works .container", ".recent-bookings", ".contact-band", ".client-footer"];
+          const size = (node) => parseFloat(getComputedStyle(node).fontSize);
+          const h2 = [...document.querySelectorAll("#main-content h2")].map(size);
+          return {
+            edges: containers.map((selector) => edge(document.querySelector(selector))),
+            skip: document.querySelector(".skip-link").getBoundingClientRect().left,
+            h1: size(document.querySelector("#gallery-heading")),
+            largestH2: Math.max(...h2),
+            smallestH2: Math.min(...h2),
+            largestH3: Math.max(...[...document.querySelectorAll("#main-content h3")].map(size)),
+            rows: [...document.querySelectorAll(".service-card")].map((node) => [edge(node), node.querySelector("h3").getBoundingClientRect().left]),
+            steps: [...document.querySelectorAll(".step h3")].map((node) => node.getBoundingClientRect().left),
+          };
+        });
+        assert.ok(Math.max(...layout.edges) - Math.min(...layout.edges) <= 1, `${width}px section edges`);
+        assert.ok(Math.abs(layout.skip - layout.edges[0]) <= 1, `${width}px skip-link edge`);
+        assert.ok(layout.largestH2 < layout.h1, `${width}px h1 hierarchy`);
+        assert.ok(layout.largestH3 < layout.smallestH2, `${width}px h2 hierarchy`);
+        assert.ok(layout.rows.every(([a, b]) => Math.abs(a - b) <= 1), `${width}px service title edges`);
+        assert.ok(Math.max(...layout.steps) - Math.min(...layout.steps) <= 1, `${width}px booking steps`);
+        await page.keyboard.press("Tab");
+        await page.getByRole("link", { name: "Skip to main content" }).press("Enter");
+        assert.equal(await page.locator("#main-content").evaluate((node) => document.activeElement === node && getComputedStyle(node).outlineStyle !== "none" && parseFloat(getComputedStyle(node).outlineWidth) >= 2), true);
+      } finally { await page.context().close(); }
     }
   });
 

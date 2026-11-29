@@ -317,8 +317,9 @@ summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-[tabindex="-1"]:focus {
-  outline: none;
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 ::selection {
   background: var(--soft);
@@ -1136,6 +1137,9 @@ img {
   border-radius: 5px;
   margin-bottom: 23px;
   color: var(--accent);
+}
+.route-startup h1 {
+  line-height: 1.3;
 }
 .booking-service strong,
 .booking-service span {

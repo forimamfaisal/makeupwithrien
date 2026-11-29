@@ -40,6 +40,7 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
 export default function Portfolio() {
   const rail = useRef(null);
   const [edges, setEdges] = useState({ start: true, end: false });
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const list = rail.current;
@@ -56,7 +57,18 @@ export default function Portfolio() {
     }, { root: list, threshold: 0.98 });
     observer.observe(list.firstElementChild);
     observer.observe(list.lastElementChild);
-    return () => observer.disconnect();
+    // Prepare the whole horizontal strip before it reaches the viewport.
+    const preload = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setReady(true);
+        preload.disconnect();
+      }
+    }, { rootMargin: "900px 0px" });
+    preload.observe(list);
+    return () => {
+      observer.disconnect();
+      preload.disconnect();
+    };
   }, []);
 
   function browse(direction, immediate) {
@@ -92,7 +104,7 @@ export default function Portfolio() {
       <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
         {portraits.map((portrait, index) => <li key={portrait.key}>
           <figure>
-            <Portrait name={portrait.key} alt={portrait.alt} />
+            <Portrait name={portrait.key} alt={portrait.alt} eager={ready} />
             <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
           </figure>
         </li>)}
