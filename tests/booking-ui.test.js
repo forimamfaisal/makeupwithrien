@@ -121,27 +121,31 @@ test("browser booking and Studio regressions", {
       const startup = page.locator("#catalog-startup");
       await startup.waitFor();
       await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
-      assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-480\.webp 480w/);
+      assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-portrait-480\.webp 480w/);
       const startupSource = await startup.locator("img").evaluate((image) => image.currentSrc);
-      assert.match(startupSource, /the-bride-480\.avif$/);
+      assert.match(startupSource, /the-bride-portrait-480\.avif$/);
       assert.deepEqual(await page.evaluate((url) => performance.getEntriesByName(url).map(({ initiatorType }) => initiatorType), startupSource), ["link"]);
       assert.equal(await page.locator(".service-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
       await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource);
       assert.equal(await startup.isVisible(), false);
-      assert.deepEqual(await page.locator(".client-app .hero-copy").evaluate((node) => {
+      assert.deepEqual(await page.locator(".gallery-caption").first().evaluate((node) => {
         const { opacity, transform, transitionDuration } = getComputedStyle(node);
         return [opacity, transform, transitionDuration];
       }), ["1", "none", "0s"]);
       assert.equal(bookingChunks.length, 0);
       assert.deepEqual(privateLinkChunks, []);
-      await page.locator(".service-group-book").first().press("Enter");
+      await page.locator(".gallery-book").first().press("Enter");
+      assert.deepEqual(await page.locator(".client-app .gallery-intro").evaluate((node) => {
+        const { opacity, transform, transitionDuration } = getComputedStyle(node);
+        return [opacity, transform, transitionDuration];
+      }), ["1", "none", "0s"]);
       const close = page.getByRole("button", { name: "Close dialog" });
       await page.locator("dialog .date-grid").waitFor();
       assert.equal(bookingChunks.length, 1);
       await close.press("Escape");
-      assert.ok(await page.locator(".service-group-book").first().evaluate((node) => node === document.activeElement));
+      assert.ok(await page.locator(".gallery-book").first().evaluate((node) => node === document.activeElement));
     } finally {
       release();
       await page.context().close();
@@ -156,7 +160,7 @@ test("browser booking and Studio regressions", {
       );
       await page.goto(base + "/?lang=en");
       assert.ok((await fontResponse).ok());
-      const hero = page.locator(".client-app .hero h1");
+      const hero = page.locator(".client-app .gallery-intro h1");
       await hero.waitFor();
       assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^Newsreader,/);
       await page.locator(".service-group-book").first().press("Enter");
@@ -194,6 +198,8 @@ test("browser booking and Studio regressions", {
       assert.ok(await page.locator(".portrait-rail").isVisible());
       assert.equal(await page.locator(".pricelist-card a[download]").count(), 4);
       assert.equal(await page.locator(".service-card").count(), 0);
+      assert.equal(await page.locator(".package-gallery button, .gallery-price").count(), 0);
+      assert.equal(await page.locator(".package-gallery a").count(), 4);
       await page.unroute(base + "/api/public");
       await page.getByRole("button", { name: "Try again" }).click();
       await page.locator(".service-card").first().waitFor();
@@ -216,6 +222,7 @@ test("browser booking and Studio regressions", {
       const rail = page.getByRole("list", { name: "Rien’s makeup portfolio" });
       await rail.scrollIntoViewIfNeeded();
       assert.equal(await rail.locator("li").count(), 8);
+      await page.waitForFunction(() => [...document.querySelectorAll("#portrait-rail img")].every((image) => image.complete && image.naturalWidth > 0));
       assert.equal(await rail.evaluate((list) => getComputedStyle(list).scrollSnapType), "x mandatory");
       const previous = page.getByRole("button", { name: "Previous portrait" });
       const next = page.getByRole("button", { name: "Next portrait" });
@@ -248,6 +255,41 @@ test("browser booking and Studio regressions", {
       assert.match(await page.locator(".hero-image").getAttribute("alt"), /Riasan/);
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("homepage sections share edges, keep heading hierarchy and expose keyboard focus", async () => {
+    for (const width of [390, 768, 1440]) {
+      const page = await newPage(width);
+      try {
+        await page.goto(base + "/?lang=en");
+        await page.locator(".service-card").first().waitFor();
+        const layout = await page.evaluate(() => {
+          const edge = (node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
+          const containers = [".client-header", ".gallery-opening", "#services", "#pricelists", "#the-looks .container", "#how-it-works .container", ".recent-bookings", ".contact-band", ".client-footer"];
+          const size = (node) => parseFloat(getComputedStyle(node).fontSize);
+          const h2 = [...document.querySelectorAll("#main-content h2")].map(size);
+          return {
+            edges: containers.map((selector) => edge(document.querySelector(selector))),
+            skip: document.querySelector(".skip-link").getBoundingClientRect().left,
+            h1: size(document.querySelector("#gallery-heading")),
+            largestH2: Math.max(...h2),
+            smallestH2: Math.min(...h2),
+            largestH3: Math.max(...[...document.querySelectorAll("#main-content h3")].map(size)),
+            rows: [...document.querySelectorAll(".service-card")].map((node) => [edge(node), node.querySelector("h3").getBoundingClientRect().left]),
+            steps: [...document.querySelectorAll(".step h3")].map((node) => node.getBoundingClientRect().left),
+          };
+        });
+        assert.ok(Math.max(...layout.edges) - Math.min(...layout.edges) <= 1, `${width}px section edges`);
+        assert.ok(Math.abs(layout.skip - layout.edges[0]) <= 1, `${width}px skip-link edge`);
+        assert.ok(layout.largestH2 < layout.h1, `${width}px h1 hierarchy`);
+        assert.ok(layout.largestH3 < layout.smallestH2, `${width}px h2 hierarchy`);
+        assert.ok(layout.rows.every(([a, b]) => Math.abs(a - b) <= 1), `${width}px service title edges`);
+        assert.ok(Math.max(...layout.steps) - Math.min(...layout.steps) <= 1, `${width}px booking steps`);
+        await page.keyboard.press("Tab");
+        await page.getByRole("link", { name: "Skip to main content" }).press("Enter");
+        assert.equal(await page.locator("#main-content").evaluate((node) => document.activeElement === node && getComputedStyle(node).outlineStyle !== "none" && parseFloat(getComputedStyle(node).outlineWidth) >= 2), true);
+      } finally { await page.context().close(); }
     }
   });
 
@@ -478,9 +520,9 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("known service groups show their original photos without pushing first prices below the fold", async () => {
+  await t.test("known service groups retain their photos and the gallery shows a real starting price above the fold", async () => {
     const coverByGroup = new Map([
-      ["The Bride", "/looks/the-bride-1365.webp"],
+      ["The Bride", "/pricelists/bride-cover.jpg"],
       [engagementCategory, "/pricelists/bride-cover.jpg"],
       ["The Graduate", "/pricelists/graduation-cover.jpg"],
       ["The Companion", "/pricelists/graduation-cover.jpg"],
@@ -494,7 +536,8 @@ test("browser booking and Studio regressions", {
         const cards = page.locator(".service-card");
         await cards.first().waitFor();
         assert.equal(await cards.count(), coverByGroup.size);
-        const price = await cards.first().locator(".service-bottom strong").boundingBox();
+        assert.equal(await page.locator(".gallery-look").count(), 4);
+        const price = await page.locator(".gallery-price").first().boundingBox();
         assert.ok(price && price.y + price.height <= page.viewportSize().height);
         for (const card of await cards.all()) {
           const cover = card.locator(".service-art img");
@@ -525,7 +568,7 @@ test("browser booking and Studio regressions", {
         return [node.matches(":hover"), transform, transitionDuration];
       }), [true, "none", "0s"]);
 
-      const button = page.getByRole("link", { name: "Explore services" });
+      const button = page.locator(".gallery-book").first();
       await button.hover();
       await page.mouse.down();
       const duration = () => button.evaluate((node) => getComputedStyle(node).transitionDuration);
@@ -1605,7 +1648,7 @@ test("browser booking and Studio regressions", {
       await signOut.click();
       await page.waitForFunction(() => document.activeElement?.textContent === "Welcome back.");
       await page.getByRole("button", { name: "Back to booking page" }).click();
-      await page.waitForFunction(() => document.activeElement?.matches(".hero h1"));
+      await page.waitForFunction(() => document.activeElement?.matches(".gallery-intro h1"));
     } finally {
       await page.context().close();
     }

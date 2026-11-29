@@ -209,8 +209,9 @@ function Products() {
 
 export default function PriceGuide({ guide, data, status, retry }) {
   const detail = Object.hasOwn(guides, guide) ? guides[guide] : null;
+  const businessName = data?.settings.businessName || "byriendiaa";
   React.useEffect(() => {
-    document.title = `${detail?.title || t("Pricelists")} | Makeup with Rien`;
+    document.title = `${detail?.title || t("Pricelists")} | ${businessName}`;
     function followFragment() {
       const target = document.getElementById(location.hash.slice(1));
       target?.scrollIntoView();
@@ -219,7 +220,7 @@ export default function PriceGuide({ guide, data, status, retry }) {
     followFragment();
     window.addEventListener("hashchange", followFragment);
     return () => window.removeEventListener("hashchange", followFragment);
-  }, [detail]);
+  }, [detail, businessName]);
   return (
     <main className="price-guide">
       <nav aria-label={t("Pricelists")} className="price-guide-nav">

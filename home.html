@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-type="service">
   <head>
     <meta charset="UTF-8" />
+    <meta name="page-type" content="service" />
+    <meta name="site-kind" content="other" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#E8E2C4" />
     <link rel="preload" as="image" type="image/avif" media="(max-width: 680px)" fetchpriority="high"
-      imagesrcset="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
+      imagesrcset="/looks/the-bride-portrait-480.avif 480w, /looks/the-bride-portrait-853.avif 853w, /looks/the-bride-portrait-1365.avif 1365w"
       imagesizes="calc(100vw - 44px)" />
     <link rel="preload" as="image" type="image/webp" media="(width > 680px)" fetchpriority="high"
-      imagesrcset="/looks/the-bride-480.webp 480w, /looks/the-bride-853.webp 853w, /looks/the-bride-1365.webp 1365w"
-      imagesizes="(max-width: 1120px) calc(50vw - 60px), 540px" />
+      imagesrcset="/looks/the-bride-portrait-480.webp 480w, /looks/the-bride-portrait-853.webp 853w, /looks/the-bride-portrait-1365.webp 1365w"
+      imagesizes="(max-width: 1100px) calc((100vw - 68px) / 2.6), 480px" />
     <meta
       name="description"
-      content="Makeup with Rien. Explore makeup services, check dates, and request your appointment."
+      content="byriendiaa. Explore makeup services, check dates, and request your appointment."
     />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -23,15 +25,34 @@
     <link rel="stylesheet" href="/src/styles.css" media="print" data-catalog-style />
     <link rel="stylesheet" href="/src/motion.css?no-inline" media="print" data-catalog-style />
     <link rel="stylesheet" href="./src/homepage.css" />
-    <title>Makeup with Rien: Your moment, beautifully made</title>
+    <title>byriendiaa: Your moment, beautifully made</title>
   </head>
   <body>
     <div id="root"></div>
-    <main id="catalog-startup" class="hero-band">
-      <div class="hero container">
-        <div class="hero-copy">
-          <h1>Makeup with Rien</h1>
-          <p><span lang="id">Riasan untuk hari istimewa Anda.</span> / Makeup for your special day.</p>
+    <main id="catalog-startup">
+      <div class="startup-header"><a href="/">byriendiaa</a></div>
+      <div class="gallery-opening">
+        <div class="gallery-intro">
+          <h1>Your moment, beautifully made.</h1>
+          <p>Makeup for weddings, graduations and the moments in between.</p>
+        </div>
+        <div class="package-gallery">
+          <figure class="gallery-photo" style="margin:0">
+            <picture>
+              <source type="image/avif" media="(max-width: 680px)"
+                srcset="/looks/the-bride-portrait-480.avif 480w, /looks/the-bride-portrait-853.avif 853w, /looks/the-bride-portrait-1365.avif 1365w"
+                sizes="calc(100vw - 44px)" />
+              <img
+                src="/looks/the-bride-portrait-1365.webp"
+                srcset="/looks/the-bride-portrait-480.webp 480w, /looks/the-bride-portrait-853.webp 853w, /looks/the-bride-portrait-1365.webp 1365w"
+                sizes="(max-width: 680px) calc(100vw - 44px), (max-width: 1100px) calc((100vw - 68px) / 2.6), 480px"
+                alt="Makeup by Rien / Riasan oleh Rien"
+                width="2774"
+                height="4160"
+                fetchpriority="high"
+              />
+            </picture>
+          </figure>
           <noscript>
             <p><span lang="id">Aktifkan JavaScript untuk melihat harga terkini dan memesan.</span> / Enable JavaScript for current prices and booking.</p>
             <nav aria-label="Original pricelists (PDF)">
@@ -42,22 +63,6 @@
             </nav>
           </noscript>
         </div>
-        <figure class="hero-visual">
-          <picture>
-            <source type="image/avif" media="(max-width: 680px)"
-              srcset="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
-              sizes="calc(100vw - 44px)" />
-            <img
-              src="/looks/the-bride-1365.webp"
-              srcset="/looks/the-bride-480.webp 480w, /looks/the-bride-853.webp 853w, /looks/the-bride-1365.webp 1365w"
-              sizes="(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px"
-              alt="Makeup by Rien / Riasan oleh Rien"
-              width="2774"
-              height="4160"
-              fetchpriority="high"
-            />
-          </picture>
-        </figure>
       </div>
     </main>
     <script type="module" src="/src/main.jsx"></script>

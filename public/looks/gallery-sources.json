@@ -1,0 +1,46 @@
+[
+  {
+    "source": "User-supplied photograph",
+    "filename": "The_Bride.jpg",
+    "sha256": "5fbd5c8b00f0c205c45a1bb38f8774b295bc1f6979da2113d58cd306744ecb8e",
+    "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
+    "variants": [
+      "the-bride-portrait-480.webp",
+      "the-bride-portrait-480.avif",
+      "the-bride-portrait-853.webp",
+      "the-bride-portrait-853.avif",
+      "the-bride-portrait-1365.webp",
+      "the-bride-portrait-1365.avif"
+    ]
+  },
+  {
+    "source": "User-supplied photograph",
+    "filename": "The_Graduation.jpg",
+    "sha256": "906375797a5fe71d0ca3eb10cebccbd3d34cbfdb98c0b2f812954041bf48a17d",
+    "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
+    "variants": [
+      "the-graduation-portrait-480.webp",
+      "the-graduation-portrait-853.webp"
+    ]
+  },
+  {
+    "source": "User-supplied photograph",
+    "filename": "The_Guest.jpg",
+    "sha256": "15e45a1bcf1aeff0f4c29c9f9f8d8b2f87693ae49c80178b3a2d9e11adbe87f7",
+    "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
+    "variants": [
+      "the-guest-portrait-480.webp",
+      "the-guest-portrait-853.webp"
+    ]
+  },
+  {
+    "source": "User-supplied photograph",
+    "filename": "The_Moment.JPG",
+    "sha256": "7a82e0182902163cbc6fc070dc16b2b8097ad31a417ce81883e34722401049eb",
+    "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
+    "variants": [
+      "the-moment-portrait-480.webp",
+      "the-moment-portrait-853.webp"
+    ]
+  }
+]

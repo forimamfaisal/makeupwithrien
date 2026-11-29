@@ -868,7 +868,7 @@ function BookingAddress({ booking, action }) {
   );
 }
 function reminderLink(b, s) {
-  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment Makeup with Rien:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || b.maps_url || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
+  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment ${s.businessName}:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || b.maps_url || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
 }
 function bookingContactLink(b, timezone) {
   const statuses = {

@@ -13,8 +13,8 @@ const portraits = [
   { key: "final-touch", title: "The final touch", alt: "A brush applying the finishing touches to luminous makeup" },
 ];
 
-export function Portrait({ name, alt, hero = false, size }) {
-  const bridal = name === "the-bride";
+export function Portrait({ name, alt, hero = false, eager = false, size }) {
+  const bridal = hero || name === "the-bride";
   const image = <img
     className={hero ? "hero-image" : "portrait-image"}
     src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
@@ -23,14 +23,14 @@ export function Portrait({ name, alt, hero = false, size }) {
     alt={t(alt)}
     width={bridal ? 2774 : 853}
     height={bridal ? 4160 : 1280}
-    loading={hero ? "eager" : "lazy"}
+    loading={hero || eager ? "eager" : "lazy"}
     fetchPriority={hero ? "high" : "auto"}
     decoding="async"
   />;
   return hero ? (
     <picture>
       <source type="image/avif" media="(max-width: 680px)"
-        srcSet="/looks/the-bride-480.avif 480w, /looks/the-bride-853.avif 853w, /looks/the-bride-1365.avif 1365w"
+        srcSet={`/looks/${name}-480.avif 480w, /looks/${name}-853.avif 853w, /looks/${name}-1365.avif 1365w`}
         sizes="calc(100vw - 44px)" />
       {image}
     </picture>
@@ -40,6 +40,7 @@ export function Portrait({ name, alt, hero = false, size }) {
 export default function Portfolio() {
   const rail = useRef(null);
   const [edges, setEdges] = useState({ start: true, end: false });
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const list = rail.current;
@@ -56,7 +57,18 @@ export default function Portfolio() {
     }, { root: list, threshold: 0.98 });
     observer.observe(list.firstElementChild);
     observer.observe(list.lastElementChild);
-    return () => observer.disconnect();
+    // Prepare the whole horizontal strip before it reaches the viewport.
+    const preload = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setReady(true);
+        preload.disconnect();
+      }
+    }, { rootMargin: "900px 0px" });
+    preload.observe(list);
+    return () => {
+      observer.disconnect();
+      preload.disconnect();
+    };
   }, []);
 
   function browse(direction, immediate) {
@@ -92,12 +104,12 @@ export default function Portfolio() {
       <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
         {portraits.map((portrait, index) => <li key={portrait.key}>
           <figure>
-            <Portrait name={portrait.key} alt={portrait.alt} />
+            <Portrait name={portrait.key} alt={portrait.alt} eager={ready} />
             <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
           </figure>
         </li>)}
       </ul>
-      <p className="portfolio-footnote"><span>Makeup with Rien</span><span>{t("Swipe or use the arrows to explore")}</span></p>
+      <p className="portfolio-footnote"><span>byriendiaa</span><span>{t("Swipe or use the arrows to explore")}</span></p>
     </div>
   </section>;
 }

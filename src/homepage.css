@@ -1,12 +1,4 @@
-/* Hallmark · shape: Index-first · genre: editorial · theme: brand · redesign: full
- * paper: cream · accent: plum · display: Newsreader · body: system sans · hero: Ledge · nav: slab · footer: letter close · signature: the bridal veil crop opening a price ledger
- * axes: light/roman-serif/warm · posture: quiet · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: H, cut portrait height so package prices begin in the first viewport. */
-/* Hallmark · waive 44c · paid packages begin in the first viewport · the shorter hero gets visitors from the bridal portrait to actual prices sooner. */
-/* Hallmark · waive 59 · headings and thin rules separate compact sections · the offer and booking terms stay close enough to compare. */
-/* Hallmark · waive 77 · recent requests are device-local and may be empty, with contact as a quiet close · an empty booking history should not occupy half a screen. */
-/* Hallmark · dismissed 28a · both the startup image and the live bridal portrait are high priority; the later guide covers are deliberately lazy. */
-/* Hallmark · reworded "A look for every occasion." to "Our services" · the heading now names the booking menu directly. */
+/* byriendiaa: approved B2 portrait gallery; the existing service ledger follows. */
 :root {
   --home-paper: var(--bg, #f3f1ea);
   --home-cream: var(--soft, #e8e2c4);
@@ -17,9 +9,9 @@
   --home-font: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   --home-display-weight: 425;
   --home-title-size: clamp(2.5rem, 5.25vw, 4.5rem);
-  --home-section-size: clamp(2.125rem, 3.5vw, 3.25rem);
-  --home-service-size: clamp(1.5rem, 2.2vw, 2rem);
-  --home-width: 70rem;
+  --home-section-size: clamp(1.75rem, 2.6vw, 2.25rem);
+  --home-service-size: 1.25rem;
+  --home-width: 85rem;
   --home-gutter: 1.375rem;
   --home-gap: 1.5rem;
 }
@@ -30,6 +22,214 @@
   font-style: normal;
   font-weight: 425;
   font-display: optional;
+}
+
+/* The approved B2 opening: portrait proportions, live prices, unfiltered photos. */
+.client-app .gallery-opening.container,
+.client-app .client-header.container,
+#catalog-startup .gallery-opening,
+.startup-header {
+  max-width: 85rem;
+  box-sizing: border-box;
+  padding-inline: var(--home-gutter);
+  margin-inline: auto;
+}
+
+.startup-header { display: flex; align-items: center; padding-block: 1rem; }
+#catalog-startup { background: var(--home-paper); }
+
+.client-app .client-header,
+.startup-header {
+  min-height: 6.5rem;
+  border-bottom: 1px solid var(--home-warm);
+}
+
+.client-app .client-header .logo,
+.startup-header a {
+  font: var(--home-display-weight) 1.875rem/1.1 var(--home-display);
+}
+
+.client-app .client-header :is(.logo-mark, .logo small) {
+  display: none;
+}
+
+.client-app .gallery-opening,
+#catalog-startup .gallery-opening {
+  padding-block: 1.25rem 3.5rem;
+}
+
+.gallery-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3rem;
+  margin-bottom: 1.25rem;
+}
+
+.gallery-intro h1,
+#catalog-startup .gallery-intro h1 {
+  font: var(--home-display-weight) clamp(2.375rem, 3.5vw, 3.125rem)/1.06 var(--home-display);
+  letter-spacing: -.025em;
+  margin: 0;
+}
+
+.gallery-intro > p {
+  flex: 0 0 27ch;
+  font-size: .875rem;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--home-muted);
+}
+
+.package-gallery {
+  display: grid;
+  grid-template-columns: min(30rem, max(20rem, calc((100svh - 19rem) * .8))) minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+}
+
+.package-gallery-secondary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.package-gallery-secondary .gallery-look:nth-child(2) { margin-top: 2.375rem; }
+.package-gallery-secondary .gallery-look:nth-child(3) { margin-top: 4.75rem; }
+
+.gallery-look { min-width: 0; }
+
+.gallery-photo {
+  aspect-ratio: 4 / 5;
+  overflow: clip;
+  background: var(--home-cream);
+}
+
+.gallery-photo picture { display: contents; }
+
+.client-app .gallery-photo img,
+#catalog-startup .gallery-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+
+.gallery-caption {
+  display: grid;
+  justify-items: start;
+  gap: .25rem .75rem;
+  margin-top: .75rem;
+}
+
+.client-app .gallery-caption h2 {
+  font: var(--home-display-weight) 1.75rem/1.1 var(--home-display);
+  letter-spacing: -.015em;
+  margin: 0;
+}
+
+.gallery-price {
+  margin: 0;
+  font-size: .8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--home-ink);
+}
+
+.gallery-price span { font-weight: 400; }
+
+.gallery-look-bride .gallery-caption {
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+
+.client-app .gallery-look-bride h2 { font-size: 2.125rem; }
+
+.gallery-book {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: .25rem 0;
+  font-size: .8125rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.gallery-look-bride .gallery-book { grid-column: 1 / -1; }
+
+.client-app .pricelist-section { padding-block: 2.25rem 4.875rem; }
+
+.client-app {
+  --home-muted: var(--text);
+  --text-muted: var(--text);
+}
+
+.client-app .skip-link { left: var(--home-gutter); }
+.client-app > header { position: relative; max-width: var(--home-width); margin-inline: auto; }
+
+.client-app :is(.recent-bookings, .contact-band) h2 { font-size: clamp(1.5rem, 2vw, 1.75rem); }
+
+.client-app .experience-intro h2 { margin-top: 0; }
+.client-app .experience-section > .container { align-items: start; }
+.client-app .step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 1rem; }
+.client-app .step h3 { font-size: var(--home-service-size); }
+.client-app .step p { font-size: .875rem; max-width: 60ch; }
+
+.client-app .service-bottom { justify-content: start; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.client-app :is(.service-variant-description, .booking-note, .service-quotes > p) { max-width: 60ch; }
+.client-app .portrait-rail:focus-visible { outline-offset: -3px; }
+
+@media (min-width: 681px) {
+  .client-app .gallery-opening { min-height: calc(100svh - 6.5rem); padding-bottom: .5rem; }
+}
+
+@media (min-width: 1101px) {
+  :root { --home-gutter: 1.5rem; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gallery-book:hover { text-decoration: underline; text-underline-offset: .2em; }
+}
+
+@media (min-width: 681px) and (max-width: 1100px) {
+  .package-gallery { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1.5rem; }
+  .package-gallery-secondary { gap: .875rem; }
+  .gallery-intro { gap: 1.5rem; }
+  .client-app .gallery-caption h2 { font-size: 1.375rem; }
+  .gallery-look-bride .gallery-caption { grid-template-columns: 1fr; }
+  .gallery-price { font-size: .75rem; }
+}
+
+@media (max-width: 680px) {
+  .client-app .client-header,
+  .startup-header { min-height: 4.5rem; }
+  .client-app .client-header .logo { max-width: none; font-size: 1.625rem; }
+  .gallery-intro { display: block; }
+  .gallery-intro h1,
+  #catalog-startup .gallery-intro h1 { font-size: 2.375rem; max-width: 18ch; }
+  .gallery-intro > p { max-width: 35ch; margin-top: .75rem; }
+  .package-gallery,
+  .package-gallery-secondary { display: block; }
+  .package-gallery-secondary { margin-top: 1.75rem; }
+  .package-gallery-secondary .gallery-look:nth-child(n) { margin: 0 0 1.75rem; }
+  .gallery-caption,
+  .gallery-look-bride .gallery-caption { grid-template-columns: 1fr auto; align-items: baseline; }
+  .client-app .gallery-caption h2 { font-size: 1.875rem; }
+  .gallery-book { grid-column: 1 / -1; }
+}
+
+@media (max-width: 360px) {
+  .gallery-caption,
+  .gallery-look-bride .gallery-caption { grid-template-columns: 1fr; }
 }
 
 @layer homepage-base {
@@ -52,7 +252,6 @@ body:has(#root:empty + #catalog-startup) {
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
-#catalog-startup,
 .client-app .hero-band {
   background: var(--home-cream);
 }
@@ -132,10 +331,6 @@ body:has(#root:empty + #catalog-startup) {
   aspect-ratio: 2 / 1;
   object-fit: cover;
   object-position: center 23%;
-}
-
-.client-app .client-header {
-  min-height: 4.5rem;
 }
 
 .client-app .client-header nav {
@@ -300,7 +495,7 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .service-variant-description {
-  max-width: 66ch;
+  max-width: 60ch;
 }
 
 .client-app .service-quotes ul {

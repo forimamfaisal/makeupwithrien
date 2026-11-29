@@ -4,7 +4,8 @@ import { ArrowUpRight, MapPin, Menu, Flower2, MessageCircle, LockKeyhole } from 
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
-import Portfolio, { Portrait } from "./portfolio.jsx";
+import Portfolio from "./portfolio.jsx";
+import HomeGallery from "./home-gallery.jsx";
 import "./homepage.css";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
@@ -113,6 +114,7 @@ const priceGuides = [
   { key: "moment", title: "The Moments" },
 ];
 const serviceGuideCovers = new Map([
+  ["The Bride", "bride"],
   [engagementCategory, "bride"],
   ["The Graduate", "graduation"],
   ["The Companion", "graduation"],
@@ -149,7 +151,7 @@ const guideQuotes = {
 };
 function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const { settings: s, services, today } = data || {
-    settings: { businessName: "Makeup with Rien", tagline: "Your moment, beautifully made.", location: "By appointment · Studio & on-location" },
+    settings: { businessName: "byriendiaa", tagline: "Your moment, beautifully made.", location: "By appointment · Studio & on-location" },
     services: [],
   };
   const catalogNote = currentBookingNote(s.bookingNote);
@@ -257,24 +259,15 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
-        <section className="hero-band">
-          <div className="hero container">
-            <div className="hero-copy">
-              <h1 ref={heading} tabIndex={-1}>
+        <section className="gallery-opening container" aria-labelledby="gallery-heading">
+            <div className="gallery-intro">
+              <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 {s.tagline}
               </h1>
               <p>Makeup for weddings, graduations and the moments in between.</p>
-              <div className="hero-actions">
-                <a href="#services" className="button" onClick={followSection}>
-                  Explore services
-                </a>
-                <a href="#the-looks" className="hero-work-link" onClick={followSection}>Discover the looks</a>
-              </div>
             </div>
-            <figure className="hero-visual">
-              <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" hero />
-            </figure>
-          </div>
+            <HomeGallery groups={groups} currency={s.currency} languageQuery={clientLanguageQuery}
+              onChoose={(service, event) => fromTrigger(() => setSelected(service))(event)} />
         </section>
         <section className="services-section container" id="services">
           <div className="section-heading">
@@ -322,7 +315,6 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                 )).map((item) => item.id));
                 const allStock = quotes.length > 0 && stockDescriptionIds.size === variants.length;
                 const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
-                const bridal = key === "The Bride";
                 const cover = serviceGuideCovers.get(key);
                 return (
                   <article className="service-card" key={key}>
@@ -340,13 +332,9 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                       >
                         Check dates
                       </button>
-                      {(bridal || cover) && (
+                      {cover && (
                         <div className="service-art">
-                          {bridal ? (
-                            <Portrait name="the-bride" alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" size={serviceImageSize} />
-                          ) : (
-                            <GuideCover guide={cover} size={serviceImageSize} />
-                          )}
+                          <GuideCover guide={cover} size={serviceImageSize} />
                         </div>
                       )}
                     </div>
