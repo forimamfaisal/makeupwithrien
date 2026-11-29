@@ -1,6 +1,7 @@
 import express from "express";
 import { rienCatalog, bookingPolicy } from "./shared/catalog.js";
 import { DEFAULT_STUDIO_TIMEZONE } from "./shared/studio-time.js";
+import { migrateStudioName } from "./shared/studio-name.js";
 import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
@@ -143,9 +144,7 @@ for (const [key, value] of Object.entries(initial))
     key,
     JSON.stringify(value),
   );
-db.prepare(
-  "UPDATE settings SET value=? WHERE key='businessName' AND value IN (?, ?)",
-).run(JSON.stringify("byriendiaa"), JSON.stringify("Makeup with Rien"), JSON.stringify("Atelier Beauty"));
+migrateStudioName(db);
 // Preserve all booking/invoice snapshots and never overwrite a customized menu.
 const currentServices = db.prepare("SELECT * FROM services").all();
 const placeholders = [
