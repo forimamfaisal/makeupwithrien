@@ -3,6 +3,7 @@ import { MessageCircle } from "lucide-react";
 import { addDays } from "../shared/studio-time.js";
 import { bookingMessage, localize, t } from "./i18n.jsx";
 import { api, Badge, Button, dateLabel, durationLabel, Field, Logo, messageText, money, timezoneLabel, validWhatsApp, whatsapp } from "./ui-shared.jsx";
+import "./documents.css";
 
 function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
   const [kind, setKind] = useState(""),
@@ -162,7 +163,7 @@ export default function PublicBooking({ token }) {
             rel="noreferrer"
             href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
           >
-            Contact studio <MessageCircle size={16} />
+            Contact studio <MessageCircle size={16} aria-hidden="true" />
           </a>
         )}
       </section>

@@ -35,6 +35,22 @@
     }
 
     :root:not([data-input="keyboard"]) .gallery-book:hover svg { transform: translateX(2px); }
+
+    :root:not([data-input="keyboard"]) .gallery-photo img {
+      transition: transform var(--motion-gallery) var(--ease-out);
+    }
+
+    :root:not([data-input="keyboard"]) .gallery-look:hover .gallery-photo img {
+      transform: scale(1.025);
+    }
+
+    :root:not([data-input="keyboard"]) .pricelist-card {
+      transition: transform var(--motion-menu) var(--ease-out);
+    }
+
+    :root:not([data-input="keyboard"]) .pricelist-card:hover {
+      transform: translateY(-2px);
+    }
   }
 }
 
@@ -107,7 +123,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .gallery-book svg, .gallery-intro, .gallery-photo, .modal, #booking-request, .client-header nav),
+:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .gallery-book svg, .gallery-intro, .gallery-photo, .gallery-photo img, .pricelist-card, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

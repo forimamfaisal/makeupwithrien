@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail } from "lucide-react";
+import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, BookOpen, Pencil, BellRing, Mail } from "lucide-react";
 import { bookingMessage, clientBookingMessage, clientText, t } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import "./studio.css";
+import "./documents.css";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -159,7 +161,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [CalendarDays, "Bookings"],
     [ReceiptText, "Invoices"],
     [CircleDollarSign, "Income"],
-    [Sparkles, "Services"],
+    [BookOpen, "Services"],
     [SlidersHorizontal, "Availability"],
     [Settings2, "Settings"],
   ];
@@ -215,26 +217,38 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </label>
           {nav.map(([Icon, title]) => (
             <button
+              type="button"
               key={title}
               onClick={() => changePage(title)}
               className={page === title ? "active" : ""}
               aria-current={page === title ? "page" : undefined}
             >
-              <Icon size={19} />
+              <Icon size={19} aria-hidden="true" />
               <span>{title}</span>
               {title === "Bookings" && bookingAlerts && <small aria-label={bookingAlerts}>{pending + changeCount}</small>}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="text-button" onClick={() => navigate("/")}>
-            <ExternalLink size={17} /> Client booking page
-          </button>
+          <a
+            href="/"
+            className="text-button"
+            title="Client booking page"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              navigate("/");
+            }}
+          >
+            <ExternalLink size={17} aria-hidden="true" />
+            <span className="sidebar-action-label">Client booking page</span>
+          </a>
           <span className="small-copy muted">
-            <LockKeyhole size={14} /> Private studio workspace
+            <LockKeyhole size={14} aria-hidden="true" /> Private studio workspace
           </span>
-          <button className="text-button" onClick={logout}>
-            <LogOut size={16} /> Sign out
+          <button type="button" className="text-button" title="Sign out" onClick={logout}>
+            <LogOut size={16} aria-hidden="true" />
+            <span className="sidebar-action-label">Sign out</span>
           </button>
         </div>
       </aside>
@@ -258,22 +272,22 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 {
                   {
                     Overview:
-                      "Your appointments, your business, your next beautiful moment.",
+                      "Upcoming appointments, pending requests, and unpaid balances.",
                     Bookings:
-                      "Keep every appointment and client detail in one place.",
-                    Invoices: "Less admin. More time doing what you love.",
-                    Income: "A clear picture of what your artistry brings in.",
-                    Services: "Your service menu, exactly the way you want it.",
+                      "Manage appointment requests, schedules, and client locations.",
+                    Invoices: "Track issued invoices, deposits, and remaining balances.",
+                    Income: "Monthly received payments, expenses, and estimated net.",
+                    Services: "Manage public makeup packages, prices, and durations.",
                     Availability:
-                      "Make space for work. Keep time for yourself.",
-                    Settings: "Make this little corner of the internet yours.",
+                      "Review weekly working hours and block days off.",
+                    Settings: "Update studio details, hours, currency, and payment instructions.",
                   }[page]
                 }
               </p>
             </div>
             {["Overview", "Invoices", "Income"].includes(page) && (
               <Button onClick={fromTrigger(() => setInvoice(emptyInvoice(today)))}>
-                <Plus size={17} /> New invoice
+                <Plus size={17} aria-hidden="true" /> New invoice
               </Button>
             )}
             {page === "Bookings" && (
@@ -281,7 +295,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 disabled={!data.services.some((item) => item.active)}
                 onClick={fromTrigger(() => setNewBooking(true))}
               >
-                <Plus size={17} /> Add booking
+                <Plus size={17} aria-hidden="true" /> Add booking
               </Button>
             )}
             {page === "Services" && (
@@ -297,7 +311,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                   })
                 )}
               >
-                <Plus size={17} /> Add service
+                <Plus size={17} aria-hidden="true" /> Add service
               </Button>
             )}
           </div>
@@ -305,11 +319,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <div className="error error-banner" role="alert">
               {error}
               <button
+                type="button"
                 className="icon-button"
                 onClick={() => setError("")}
                 aria-label="Dismiss error"
               >
-                <X size={16} />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -359,7 +374,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                     <span>{durationLabel(x.duration)}</span>
                   </div>
                   <Button secondary onClick={fromTrigger(() => setService({ ...x }))}>
-                    Edit service <ArrowUpRight size={16} />
+                    Edit service <ArrowUpRight size={16} aria-hidden="true" />
                   </Button>
                 </div>
               ))}
@@ -383,14 +398,14 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           <footer className="workspace-footer">
-            <span>A calmer kind of business.</span>
+            <span>Private studio workspace</span>
             <span>{s.businessName} · Studio</span>
           </footer>
         </div>
       </main>
       {toast && (
         <div className="toast" role="status" data-animate={toast.animate ? "" : undefined}>
-          <CheckCircle2 size={18} />
+          <CheckCircle2 size={18} aria-hidden="true" />
           {toast.message}
         </div>
       )}
@@ -488,9 +503,17 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
   }
   return (
     <main className="login-page">
-      <button className="text-button login-back" onClick={() => navigate("/")}>
-        <ArrowLeft size={17} /> Back to booking page
-      </button>
+      <a
+        href="/"
+        className="text-button login-back"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          navigate("/");
+        }}
+      >
+        <ArrowLeft size={17} aria-hidden="true" /> Back to booking page
+      </a>
       <div className="login-art">
         <p className="login-art-title">
           Your business,
@@ -506,7 +529,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
       <div className="login-form">
         <Logo name={name} />
         <span className="lock-circle">
-          <LockKeyhole size={24} strokeWidth={1.3} />
+          <LockKeyhole size={24} strokeWidth={1.3} aria-hidden="true" />
         </span>
         <h1 ref={heading} tabIndex={-1}>
           {tester
@@ -567,7 +590,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
               : signingIn
                 ? "Open my studio"
                 : "Create my private workspace"}
-            <ArrowRight size={17} />
+            <ArrowRight size={17} aria-hidden="true" />
           </Button>
         </form>
         <p className="small-copy muted">
@@ -614,7 +637,7 @@ function Stats({ data }) {
               (b.date > today || (b.date === today && b.time >= data.now)) &&
               b.status === "confirmed",
           ).length,
-          "A little beauty to look forward to",
+          "Upcoming confirmed schedule",
         ],
         [
           Users,
@@ -626,7 +649,7 @@ function Stats({ data }) {
         <div className={typeof value === "string" ? "stat-card stat-card-money" : "stat-card"} key={label}>
           <div>
             <span>{label}</span>
-            <Icon size={18} strokeWidth={1.4} />
+            <Icon size={18} strokeWidth={1.4} aria-hidden="true" />
           </div>
           <strong>{value}</strong>
           <small>{detail}</small>
@@ -711,8 +734,8 @@ function Overview({
             <div>
               <h2>Your next appointments</h2>
             </div>
-            <button className="text-button" onClick={() => setPage("Bookings")}>
-              View all <ArrowRight size={16} />
+            <button type="button" className="text-button" onClick={() => setPage("Bookings")}>
+              View all <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
           <BookingList
@@ -726,7 +749,7 @@ function Overview({
                 description="New booking requests will appear here. Start by making your service menu your own."
                 action={
                   <Button secondary onClick={() => setPage("Services")}>
-                    Customize services <ArrowUpRight size={16} />
+                    Customize services <ArrowUpRight size={16} aria-hidden="true" />
                   </Button>
                 }
               />
@@ -743,8 +766,8 @@ function Overview({
             Set your prices, add your working hours, and personalize the
             details. Your next chapter starts here.
           </p>
-          <button className="text-button" onClick={() => setPage("Settings")}>
-            Set up your studio <ArrowUpRight size={18} />
+          <button type="button" className="text-button" onClick={() => setPage("Settings")}>
+            Set up your studio <ArrowUpRight size={18} aria-hidden="true" />
           </button>
           <div className="note-divider" />
           <small>
@@ -759,8 +782,8 @@ function Overview({
           <div>
             <h2>Recent invoices</h2>
           </div>
-          <button className="text-button" onClick={() => setPage("Invoices")}>
-            View invoices <ArrowRight size={16} />
+          <button type="button" className="text-button" onClick={() => setPage("Invoices")}>
+            View invoices <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
         {data.invoices.length ? (
@@ -1138,7 +1161,7 @@ function BookingCalendar({ path, action }) {
         {path && (
           <>
             <a className="button" href={googleUrl} target="_blank" rel="noreferrer">
-              <CalendarDays size={16} /> Subscribe in Google Calendar
+              <CalendarDays size={16} aria-hidden="true" /> Subscribe in Google Calendar
             </a>
             <Button secondary onClick={async () => {
               try {
@@ -1148,7 +1171,7 @@ function BookingCalendar({ path, action }) {
                 setMessage("Could not copy automatically. Select and copy the subscription URL above.");
               }
             }}>
-              <Copy size={16} /> Copy subscription URL
+              <Copy size={16} aria-hidden="true" /> Copy subscription URL
             </Button>
           </>
         )}
@@ -1178,6 +1201,7 @@ function Bookings({ data, action, invoiceFromBooking }) {
           {["All", "Change requests", "Pending", "Confirmed", "Completed", "Cancelled"].map(
             (x) => (
               <button
+                type="button"
                 className={"filter " + (filter === x ? "active" : "")}
                 aria-pressed={filter === x}
                 onClick={() => setFilter(x)}
@@ -1190,7 +1214,7 @@ function Bookings({ data, action, invoiceFromBooking }) {
         </div>
         <label className="search">
           <span>Search bookings</span>
-          <Search size={17} />
+          <Search size={17} aria-hidden="true" />
           <input
             placeholder="Search clients…"
             inputMode="search"
@@ -1244,7 +1268,7 @@ function InvoiceTable({ rows, currency, onView, today }) {
             {rows.map((i) => (
               <tr key={i.id}>
                 <td>
-                  <button className="table-link" onClick={fromTrigger(() => onView(i.id))}>
+                  <button type="button" className="table-link" onClick={fromTrigger(() => onView(i.id))}>
                     {i.client}
                   </button>
                   <small>{i.id}</small>
@@ -1258,11 +1282,12 @@ function InvoiceTable({ rows, currency, onView, today }) {
                 <td className="number">{money(i.amount - i.paid, currency)}</td>
                 <td>
                   <button
+                    type="button"
                     className="icon-button"
                     aria-label={"View invoice for " + i.client}
                     onClick={fromTrigger(() => onView(i.id))}
                   >
-                    <ArrowUpRight size={18} />
+                    <ArrowUpRight size={18} aria-hidden="true" />
                   </button>
                 </td>
               </tr>
@@ -1294,7 +1319,7 @@ function InvoiceTable({ rows, currency, onView, today }) {
               onClick={fromTrigger(() => onView(i.id))}
               aria-label={`View invoice for ${i.client}`}
             >
-              View invoice <ArrowUpRight size={16} />
+              View invoice <ArrowUpRight size={16} aria-hidden="true" />
             </Button>
           </li>
         ))}
@@ -1333,6 +1358,7 @@ function Invoices({ data, onView, onNew }) {
           <div className="filter-row compact" role="group" aria-label="Invoice status">
             {["All", "Unpaid", "Paid"].map((x) => (
               <button
+                type="button"
                 className={"filter " + (filter === x ? "active" : "")}
                 aria-pressed={filter === x}
                 ref={x === "All" ? all : undefined}
@@ -1345,7 +1371,7 @@ function Invoices({ data, onView, onNew }) {
           </div>
           <label className="search">
             <span>Search invoices</span>
-            <Search size={17} />
+            <Search size={17} aria-hidden="true" />
             <input
               placeholder="Search invoices…"
               inputMode="search"
@@ -1384,7 +1410,7 @@ function Invoices({ data, onView, onNew }) {
             description="Create your first invoice. Keep track of what’s paid, what’s due, and what’s next."
             action={
               <Button secondary onClick={onNew}>
-                <Plus size={16} /> Create invoice
+                <Plus size={16} aria-hidden="true" /> Create invoice
               </Button>
             }
           />
@@ -1557,7 +1583,7 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
         )}
         <Button type="submit" className="full" disabled={busy}>
           {busy ? "Creating invoice…" : "Create invoice"}
-          <ArrowRight size={17} />
+          <ArrowRight size={17} aria-hidden="true" />
         </Button>
         <p className="muted small-copy">
           You can send the invoice through WhatsApp after creating it. Payments
@@ -1683,7 +1709,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
         </p>
         <div className="button-row">
           <Button onClick={share} disabled={!i.phone}>
-            <MessageCircle size={17} /> Open in WhatsApp
+            <MessageCircle size={17} aria-hidden="true" /> Open in WhatsApp
           </Button>
           <Button
             secondary
@@ -1698,7 +1724,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
               }
             }}
           >
-            <Copy size={16} />
+            <Copy size={16} aria-hidden="true" />
             {copied ? "Link copied" : "Copy link"}
           </Button>
           <a
@@ -1707,7 +1733,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             target="_blank"
             rel="noreferrer"
           >
-            <Download size={16} /> View / save PDF
+            <Download size={16} aria-hidden="true" /> View / save PDF
           </a>
         </div>
         {!i.phone && (
@@ -1748,7 +1774,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             required
           />
           <Button secondary type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Record payment"} <Check size={16} />
+            {busy ? "Saving…" : "Record payment"} <Check size={16} aria-hidden="true" />
           </Button>
         </form>
       )}
@@ -1829,10 +1855,10 @@ function Income({ data, onView, action }) {
         />
         <div className="button-row">
           <Button secondary onClick={exportCSV}>
-            <Download size={16} /> Export CSV
+            <Download size={16} aria-hidden="true" /> Export CSV
           </Button>
           <Button onClick={fromTrigger(() => setExpenseForm({}))}>
-            <Plus size={16} /> Add expense
+            <Plus size={16} aria-hidden="true" /> Add expense
           </Button>
         </div>
       </div>
@@ -1865,7 +1891,7 @@ function Income({ data, onView, action }) {
             {expenses.map((e) => (
               <div className="expense-row" key={e.id}>
                 <span className="expense-icon">
-                  <ReceiptText size={18} />
+                  <ReceiptText size={18} aria-hidden="true" />
                 </span>
                 <div>
                   <strong>{e.description}</strong>
@@ -1875,13 +1901,15 @@ function Income({ data, onView, action }) {
                 </div>
                 <strong>{money(e.amount, data.settings.currency)}</strong>
                 <button
+                  type="button"
                   className="icon-button"
                   aria-label={"Edit expense " + e.description}
                   onClick={fromTrigger(() => setExpenseForm(e))}
                 >
-                  <Pencil size={15} />
+                  <Pencil size={15} aria-hidden="true" />
                 </button>
                 <button
+                  type="button"
                   className="icon-button"
                   aria-label={"Delete expense " + e.description}
                   onClick={() => {
@@ -1898,7 +1926,7 @@ function Income({ data, onView, action }) {
                       );
                   }}
                 >
-                  <X size={15} />
+                  <X size={15} aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -1910,7 +1938,7 @@ function Income({ data, onView, action }) {
             description="Record products, transport, tools, and other business costs to see what you really earn."
             action={
               <Button secondary onClick={fromTrigger(() => setExpenseForm({}))}>
-                <Plus size={16} /> Record an expense
+                <Plus size={16} aria-hidden="true" /> Record an expense
               </Button>
             }
           />
@@ -2040,7 +2068,7 @@ function ExpenseForm({ today, currency, onClose, onSave, initial = {} }) {
         </div>
         <Button className="full" type="submit" disabled={busy}>
           {busy ? "Saving…" : "Record expense"}
-          <Check size={17} />
+          <Check size={17} aria-hidden="true" />
         </Button>
       </form>
     </Modal>
@@ -2150,7 +2178,7 @@ function ServiceForm({ initial, currency, onClose, onSave }) {
         )}
         <Button type="submit" className="full" disabled={busy}>
           {busy ? "Saving…" : "Save service"}
-          <Check size={17} />
+          <Check size={17} aria-hidden="true" />
         </Button>
       </form>
     </Modal>
@@ -2163,7 +2191,7 @@ function Availability({ data, action, onSettings }) {
       <section className="panel padded">
         <h2>Working hours</h2>
         <Button secondary onClick={onSettings}>
-          Edit working days / hours <ArrowUpRight size={16} />
+          Edit working days / hours <ArrowUpRight size={16} aria-hidden="true" />
         </Button>
         <p className="muted">
           Appointments fit entirely within these hours, in{" "}
@@ -2220,25 +2248,26 @@ function Availability({ data, action, onSettings }) {
             required
           />
           <Button secondary type="submit">
-            <Plus size={17} /> Block day
+            <Plus size={17} aria-hidden="true" /> Block day
           </Button>
         </form>
         <div className="blocked-list">
           {data.blockedDates.length ? (
             data.blockedDates.map((d) => (
               <div key={d}>
-                <CalendarDays size={17} />
+                <CalendarDays size={17} aria-hidden="true" />
                 <span>
                   {dateLabel(d, { weekday: "short", year: "numeric" })}
                 </span>
                 <button
+                  type="button"
                   className="icon-button"
                   aria-label={"Unblock " + d}
                   onClick={() =>
                     action("/blocked-dates/" + d, {}, "DELETE", "Day unblocked")
                   }
                 >
-                  <X size={16} />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
             ))
@@ -2441,7 +2470,7 @@ function Settings({ data, action }) {
         <p>Changes update your booking page immediately.</p>
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save studio settings"}
-          <Check size={17} />
+          <Check size={17} aria-hidden="true" />
         </Button>
       </div>
     </form>

@@ -15,11 +15,14 @@ const portraits = [
 
 export function Portrait({ name, alt, hero = false, eager = false, size }) {
   const bridal = hero || name === "the-bride";
+  const resolvedSize = size ?? (hero
+    ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px"
+    : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px");
   const image = <img
     className={hero ? "hero-image" : "portrait-image"}
     src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
     srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}`}
-    sizes={size ?? (hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px")}
+    sizes={resolvedSize}
     alt={t(alt)}
     width={bridal ? 2774 : 853}
     height={bridal ? 4160 : 1280}
@@ -29,9 +32,9 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
   />;
   return hero ? (
     <picture>
-      <source type="image/avif" media="(max-width: 680px)"
+      <source type="image/avif"
         srcSet={`/looks/${name}-480.avif 480w, /looks/${name}-853.avif 853w, /looks/${name}-1365.avif 1365w`}
-        sizes="calc(100vw - 44px)" />
+        sizes={resolvedSize} />
       {image}
     </picture>
   ) : image;
@@ -102,10 +105,9 @@ export default function Portfolio() {
         </div>
       </div>
       <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
-        {portraits.map((portrait, index) => <li key={portrait.key}>
+        {portraits.map((portrait) => <li key={portrait.key}>
           <figure>
             <Portrait name={portrait.key} alt={portrait.alt} eager={ready} />
-            <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
           </figure>
         </li>)}
       </ul>

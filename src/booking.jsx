@@ -36,7 +36,6 @@ export function BookingModal({
     maps_url: "",
     notes: "",
   });
-  const requests = useRef(new Map());
   const pointerSubmit = useRef(false);
   const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
   const inquiry =
@@ -47,7 +46,16 @@ export function BookingModal({
   const weekKey = `${weekStart}:${requestKey}`;
   const dateKey = `${date}:${requestKey}:${dateAttempt}`;
   const weekResult = weekAvailability?.key === weekKey ? weekAvailability : null;
-  const dateResult = dateAvailability?.key === dateKey ? dateAvailability : null;
+  const dateInWeek = date >= weekStart && date <= addDays(weekStart, 6);
+  const dateResult = dateInWeek
+    ? weekResult?.failed
+      ? { key: dateKey, failed: true }
+      : weekResult?.days?.[date]
+        ? { key: dateKey, ...weekResult.days[date] }
+        : null
+    : dateAvailability?.key === dateKey
+      ? dateAvailability
+      : null;
   const slots = dateResult?.slots ?? [];
   const time = selection?.key === dateKey && slots.includes(selection.time)
     ? selection.time
@@ -60,74 +68,50 @@ export function BookingModal({
     setDate(next);
   };
   const retryAvailability = () => setAvailabilityAttempt((n) => n + 1);
-  function requestAvailability(day) {
-    const key = `${requestKey}:${day}`;
-    const pending = requests.current;
-    let request = pending.get(key);
-    if (!request) {
-      const controller = new AbortController();
-      request = {
-        subscribers: 0,
-        controller,
-        result: api(`/availability?service=${service.id}&date=${day}${groupQuery}`, undefined, "GET", controller.signal)
-          .finally(() => {
-            if (pending.get(key) === request) pending.delete(key);
-          }),
-      };
-      pending.set(key, request);
-    }
-    request.subscribers++;
-    return {
-      result: request.result,
-      release() {
-        request.subscribers--;
-        if (!request.subscribers && pending.get(key) === request) {
-          pending.delete(key);
-          request.controller.abort();
+  useEffect(() => {
+    if (inquiry) return;
+    const controller = new AbortController();
+    api(
+      `/availability?service=${service.id}&date=${weekStart}&days=7${groupQuery}`,
+      undefined,
+      "GET",
+      controller.signal,
+    ).then(
+      (response) => {
+        if (!controller.signal.aborted) {
+          setWeekAvailability({ key: weekKey, days: response.days || {} });
         }
       },
-    };
-  }
-  useEffect(() => {
-    if (inquiry) return;
-    let active = true;
-    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-    const subscriptions = days.map(requestAvailability);
-    Promise.all(subscriptions.map(({ result }) => result))
-      .then(
-        (rows) => {
-          if (active) setWeekAvailability({
-            key: weekKey,
-            days: Object.fromEntries(days.map((day, i) => [day, rows[i].slots.length])),
-          });
-        },
-        () => {
-          if (active) setWeekAvailability({ key: weekKey, failed: true });
-        },
-      );
-    return () => {
-      active = false;
-      subscriptions.forEach(({ release }) => release());
-    };
+      () => {
+        if (!controller.signal.aborted) {
+          setWeekAvailability({ key: weekKey, failed: true });
+        }
+      },
+    );
+    return () => controller.abort();
   }, [weekKey, inquiry]);
   useEffect(() => {
-    if (inquiry) return;
-    let active = true;
-    const { result, release } = requestAvailability(date);
-    result
-      .then(
-        (response) => {
-          if (active) setDateAvailability({ key: dateKey, ...response });
-        },
-        () => {
-          if (active) setDateAvailability({ key: dateKey, failed: true });
-        },
-      );
-    return () => {
-      active = false;
-      release();
-    };
-  }, [dateKey, inquiry]);
+    if (inquiry || dateInWeek) return;
+    const controller = new AbortController();
+    api(
+      `/availability?service=${service.id}&date=${date}${groupQuery}`,
+      undefined,
+      "GET",
+      controller.signal,
+    ).then(
+      (response) => {
+        if (!controller.signal.aborted) {
+          setDateAvailability({ key: dateKey, ...response });
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) {
+          setDateAvailability({ key: dateKey, failed: true });
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [dateKey, inquiry, dateInWeek]);
   async function submit(e) {
     e.preventDefault();
     const animateReceipt = pointerSubmit.current;
@@ -199,7 +183,7 @@ export function BookingModal({
         <p>{bookingMessage("ownerBookingSaved")}</p>
         <p>{bookingMessage("bookingConfirmation")}</p>
         <Button onClick={onClose}>
-          Return to bookings <ArrowUpRight size={16} />
+          Return to bookings <ArrowUpRight size={16} aria-hidden="true" />
         </Button>
       </Modal>
     );
@@ -208,7 +192,7 @@ export function BookingModal({
       <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")} steadyBackdrop>
         <div key="booking-receipt" className="booking-success" data-animate={result.animateReceipt ? "" : undefined}>
           <span className="success-icon">
-            <Clock3 size={32} />
+            <Clock3 size={32} aria-hidden="true" />
           </span>
           <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
           <div className="summary-box">
@@ -239,7 +223,7 @@ export function BookingModal({
               target="_blank"
               rel="noreferrer"
             >
-              <MessageCircle size={18} /> Optional: message the studio
+              <MessageCircle size={18} aria-hidden="true" /> Optional: message the studio
             </a>
           )}
           <Button secondary onClick={onClose} className="full">
@@ -420,7 +404,7 @@ export function BookingModal({
                   )
                 }
               >
-                <ChevronLeft size={16} /> Earlier dates
+                <ChevronLeft size={16} aria-hidden="true" /> Earlier dates
               </button>
               <button
                 type="button"
@@ -428,7 +412,7 @@ export function BookingModal({
                 disabled={weekStart >= addDays(today, 84)}
                 onClick={() => setWeekStart(addDays(weekStart, 7))}
               >
-                Later dates <ChevronRight size={16} />
+                Later dates <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
             <div className="date-grid">
@@ -436,7 +420,7 @@ export function BookingModal({
                 (d) => {
                   const open = d === date
                     ? dateResult?.slots?.length
-                    : weekResult?.days?.[d];
+                    : weekResult?.days?.[d]?.slots?.length;
                   const status = open === undefined ? "" : open ? "Open" : "No slots";
                   const failed = d === date ? dateResult?.failed : weekResult?.failed;
                   const label = dateLabel(d, { weekday: "long", year: "numeric" });
@@ -527,7 +511,7 @@ export function BookingModal({
         ) : (
           <>
             <div className="selected-date">
-              <CalendarDays size={17} /> {bookingMessage("selectedDate", {
+              <CalendarDays size={17} aria-hidden="true" /> {bookingMessage("selectedDate", {
                 date: dateLabel(date, { weekday: "short" }),
                 time,
                 zone: timezoneLabel(s.timezone),
@@ -635,7 +619,7 @@ export function BookingModal({
             : step === 0
               ? "Continue to your details"
               : "Request appointment"}{" "}
-          <ArrowRight size={17} />
+          <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </form>
     </Modal>,

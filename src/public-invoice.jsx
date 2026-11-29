@@ -3,6 +3,7 @@ import { ArrowRight, Download, ReceiptText } from "lucide-react";
 import { LanguagePicker, localize } from "./i18n.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 import { api, Button, Empty } from "./ui-shared.jsx";
+import "./documents.css";
 
 export default function PublicInvoice({ token }) {
   const [data, setData] = useState(null),
@@ -31,7 +32,7 @@ export default function PublicInvoice({ token }) {
             <LanguagePicker />
             <span>Your invoice, all in one place.</span>
             <Button onClick={() => window.print()}>
-              <Download size={17} /> Print / save as PDF
+              <Download size={17} aria-hidden="true" /> Print / save as PDF
             </Button>
           </div>
           <InvoicePaper
@@ -41,7 +42,7 @@ export default function PublicInvoice({ token }) {
             payments={data.payments}
           />
           <a className="button secondary no-print" href="/#services">
-            Book again / browse services <ArrowRight size={16} />
+            Book again / browse services <ArrowRight size={16} aria-hidden="true" />
           </a>
           <p className="muted small-copy no-print">
             To save a copy, choose “Save as PDF” in your print options. On a

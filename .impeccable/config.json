@@ -1,3 +1,27 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "home.html"
+        ],
+        "createdAt": "2026-11-29T21:34:30.774Z",
+        "reason": "user confirmed: Blush Porcelain (#F8F2F1) palette selected in consultation"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-29T21:34:57.753Z",
+        "reason": "user confirmed: Blush Porcelain (#F8F2F1) palette selected in consultation"
+      }
+    ]
+  }
 }

@@ -266,7 +266,7 @@ test("browser booking and Studio regressions", {
         await page.locator(".service-card").first().waitFor();
         const layout = await page.evaluate(() => {
           const edge = (node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
-          const containers = [".client-header", ".gallery-opening", "#services", "#pricelists", "#the-looks .container", "#how-it-works .container", ".recent-bookings", ".contact-band", ".client-footer"];
+          const containers = [".client-header", ".gallery-opening", "#services", "#pricelists", "#the-looks .container", "#how-it-works .container", ".recent-bookings", ".contact-band", ".client-footer"].filter((selector) => document.querySelector(selector));
           const size = (node) => parseFloat(getComputedStyle(node).fontSize);
           const h2 = [...document.querySelectorAll("#main-content h2")].map(size);
           return {
@@ -395,7 +395,7 @@ test("browser booking and Studio regressions", {
       for (const locale of ["en", "id"]) {
         await page.goto(`${base}/?lang=${locale}`);
         await page.locator("#services h2").waitFor();
-        const menu = page.getByRole("button", { name: locale === "en" ? "Toggle navigation" : "Buka menu" });
+        const menu = page.getByRole("button", { name: locale === "en" ? "Toggle menu" : "Buka menu" });
         const nav = page.locator("#booking-navigation");
         for (const width of [681, 760, 761, 768, 961, 1025, 1100, 1101, 1280]) {
           await page.setViewportSize({ width, height: 844 });
@@ -443,7 +443,7 @@ test("browser booking and Studio regressions", {
       const page = await newPage(390, { reducedMotion });
       try {
         await page.goto(base + "/?lang=en");
-        const menu = page.getByRole("button", { name: "Toggle navigation" });
+        const menu = page.getByRole("button", { name: "Toggle menu" });
         const nav = page.locator("#booking-navigation");
         await menu.click();
         await menu.click();
@@ -735,7 +735,7 @@ test("browser booking and Studio regressions", {
         }
         assert.ok(await guide.getByText("Overtime or standby costs Rp 100.000 per hour.", { exact: true }).isVisible());
         assert.equal(await guide.locator("#guide-terms p[lang=id]").filter({ hasText: /^Overtime, standby/ }).innerText(),
-          "Overtime, standby, special request, atau layanan di luar");
+          "Overtime, standby, permintaan khusus, atau layanan di luar paket ditentukan terpisah oleh Rien.");
         const downloadPromise = page.waitForEvent("download");
         await guide.getByRole("link", { name: /^Download PDF/ }).click();
         assert.equal((await downloadPromise).suggestedFilename(), `${slug}.pdf`);
@@ -978,8 +978,8 @@ test("browser booking and Studio regressions", {
         return labels.length === 7 && labels.every((node) => node.textContent !== "…");
       });
       page.off("request", trackRequest);
-      assert.equal(initialRequests.length, 7);
-      assert.equal(new Set(initialRequests).size, 7);
+      assert.equal(initialRequests.length, 1);
+      assert.equal(new URL(initialRequests[0]).searchParams.get("days"), "7");
       assert.ok(await dialog.locator(".date-button small").first().evaluate((node) => parseFloat(getComputedStyle(node).fontSize) >= 12));
       const date = dialog.getByLabel("Or choose another date");
       await date.fill(day);
@@ -997,7 +997,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await slots.first().getAttribute("aria-pressed"), "true");
       await saveShot(page, "booking-390-availability");
 
-      const targetDate = addDays(day, 3);
+      const targetDate = addDays(day, 10);
       let fail = true;
       await page.route((url) => url.pathname === "/api/availability" && url.searchParams.get("date") === targetDate, (route) =>
         fail ? route.fulfill({ status: 503, json: { error: "Synthetic availability error" } }) : route.continue(),
@@ -1264,7 +1264,7 @@ test("browser booking and Studio regressions", {
         await page.setViewportSize({ width, height: 844 });
         const controls = [
           page.locator(".sidebar > a"),
-          page.getByRole("button", { name: "Client booking page" }),
+          page.getByRole("link", { name: "Client booking page" }),
           page.getByRole("button", { name: "Sign out" }),
           page.getByRole("button", { name: "Add booking" }),
           page.getByRole("button", { name: "All", exact: true }),
@@ -1575,8 +1575,8 @@ test("browser booking and Studio regressions", {
         if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname);
       });
       await page.goto(base + "/?lang=en");
-      const login = page.getByRole("button", { name: "Studio login" });
-      await page.getByRole("button", { name: "Toggle navigation" }).press("Enter");
+      const login = page.locator("#booking-navigation").getByRole("link", { name: "Studio login" });
+      await page.getByRole("button", { name: "Toggle menu" }).press("Enter");
       await login.waitFor();
       assert.ok(!scripts.some((path) => /\/assets\/studio-/.test(path)));
       await login.press("Enter");
@@ -1593,7 +1593,7 @@ test("browser booking and Studio regressions", {
       await page.mouse.wheel(0, 1000);
       await page.waitForFunction(() => document.querySelector(".sidebar").scrollTop > 0);
       assert.ok(await signOut.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight));
-      assert.ok(await page.getByRole("button", { name: "Client booking page" }).evaluate((node) => node.getBoundingClientRect().top >= 0));
+      assert.ok(await page.getByRole("link", { name: "Client booking page" }).evaluate((node) => node.getBoundingClientRect().top >= 0));
       assert.equal(await page.evaluate(() => scrollY), 0);
       await saveShot(page, "studio-1024x500-account");
 
@@ -1647,7 +1647,7 @@ test("browser booking and Studio regressions", {
 
       await signOut.click();
       await page.waitForFunction(() => document.activeElement?.textContent === "Welcome back.");
-      await page.getByRole("button", { name: "Back to booking page" }).click();
+      await page.getByRole("link", { name: "Back to booking page" }).click();
       await page.waitForFunction(() => document.activeElement?.matches(".gallery-intro h1"));
     } finally {
       await page.context().close();

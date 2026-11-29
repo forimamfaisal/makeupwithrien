@@ -427,7 +427,21 @@ export function createApp({
     const quote = partyQuote(service, req.query.party_size);
     const ready = req.query.ready_by || "";
     if (ready && !validClock(ready)) throw error(400, "Choose a valid ready-by time.");
-    res.json(await availability(req.query.date, quote.duration, await settings(), ready));
+    const s = await settings();
+    if (req.query.days !== undefined) {
+      const count = Number(req.query.days);
+      if (!Number.isInteger(count) || count < 1 || count > 14) {
+        throw error(400, "Choose between 1 and 14 days.");
+      }
+      const entries = await Promise.all(
+        Array.from({ length: count }, (_, i) => addDays(req.query.date, i)).map(
+          async (day) => [day, await availability(day, quote.duration, s, ready)],
+        ),
+      );
+      res.json({ days: Object.fromEntries(entries) });
+      return;
+    }
+    res.json(await availability(req.query.date, quote.duration, s, ready));
   });
   app.post("/api/bookings", limit, async (req, res) => {
     const b = req.body;

@@ -1,1 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#7d4b3b"/><g fill="none" stroke="#faf8f5" stroke-width="3"><path d="M96 151V97M96 129l-23-17M96 140l24-17"/><ellipse cx="96" cy="67" rx="17" ry="29"/><ellipse cx="96" cy="67" rx="17" ry="29" transform="rotate(60 96 96)"/><ellipse cx="96" cy="67" rx="17" ry="29" transform="rotate(120 96 96)"/><ellipse cx="96" cy="67" rx="17" ry="29" transform="rotate(180 96 96)"/><ellipse cx="96" cy="67" rx="17" ry="29" transform="rotate(240 96 96)"/><ellipse cx="96" cy="67" rx="17" ry="29" transform="rotate(300 96 96)"/><circle cx="96" cy="96" r="13" fill="#7d4b3b"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" fill="none">
+  <defs>
+    <linearGradient id="byr-tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDFC"/>
+      <stop offset="0.55" stop-color="#F8F2F1"/>
+      <stop offset="1" stop-color="#EFE1DE"/>
+    </linearGradient>
+    <linearGradient id="ki-melati-loS" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#AB7D78"/>
+      <stop offset="1" stop-color="#9C645F"/>
+    </linearGradient>
+    <linearGradient id="ki-melati-upS" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D8C2BF"/>
+      <stop offset="1" stop-color="#C09B99"/>
+    </linearGradient>
+    <filter id="ki-melati-sh" x="-40%" y="-40%" width="180%" height="190%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="2"/>
+      <feOffset dy="2" result="o"/>
+      <feColorMatrix in="o" type="matrix" values="0 0 0 0 0.647 0 0 0 0 0.451 0 0 0 0 0.427 0 0 0 0.24 0"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="ki-melati-hi" x="-10%" y="-10%" width="120%" height="130%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="a"/>
+      <feOffset in="a" dy="0.7"/>
+      <feGaussianBlur stdDeviation="0.35"/>
+      <feComposite in2="a" operator="arithmetic" k2="-1" k3="1"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 0"/>
+      <feBlend in2="SourceGraphic" mode="overlay"/>
+    </filter>
+    <mask id="ki-melati-ol-0" maskUnits="userSpaceOnUse" x="-40" y="-40" width="111" height="109">
+      <rect x="-40" y="-40" width="111" height="109" fill="#fff"/>
+      <path fill="#000" fill-rule="nonzero" d="M-3.8 -6.582C-4.55 -9.1 -1.65 -11.5 0 -11.5C1.65 -11.5 4.55 -9.1 3.8 -6.582C5.606 -8.49 9.134 -7.179 9.959 -5.75C10.784 -4.321 10.156 -0.61 7.6 0C10.156 0.61 10.784 4.321 9.959 5.75C9.134 7.179 5.606 8.49 3.8 6.582C4.55 9.1 1.65 11.5 0 11.5C-1.65 11.5 -4.55 9.1 -3.8 6.582C-5.606 8.49 -9.134 7.179 -9.959 5.75C-10.784 4.321 -10.156 0.61 -7.6 0C-10.156 -0.61 -10.784 -4.321 -9.959 -5.75C-9.134 -7.179 -5.606 -8.49 -3.8 -6.582Z"/>
+    </mask>
+    <mask id="ki-melati-ol-1" maskUnits="userSpaceOnUse" x="-40" y="-40" width="111" height="109">
+      <rect x="-40" y="-40" width="111" height="109" fill="#fff"/>
+      <path fill="#000" fill-rule="nonzero" d="M-3.5 0A3.5 3.5 0 1 0 3.5 0A3.5 3.5 0 1 0 -3.5 0Z"/>
+    </mask>
+  </defs>
+  <rect width="192" height="192" rx="42" fill="url(#byr-tile)"/>
+  <rect x="1.5" y="1.5" width="189" height="189" rx="40.5" stroke="#DFCECA" stroke-width="3"/>
+  <g transform="translate(96 94.5) scale(5.75)">
+    <g filter="url(#ki-melati-sh)">
+      <g filter="url(#ki-melati-hi)">
+        <path d="M-3.8 -6.582C-4.55 -9.1 -1.65 -11.5 0 -11.5C1.65 -11.5 4.55 -9.1 3.8 -6.582C5.606 -8.49 9.134 -7.179 9.959 -5.75C10.784 -4.321 10.156 -0.61 7.6 0C10.156 0.61 10.784 4.321 9.959 5.75C9.134 7.179 5.606 8.49 3.8 6.582C4.55 9.1 1.65 11.5 0 11.5C-1.65 11.5 -4.55 9.1 -3.8 6.582C-5.606 8.49 -9.134 7.179 -9.959 5.75C-10.784 4.321 -10.156 0.61 -7.6 0C-10.156 -0.61 -10.784 -4.321 -9.959 -5.75C-9.134 -7.179 -5.606 -8.49 -3.8 -6.582Z" fill="url(#ki-melati-loS)"/>
+      </g>
+    </g>
+    <path d="M-3.8 -6.582C-4.55 -9.1 -1.65 -11.5 0 -11.5C1.65 -11.5 4.55 -9.1 3.8 -6.582C5.606 -8.49 9.134 -7.179 9.959 -5.75C10.784 -4.321 10.156 -0.61 7.6 0C10.156 0.61 10.784 4.321 9.959 5.75C9.134 7.179 5.606 8.49 3.8 6.582C4.55 9.1 1.65 11.5 0 11.5C-1.65 11.5 -4.55 9.1 -3.8 6.582C-5.606 8.49 -9.134 7.179 -9.959 5.75C-10.784 4.321 -10.156 0.61 -7.6 0C-10.156 -0.61 -10.784 -4.321 -9.959 -5.75C-9.134 -7.179 -5.606 -8.49 -3.8 -6.582Z" stroke-linejoin="round" mask="url(#ki-melati-ol-0)" stroke="#7A3028" fill="none" stroke-width="2"/>
+    <path d="M-1.6 -2.771C-2.55 -6.4 -1.15 -8.6 0 -8.6C1.15 -8.6 2.55 -6.4 1.6 -2.771C4.268 -5.408 6.873 -5.296 7.448 -4.3C8.023 -3.304 6.818 -0.992 3.2 0C6.818 0.992 8.023 3.304 7.448 4.3C6.873 5.296 4.268 5.408 1.6 2.771C2.55 6.4 1.15 8.6 0 8.6C-1.15 8.6 -2.55 6.4 -1.6 2.771C-4.268 5.408 -6.873 5.296 -7.448 4.3C-8.023 3.304 -6.818 0.992 -3.2 0C-6.818 -0.992 -8.023 -3.304 -7.448 -4.3C-6.873 -5.296 -4.268 -5.408 -1.6 -2.771Z" fill="#fff"/>
+    <g filter="url(#ki-melati-hi)">
+      <path d="M-3.5 0A3.5 3.5 0 1 0 3.5 0A3.5 3.5 0 1 0 -3.5 0Z" fill="url(#ki-melati-upS)"/>
+    </g>
+    <path d="M-3.5 0A3.5 3.5 0 1 0 3.5 0A3.5 3.5 0 1 0 -3.5 0Z" mask="url(#ki-melati-ol-1)" stroke="#7A3028" fill="none" stroke-width="2"/>
+  </g>
+</svg>

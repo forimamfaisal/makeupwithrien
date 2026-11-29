@@ -20,7 +20,7 @@ export default function HomeGallery({ groups, currency, onChoose, languageQuery 
     const bridal = index === 0;
     return <article className={`gallery-look${bridal ? " gallery-look-bride" : ""}`} key={look.category}>
       <div className="gallery-photo">
-        <Portrait name={look.name} alt={look.alt} hero={bridal} eager
+        <Portrait name={look.name} alt={look.alt} hero={bridal} eager={bridal}
           size={bridal
             ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1100px) calc((100vw - 68px) / 2.6), 480px"
             : "(max-width: 680px) calc(100vw - 44px), (max-width: 1100px) calc((100vw - 68px) / 4.875), (max-width: 1360px) calc((100vw - 596px) / 3), 255px"} />

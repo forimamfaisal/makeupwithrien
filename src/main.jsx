@@ -85,7 +85,7 @@ function App() {
   if (path.startsWith("/studio") && !data && publicStatus === "error")
     return localize(
       <div className="loading">
-        <Flower2 size={36} />
+        <Flower2 size={36} aria-hidden="true" />
         <h2>We couldn’t load the studio.</h2>
         <Button onClick={refresh}>Try again</Button>
       </div>,
@@ -94,7 +94,7 @@ function App() {
   if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading">
-        <Flower2 size={36} />
+        <Flower2 size={36} aria-hidden="true" />
         <p>Making room for a beautiful moment…</p>
       </div>,
     );
@@ -200,6 +200,14 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     section.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "instant" });
     section.querySelector("h2")?.focus({ preventScroll: true });
   }
+  const savedBookings = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })();
   return localize(
     <div className="client-app">
       <header
@@ -226,13 +234,14 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           <button
             type="button"
             className="icon-button mobile-menu"
-            aria-label="Toggle navigation"
+            aria-label="Toggle menu"
             aria-expanded={menu}
             aria-controls="booking-navigation"
             ref={menuToggle}
             onClick={() => setMenu(!menu)}
           >
-            <Menu />
+            <Menu size={20} aria-hidden="true" />
+            <span>Menu</span>
           </button>
           <nav id="booking-navigation" className={menu ? "open" : ""}>
             <a href="#services" onClick={followSection}>
@@ -247,14 +256,25 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <a href="#how-it-works" onClick={followSection}>
               The experience
             </a>
-            <button className="text-button" onClick={() => navigate("/studio")}>
-              Studio login <ArrowUpRight size={15} />
-            </button>
+            <a
+              href="/studio"
+              className="text-button"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                navigate("/studio");
+              }}
+            >
+              Studio login <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+            <a href="#services" className="button small menu-book" onClick={followSection}>
+              Check dates
+            </a>
             <LanguagePicker className="menu-language" />
           </nav>
           <LanguagePicker className="header-language" />
           <a href="#services" className="button small header-book" onClick={followSection}>
-            Book your moment
+            Check dates
           </a>
         </div>
       </header>
@@ -264,7 +284,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 {s.tagline}
               </h1>
-              <p>Makeup for weddings, graduations and the moments in between.</p>
+              <p>Makeup by Rien in South & Central Jakarta, for weddings, graduations and special occasions.</p>
             </div>
             <HomeGallery groups={groups} currency={s.currency} languageQuery={clientLanguageQuery}
               onChoose={(service, event) => fromTrigger(() => setSelected(service))(event)} />
@@ -291,6 +311,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <div className="category-tabs" role="group" aria-label="Our services">
               {categories.map((c) => (
                 <button
+                  type="button"
                   key={c}
                   className={currentCategory === c ? "filter active" : "filter"}
                   aria-pressed={currentCategory === c}
@@ -358,7 +379,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                                   onClick={fromTrigger(() => setSelected(item))}
                                   aria-label={`${t("Check dates")}: ${t(key)}, ${t(variantLabel(item))}`}
                                 >
-                                  Check dates
+                                  Select
                                 </button>
                               </div>
                               {rowDescription && <p className="service-variant-description">{rowDescription}</p>}
@@ -432,18 +453,18 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               {[
                 [
                   "01",
-                  "Find your look",
-                  "Explore the menu and choose the service that feels right for your occasion.",
+                  "Choose a package",
+                  "Review current packages, inclusions, and starting prices for your occasion.",
                 ],
                 [
                   "02",
-                  "Make it a date",
-                  "See live availability and request the time that works for you.",
+                  "Request a date",
+                  "Check open times, enter your makeup location, and send an appointment request.",
                 ],
                 [
                   "03",
-                  "Leave it to us",
-                  "We’ll confirm your appointment. All you need to do is look forward to it.",
+                  "Confirm with deposit",
+                  "Rien checks availability, quotes transport separately, and confirms after receiving the 50% deposit (or full payment within 7 days).",
                 ],
               ].map(([n, title, copy]) => (
                 <div className="step" key={n}>
@@ -457,35 +478,29 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </div>
           </div>
         </section>
-        <section className="container recent-bookings">
-          <h2>Your recent requests on this device</h2>
-          <p className="muted">
-            Keep your private status link to check your booking or request a
-            change.
-          </p>
-          {(() => {
-            try {
-              return JSON.parse(
-                localStorage.getItem("rien-bookings") || "[]",
-              ).map((b) => (
-                <a
-                  className="button secondary small"
-                  key={b.token}
-                  href={"/booking/" + b.token + clientLanguageQuery}
-                >
-                  {b.service}, {dateLabel(b.date)} ({b.id})
-                </a>
-              ));
-            } catch {
-              return null;
-            }
-          })()}
-        </section>
+        {savedBookings.length > 0 && (
+          <section className="container recent-bookings">
+            <h2>Your recent requests on this device</h2>
+            <p className="muted">
+              Keep your private status link to check your booking or request a
+              change.
+            </p>
+            {savedBookings.map((b) => (
+              <a
+                className="button secondary small"
+                key={b.token}
+                href={"/booking/" + b.token + clientLanguageQuery}
+              >
+                {b.service}, {dateLabel(b.date)} ({b.id})
+              </a>
+            ))}
+          </section>
+        )}
         <section className="contact-band container">
           <div>
-            <h2>Something special in mind?</h2>
+            <h2>Custom bookings & inquiries</h2>
             <p>
-              Let’s talk about your day, your vision, and your perfect look.
+              For bridal trials, larger groups, or custom schedules, message Rien with your date and location.
             </p>
           </div>
           {validWhatsApp(s.phone) ? (
@@ -495,11 +510,11 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               target="_blank"
               rel="noreferrer"
             >
-              Let’s chat <MessageCircle size={17} />
+              Message Rien on WhatsApp <MessageCircle size={17} aria-hidden="true" />
             </a>
           ) : (
             <a href="#services" className="button secondary" onClick={followSection}>
-              Find your service
+              View services
             </a>
           )}
         </section>
@@ -507,7 +522,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       <footer className="footer-band">
         <div className="client-footer container">
           <Logo name={s.businessName} />
-          <span>Made with care. Worn with confidence.</span>
+          <span>South & Central Jakarta · By appointment</span>
           <a
             href="/studio"
             onClick={(e) => {
@@ -515,7 +530,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               navigate("/studio");
             }}
           >
-            Studio login <LockKeyhole size={13} />
+            Studio login <LockKeyhole size={13} aria-hidden="true" />
           </a>
         </div>
       </footer>

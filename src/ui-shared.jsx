@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useId } from "react";
-import { CalendarDays, Flower2, X } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
+import { BrandIcon } from "./brand-icon.jsx";
 import { clientLocale, t } from "./i18n.jsx";
 import { parseWholeMoney } from "./money.js";
 import { DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
@@ -56,10 +57,20 @@ export const messageText = (template, values, translate = t) =>
     Object.hasOwn(values, key) ? String(values[key]) : match,
   );
 export function Logo({ name }) {
+  const [hovered, setHovered] = useState(false);
   return (
-    <span className="logo">
+    <span
+      className="logo"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== "touch") setHovered(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "touch") setHovered(false);
+      }}
+      onPointerCancel={() => setHovered(false)}
+    >
       <span className="logo-mark">
-        <Flower2 size={26} strokeWidth={1.3} />
+        <BrandIcon active={hovered} size={30} />
       </span>
       <span>
         {name || "byriendiaa"}
@@ -68,9 +79,10 @@ export function Logo({ name }) {
     </span>
   );
 }
-export function Button({ children, secondary, className = "", ...props }) {
+export function Button({ children, secondary, className = "", type = "button", ...props }) {
   return (
     <button
+      type={type}
       className={`${secondary ? "button secondary" : "button"} ${className}`}
       {...props}
     >
@@ -161,7 +173,7 @@ export function Badge({ status }) {
 export function Empty({ icon: Icon = CalendarDays, title, description, action }) {
   return (
     <div className="empty">
-      <Icon size={30} strokeWidth={1.2} />
+      <Icon size={30} strokeWidth={1.2} aria-hidden="true" />
       <h3>{title}</h3>
       <p>{description}</p>
       {action}
@@ -226,11 +238,12 @@ export function Modal({ children, title, onClose, status, wide = false, pending 
           </h2>
         </div>
         <button
+          type="button"
           className="icon-button"
           aria-label={t("Close dialog")}
           onClick={onClose}
         >
-          <X size={20} />
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
       {status !== undefined && <p className="sr-only" role="status">{status}</p>}
