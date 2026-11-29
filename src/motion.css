@@ -5,6 +5,47 @@
   --motion-feedback: 160ms;
   --motion-menu: 180ms;
   --motion-enter: 200ms;
+  --motion-gallery: 240ms;
+  --motion-gallery-reduced: 120ms;
+}
+
+/* One arrival per mounted gallery; captions, prices and controls stay still. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
+    transition: opacity var(--motion-gallery) var(--ease-out), transform var(--motion-gallery) var(--ease-out);
+  }
+
+  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(1) .gallery-photo { transition-delay: 35ms; }
+  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(2) .gallery-photo { transition-delay: 75ms; }
+  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(3) .gallery-photo { transition-delay: 120ms; }
+
+  @starting-style {
+    :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
+      opacity: .88;
+      transform: translateY(6px);
+    }
+
+    :root:not([data-input="keyboard"]) .client-app .gallery-intro { transform: translateY(4px); }
+    :root:not([data-input="keyboard"]) .gallery-look-bride .gallery-photo { transform: translateY(8px); }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-input="keyboard"]) .gallery-book svg {
+      transition: transform var(--motion-press) var(--ease-out);
+    }
+
+    :root:not([data-input="keyboard"]) .gallery-book:hover svg { transform: translateX(2px); }
+  }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
+    transition: opacity var(--motion-gallery-reduced) var(--ease-out);
+  }
+
+  @starting-style {
+    :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) { opacity: .88; }
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -66,7 +107,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .modal, #booking-request, .client-header nav),
+:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .gallery-book svg, .gallery-intro, .gallery-photo, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

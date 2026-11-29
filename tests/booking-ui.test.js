@@ -130,13 +130,17 @@ test("browser booking and Studio regressions", {
       await page.locator(".hero-image").waitFor();
       await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource);
       assert.equal(await startup.isVisible(), false);
-      assert.deepEqual(await page.locator(".client-app .gallery-intro").evaluate((node) => {
+      assert.deepEqual(await page.locator(".gallery-caption").first().evaluate((node) => {
         const { opacity, transform, transitionDuration } = getComputedStyle(node);
         return [opacity, transform, transitionDuration];
       }), ["1", "none", "0s"]);
       assert.equal(bookingChunks.length, 0);
       assert.deepEqual(privateLinkChunks, []);
       await page.locator(".gallery-book").first().press("Enter");
+      assert.deepEqual(await page.locator(".client-app .gallery-intro").evaluate((node) => {
+        const { opacity, transform, transitionDuration } = getComputedStyle(node);
+        return [opacity, transform, transitionDuration];
+      }), ["1", "none", "0s"]);
       const close = page.getByRole("button", { name: "Close dialog" });
       await page.locator("dialog .date-grid").waitFor();
       assert.equal(bookingChunks.length, 1);
