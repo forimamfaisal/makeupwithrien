@@ -123,6 +123,15 @@ After approval, run the following from the repository root with credentials for 
 
 To roll back, first free the old name if the redirect was deployed: confirm `makeup-with-rien` is the redirect Worker, then delete **only** that Worker with `npx wrangler delete makeup-with-rien --config redirect/wrangler.jsonc`. Rename the existing app Worker from `byriendiaa` back to `makeup-with-rien` using the same dashboard or API procedure. If the app deployment itself needs reverting, restore the version recorded in step 1 with `npx wrangler rollback <previous-app-version-id> --config redirect/wrangler.jsonc`. Verify the old homepage and Studio sign-in again. Leave D1 and the app secrets intact.
 
+Once the original address serves the app again, deploy the redirect in reverse so invoice and calendar links shared on `byriendiaa` still work:
+
+```sh
+npx wrangler deploy --config redirect/wrangler.jsonc --name byriendiaa --var REDIRECT_HOST:makeup-with-rien.forimamfaisal.workers.dev
+curl -sSI 'https://byriendiaa.forimamfaisal.workers.dev/invoice/example?lang=id'
+```
+
+Check for HTTP 301 and `Location: https://makeup-with-rien.forimamfaisal.workers.dev/invoice/example?lang=id`. Before attempting the cutover again, confirm `byriendiaa` is the reverse redirect Worker and delete only that Worker to free the name.
+
 ### Switching an existing D1 studio to Jakarta time
 
 The timezone migration changes the old `Asia/Makassar` setting to `Asia/Jakarta` (WIB). Other timezones and all booking and invoice rows stay unchanged. Bookings store a date and clock time, not a UTC instant: a stored 10:00 is still displayed as 10:00, but it now means 03:00 UTC instead of 02:00 UTC.
