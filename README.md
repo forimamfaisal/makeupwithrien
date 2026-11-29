@@ -86,7 +86,42 @@ do not blanket-ignore `.impeccable/`.
    npx wrangler secret put RIEN_OWNER_SETUP_KEY
    ```
 
-5. Open the `https://makeup-with-rien.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
+5. Open the `https://byriendiaa.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
+
+### Move the existing production address
+
+Do not run the cutover commands until Faisal approves. To prepare, build and dry-run both Workers:
+
+```sh
+npm run build
+npx wrangler deploy --config wrangler.jsonc --dry-run
+npx wrangler deploy --config redirect/wrangler.jsonc --dry-run
+```
+
+After approval, run the following from the repository root with credentials for the existing Cloudflare account:
+
+1. Record the currently serving app version ID from `npx wrangler deployments list --config redirect/wrangler.jsonc` for rollback. Confirm the original secret values are available from the secure store. Wrangler lists secret names but cannot recover values. Do not proceed without the original `STUDIO_PASSWORD_PEPPER`: a new value invalidates the existing Studio password.
+2. Build and deploy the new app Worker first. The existing D1 binding is unchanged; do not run migrations or create a database for the move.
+
+   ```sh
+   npm run build
+   npx wrangler deploy --config wrangler.jsonc
+   npx wrangler secret put STUDIO_PASSWORD_PEPPER --config wrangler.jsonc
+   npx wrangler secret put RIEN_OWNER_SETUP_KEY --config wrangler.jsonc
+   ```
+
+   Enter the original values at the prompts, not as command arguments or in files. Leave the old Worker and its secrets untouched during verification.
+3. At `https://byriendiaa.forimamfaisal.workers.dev`, check the homepage and booking catalog, have the owner sign in to `/studio` with the existing password, and verify an authorized existing invoice link on the new host in private. Do not paste real bearer links into logs or the PR. On the new host, Studio needs a fresh sign-in and browser-local history and preferences do not carry over.
+4. Only once the new Worker is verified, replace the old app Worker with the redirect:
+
+   ```sh
+   npx wrangler deploy --config redirect/wrangler.jsonc
+   curl -sSI 'https://makeup-with-rien.forimamfaisal.workers.dev/invoice/example?lang=id'
+   ```
+
+   Check for HTTP 301 and `Location: https://byriendiaa.forimamfaisal.workers.dev/invoice/example?lang=id`. Check the old homepage and follow an authorized existing invoice link privately. Existing Studio tabs should reload on the new URL before submitting changes.
+
+To roll back after activating the redirect, run `npx wrangler rollback <previous-app-version-id> --config redirect/wrangler.jsonc` and verify the old homepage and Studio serve the app again. If the new Worker fails verification before activating the redirect, stop; the old site is still serving. Leave D1 intact in either case, and keep the new Worker available if any new-host links have already been shared.
 
 ### Switching an existing D1 studio to Jakarta time
 
