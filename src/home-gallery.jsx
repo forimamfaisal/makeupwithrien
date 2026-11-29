@@ -31,7 +31,8 @@ export default function HomeGallery({ groups, currency, onChoose, languageQuery 
         {lowest ? <button type="button" className="gallery-book" onClick={(event) => onChoose(lowest, event)}
           aria-label={`${t("Check dates")}: ${look.category}`}>
           {t("Check dates")} <ArrowRight size={18} aria-hidden="true" />
-        </button> : <a className="gallery-book" href={`/pricelists/${look.guide}${languageQuery}`}>
+        </button> : <a className="gallery-book" href={`/pricelists/${look.guide}${languageQuery}`}
+          aria-label={`${t("Read pricelist")}: ${look.category}`}>
           {t("Read pricelist")} <ArrowRight size={18} aria-hidden="true" />
         </a>}
       </div>

@@ -97,13 +97,17 @@ function PackageRates({ category, data, showDescriptions = false }) {
 function Packages({ guide, data }) {
   if (guide === "bride") return <Bride data={data} />;
   if (guide === "graduation") return (
-    <section aria-labelledby="guide-graduate">
-      <h2 id="guide-graduate">The Graduate</h2>
-      <PackageRates category="The Graduate" data={data} />
-      <h2>The Companion</h2>
-      <PackageRates category="The Companion" data={data} />
-      <PackageNote />
-    </section>
+    <>
+      <section aria-labelledby="guide-graduate">
+        <h2 id="guide-graduate">The Graduate</h2>
+        <PackageRates category="The Graduate" data={data} />
+      </section>
+      <section aria-labelledby="guide-companion">
+        <h2 id="guide-companion">The Companion</h2>
+        <PackageRates category="The Companion" data={data} />
+        <PackageNote />
+      </section>
+    </>
   );
   return (
     <section aria-labelledby="guide-packages">
@@ -236,17 +240,23 @@ export default function PriceGuide({ guide, data, status, retry }) {
             <p>@byriendiaa</p>
           </header>
           {!data && <section className="catalog-status" aria-label={copy("Package prices", "Harga paket")}>
-            <p role="status">{status === "error"
+            <p role={status === "error" ? "alert" : "status"} className={status === "error" ? "error" : undefined}>{status === "error"
               ? copy("Current prices could not load. The original PDF is for reference.", "Harga terkini belum dapat dimuat. PDF asli hanya untuk referensi.")
               : copy("Loading current package prices…", "Memuat harga paket terkini…")}</p>
-            {status === "error" && <Button onClick={retry}>{t("Try again")}</Button>}
+            {status === "error" && <Button type="button" onClick={retry}>{t("Try again")}</Button>}
           </section>}
           <Packages guide={guide} data={data} />
           <Terms />
           <Preparation />
           <Products />
         </article>
-      ) : <h1>{t("Pricelist not found")}</h1>}
+      ) : (
+        <section className="panel padded">
+          <h1>{t("Pricelist not found")}</h1>
+          <p>{copy("Choose one of Rien’s pricelists from the main page.", "Pilih salah satu pricelist Rien di halaman utama.")}</p>
+          <a className="button secondary" href={`/${clientLanguageQuery}#pricelists`}>{t("Back to pricelists")}</a>
+        </section>
+      )}
     </main>
   );
 }

@@ -1,37 +1,63 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, Download, ReceiptText } from "lucide-react";
-import { LanguagePicker, localize } from "./i18n.jsx";
+import { clientLanguageQuery, LanguagePicker, localize } from "./i18n.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 import { api, Button, Empty } from "./ui-shared.jsx";
 
 export default function PublicInvoice({ token }) {
   const [data, setData] = useState(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api("/invoice/" + token)
+    const controller = new AbortController();
+    api("/invoice/" + token, undefined, "GET", controller.signal)
       .then((d) => {
-        setData(d);
-        document.title = `${d.settings.businessName} - ${d.invoice.id} - ${d.invoice.date}`;
+        if (!controller.signal.aborted) {
+          setData(d);
+          setError("");
+          document.title = `${d.settings.businessName} - ${d.invoice.id} - ${d.invoice.date}`;
+        }
       })
-      .catch((e) => setError(e.message));
-  }, [token]);
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [token, attempt]);
   return localize(
     <main className="public-invoice">
       {error ? (
-        <Empty
-          icon={ReceiptText}
-          title="Invoice not found."
-          description={error}
-        />
+        <div role="alert">
+          <Empty
+            icon={ReceiptText}
+            title="Invoice not found."
+            description={error}
+            action={
+              <div className="button-row">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setAttempt((n) => n + 1);
+                  }}
+                >
+                  Try again
+                </Button>
+                <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
+                  Back to services
+                </a>
+              </div>
+            }
+          />
+        </div>
       ) : !data ? (
-        <p>Opening your invoice…</p>
+        <p className="route-startup" role="status">Opening your invoice…</p>
       ) : (
         <>
           <div className="print-toolbar">
             <LanguagePicker />
             <span>Your invoice, all in one place.</span>
-            <Button onClick={() => window.print()}>
-              <Download size={17} /> Print / save as PDF
+            <Button type="button" onClick={() => window.print()}>
+              <Download size={17} aria-hidden="true" /> Print / save as PDF
             </Button>
           </div>
           <InvoicePaper
@@ -40,8 +66,8 @@ export default function PublicInvoice({ token }) {
             settings={data.settings}
             payments={data.payments}
           />
-          <a className="button secondary no-print" href="/#services">
-            Book again / browse services <ArrowRight size={16} />
+          <a className="button secondary no-print" href={`/${clientLanguageQuery}#services`}>
+            Book again / browse services <ArrowRight size={16} aria-hidden="true" />
           </a>
           <p className="muted small-copy no-print">
             To save a copy, choose “Save as PDF” in your print options. On a

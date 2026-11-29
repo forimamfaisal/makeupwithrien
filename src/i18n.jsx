@@ -107,6 +107,14 @@ const id = {
     "Masukkan tautan Google Maps yang valid.",
   "Please enter a valid makeup address.": "Masukkan alamat makeup yang valid.",
   "Please enter a valid patokan.": "Masukkan patokan yang valid.",
+  "Please enter a valid phone number.": "Masukkan nomor telepon atau WhatsApp yang valid.",
+  "Please enter a valid email address.": "Masukkan alamat email yang valid.",
+  "The service price changed. Please review the current price and request again.":
+    "Harga layanan telah diperbarui. Silakan tinjau harga terbaru dan ajukan kembali.",
+  "Too many attempts. Please try again in a minute.":
+    "Terlalu banyak percobaan. Silakan coba lagi dalam satu menit.",
+  "Too many attempts. Please try again in 15 minutes.":
+    "Terlalu banyak percobaan. Silakan coba lagi dalam 15 menit.",
   "Client name": "Nama klien",
   "Times shown in": "Waktu dalam",
   "· 1 person": "· 1 orang",
@@ -135,6 +143,9 @@ const id = {
   "Hairdo with stylist": "Hairdo oleh penata profesional",
   "Hijabdo with stylist": "Hijabdo oleh penata profesional",
   "Trial Wedding Makeup": "Uji coba rias pengantin",
+  "Trial wedding makeup": "Uji coba rias pengantin",
+  "Standby fee": "Biaya standby",
+  "Overtime or standby fee": "Biaya overtime atau standby",
   beautifully: "dirias",
   "made.": "sepenuh hati.",
   "Makeup that celebrates you. From life’s biggest days to just-because moments, find your look and leave the rest to us.":
@@ -173,10 +184,8 @@ const id = {
   "Have something special in mind?": "Punya rencana istimewa?",
   "LET’S MAKE IT YOURS": "WUJUDKAN TAMPILAN ANDA",
   "Say hello on WhatsApp": "Sapa melalui WhatsApp",
-  "Bridal, group bookings, or a little question — we’re here to help you find your perfect fit.":
+  "Bridal, group bookings, or a little question, we’re here to help you find your perfect fit.":
     "Untuk pengantin, grup, atau pertanyaan lain, kami siap membantu Anda.",
-  "By appointment · Studio & on-location":
-    "Dengan janji · Studio & lokasi Anda",
   "Sample services and prices. Customize these in Studio settings before sharing with clients.":
     "Contoh layanan dan harga. Perbarui melalui Pengaturan Studio sebelum dibagikan kepada klien.",
   BRIDAL: "PENGANTIN",
@@ -322,10 +331,20 @@ const id = {
   "Payment details copied": "Detail pembayaran disalin",
   "Contact studio about payment": "Hubungi studio soal pembayaran",
   "Invoice not found.": "Tagihan tidak ditemukan.",
+  "Invoice link not found.": "Tautan tagihan tidak ditemukan.",
+  "Booking link not found.": "Tautan pengajuan tidak ditemukan.",
+  "We couldn’t load your booking.": "Pengajuan Anda belum dapat dimuat.",
+  "Something went wrong. Please try again.": "Terjadi kesalahan. Silakan coba lagi.",
+  "Choose a valid date.": "Pilih tanggal yang valid.",
+  "That time is no longer available. Please choose another time.": "Jam tersebut sudah tidak tersedia. Silakan pilih jam lain.",
   "Opening your invoice…": "Membuka tagihan…",
   "Your recent requests on this device": "Pengajuan terakhir di perangkat ini",
   "Keep your private status link to check your booking or request a change.":
     "Simpan tautan pribadi untuk mengecek jadwal atau mengajukan perubahan.",
+  "No requests saved on this device yet. Choose a service above to request a date.":
+    "Belum ada pengajuan yang tersimpan di perangkat ini. Pilih layanan di atas untuk mengajukan jadwal.",
+  "No requests saved on this device yet. Submit an appointment request and your private status link will appear here.":
+    "Belum ada pengajuan di perangkat ini. Kirim pengajuan jadwal dan tautan status pribadi Anda akan muncul di sini.",
   "Your booking request": "Pengajuan jadwal Anda",
   "Your appointment is confirmed by the studio.":
     "Jadwal Anda sudah dikonfirmasi studio.",

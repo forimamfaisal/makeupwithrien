@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { addDays } from "../shared/studio-time.js";
-import { bookingMessage, localize, t } from "./i18n.jsx";
+import { bookingMessage, clientLanguageQuery, localize, t } from "./i18n.jsx";
 import { api, Badge, Button, dateLabel, durationLabel, Field, Logo, messageText, money, timezoneLabel, validWhatsApp, whatsapp } from "./ui-shared.jsx";
 
 function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
@@ -10,6 +10,7 @@ function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
     [time, setTime] = useState(""),
     [note, setNote] = useState(""),
     [availability, setAvailability] = useState(null),
+    [availabilityAttempt, setAvailabilityAttempt] = useState(0),
     [submitting, setSubmitting] = useState(false),
     [submitError, setSubmitError] = useState("");
   useEffect(() => {
@@ -21,7 +22,7 @@ function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
         if (!controller.signal.aborted) setAvailability({ error: e.message });
       });
     return () => controller.abort();
-  }, [token, kind, date]);
+  }, [token, kind, date, availabilityAttempt]);
 
   function choose(next) {
     setTime("");
@@ -73,7 +74,21 @@ function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
                 }}
               />
               {date && !availability && <p role="status">Checking availability…</p>}
-              {availability?.error && <p role="alert">{availability.error}</p>}
+              {availability?.error && (
+                <div className="inline-empty">
+                  <p className="error" role="alert">{t(availability.error)}</p>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      setAvailability(null);
+                      setAvailabilityAttempt((n) => n + 1);
+                    }}
+                  >
+                    {t("Try again")}
+                  </button>
+                </div>
+              )}
               {availability?.slots?.length ? (
                 <Field label="Proposed time">
                   <select required value={time} disabled={submitting} onChange={(event) => setTime(event.target.value)}>
@@ -89,7 +104,7 @@ function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
           <Field label={reschedule ? "Note (optional)" : "Reason (optional)"}>
             <textarea value={note} maxLength={500} rows={2} disabled={submitting} onChange={(event) => setNote(event.target.value)} />
           </Field>
-          {submitError && <p role="alert">{submitError}</p>}
+          {submitError && <p className="error" role="alert">{t(submitError)}</p>}
           <div>
             <Button type="submit" disabled={submitting || (reschedule && !time)}>
               {submitting ? "Sending…" : "Send change request"}
@@ -110,17 +125,54 @@ const changeStatusText = {
 
 export default function PublicBooking({ token }) {
   const [data, setData] = useState(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api("/booking/" + token)
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, [token]);
+    const controller = new AbortController();
+    api("/booking/" + token, undefined, "GET", controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) {
+          setData(next);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [token, attempt]);
+  useEffect(() => {
+    const brand = data?.settings?.businessName || "byriendiaa";
+    document.title = `${t("Your booking request")} | ${brand}`;
+  }, [data?.settings?.businessName]);
   if (!data)
     return localize(
       <main className="public-invoice">
-        <p>{error || "Loading your private booking status…"}</p>
-        <a href="/">Back to services</a>
+        <Logo name="byriendiaa" />
+        <section className="panel padded">
+          {error ? (
+            <>
+              <h1>We couldn’t load your booking.</h1>
+              <p className="error" role="alert">{t(error)}</p>
+              <div className="button-row">
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setAttempt((n) => n + 1);
+                  }}
+                >
+                  Try again
+                </Button>
+                <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
+                  Back to services
+                </a>
+              </div>
+            </>
+          ) : (
+            <p role="status">Loading your private booking status…</p>
+          )}
+        </section>
       </main>,
     );
   const { booking: b, settings: s, changeRequest, canRequestChange, today } = data;
@@ -162,7 +214,7 @@ export default function PublicBooking({ token }) {
             rel="noreferrer"
             href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
           >
-            Contact studio <MessageCircle size={16} />
+            Contact studio <MessageCircle size={16} aria-hidden="true" />
           </a>
         )}
       </section>
@@ -170,7 +222,7 @@ export default function PublicBooking({ token }) {
         <section className="panel padded booking-change-panel" aria-labelledby="booking-change-title">
           <h2 id="booking-change-title">Change your booking</h2>
           {changeRequest && (
-            <div role="status">
+            <div className="booking-change-review" role="status">
               <p><strong>{changeRequest.kind === "cancel" ? "Cancellation request" : "Reschedule request"}</strong></p>
               {changeRequest.proposed_date && (
                 <p>{dateLabel(changeRequest.proposed_date, { year: "numeric" })} · {changeRequest.proposed_time} {timezoneLabel(s.timezone)}</p>
@@ -193,7 +245,7 @@ export default function PublicBooking({ token }) {
           )}
         </section>
       )}
-      <a className="button secondary" href="/#services">
+      <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
         Book again / browse services
       </a>
     </main>,

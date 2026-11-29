@@ -73,6 +73,7 @@ export default function Portfolio() {
 
   function browse(direction, immediate) {
     const list = rail.current;
+    if (!list || list.children.length < 2) return;
     const step = list.children[1].offsetLeft - list.children[0].offsetLeft;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     list.scrollBy({ left: direction * step, behavior: reduced || immediate ? "instant" : "smooth" });
@@ -80,6 +81,11 @@ export default function Portfolio() {
 
   function browseWithKeys(event) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      rail.current?.scrollTo({ left: event.key === "Home" ? 0 : rail.current.scrollWidth, behavior: "instant" });
+      return;
+    }
     const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!direction) return;
     event.preventDefault();

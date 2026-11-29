@@ -181,9 +181,11 @@ export function BookingModal({
         setError(e.message);
       }
       if (e.message.includes("price changed")) {
-        const latest = await api("/public");
-        const updated = latest.services.find((item) => item.id === service.id);
-        if (updated) setService(updated);
+        try {
+          const latest = await api("/public");
+          const updated = latest.services.find((item) => item.id === service.id);
+          if (updated) setService(updated);
+        } catch {}
       }
       if (e.message.includes("no longer")) {
         setStep(0);
@@ -198,8 +200,8 @@ export function BookingModal({
       <Modal title="Booking saved." onClose={onClose} status={bookingMessage("ownerBookingSaved")}>
         <p>{bookingMessage("ownerBookingSaved")}</p>
         <p>{bookingMessage("bookingConfirmation")}</p>
-        <Button onClick={onClose}>
-          Return to bookings <ArrowUpRight size={16} />
+        <Button type="button" onClick={onClose}>
+          Return to bookings <ArrowUpRight size={16} aria-hidden="true" />
         </Button>
       </Modal>
     );
@@ -207,8 +209,8 @@ export function BookingModal({
     return localize(
       <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")} steadyBackdrop>
         <div key="booking-receipt" className="booking-success" data-animate={result.animateReceipt ? "" : undefined}>
-          <span className="success-icon">
-            <Clock3 size={32} />
+          <span className="success-icon" aria-hidden="true">
+            <Clock3 size={32} aria-hidden="true" />
           </span>
           <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
           <div className="summary-box">
@@ -239,10 +241,10 @@ export function BookingModal({
               target="_blank"
               rel="noreferrer"
             >
-              <MessageCircle size={18} /> Optional: message the studio
+              <MessageCircle size={18} aria-hidden="true" /> Optional: message the studio
             </a>
           )}
-          <Button secondary onClick={onClose} className="full">
+          <Button type="button" secondary onClick={onClose} className="full">
             Back to services
           </Button>
           <a
@@ -420,7 +422,7 @@ export function BookingModal({
                   )
                 }
               >
-                <ChevronLeft size={16} /> Earlier dates
+                <ChevronLeft size={16} aria-hidden="true" /> Earlier dates
               </button>
               <button
                 type="button"
@@ -428,7 +430,7 @@ export function BookingModal({
                 disabled={weekStart >= addDays(today, 84)}
                 onClick={() => setWeekStart(addDays(weekStart, 7))}
               >
-                Later dates <ChevronRight size={16} />
+                Later dates <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
             <div className="date-grid">
@@ -492,7 +494,7 @@ export function BookingModal({
               <span>{durationLabel(service.duration * partyCount)}</span>
             </div>
             {!dateResult ? (
-              <p className="muted" role="status">Checking availability…</p>
+              <div className="inline-empty" role="status">Checking availability…</div>
             ) : dateResult.failed ? (
               <div className="inline-empty">
                 <p role="alert">{bookingMessage("availabilityError")}</p>
@@ -527,7 +529,7 @@ export function BookingModal({
         ) : (
           <>
             <div className="selected-date">
-              <CalendarDays size={17} /> {bookingMessage("selectedDate", {
+              <CalendarDays size={17} aria-hidden="true" /> {bookingMessage("selectedDate", {
                 date: dateLabel(date, { weekday: "short" }),
                 time,
                 zone: timezoneLabel(s.timezone),
@@ -555,6 +557,7 @@ export function BookingModal({
               <Field
                 label="WhatsApp / phone"
                 type="tel"
+                inputMode="tel"
                 autoComplete="tel"
                 enterKeyHint="next"
                 placeholder="+62 812 3456 7890"
@@ -568,7 +571,9 @@ export function BookingModal({
             <Field
               label="Email (optional)"
               type="email"
+              inputMode="email"
               autoComplete="email"
+              autoCapitalize="none"
               enterKeyHint="next"
               value={details.email}
               onChange={(e) =>
@@ -614,7 +619,7 @@ export function BookingModal({
             </p>
             <BookingTerms />
             <label className="terms-consent">
-              <input type="checkbox" required /> {bookingMessage("termsConsent")}
+              <input type="checkbox" required /> <span>{bookingMessage("termsConsent")}</span>
             </label>
             <p className="small-copy">
               {bookingMessage("bookingConfirmation")}
@@ -635,7 +640,7 @@ export function BookingModal({
             : step === 0
               ? "Continue to your details"
               : "Request appointment"}{" "}
-          <ArrowRight size={17} />
+          <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </form>
     </Modal>,
@@ -726,6 +731,7 @@ export function BookingLocationFields({
       {error && <p id={errorId} className="error" role="alert">{error.message}</p>}
       <Field
         label="Landmark / patokan (optional)"
+        enterKeyHint="next"
         value={location.patokan}
         maxLength={500}
         onChange={(e) => onChange("patokan", e.target.value)}

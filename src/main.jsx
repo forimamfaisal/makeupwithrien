@@ -85,16 +85,16 @@ function App() {
   if (path.startsWith("/studio") && !data && publicStatus === "error")
     return localize(
       <div className="loading">
-        <Flower2 size={36} />
+        <Flower2 size={36} aria-hidden="true" />
         <h2>We couldn’t load the studio.</h2>
-        <Button onClick={refresh}>Try again</Button>
+        <Button type="button" onClick={refresh}>Try again</Button>
       </div>,
     );
   if (!data && publicStatus === "initial" && document.getElementById("catalog-startup")) return null;
   if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading">
-        <Flower2 size={36} />
+        <Flower2 size={36} aria-hidden="true" />
         <p>Making room for a beautiful moment…</p>
       </div>,
     );
@@ -158,7 +158,15 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const [selected, setSelected] = useState(null),
     [menu, setMenu] = useState(false);
   const heading = useRef(null);
+  const headerRef = useRef(null);
   const menuToggle = useRef(null);
+  let recentBookings = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
+    if (Array.isArray(stored)) recentBookings = stored.filter((b) => b && b.token);
+  } catch {
+    recentBookings = [];
+  }
   const groups = new Map();
   for (const service of services) {
     const key = catalogCategory(service.category);
@@ -188,6 +196,30 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     const id = location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [restoreFocus]);
+  useEffect(() => {
+    if (!menu) return;
+    const mq = window.matchMedia("(min-width: 1101px)");
+    const onPointerDown = (e) => {
+      if (!headerRef.current?.contains(e.target)) setMenu(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      setMenu(false);
+      menuToggle.current?.focus();
+    };
+    const onMedia = () => {
+      if (mq.matches) setMenu(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    mq.addEventListener("change", onMedia);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      mq.removeEventListener("change", onMedia);
+    };
+  }, [menu]);
   function followSection(event) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const hash = event.currentTarget.hash;
@@ -202,14 +234,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   }
   return localize(
     <div className="client-app">
-      <header
-        onKeyDown={(e) => {
-          if (!menu || e.key !== "Escape") return;
-          e.preventDefault();
-          setMenu(false);
-          menuToggle.current?.focus();
-        }}
-      >
+      <header ref={headerRef}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <div className="client-header container">
           <a
@@ -217,6 +242,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               e.preventDefault();
+              setMenu(false);
               navigate(e.currentTarget.href);
             }}
             aria-label="Home"
@@ -232,7 +258,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             ref={menuToggle}
             onClick={() => setMenu(!menu)}
           >
-            <Menu />
+            <Menu aria-hidden="true" />
           </button>
           <nav id="booking-navigation" className={menu ? "open" : ""}>
             <a href="#services" onClick={followSection}>
@@ -247,8 +273,8 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <a href="#how-it-works" onClick={followSection}>
               The experience
             </a>
-            <button className="text-button" onClick={() => navigate("/studio")}>
-              Studio login <ArrowUpRight size={15} />
+            <button type="button" className="text-button" onClick={() => { setMenu(false); navigate("/studio"); }}>
+              Studio login <ArrowUpRight size={15} aria-hidden="true" />
             </button>
             <LanguagePicker className="menu-language" />
           </nav>
@@ -279,18 +305,23 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <p className="service-location"><MapPin size={16} aria-hidden="true" /> {s.location}</p>
           </div>
           {!data ? (
-            <div className="catalog-status">
-              <p role="status">{status === "error"
-                ? "Current prices and dates are unavailable. You can still browse Rien’s looks and original pricelists."
-                : "Loading current prices and dates…"}</p>
-              {status === "error" && <Button onClick={retry}>Try again</Button>}
-              <a href="#pricelists" onClick={followSection}>Original pricelists</a>
+            <div className="catalog-status" data-state={status} aria-busy={status !== "error"}>
+              <p role={status === "error" ? "alert" : "status"}>
+                {status === "error"
+                  ? "Current prices and dates are unavailable. You can still browse Rien’s looks and original pricelists."
+                  : "Loading current prices and dates…"}
+              </p>
+              <div className="catalog-status-actions">
+                {status === "error" && <Button type="button" onClick={retry}>Try again</Button>}
+                <a className="button secondary small" href="#pricelists" onClick={followSection}>Original pricelists</a>
+              </div>
             </div>
           ) : <>
           <div className="filter-row">
             <div className="category-tabs" role="group" aria-label="Our services">
               {categories.map((c) => (
                 <button
+                  type="button"
                   key={c}
                   className={currentCategory === c ? "filter active" : "filter"}
                   aria-pressed={currentCategory === c}
@@ -463,23 +494,22 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             Keep your private status link to check your booking or request a
             change.
           </p>
-          {(() => {
-            try {
-              return JSON.parse(
-                localStorage.getItem("rien-bookings") || "[]",
-              ).map((b) => (
-                <a
-                  className="button secondary small"
-                  key={b.token}
-                  href={"/booking/" + b.token + clientLanguageQuery}
-                >
-                  {b.service}, {dateLabel(b.date)} ({b.id})
-                </a>
-              ));
-            } catch {
-              return null;
-            }
-          })()}
+          {recentBookings.length > 0 ? (
+            recentBookings.map((b) => (
+              <a
+                className="button secondary small"
+                key={b.token}
+                href={"/booking/" + b.token + clientLanguageQuery}
+              >
+                {b.service}, {dateLabel(b.date)} ({b.id})
+              </a>
+            ))
+          ) : (
+            <div className="recent-bookings-empty">
+              <p>No requests saved on this device yet. Choose a service above to request a date.</p>
+              <a className="button secondary small" href="#services" onClick={followSection}>Explore services</a>
+            </div>
+          )}
         </section>
         <section className="contact-band container">
           <div>
@@ -495,7 +525,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               target="_blank"
               rel="noreferrer"
             >
-              Let’s chat <MessageCircle size={17} />
+              Let’s chat <MessageCircle size={17} aria-hidden="true" />
             </a>
           ) : (
             <a href="#services" className="button secondary" onClick={followSection}>
@@ -515,7 +545,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               navigate("/studio");
             }}
           >
-            Studio login <LockKeyhole size={13} />
+            Studio login <LockKeyhole size={13} aria-hidden="true" />
           </a>
         </div>
       </footer>

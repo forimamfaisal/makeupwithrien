@@ -223,10 +223,10 @@ createApp({
     }
   },
   mountAssets(app) {
-    app.get("/", (req, res) => res.sendFile(join(root, "dist", "home.html")));
+    app.get("/", (req, res) => res.sendFile("home.html", { root: join(root, "dist") }));
     app.use(express.static(join(root, "dist")));
     app.get("/{*path}", (req, res) =>
-      res.sendFile(join(root, "dist", "index.html")),
+      res.sendFile("index.html", { root: join(root, "dist") }),
     );
   },
 }).listen(port, "0.0.0.0", () =>
