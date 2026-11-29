@@ -1,4 +1,4 @@
-# Makeup with Rien
+# byriendiaa
 
 <!-- impeccable:product-schema 1 -->
 
@@ -36,7 +36,7 @@ Help clients request the right makeup appointment and give Rien one place to man
 
 ## Brand Commitments
 
-- Keep the name Makeup with Rien, Rien's supplied makeup photography, and her supplied package/pricelist content.
+- Keep the name byriendiaa, Rien's supplied makeup photography, and her supplied package/pricelist content. The owner explicitly requested the Instagram-handle name during the landing-page redesign.
 - Preserve the current branding and product scope. Init records the product brief; it is not approval for a redesign, new visual identity, or new capabilities.
 - Keep client-facing language clear about requests versus confirmations, manual communication, deposits, deadlines, and transport quotes. Do not imply an action was completed when the app only opened an external draft.
 
