@@ -58,8 +58,8 @@ export const messageText = (template, values, translate = t) =>
 export function Logo({ name }) {
   return (
     <span className="logo">
-      <span className="logo-mark">
-        <Flower2 size={26} strokeWidth={1.3} />
+      <span className="logo-mark" aria-hidden="true">
+        <Flower2 size={22} strokeWidth={1.4} aria-hidden="true" />
       </span>
       <span>
         {name || "byriendiaa"}
@@ -71,7 +71,9 @@ export function Logo({ name }) {
 export function Button({ children, secondary, className = "", ...props }) {
   return (
     <button
-      className={`${secondary ? "button secondary" : "button"} ${className}`}
+      className={[secondary ? "button secondary" : "button", className]
+        .filter(Boolean)
+        .join(" ")}
       {...props}
     >
       {children}
@@ -161,7 +163,7 @@ export function Badge({ status }) {
 export function Empty({ icon: Icon = CalendarDays, title, description, action }) {
   return (
     <div className="empty">
-      <Icon size={30} strokeWidth={1.2} />
+      <Icon size={28} strokeWidth={1.3} aria-hidden="true" />
       <h3>{title}</h3>
       <p>{description}</p>
       {action}
@@ -206,7 +208,7 @@ export function Modal({ children, title, onClose, status, wide = false, pending 
   }, [title]);
   return (
     <dialog
-      className={"modal " + (wide ? "wide" : "")}
+      className={["modal", wide && "wide"].filter(Boolean).join(" ")}
       ref={dialog}
       aria-labelledby={headingId}
       data-pending={pending ? "" : undefined}
@@ -226,11 +228,12 @@ export function Modal({ children, title, onClose, status, wide = false, pending 
           </h2>
         </div>
         <button
+          type="button"
           className="icon-button"
           aria-label={t("Close dialog")}
           onClick={onClose}
         >
-          <X size={20} />
+          <X size={20} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
       {status !== undefined && <p className="sr-only" role="status">{status}</p>}

@@ -201,7 +201,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         >
           <Logo name={s.businessName} />
         </a>
-        <span className="sidebar-caption">Your workspace</span>
+        <span className="sidebar-caption">Studio menu</span>
         <nav aria-label="Studio sections">
           <label className="studio-section-picker">
             Studio section
@@ -216,25 +216,26 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {nav.map(([Icon, title]) => (
             <button
               key={title}
+              type="button"
               onClick={() => changePage(title)}
               className={page === title ? "active" : ""}
               aria-current={page === title ? "page" : undefined}
             >
-              <Icon size={19} />
+              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>{title}</span>
               {title === "Bookings" && bookingAlerts && <small aria-label={bookingAlerts}>{pending + changeCount}</small>}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="text-button" onClick={() => navigate("/")}>
-            <ExternalLink size={17} /> Client booking page
+          <button type="button" className="text-button" onClick={() => navigate("/")}>
+            <ExternalLink size={17} aria-hidden="true" /> Client booking page
           </button>
           <span className="small-copy muted">
-            <LockKeyhole size={14} /> Private studio workspace
+            <LockKeyhole size={14} aria-hidden="true" /> Private studio workspace
           </span>
-          <button className="text-button" onClick={logout}>
-            <LogOut size={16} /> Sign out
+          <button type="button" className="text-button" onClick={logout}>
+            <LogOut size={16} aria-hidden="true" /> Sign out
           </button>
         </div>
       </aside>
@@ -245,9 +246,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </span>
           <div>
             <span className="workspace-date">
-              {dateLabel(today, { weekday: "long", year: "numeric" })}
+              {dateLabel(today, { weekday: "long", year: "numeric" })} · {timezoneLabel(s.timezone)}
             </span>
-            <span className="avatar">{s.businessName.slice(0, 1)}</span>
+            <span className="avatar" aria-hidden="true">{s.businessName.slice(0, 1)}</span>
           </div>
         </header>
         <div className="workspace-content">
@@ -258,15 +259,15 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 {
                   {
                     Overview:
-                      "Your appointments, your business, your next beautiful moment.",
+                      "Pending requests, upcoming appointments, and unpaid balances in one view.",
                     Bookings:
-                      "Keep every appointment and client detail in one place.",
-                    Invoices: "Less admin. More time doing what you love.",
-                    Income: "A clear picture of what your artistry brings in.",
-                    Services: "Your service menu, exactly the way you want it.",
+                      "Confirm requests, review schedule changes, and update client locations.",
+                    Invoices: "Track deposits, balances due, and WhatsApp invoice drafts.",
+                    Income: "Recorded payments, studio expenses, and monthly totals.",
+                    Services: "Manage service packages, pricing, duration, and menu visibility.",
                     Availability:
-                      "Make space for work. Keep time for yourself.",
-                    Settings: "Make this little corner of the internet yours.",
+                      "Weekly studio hours and blocked dates.",
+                    Settings: "Studio profile, timezone, booking buffer, and bank details.",
                   }[page]
                 }
               </p>
@@ -383,8 +384,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           <footer className="workspace-footer">
-            <span>A calmer kind of business.</span>
-            <span>{s.businessName} · Studio</span>
+            <span>{s.businessName} · Private Studio</span>
+            <span>{timezoneLabel(s.timezone)} · {s.currency}</span>
           </footer>
         </div>
       </main>
@@ -488,95 +489,89 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
   }
   return (
     <main className="login-page">
-      <button className="text-button login-back" onClick={() => navigate("/")}>
-        <ArrowLeft size={17} /> Back to booking page
-      </button>
-      <div className="login-art">
-        <p className="login-art-title">
-          Your business,
-          <br />
-          <em>beautifully balanced.</em>
-        </p>
-        <p>
-          A little space to bring your appointments,
-          <br />
-          invoices, and income together.
-        </p>
+      <div className="login-topbar">
+        <button type="button" className="text-button login-back" onClick={() => navigate("/")}>
+          <ArrowLeft size={17} aria-hidden="true" /> Back to booking page
+        </button>
       </div>
-      <div className="login-form">
-        <Logo name={name} />
-        <span className="lock-circle">
-          <LockKeyhole size={24} strokeWidth={1.3} />
-        </span>
-        <h1 ref={heading} tabIndex={-1}>
-          {tester
-            ? "Temporary tester access."
-            : auth.configured
-              ? "Welcome back."
-              : "Make the studio yours."}
-        </h1>
-        <p>
-          {tester
-            ? "Use the temporary test password. This does not set or change the studio owner’s password."
-            : auth.configured
-              ? "Sign in to your private studio workspace."
-              : "Choose a password to protect your bookings, invoices, and income. You only need to do this once."}
-        </p>
-        <form onSubmit={submit}>
-          {!signingIn && (
+      <div className="login-sheet">
+        <div className="login-brand">
+          <Logo name={name} />
+          <span className="lock-circle" aria-hidden="true">
+            <LockKeyhole size={18} strokeWidth={1.5} />
+          </span>
+        </div>
+        <div className="login-form">
+          <h1 ref={heading} tabIndex={-1}>
+            {tester
+              ? "Temporary tester access."
+              : auth.configured
+                ? "Welcome back."
+                : "Make the studio yours."}
+          </h1>
+          <p>
+            {tester
+              ? "Use the temporary test password. This does not set or change the studio owner’s password."
+              : auth.configured
+                ? "Sign in to your private studio workspace."
+                : "Choose a password to protect your bookings, invoices, and income. You only need to do this once."}
+          </p>
+          <form onSubmit={submit}>
+            {!signingIn && (
+              <Field
+                label="One-time owner setup key"
+                type="password"
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                enterKeyHint="next"
+                value={setupKey}
+                onChange={(e) => setSetupKey(e.target.value)}
+                required
+              />
+            )}
             <Field
-              label="One-time owner setup key"
+              label={signingIn ? "Studio password" : "Create a studio password"}
               type="password"
-              autoComplete="one-time-code"
-              autoCapitalize="none"
-              enterKeyHint="next"
-              value={setupKey}
-              onChange={(e) => setSetupKey(e.target.value)}
-              required
-            />
-          )}
-          <Field
-            label={signingIn ? "Studio password" : "Create a studio password"}
-            type="password"
-            autoComplete={signingIn ? "current-password" : "new-password"}
-            enterKeyHint={signingIn ? "go" : "next"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={8}
-            maxLength={200}
-            required
-          />
-          {!signingIn && (
-            <Field
-              label="Confirm your password"
-              type="password"
-              autoComplete="new-password"
-              enterKeyHint="go"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
+              autoComplete={signingIn ? "current-password" : "new-password"}
+              enterKeyHint={signingIn ? "go" : "next"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               minLength={8}
+              maxLength={200}
               required
             />
-          )}
-          <div role="alert">
-            {error && <p className="error">{error}</p>}
-          </div>
-          <Button type="submit" className="full" disabled={busy}>
-            {busy
-              ? "Opening your studio…"
-              : signingIn
-                ? "Open my studio"
-                : "Create my private workspace"}
-            <ArrowRight size={17} />
-          </Button>
-        </form>
-        <p className="small-copy muted">
-          {tester
-            ? "Temporary access expires automatically and can be revoked by the app manager."
-            : auth.configured
-              ? "Keep your password safe. Contact the app manager if you need an access reset."
-              : "Use at least 8 characters. Save this password somewhere safe."}
-        </p>
+            {!signingIn && (
+              <Field
+                label="Confirm your password"
+                type="password"
+                autoComplete="new-password"
+                enterKeyHint="go"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                minLength={8}
+                required
+              />
+            )}
+            <div role="alert">
+              {error && <p className="error">{error}</p>}
+            </div>
+            <Button type="submit" className="full" disabled={busy}>
+              {busy
+                ? "Opening your studio…"
+                : signingIn
+                  ? "Open my studio"
+                  : "Create my private workspace"}
+              <ArrowRight size={17} aria-hidden="true" />
+            </Button>
+          </form>
+          <p className="small-copy muted login-footnote">
+            {tester
+              ? "Temporary access expires automatically and can be revoked by the app manager."
+              : auth.configured
+                ? "Keep your password safe. Contact the app manager if you need an access reset."
+                : "Use at least 8 characters. Save this password somewhere safe."}
+          </p>
+        </div>
       </div>
     </main>
   );
@@ -585,6 +580,8 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
 function Stats({ data }) {
   const { invoices, bookings, payments, settings: s, today } = data;
   const current = payments.filter((i) => i.date.startsWith(today.slice(0, 7)));
+  const changeCount = bookings.filter((b) => b.changeRequest).length;
+  const pendingCount = bookings.filter((b) => b.status === "pending").length;
   return (
     <div className="stats-grid">
       {[
@@ -614,25 +611,104 @@ function Stats({ data }) {
               (b.date > today || (b.date === today && b.time >= data.now)) &&
               b.status === "confirmed",
           ).length,
-          "A little beauty to look forward to",
+          `Upcoming in ${timezoneLabel(s.timezone)}`,
         ],
         [
           Users,
           "Awaiting your confirmation",
-          bookings.filter((b) => b.status === "pending").length,
-          "New requests from your booking page",
+          pendingCount,
+          changeCount
+            ? `${plural(changeCount, "change request")} also pending review`
+            : "New requests from your booking page",
         ],
       ].map(([Icon, label, value, detail]) => (
         <div className={typeof value === "string" ? "stat-card stat-card-money" : "stat-card"} key={label}>
           <div>
             <span>{label}</span>
-            <Icon size={18} strokeWidth={1.4} />
+            <Icon size={18} strokeWidth={1.4} aria-hidden="true" />
           </div>
           <strong>{value}</strong>
           <small>{detail}</small>
         </div>
       ))}
     </div>
+  );
+}
+function DecisionQueue({ data, setPage }) {
+  const zone = timezoneLabel(data.settings.timezone);
+  const changeRequests = data.bookings.filter((b) => b.changeRequest);
+  const pendingRequests = data.bookings.filter((b) => b.status === "pending" && !b.changeRequest);
+  const unpaidInvoices = data.invoices.filter((i) => i.paid < i.amount);
+  const unpaidTotal = unpaidInvoices.reduce((n, i) => n + i.amount - i.paid, 0);
+  const items = [
+    ...changeRequests.slice(0, 3).map((b) => ({
+      id: `change-${b.id}`,
+      name: b.name,
+      meta: `${dateLabel(b.date)} · ${b.time} ${zone} · ${b.changeRequest.kind === "cancel" ? "Cancellation requested" : "Reschedule requested"}`,
+      status: "pending",
+      badgeText: b.changeRequest.kind === "cancel" ? "Cancel request" : "Reschedule",
+      cta: "Review",
+      target: "Bookings",
+    })),
+    ...pendingRequests.slice(0, 3).map((b) => {
+      const inv = data.invoices.find((i) => i.booking_id === b.id);
+      const paid = inv?.paid || 0;
+      return {
+        id: `pending-${b.id}`,
+        name: b.name,
+        meta: `${dateLabel(b.date)} · ${b.time} ${zone} · ${b.service_name} · ${paid > 0 ? `Paid ${money(paid, data.settings.currency)}` : "No DP yet"}`,
+        status: "pending",
+        badgeText: "Awaiting confirmation",
+        cta: "Review",
+        target: "Bookings",
+      };
+    }),
+  ];
+  const hasDecisions = items.length > 0 || unpaidInvoices.length > 0;
+  return (
+    <section className="panel decision-queue" aria-labelledby="decision-queue-title">
+      <div className="panel-heading">
+        <div>
+          <h2 id="decision-queue-title">Needs your decision</h2>
+          <p className="reminder-date">
+            {changeRequests.length + pendingRequests.length} booking {changeRequests.length + pendingRequests.length === 1 ? "action" : "actions"} · {unpaidInvoices.length} unpaid {unpaidInvoices.length === 1 ? "invoice" : "invoices"}
+          </p>
+        </div>
+        <button type="button" className="text-button" onClick={() => setPage("Bookings")}>
+          Open bookings <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+      {hasDecisions ? (
+        <ul className="decision-list" role="list">
+          {items.map((item) => (
+            <li key={item.id}>
+              <div>
+                <strong>{item.name}</strong>
+                <span className="small-copy muted">{item.meta}</span>
+              </div>
+              <button type="button" className="button secondary small" onClick={() => setPage(item.target)}>
+                {item.cta}
+              </button>
+            </li>
+          ))}
+          {unpaidInvoices.length > 0 && (
+            <li className="decision-balance-row">
+              <div>
+                <strong>Unpaid invoice balances</strong>
+                <span className="small-copy muted">
+                  {plural(unpaidInvoices.length, "invoice")} · {money(unpaidTotal, data.settings.currency)} remaining
+                </span>
+              </div>
+              <button type="button" className="button secondary small" onClick={() => setPage("Invoices")}>
+                Open invoices
+              </button>
+            </li>
+          )}
+        </ul>
+      ) : (
+        <p className="reminder-queue-note">All caught up. No pending requests, schedule changes, or unpaid balances.</p>
+      )}
+    </section>
   );
 }
 function ReminderQueue({ data }) {
@@ -701,66 +777,53 @@ function Overview({
         b.status === "confirmed",
     )
     .slice(0, 5);
+  const todayConfirmed = upcoming.filter((b) => b.date === data.today).length;
   return (
     <>
-      <ReminderQueue data={data} />
-      <Stats data={data} />
-      <div className="overview-grid">
-        <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h2>Your next appointments</h2>
-            </div>
-            <button className="text-button" onClick={() => setPage("Bookings")}>
-              View all <ArrowRight size={16} />
-            </button>
-          </div>
-          <BookingList
-            rows={upcoming}
-            data={data}
-            action={action}
-            invoiceFromBooking={invoiceFromBooking}
-            empty={
-              <Empty
-                title="Room for beautiful things."
-                description="New booking requests will appear here. Start by making your service menu your own."
-                action={
-                  <Button secondary onClick={() => setPage("Services")}>
-                    Customize services <ArrowUpRight size={16} />
-                  </Button>
-                }
-              />
-            }
-          />
-        </section>
-        <aside className="studio-note">
-          <h2>
-            Let’s make
-            <br />
-            <em>this yours.</em>
-          </h2>
-          <p>
-            Set your prices, add your working hours, and personalize the
-            details. Your next chapter starts here.
-          </p>
-          <button className="text-button" onClick={() => setPage("Settings")}>
-            Set up your studio <ArrowUpRight size={18} />
-          </button>
-          <div className="note-divider" />
-          <small>
-            Private studio workspace.
-            <br />
-            Clients never need a login to request a booking.
-          </small>
-        </aside>
+      <div className="overview-action-grid">
+        <ReminderQueue data={data} />
+        <DecisionQueue data={data} setPage={setPage} />
       </div>
+      <Stats data={data} />
+      <section className="panel overview-appointments">
+        <div className="panel-heading">
+          <div>
+            <h2>Your next appointments</h2>
+            <p className="reminder-date">
+              {todayConfirmed
+                ? `${plural(todayConfirmed, "confirmed appointment")} today · ${timezoneLabel(data.settings.timezone)}`
+                : `Today and upcoming confirmed in ${timezoneLabel(data.settings.timezone)}`}
+            </p>
+          </div>
+          <button type="button" className="text-button" onClick={() => setPage("Bookings")}>
+            View all <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+        <BookingList
+          rows={upcoming}
+          data={data}
+          action={action}
+          invoiceFromBooking={invoiceFromBooking}
+          empty={
+            <Empty
+              title="No upcoming confirmed appointments."
+              description="Confirmed requests for today and upcoming dates appear here. Review pending requests in Bookings or update your menu."
+              action={
+                <Button secondary onClick={() => setPage("Services")}>
+                  Customize services <ArrowUpRight size={16} aria-hidden="true" />
+                </Button>
+              }
+            />
+          }
+        />
+      </section>
       <section className="panel">
         <div className="panel-heading">
           <div>
             <h2>Recent invoices</h2>
           </div>
-          <button className="text-button" onClick={() => setPage("Invoices")}>
-            View invoices <ArrowRight size={16} />
+          <button type="button" className="text-button" onClick={() => setPage("Invoices")}>
+            View invoices <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
         {data.invoices.length ? (
@@ -773,8 +836,8 @@ function Overview({
         ) : (
           <Empty
             icon={ReceiptText}
-            title="Your first invoice starts something good."
-            description="Create an invoice to start tracking your income and outstanding balances."
+            title="No invoices yet."
+            description="Create an invoice to track deposits, balances due, and received payments."
           />
         )}
       </section>
@@ -1098,16 +1161,23 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
       </div>
       {active && statusDialog && (
         <Modal title={primary + " appointment"} onClose={() => setStatusDialog(false)}>
-          <p>{b.name} · {dateLabel(b.date)} at {b.time} {timezoneLabel(data.settings.timezone)}</p>
-          {confirmed ? (
-            <p>This marks the appointment complete and cannot be undone.</p>
-          ) : (
-            <p>{paid === 0 && "No deposit or payment is recorded. "}{bookingMessage("bookingConfirmation")}</p>
-          )}
-          <p>This does not message the client.</p>
-          <Button type="button" {...statusControls} onClick={() => updateStatus(confirmed ? "completed" : "confirmed")}>
-            {primary} booking
-          </Button>
+          <div className="status-dialog-body">
+            <p className="status-dialog-summary">
+              {b.name} · {dateLabel(b.date)} at {b.time} {timezoneLabel(data.settings.timezone)}
+            </p>
+            {confirmed ? (
+              <p>This marks the appointment complete and cannot be undone.</p>
+            ) : (
+              <p className={paid === 0 ? "studio-warning-note" : undefined}>
+                {paid === 0 && "No deposit or payment is recorded. "}
+                {bookingMessage("bookingConfirmation")}
+              </p>
+            )}
+            <p className="small-copy muted">This does not message the client.</p>
+            <Button type="button" {...statusControls} onClick={() => updateStatus(confirmed ? "completed" : "confirmed")}>
+              {primary} booking
+            </Button>
+          </div>
         </Modal>
       )}
     </article>
@@ -2390,7 +2460,7 @@ function Settings({ data, action }) {
             </p>
           </section>
           <section className="panel padded">
-            <h2>Make room for moments</h2>
+            <h2>Working schedule</h2>
             <div className="form-grid">
               <Field
                 label="Opening time"

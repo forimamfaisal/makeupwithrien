@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, Download, ReceiptText } from "lucide-react";
-import { LanguagePicker, localize } from "./i18n.jsx";
+import { clientLanguageQuery, LanguagePicker, localize } from "./i18n.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 import { api, Button, Empty } from "./ui-shared.jsx";
 
@@ -40,9 +40,11 @@ export default function PublicInvoice({ token }) {
             settings={data.settings}
             payments={data.payments}
           />
-          <a className="button secondary no-print" href="/#services">
-            Book again / browse services <ArrowRight size={16} />
-          </a>
+          <div className="public-invoice-actions no-print">
+            <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
+              Book again / browse services <ArrowRight size={16} />
+            </a>
+          </div>
           <p className="muted small-copy no-print">
             To save a copy, choose “Save as PDF” in your print options. On a
             phone, use your browser’s print or share menu. Turn off “Headers and

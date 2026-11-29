@@ -1,15 +1,19 @@
-/* byriendiaa: approved B2 portrait gallery; the existing service ledger follows. */
+/* byriendiaa: Contemporary Beauty Campaign Lookbook public editorial stylesheet */
 :root {
-  --home-paper: var(--bg, #f3f1ea);
-  --home-cream: var(--soft, #e8e2c4);
-  --home-ink: var(--text, #2a211a);
-  --home-muted: var(--text-muted, #5f5747);
-  --home-warm: var(--warm, #b7a67f);
-  --home-display: "Newsreader", Georgia, serif;
-  --home-font: var(--font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-  --home-display-weight: 425;
-  --home-title-size: clamp(2.5rem, 5.25vw, 4.5rem);
-  --home-section-size: clamp(1.75rem, 2.6vw, 2.25rem);
+  --home-paper: var(--bg, #FAF9F7);
+  --home-surface: var(--surface, #FFFFFF);
+  --home-stone: var(--surface-subtle, #ECEAE5);
+  --home-cream: var(--surface-subtle, #ECEAE5);
+  --home-ink: var(--text, #0E0D0C);
+  --home-muted: var(--text-muted, #4A4743);
+  --home-border: var(--border, #D8D4CC);
+  --home-warm: var(--border, #D8D4CC);
+  --home-accent: var(--accent, #B81D3A);
+  --home-display: "Bodoni Moda", Georgia, serif;
+  --home-font: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --home-display-weight: 400;
+  --home-title-size: clamp(2.5rem, 4.1vw, 3.75rem);
+  --home-section-size: clamp(1.875rem, 2.6vw, 2.375rem);
   --home-service-size: 1.25rem;
   --home-width: 85rem;
   --home-gutter: 1.375rem;
@@ -17,219 +21,101 @@
 }
 
 @font-face {
-  font-family: "Newsreader";
-  src: url("/fonts/newsreader-latin.woff2") format("woff2");
+  font-family: "Bodoni Moda";
   font-style: normal;
-  font-weight: 425;
-  font-display: optional;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* The approved B2 opening: portrait proportions, live prices, unfiltered photos. */
-.client-app .gallery-opening.container,
-.client-app .client-header.container,
-#catalog-startup .gallery-opening,
-.startup-header {
-  max-width: 85rem;
-  box-sizing: border-box;
-  padding-inline: var(--home-gutter);
-  margin-inline: auto;
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-
-.startup-header { display: flex; align-items: center; padding-block: 1rem; }
-#catalog-startup { background: var(--home-paper); }
-
-.client-app .client-header,
-.startup-header {
-  min-height: 6.5rem;
-  border-bottom: 1px solid var(--home-warm);
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
-.client-app .client-header .logo,
-.startup-header a {
-  font: var(--home-display-weight) 1.875rem/1.1 var(--home-display);
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-
-.client-app .client-header :is(.logo-mark, .logo small) {
-  display: none;
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
-.client-app .gallery-opening,
-#catalog-startup .gallery-opening {
-  padding-block: 1.25rem 3.5rem;
-}
-
-.gallery-intro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3rem;
-  margin-bottom: 1.25rem;
-}
-
-.gallery-intro h1,
-#catalog-startup .gallery-intro h1 {
-  font: var(--home-display-weight) clamp(2.375rem, 3.5vw, 3.125rem)/1.06 var(--home-display);
-  letter-spacing: -.025em;
-  margin: 0;
-}
-
-.gallery-intro > p {
-  flex: 0 0 27ch;
-  font-size: .875rem;
-  line-height: 1.5;
-  margin: 0;
-  color: var(--home-muted);
-}
-
-.package-gallery {
-  display: grid;
-  grid-template-columns: min(30rem, max(20rem, calc((100svh - 19rem) * .8))) minmax(0, 1fr);
-  align-items: start;
-  gap: 2rem;
-}
-
-.package-gallery-secondary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
-}
-
-.package-gallery-secondary .gallery-look:nth-child(2) { margin-top: 2.375rem; }
-.package-gallery-secondary .gallery-look:nth-child(3) { margin-top: 4.75rem; }
-
-.gallery-look { min-width: 0; }
-
-.gallery-photo {
-  aspect-ratio: 4 / 5;
-  overflow: clip;
-  background: var(--home-cream);
-}
-
-.gallery-photo picture { display: contents; }
-
-.client-app .gallery-photo img,
-#catalog-startup .gallery-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  object-position: 50% 10%;
-}
-
-.gallery-caption {
-  display: grid;
-  justify-items: start;
-  gap: .25rem .75rem;
-  margin-top: .75rem;
-}
-
-.client-app .gallery-caption h2 {
-  font: var(--home-display-weight) 1.75rem/1.1 var(--home-display);
-  letter-spacing: -.015em;
-  margin: 0;
-}
-
-.gallery-price {
-  margin: 0;
-  font-size: .8125rem;
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--home-ink);
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-
-.gallery-price span { font-weight: 400; }
-
-.gallery-look-bride .gallery-caption {
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-}
-
-.client-app .gallery-look-bride h2 { font-size: 2.125rem; }
-
-.gallery-book {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 44px;
-  min-width: 44px;
-  color: var(--accent);
-  background: none;
-  border: 0;
-  padding: .25rem 0;
-  font-size: .8125rem;
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
   font-weight: 600;
-  text-align: start;
-  cursor: pointer;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
-.gallery-look-bride .gallery-book { grid-column: 1 / -1; }
-
-.client-app .pricelist-section { padding-block: 2.25rem 4.875rem; }
-
-.client-app {
-  --home-muted: var(--text);
-  --text-muted: var(--text);
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
-
-.client-app .skip-link { left: var(--home-gutter); }
-.client-app > header { position: relative; max-width: var(--home-width); margin-inline: auto; }
-
-.client-app :is(.recent-bookings, .contact-band) h2 { font-size: clamp(1.5rem, 2vw, 1.75rem); }
-
-.client-app .experience-intro h2 { margin-top: 0; }
-.client-app .experience-section > .container { align-items: start; }
-.client-app .step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 1rem; }
-.client-app .step h3 { font-size: var(--home-service-size); }
-.client-app .step p { font-size: .875rem; max-width: 60ch; }
-
-.client-app .service-bottom { justify-content: start; align-items: start; grid-template-columns: minmax(0, 1fr); }
-.client-app :is(.service-variant-description, .booking-note, .service-quotes > p) { max-width: 60ch; }
-.client-app .portrait-rail:focus-visible { outline-offset: -3px; }
-
-@media (min-width: 681px) {
-  .client-app .gallery-opening { min-height: calc(100svh - 6.5rem); padding-bottom: .5rem; }
-}
-
-@media (min-width: 1101px) {
-  :root { --home-gutter: 1.5rem; }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .gallery-book:hover { text-decoration: underline; text-underline-offset: .2em; }
-}
-
-@media (min-width: 681px) and (max-width: 1100px) {
-  .package-gallery { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 1.5rem; }
-  .package-gallery-secondary { gap: .875rem; }
-  .gallery-intro { gap: 1.5rem; }
-  .client-app .gallery-caption h2 { font-size: 1.375rem; }
-  .gallery-look-bride .gallery-caption { grid-template-columns: 1fr; }
-  .gallery-price { font-size: .75rem; }
-}
-
-@media (max-width: 680px) {
-  .client-app .client-header,
-  .startup-header { min-height: 4.5rem; }
-  .client-app .client-header .logo { max-width: none; font-size: 1.625rem; }
-  .gallery-intro { display: block; }
-  .gallery-intro h1,
-  #catalog-startup .gallery-intro h1 { font-size: 2.375rem; max-width: 18ch; }
-  .gallery-intro > p { max-width: 35ch; margin-top: .75rem; }
-  .package-gallery,
-  .package-gallery-secondary { display: block; }
-  .package-gallery-secondary { margin-top: 1.75rem; }
-  .package-gallery-secondary .gallery-look:nth-child(n) { margin: 0 0 1.75rem; }
-  .gallery-caption,
-  .gallery-look-bride .gallery-caption { grid-template-columns: 1fr auto; align-items: baseline; }
-  .client-app .gallery-caption h2 { font-size: 1.875rem; }
-  .gallery-book { grid-column: 1 / -1; }
-}
-
-@media (max-width: 360px) {
-  .gallery-caption,
-  .gallery-look-bride .gallery-caption { grid-template-columns: 1fr; }
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @layer homepage-base {
@@ -252,37 +138,26 @@ body:has(#root:empty + #catalog-startup) {
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
-.client-app .hero-band {
-  background: var(--home-cream);
+#catalog-startup {
+  background: var(--home-paper);
 }
 
-#catalog-startup .hero,
-.client-app .container {
+/* Shared editorial container geometry */
+.client-app .container,
+.client-app .gallery-opening.container,
+.client-app .client-header.container,
+#catalog-startup .gallery-opening,
+.startup-header {
   box-sizing: border-box;
   max-width: var(--home-width);
   margin-inline: auto;
   padding-inline: var(--home-gutter);
 }
 
-#catalog-startup .hero,
-.client-app .hero {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: clamp(1.5rem, 5vw, 4.5rem);
-  padding-block: 1.75rem;
-}
-
-#catalog-startup .hero {
-  padding-top: calc(6.25rem + env(safe-area-inset-top, 0px));
-}
-
-#catalog-startup h1,
-.client-app .hero h1 {
+.client-app {
+  background: var(--home-paper);
   color: var(--home-ink);
-  font: var(--home-display-weight) var(--home-title-size)/0.94 var(--home-display);
-  letter-spacing: -0.025em;
-  margin: 0 0 1rem;
+  font-family: var(--home-font);
 }
 
 .client-app :is(h1, h2, h3),
@@ -292,78 +167,285 @@ body:has(#root:empty + #catalog-startup) {
   min-width: 0;
 }
 
-.client-app .hero-copy > p {
-  color: var(--home-ink);
-  font-size: 1rem;
-  line-height: 1.5;
-  max-width: 33ch;
-  margin: 0 0 1.25rem;
+/* Architectural Header */
+.client-app > header {
+  position: relative;
+  width: 100%;
+  background: var(--home-paper);
+  border-bottom: 1px solid var(--home-border);
 }
 
-.client-app .hero-actions {
-  flex-wrap: wrap;
-  gap: 0.5rem 1.125rem;
+.client-app .skip-link {
+  left: max(var(--home-gutter), calc((100% - var(--home-width)) / 2 + var(--home-gutter)));
+}
+
+.startup-header {
+  display: flex;
   align-items: center;
+  padding: 1rem var(--home-gutter);
+  min-height: 5.5rem;
+  border-bottom: 1px solid var(--home-border);
 }
 
-.client-app .hero-actions a {
-  min-height: 44px;
+.client-app .client-header {
+  min-height: 5.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
 }
 
-#catalog-startup .hero-visual,
-.client-app .hero-visual {
-  background: var(--home-warm);
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  overflow: clip;
+.client-app .client-header .logo,
+.startup-header a {
+  font: var(--home-display-weight) 1.875rem/1.05 var(--home-display);
+  letter-spacing: -0.025em;
+  color: var(--home-ink);
+  text-decoration: none;
 }
 
-.client-app .hero-visual::after {
-  content: none;
-}
-
-#catalog-startup img,
-.client-app .hero-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
-  object-position: center 23%;
+.client-app .client-header :is(.logo-mark, .logo small) {
+  display: none;
 }
 
 .client-app .client-header nav {
-  font-size: 0.875rem;
-  gap: clamp(1rem, 1.65vw, 1.5rem);
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 1.8vw, 1.75rem);
+  margin-left: auto;
   margin-right: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--home-ink);
 }
 
-.client-app .services-section {
-  padding-block: 2.5rem 3.5rem;
+.client-app .client-header nav > a,
+.client-app .client-header nav > button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 
+@media (min-width: 1101px) {
+  .client-app .client-header nav > a,
+  .client-app .client-header nav > button,
+  .client-app .client-header .logo > span:last-child {
+    white-space: nowrap;
+  }
+}
+
+.client-app .client-header nav > a {
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .client-app .client-header nav > a:hover {
+    color: var(--home-accent);
+  }
+}
+
+.client-app .client-header .text-button {
+  font-size: 0.875rem;
+  padding-inline: 0;
+}
+
+.client-app .client-header .header-book {
+  background: var(--primary-action, #0E0D0C);
+  color: var(--primary-action-fg, #FAF9F7);
+  border-color: var(--primary-action, #0E0D0C);
+  border-radius: var(--radius-control, 2px);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.6875rem 1.25rem;
+  min-height: 44px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .client-app .client-header .header-book:hover {
+    background: var(--primary-action-hover, #262422);
+    border-color: var(--primary-action-hover, #262422);
+  }
+}
+
+.client-app .client-header .language-picker select {
+  border-radius: var(--radius-control, 2px);
+  border-color: var(--control-border, #6E6A63);
+  background: var(--home-surface);
+  color: var(--home-ink);
+  font-size: 0.8125rem;
+}
+
+/* Opening Campaign Gallery */
+.client-app .gallery-opening,
+#catalog-startup .gallery-opening {
+  padding-block: 1.5rem 3.5rem;
+}
+
+.gallery-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 3rem;
+  margin-bottom: 1.75rem;
+}
+
+.gallery-intro h1,
+#catalog-startup .gallery-intro h1 {
+  font: var(--home-display-weight) var(--home-title-size)/1.02 var(--home-display);
+  letter-spacing: -0.028em;
+  color: var(--home-ink);
+  margin: 0;
+}
+
+.gallery-intro > p {
+  flex: 0 0 28ch;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  margin: 0;
+  color: var(--home-muted);
+}
+
+.package-gallery {
+  display: grid;
+  grid-template-columns: min(30rem, max(20rem, calc((100svh - 19rem) * .8))) minmax(0, 1fr);
+  align-items: start;
+  gap: 2.25rem;
+}
+
+.package-gallery-secondary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.375rem;
+}
+
+.package-gallery-secondary .gallery-look:nth-child(2) { margin-top: 2.25rem; }
+.package-gallery-secondary .gallery-look:nth-child(3) { margin-top: 4.5rem; }
+
+.gallery-look {
+  min-width: 0;
+}
+
+.gallery-photo {
+  aspect-ratio: 4 / 5;
+  overflow: clip;
+  border-radius: 0;
+  background: var(--home-stone);
+}
+
+.gallery-photo picture {
+  display: contents;
+}
+
+.client-app .gallery-photo img,
+#catalog-startup .gallery-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 10%;
+  border-radius: 0;
+}
+
+.gallery-caption {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.875rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--home-border);
+}
+
+.client-app .gallery-caption h2 {
+  font: var(--home-display-weight) 1.625rem/1.08 var(--home-display);
+  letter-spacing: -0.02em;
+  color: var(--home-ink);
+  margin: 0;
+}
+
+.gallery-price {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--home-ink);
+}
+
+.gallery-price span {
+  font-weight: 400;
+  color: var(--home-muted);
+}
+
+.gallery-look-bride .gallery-caption {
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+
+.client-app .gallery-look-bride h2 {
+  font-size: 2.125rem;
+}
+
+.gallery-book {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--home-accent);
+  background: none;
+  border: 0;
+  padding: 0.25rem 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.gallery-look-bride .gallery-book {
+  grid-column: 1 / -1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gallery-book:hover {
+    color: var(--accent-hover, #94152E);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}
+
+/* Section headings shared across alabaster and stone bands */
 .client-app :is(.section-heading, .experience-intro, .recent-bookings, .contact-band) h2 {
   font-family: var(--home-display);
   font-weight: var(--home-display-weight);
   line-height: 1.04;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
+  color: var(--home-ink);
 }
 
 .client-app :is(.section-heading, .experience-intro) h2 {
   font-size: var(--home-section-size);
-}
-
-.client-app .section-heading h2 {
   margin-top: 0;
 }
 
+.client-app :is(.recent-bookings, .contact-band) h2 {
+  font-size: clamp(1.5rem, 2vw, 1.75rem);
+}
+
 .client-app .section-heading > p {
-  font-size: 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--home-muted);
+}
+
+/* Our Services: Fashion-House Rate Ledger */
+.client-app .services-section {
+  padding-block: 3.5rem 4rem;
 }
 
 .client-app .filter-row {
-  margin-block: 1rem 1.25rem;
+  margin-block: 1.25rem 1.5rem;
+  gap: 0.75rem;
 }
 
 .category-tabs {
@@ -375,35 +457,51 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .filter {
   min-height: 44px;
-  border-radius: 0;
-  border-color: var(--border);
-  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control, 2px);
+  border: 1px solid var(--home-border);
+  background: transparent;
+  color: var(--home-muted);
+  padding: 0.5rem 0.9375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   text-align: start;
   white-space: nowrap;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .client-app .filter:not(.active):hover {
+    background: var(--home-stone);
+    border-color: var(--home-ink);
+    color: var(--home-ink);
+  }
+}
+
 .client-app .filter.active {
-  color: var(--accent);
-  border-color: var(--accent);
+  background: var(--ink-band, #0E0D0C);
+  color: var(--ink-band-text, #FAF9F7);
+  border-color: var(--ink-band, #0E0D0C);
+  box-shadow: inset 0 -2px 0 var(--home-accent);
+  font-weight: 600;
 }
 
 .client-app .currency-note {
   font-size: 0.8125rem;
+  color: var(--home-muted);
 }
 
 .client-app .service-grid {
   display: block;
-  border-top: 2px solid var(--accent);
+  border-top: 2px solid var(--ink-band, #0E0D0C);
 }
 
 .client-app .service-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.75fr);
   align-items: start;
-  gap: var(--home-gap);
-  padding-block: 1.25rem;
+  gap: clamp(1.5rem, 3vw, 2.75rem);
+  padding-block: 1.75rem;
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--home-border);
   border-radius: 0;
   background: none;
   overflow: visible;
@@ -413,6 +511,7 @@ body:has(#root:empty + #catalog-startup) {
   display: grid;
   justify-items: start;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   padding: 0;
   margin: 0;
@@ -421,28 +520,62 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .service-bottom h3 {
   color: var(--home-ink);
-  font: var(--home-display-weight) var(--home-service-size)/1.04 var(--home-display);
-  margin-bottom: 0.25rem;
+  font: var(--home-display-weight) var(--home-service-size)/1.08 var(--home-display);
+  letter-spacing: -0.02em;
+  margin: 0 0 0.25rem;
 }
 
 .client-app .service-bottom strong {
-  font-weight: 650;
+  font-size: 0.9375rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  color: var(--home-ink);
+}
+
+.client-app .service-bottom strong small {
+  font-weight: 400;
+  color: var(--home-muted);
 }
 
 .client-app .service-art {
   width: min(100%, 10rem);
-  margin-block-start: 0.375rem;
+  margin-block-start: 0.5rem;
+  border-radius: 0;
+  background: var(--home-stone);
+  border: 1px solid var(--home-border);
+}
+
+.client-app .service-art > img {
+  border-radius: 0;
 }
 
 .client-app .service-group-book {
   min-height: 44px;
-  padding: 0;
-  color: var(--accent);
+  min-width: 44px;
+  padding: 0.25rem 0;
+  color: var(--home-accent);
   background: none;
   border: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.25em;
+  text-align: start;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .client-app .service-group-book:hover:not(:disabled) {
+    color: var(--accent-hover, #94152E);
+  }
+}
+
+.client-app .service-group-book:active {
+  color: var(--accent-hover, #94152E);
+}
+
+.client-app .service-group-book:disabled {
+  color: var(--home-muted);
+  cursor: not-allowed;
 }
 
 .client-app .service-content {
@@ -456,8 +589,8 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .service-variants li {
-  padding-block: 0.75rem;
-  border-bottom: 1px solid var(--border);
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--home-border);
 }
 
 .client-app .service-variants li:first-child {
@@ -466,19 +599,28 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .service-variant-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(6.75rem, max-content) max-content;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, max-content) max-content;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.75rem 1.25rem;
+}
+
+.client-app .service-variant-summary > span:first-child {
+  font-weight: 500;
+  color: var(--home-ink);
 }
 
 .client-app .service-variant-summary > span:nth-child(2) {
-  color: var(--accent);
-  font-weight: 650;
+  color: var(--home-ink);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 .client-app .service-variants small {
+  display: block;
+  font-size: 0.8125rem;
   font-weight: 400;
+  color: var(--home-muted);
 }
 
 .client-app .service-variant-description,
@@ -494,8 +636,20 @@ body:has(#root:empty + #catalog-startup) {
   font-size: 0.875rem;
 }
 
-.client-app .service-variant-description {
+.client-app .service-variant-description,
+.client-app .booking-note,
+.client-app .service-quotes > p {
   max-width: 60ch;
+}
+
+.client-app .service-quotes {
+  margin-top: 1rem;
+  padding-top: 0.25rem;
+}
+
+.client-app .service-quotes strong {
+  color: var(--home-ink);
+  font-weight: 600;
 }
 
 .client-app .service-quotes ul {
@@ -507,77 +661,493 @@ body:has(#root:empty + #catalog-startup) {
 .client-app .service-variant-book {
   min-height: 44px;
   justify-self: end;
+  background: var(--home-surface);
+  color: var(--home-ink);
+  border: 1px solid var(--control-border, #6E6A63);
+  border-radius: var(--radius-control, 2px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .client-app .service-variant-book:hover:not(:disabled) {
+    background: var(--primary-action, #0E0D0C);
+    color: var(--primary-action-fg, #FAF9F7);
+    border-color: var(--primary-action, #0E0D0C);
+  }
 }
 
 .client-app .booking-note {
   text-align: start;
+  margin-top: 1.5rem;
 }
 
-.client-app .portrait-rail figcaption {
-  background: var(--dark);
+/* Rien's Pricelists: Full-bleed Cool Stone Booklet Band */
+.client-app .pricelist-band {
+  background: var(--home-stone);
+  border-top: 1px solid var(--home-border);
+  border-bottom: 1px solid var(--home-border);
+}
+
+.client-app .pricelist-section {
+  padding-block: 3.5rem 4.25rem;
+}
+
+.client-app .pricelist-grid {
+  margin-top: 1.75rem;
+  gap: 1.25rem;
+}
+
+.client-app .pricelist-card {
+  background: var(--home-surface);
+  border: 1px solid var(--home-border);
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.client-app .pricelist-card img {
+  border-radius: 0;
+  border-bottom: 1px solid var(--home-border);
+}
+
+.client-app .pricelist-card > div {
+  padding: 1rem 1.125rem 1.125rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+.client-app .pricelist-card strong {
+  color: var(--home-ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.client-app .pricelist-card span {
+  color: var(--home-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
 }
 
 .client-app .pricelist-card a {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  color: var(--home-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
   overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
-.client-app :is(.hero-band, .services-section, .pricelist-section, .portfolio-section) :is(a, button, select, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .client-app .pricelist-card a:hover {
+    color: var(--accent-hover, #94152E);
+  }
+}
+
+/* Rien's Makeup Portfolio: Full-bleed Lacquer Black Editorial Lookbook Band */
+.client-app .portfolio-section {
+  background: var(--ink-band, #0E0D0C);
+  color: var(--ink-band-text, #FAF9F7);
+  border-bottom: 1px solid var(--ink-band-border, #2C2A27);
+  padding-block: clamp(3.5rem, 6vw, 5.25rem);
+}
+
+.client-app .portfolio-section .section-heading h2 {
+  color: var(--ink-band-text, #FAF9F7);
+}
+
+.client-app .portfolio-section .section-heading > p,
+.client-app .portfolio-toolbar,
+.client-app .portfolio-footnote {
+  color: var(--ink-band-muted, #C7C3BC);
+}
+
+.client-app .portfolio-controls .icon-button {
+  width: 44px;
+  height: 44px;
+  background: var(--ink-band-surface, #181716);
+  color: var(--ink-band-text, #FAF9F7);
+  border: 1px solid rgba(250, 249, 247, 0.34);
+  border-radius: var(--radius-control, 2px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .client-app .portfolio-controls .icon-button:hover:not(:disabled) {
+    background: var(--ink-band-border, #2C2A27);
+    border-color: var(--ink-band-text, #FAF9F7);
+  }
+}
+
+.client-app .portfolio-controls .icon-button:active:not(:disabled) {
+  background: var(--ink-band-border, #2C2A27);
+}
+
+.client-app .portrait-rail {
+  scrollbar-color: var(--ink-band-muted, #C7C3BC) var(--ink-band-surface, #181716);
+}
+
+.client-app .portrait-rail:focus-visible {
+  outline: 2px solid var(--ink-band-text, #FAF9F7);
+  outline-offset: -3px;
+}
+
+.client-app .portrait-rail figure {
+  display: flex;
+  flex-direction: column;
+  background: var(--ink-band-surface, #181716);
+  border: 1px solid var(--ink-band-border, #2C2A27);
+  border-radius: 0;
+}
+
+.client-app .portrait-rail figure::after {
+  content: none;
+}
+
+.client-app .portrait-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.client-app .portrait-rail figcaption {
+  position: static;
+  display: flex;
+  align-items: baseline;
+  gap: 0.875rem;
+  padding: 1rem 1.125rem;
+  background: var(--ink-band-surface, #181716);
+  border-top: 1px solid var(--ink-band-border, #2C2A27);
+  color: var(--ink-band-text, #FAF9F7);
+}
+
+.client-app .portrait-rail figcaption > span {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--ink-band-muted, #C7C3BC);
+  flex: none;
+}
+
+.client-app .portrait-rail figcaption > p {
+  font-family: var(--home-display);
+  font-weight: var(--home-display-weight);
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+  line-height: 1.18;
+  color: var(--ink-band-text, #FAF9F7);
+}
+
+.client-app .portfolio-footnote > span:first-child {
+  font-family: var(--home-display);
+  font-style: normal;
+  font-size: 1rem;
+  color: var(--ink-band-text, #FAF9F7);
+}
+
+/* How to Book: Crisp Alabaster Editorial Block */
+.client-app .experience-section {
+  background: var(--home-paper);
+  padding-block: clamp(3.5rem, 5.5vw, 4.75rem);
+  border-bottom: 1px solid var(--home-border);
+}
+
+.client-app .experience-section > .container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 5.5rem);
+}
+
+.client-app .experience-intro h2 {
+  margin-top: 0;
+}
+
+.client-app .steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.client-app .step {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  padding-block: 1.375rem;
+  border-top: 1px solid var(--home-border);
+}
+
+.client-app .step:last-child {
+  border-bottom: 1px solid var(--home-border);
+}
+
+.client-app .step > span {
+  font-family: var(--home-display);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--home-accent);
+}
+
+.client-app .step h3 {
+  font-family: var(--home-font);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--home-ink);
+  margin: 0 0 0.375rem;
+}
+
+.client-app .step p {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--home-muted);
+  max-width: 60ch;
+}
+
+/* Recent Requests + Contact Band */
+.client-app .recent-bookings {
+  margin-top: 0;
+  padding-block: 3rem 2.5rem;
+}
+
+.client-app .recent-bookings > p {
+  color: var(--home-muted);
+  font-size: 0.9375rem;
+}
+
+.client-app .contact-band {
+  padding-block: 2.5rem 3.5rem;
+  border-top: 1px solid var(--home-border);
+}
+
+.client-app .contact-band p {
+  font-size: 0.9375rem;
+  color: var(--home-muted);
+}
+
+.client-app .contact-band > .button {
+  border-radius: var(--radius-control, 2px);
+}
+
+/* Lacquer Black Editorial Footer */
+.client-app .footer-band {
+  background: var(--ink-band, #0E0D0C);
+  color: var(--ink-band-text, #FAF9F7);
+  border-top: 1px solid var(--ink-band-border, #2C2A27);
+}
+
+.client-app .client-footer {
+  padding-block: 2.25rem;
+  gap: 1.25rem 2rem;
+}
+
+.client-app .client-footer .logo {
+  font-family: var(--home-display);
+  font-weight: var(--home-display-weight);
+  font-size: 1.5rem;
+  letter-spacing: -0.025em;
+  color: var(--ink-band-text, #FAF9F7);
+}
+
+.client-app .client-footer :is(.logo-mark, .logo small) {
+  display: none;
+}
+
+.client-app .client-footer > span {
+  color: var(--ink-band-muted, #C7C3BC);
+  font-size: 0.875rem;
+}
+
+.client-app .client-footer > a {
+  color: var(--ink-band-text, #FAF9F7);
+  font-size: 0.875rem;
+  font-weight: 500;
+  min-height: 44px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .client-app .client-footer > a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}
+
+/* Keyboard Focus */
+.client-app :is(.gallery-opening, .services-section, .pricelist-section, .portfolio-section, .experience-section, .recent-bookings, .contact-band) :is(a, button, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--home-accent);
   outline-offset: 3px;
 }
 
-.client-app .service-group-book:active {
-  color: var(--accent-hover);
+.client-app :is(.portfolio-section, .footer-band) :is(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink-band-text, #FAF9F7);
+  outline-offset: 3px;
 }
 
-.client-app .service-group-book:disabled {
-  color: var(--home-muted);
-  cursor: not-allowed;
+@media (min-width: 681px) {
+  .client-app .gallery-opening {
+    min-height: calc(100svh - 5.5rem);
+    padding-bottom: 2.5rem;
+  }
+}
+
+@media (min-width: 1101px) {
+  :root {
+    --home-gutter: 1.5rem;
+  }
+}
+
+@media (max-width: 1100px) {
+  .client-app .client-header {
+    min-height: 4.5rem;
+    gap: 1rem;
+  }
+
+  .client-app .client-header .header-language {
+    margin-left: auto;
+  }
+
+  .client-app .client-header .mobile-menu {
+    order: 3;
+  }
+
+  .client-app .client-header nav {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 20;
+    background: var(--home-paper);
+    border: 0;
+    border-bottom: 1px solid var(--home-border);
+    border-radius: 0;
+    box-shadow: var(--shadow);
+    padding: 1rem var(--home-gutter) 1.5rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .client-app .client-header nav.open {
+    display: flex;
+  }
+
+  .client-app .client-header nav > a,
+  .client-app .client-header nav > button {
+    min-height: 44px;
+    justify-content: flex-start;
+  }
+
+  .client-app .pricelist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 681px) and (max-width: 1100px) {
+  .package-gallery {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 1.5rem;
+  }
+
+  .package-gallery-secondary {
+    gap: 0.875rem;
+  }
+
+  .gallery-intro {
+    gap: 1.5rem;
+  }
+
+  .client-app .gallery-caption h2 {
+    font-size: 1.375rem;
+  }
+
+  .gallery-look-bride .gallery-caption {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery-price {
+    font-size: 0.75rem;
+  }
 }
 
 @media (max-width: 680px) {
+  .client-app .client-header,
+  .startup-header {
+    min-height: 4.5rem;
+    gap: 0.75rem;
+  }
+
+  .client-app .client-header .logo,
+  .startup-header a {
+    max-width: none;
+    font-size: clamp(1.375rem, 6vw, 1.625rem);
+  }
+
   .client-app .header-language {
     display: none;
   }
 
   .client-app nav.open .menu-language {
     display: flex;
+    margin-top: 0.5rem;
   }
 
-  .client-app .client-header .logo small {
-    display: none;
+  .client-app .gallery-opening,
+  #catalog-startup .gallery-opening {
+    padding-block: 1.25rem 2.75rem;
   }
 
-  .client-app .client-header .logo {
-    max-width: none;
+  .gallery-intro {
+    display: block;
+    margin-bottom: 1.25rem;
   }
 
-  #catalog-startup .hero,
-  .client-app .hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    padding-block: 1.125rem;
+  .gallery-intro h1,
+  #catalog-startup .gallery-intro h1 {
+    font-size: 2.375rem;
+    max-width: 18ch;
   }
 
-  #catalog-startup .hero {
-    padding-top: calc(5.625rem + env(safe-area-inset-top, 0px));
+  .gallery-intro > p {
+    max-width: 35ch;
+    margin-top: 0.75rem;
   }
 
-  .client-app .hero h1 {
-    margin-bottom: 0.625rem;
+  .package-gallery,
+  .package-gallery-secondary {
+    display: block;
   }
 
-  .client-app .hero-copy > p {
-    margin-bottom: 0.875rem;
+  .package-gallery-secondary {
+    margin-top: 1.75rem;
   }
 
-  #catalog-startup img,
-  .client-app .hero-image {
-    aspect-ratio: 16 / 9;
+  .package-gallery-secondary .gallery-look:nth-child(n) {
+    margin: 0 0 1.75rem;
+  }
+
+  .gallery-caption,
+  .gallery-look-bride .gallery-caption {
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+  }
+
+  .client-app .gallery-caption h2 {
+    font-size: 1.75rem;
+  }
+
+  .gallery-book {
+    grid-column: 1 / -1;
   }
 
   .client-app .services-section {
-    padding-top: 1.75rem;
+    padding-block: 2.25rem 3rem;
   }
 
   .client-app .section-heading {
@@ -591,8 +1161,8 @@ body:has(#root:empty + #catalog-startup) {
   }
 
   .client-app .filter-row {
-    margin-block: 0.75rem 1rem;
-    gap: 0.375rem;
+    margin-block: 0.875rem 1.25rem;
+    gap: 0.5rem;
   }
 
   .category-tabs {
@@ -614,7 +1184,8 @@ body:has(#root:empty + #catalog-startup) {
 
   .client-app .service-card {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
+    gap: 1rem;
+    padding-block: 1.375rem;
   }
 
   .client-app .service-bottom {
@@ -624,7 +1195,7 @@ body:has(#root:empty + #catalog-startup) {
 
   .client-app .service-bottom:has(.service-art) {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: 0.625rem;
+    column-gap: 0.75rem;
   }
 
   .client-app .service-art {
@@ -650,16 +1221,65 @@ body:has(#root:empty + #catalog-startup) {
   .client-app .service-variant-summary {
     grid-template-columns: minmax(0, 1fr) max-content;
     column-gap: 0.5rem;
-    row-gap: 0.125rem;
+    row-gap: 0.25rem;
   }
 
   .client-app .service-variant-summary > span:first-child {
     grid-column: 1 / -1;
   }
+
+  .client-app .service-variant-summary > span:nth-child(2) {
+    text-align: start;
+  }
+
+  .client-app .pricelist-section {
+    padding-block: 2.5rem 3.25rem;
+  }
+
+  .client-app .pricelist-grid {
+    gap: 0.75rem;
+  }
+
+  .client-app .experience-section {
+    padding-block: 2.5rem 3rem;
+  }
+
+  .client-app .experience-section > .container {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .client-app .recent-bookings {
+    padding-block: 2.25rem 1.75rem;
+  }
+
+  .client-app .contact-band {
+    padding-block: 2rem 2.5rem;
+  }
+
+  .client-app .client-footer {
+    padding-block: 2rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .client-app .client-footer > span {
+    width: auto;
+    text-align: start;
+    margin-left: 0;
+  }
 }
 
 @media (max-width: 390px) {
   .client-app .pricelist-card > div {
-    padding: 0.75rem;
+    padding: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .gallery-caption,
+  .gallery-look-bride .gallery-caption {
+    grid-template-columns: 1fr;
   }
 }
