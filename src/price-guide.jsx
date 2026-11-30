@@ -151,8 +151,12 @@ function Terms() {
       <h3>{copy("Transportation", "Transportasi")}</h3>
       <p lang={lang}>{clientBookingMessage("termsTransport")}</p>
       <h3>{copy("Additional", "Tambahan")}</h3>
-      {english && <p>Overtime, standby, special requests, or services outside… (the original text ends here).</p>}
-      <p lang="id">Overtime, standby, special request, atau layanan di luar</p>
+      <p lang={lang}>
+        {english
+          ? "Overtime, standby, special requests, or services outside the listed package are quoted separately by Rien."
+          : "Overtime, standby, permintaan khusus, atau layanan di luar paket ditentukan terpisah oleh Rien."}
+      </p>
+      {english && <p lang="id">Overtime, standby, special request, atau layanan di luar</p>}
       <p>@byriendiaa</p>
     </section>
   );

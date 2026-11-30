@@ -67,13 +67,13 @@ function App() {
   if (path.startsWith("/invoice/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
-        <PublicInvoice token={path.split("/")[2]} />
+        <PublicInvoice key={path} token={path.split("/")[2]} />
       </Suspense>
     );
   if (path.startsWith("/booking/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Loading your private booking status…")}</p>}>
-        <PublicBooking token={path.split("/")[2]} />
+        <PublicBooking key={path} token={path.split("/")[2]} />
       </Suspense>
     );
   if (path.startsWith("/pricelists/"))
@@ -273,9 +273,14 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <a href="#how-it-works" onClick={followSection}>
               The experience
             </a>
-            <button type="button" className="text-button" onClick={() => { setMenu(false); navigate("/studio"); }}>
+            <a href="/studio" className="text-button" onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              setMenu(false);
+              navigate(event.currentTarget.href);
+            }}>
               Studio login <ArrowUpRight size={15} aria-hidden="true" />
-            </button>
+            </a>
             <LanguagePicker className="menu-language" />
           </nav>
           <LanguagePicker className="header-language" />

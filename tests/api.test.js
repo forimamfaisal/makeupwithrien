@@ -187,6 +187,16 @@ test("a fresh catalog matches Rien's packages and public studio defaults", async
     (await request(`/availability?service=${services[0].id}&date=${addDays(today, days)}`)).data;
   assert.ok((await availability(90)).slots.includes("04:00"));
   assert.equal((await availability(91)).reason, "Bookings open up to 90 days ahead.");
+  const batch = await request(`/availability?service=${services[0].id}&date=${today}&days=7`);
+  assert.equal(batch.res.status, 200);
+  assert.equal(Object.keys(batch.data.days).length, 7);
+  assert.deepEqual(batch.data.days[addDays(today, 2)], await availability(2));
+  for (const invalid of ["0", "15", "abc"]) {
+    assert.equal(
+      (await request(`/availability?service=${services[0].id}&date=${today}&days=${invalid}`)).res.status,
+      400,
+    );
+  }
 });
 
 test("private workspace requires authentication and setup cannot be overwritten", async () => {

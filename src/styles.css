@@ -277,7 +277,7 @@ textarea:focus-visible {
   outline-offset: 3px;
 }
 
-:is(label:has(> input[type="checkbox"], > input[type="radio"])) {
+label:has(> input[type="checkbox"], > input[type="radio"]) {
   cursor: pointer;
 }
 

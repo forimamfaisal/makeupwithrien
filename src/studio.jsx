@@ -218,7 +218,6 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <button
               type="button"
               key={title}
-              type="button"
               onClick={() => changePage(title)}
               className={page === title ? "active" : ""}
               aria-current={page === title ? "page" : undefined}
@@ -230,9 +229,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button type="button" className="text-button" onClick={() => navigate("/")}>
+          <a href="/" className="text-button" onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            navigate(event.currentTarget.href);
+          }}>
             <ExternalLink size={17} aria-hidden="true" /> Client booking page
-          </button>
+          </a>
           <span className="small-copy muted">
             <LockKeyhole size={14} aria-hidden="true" /> Private studio workspace
           </span>
@@ -523,9 +526,13 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
   return (
     <main className="login-page">
       <div className="login-topbar">
-        <button type="button" className="text-button login-back" onClick={() => navigate("/")}>
+        <a href="/" className="text-button login-back" onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          navigate(event.currentTarget.href);
+        }}>
           <ArrowLeft size={17} aria-hidden="true" /> Back to booking page
-        </button>
+        </a>
       </div>
       <div className="login-sheet">
         <div className="login-brand">
