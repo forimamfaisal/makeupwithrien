@@ -156,17 +156,17 @@ test("browser booking and Studio regressions", {
     const page = await newPage(390);
     try {
       const fontResponse = page.waitForResponse((response) =>
-        new URL(response.url()).pathname === "/fonts/newsreader-latin.woff2",
+        new URL(response.url()).pathname === "/fonts/bodoni-moda-latin.woff2",
       );
       await page.goto(base + "/?lang=en");
       assert.ok((await fontResponse).ok());
       const hero = page.locator(".client-app .gallery-intro h1");
       await hero.waitFor();
-      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^Newsreader,/);
+      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Bodoni Moda"?,/);
       await page.locator(".service-group-book").first().press("Enter");
       const dialog = page.locator("dialog .date-grid");
       await dialog.waitFor();
-      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Newsreader/);
+      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Bodoni Moda/);
     } finally {
       await page.context().close();
     }
@@ -245,6 +245,10 @@ test("browser booking and Studio regressions", {
       const position = await rail.evaluate((list) => list.scrollLeft);
       await rail.press("ArrowLeft");
       assert.ok(await rail.evaluate((list) => list.scrollLeft) < position);
+      await rail.press("Home");
+      await page.waitForFunction(() => document.querySelector('[aria-label="Previous portrait"]').disabled);
+      await rail.press("End");
+      await page.waitForFunction(() => document.querySelector('[aria-label="Next portrait"]').disabled);
       for (const width of [320, 680, 768, 1025, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -734,6 +738,8 @@ test("browser booking and Studio regressions", {
           assert.ok(await guide.getByRole("heading", { name: "Engagement / Mom of Bride / Sister of Bride" }).isVisible());
         }
         assert.ok(await guide.getByText("Overtime or standby costs Rp 100.000 per hour.", { exact: true }).isVisible());
+        assert.equal(await guide.locator("#guide-terms p[lang=en]").filter({ hasText: /^Overtime, standby/ }).innerText(),
+          "Overtime, standby, special requests, or services outside the listed package are quoted separately by Rien.");
         assert.equal(await guide.locator("#guide-terms p[lang=id]").filter({ hasText: /^Overtime, standby/ }).innerText(),
           "Overtime, standby, special request, atau layanan di luar");
         const downloadPromise = page.waitForEvent("download");
@@ -745,6 +751,8 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.activeElement?.id === "guide-appointment");
       await page.goto(base + "/pricelists/moment?lang=id");
       await page.locator("#guide-terms p[lang=id]").filter({ hasText: /DP tidak dapat dikembalikan.*Perubahan jadwal mengikuti ketersediaan/ }).waitFor();
+      assert.equal(await page.locator("#guide-terms p[lang=id]").filter({ hasText: /^Overtime, standby/ }).innerText(),
+        "Overtime, standby, permintaan khusus, atau layanan di luar paket ditentukan terpisah oleh Rien.");
       assert.equal(await page.locator("html").getAttribute("lang"), "id");
       assert.equal(await page.locator("#guide-appointment li").count(), 13);
       assert.ok(await page.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
@@ -978,8 +986,8 @@ test("browser booking and Studio regressions", {
         return labels.length === 7 && labels.every((node) => node.textContent !== "…");
       });
       page.off("request", trackRequest);
-      assert.equal(initialRequests.length, 7);
-      assert.equal(new Set(initialRequests).size, 7);
+      assert.equal(initialRequests.length, 1);
+      assert.equal(new URL(initialRequests[0]).searchParams.get("days"), "7");
       assert.ok(await dialog.locator(".date-button small").first().evaluate((node) => parseFloat(getComputedStyle(node).fontSize) >= 12));
       const date = dialog.getByLabel("Or choose another date");
       await date.fill(day);
@@ -997,7 +1005,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await slots.first().getAttribute("aria-pressed"), "true");
       await saveShot(page, "booking-390-availability");
 
-      const targetDate = addDays(day, 3);
+      const targetDate = addDays(day, 10);
       let fail = true;
       await page.route((url) => url.pathname === "/api/availability" && url.searchParams.get("date") === targetDate, (route) =>
         fail ? route.fulfill({ status: 503, json: { error: "Synthetic availability error" } }) : route.continue(),
@@ -1264,7 +1272,7 @@ test("browser booking and Studio regressions", {
         await page.setViewportSize({ width, height: 844 });
         const controls = [
           page.locator(".sidebar > a"),
-          page.getByRole("button", { name: "Client booking page" }),
+          page.getByRole("link", { name: "Client booking page" }),
           page.getByRole("button", { name: "Sign out" }),
           page.getByRole("button", { name: "Add booking" }),
           page.getByRole("button", { name: "All", exact: true }),
@@ -1575,7 +1583,7 @@ test("browser booking and Studio regressions", {
         if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname);
       });
       await page.goto(base + "/?lang=en");
-      const login = page.getByRole("button", { name: "Studio login" });
+      const login = page.locator("#booking-navigation").getByRole("link", { name: "Studio login" });
       await page.getByRole("button", { name: "Toggle navigation" }).press("Enter");
       await login.waitFor();
       assert.ok(!scripts.some((path) => /\/assets\/studio-/.test(path)));
@@ -1593,7 +1601,7 @@ test("browser booking and Studio regressions", {
       await page.mouse.wheel(0, 1000);
       await page.waitForFunction(() => document.querySelector(".sidebar").scrollTop > 0);
       assert.ok(await signOut.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight));
-      assert.ok(await page.getByRole("button", { name: "Client booking page" }).evaluate((node) => node.getBoundingClientRect().top >= 0));
+      assert.ok(await page.getByRole("link", { name: "Client booking page" }).evaluate((node) => node.getBoundingClientRect().top >= 0));
       assert.equal(await page.evaluate(() => scrollY), 0);
       await saveShot(page, "studio-1024x500-account");
 
@@ -1647,7 +1655,7 @@ test("browser booking and Studio regressions", {
 
       await signOut.click();
       await page.waitForFunction(() => document.activeElement?.textContent === "Welcome back.");
-      await page.getByRole("button", { name: "Back to booking page" }).click();
+      await page.getByRole("link", { name: "Back to booking page" }).click();
       await page.waitForFunction(() => document.activeElement?.matches(".gallery-intro h1"));
     } finally {
       await page.context().close();
@@ -1805,9 +1813,17 @@ test("browser booking and Studio regressions", {
       await studio.getByRole("button", { name: /^Bookings/ }).waitFor();
       assert.ok((await studio.request.patch(`${base}/api/bookings/${id}`, { data: { status: "confirmed" } })).ok());
 
+      const unavailable = route => route.fulfill({ status: 503, json: { error: "Synthetic booking error" } });
+      await client.route(`**/api/booking/${token}`, unavailable, { times: 1 });
       await client.goto(statusUrl);
+      await client.getByRole("alert").filter({ hasText: "Synthetic booking error" }).waitFor();
+      assert.equal(await client.getByRole("link", { name: "Back to services" }).getAttribute("href"), "/?lang=en#services");
+      await client.getByRole("button", { name: "Try again" }).click();
       await client.getByRole("button", { name: "Request a reschedule" }).click();
+      await client.route(`**/api/booking/${token}/change-availability?*`, unavailable, { times: 1 });
       await client.getByLabel("Proposed date").fill(proposed);
+      await client.getByRole("alert").filter({ hasText: "Synthetic booking error" }).waitFor();
+      await client.getByRole("button", { name: "Try again" }).click();
       const timePicker = client.getByLabel("Proposed time");
       const time = await timePicker.locator("option").nth(2).getAttribute("value");
       await timePicker.selectOption(time);

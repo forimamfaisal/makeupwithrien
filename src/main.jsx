@@ -67,13 +67,13 @@ function App() {
   if (path.startsWith("/invoice/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
-        <PublicInvoice token={path.split("/")[2]} />
+        <PublicInvoice key={path} token={path.split("/")[2]} />
       </Suspense>
     );
   if (path.startsWith("/booking/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Loading your private booking status…")}</p>}>
-        <PublicBooking token={path.split("/")[2]} />
+        <PublicBooking key={path} token={path.split("/")[2]} />
       </Suspense>
     );
   if (path.startsWith("/pricelists/"))
@@ -273,9 +273,14 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <a href="#how-it-works" onClick={followSection}>
               The experience
             </a>
-            <button type="button" className="text-button" onClick={() => { setMenu(false); navigate("/studio"); }}>
+            <a href="/studio" className="text-button" onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              setMenu(false);
+              navigate(event.currentTarget.href);
+            }}>
               Studio login <ArrowUpRight size={15} aria-hidden="true" />
-            </button>
+            </a>
             <LanguagePicker className="menu-language" />
           </nav>
           <LanguagePicker className="header-language" />
@@ -421,38 +426,40 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           </>}
         </section>
 
-        <section className="container pricelist-section" id="pricelists">
-          <div className="section-heading">
-            <div>
-              <h2 tabIndex={-1}>{t("Rien’s pricelists.")}</h2>
+        <div className="pricelist-band">
+          <section className="container pricelist-section" id="pricelists">
+            <div className="section-heading">
+              <div>
+                <h2 tabIndex={-1}>{t("Rien’s pricelists.")}</h2>
+              </div>
+              <p>
+                {t(
+                  "Read Rien’s packages, preparation guide and booking terms here, or download the original PDFs.",
+                )}
+              </p>
             </div>
-            <p>
-              {t(
-                "Read Rien’s packages, preparation guide and booking terms here, or download the original PDFs.",
-              )}
+            <div className="pricelist-grid">
+              {priceGuides.map((guide) => (
+                <article className="pricelist-card" key={guide.key}>
+                  <GuideCover guide={guide.key} size="(max-width: 640px) 46vw, 280px" />
+                  <div>
+                    <strong>{guide.title}</strong>
+                    {guide.subtitle && <span>{guide.subtitle}</span>}
+                    <a href={`/pricelists/${guide.key}${clientLanguageQuery}`} aria-label={`${t("Read pricelist")}: ${guide.title}`}>
+                      {t("Read pricelist")}
+                    </a>
+                    <a href={`/pricelists/${guide.key}.pdf`} download aria-label={`${t("Download PDF")}: ${guide.title}`}>
+                      {t("Download PDF")}
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <p className="booking-note">
+              {bookingMessage("policy")}
             </p>
-          </div>
-          <div className="pricelist-grid">
-            {priceGuides.map((guide) => (
-              <article className="pricelist-card" key={guide.key}>
-                <GuideCover guide={guide.key} size="(max-width: 640px) 46vw, 280px" />
-                <div>
-                  <strong>{guide.title}</strong>
-                  {guide.subtitle && <span>{guide.subtitle}</span>}
-                  <a href={`/pricelists/${guide.key}${clientLanguageQuery}`} aria-label={`${t("Read pricelist")}: ${guide.title}`}>
-                    {t("Read pricelist")}
-                  </a>
-                  <a href={`/pricelists/${guide.key}.pdf`} download aria-label={`${t("Download PDF")}: ${guide.title}`}>
-                    {t("Download PDF")}
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-          <p className="booking-note">
-            {bookingMessage("policy")}
-          </p>
-        </section>
+          </section>
+        </div>
         <Portfolio />
         <section className="experience-section" id="how-it-works">
           <div className="container">

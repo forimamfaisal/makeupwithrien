@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowLeft, Download } from "lucide-react";
-import { clientBookingMessage, clientGuideDescription, clientLanguageQuery, clientLocale, clientText, t } from "./i18n.jsx";
+import { clientBookingMessage, clientGuideDescription, clientLanguageQuery, clientLocale, clientText, LanguagePicker, t } from "./i18n.jsx";
 import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, standbyFees } from "../shared/catalog.js";
 import { Button, money, variantLabel } from "./ui-shared.jsx";
 
@@ -151,8 +151,12 @@ function Terms() {
       <h3>{copy("Transportation", "Transportasi")}</h3>
       <p lang={lang}>{clientBookingMessage("termsTransport")}</p>
       <h3>{copy("Additional", "Tambahan")}</h3>
-      {english && <p>Overtime, standby, special requests, or services outside… (the original text ends here).</p>}
-      <p lang="id">Overtime, standby, special request, atau layanan di luar</p>
+      <p lang={lang}>
+        {english
+          ? "Overtime, standby, special requests, or services outside the listed package are quoted separately by Rien."
+          : "Overtime, standby, permintaan khusus, atau layanan di luar paket ditentukan terpisah oleh Rien."}
+      </p>
+      {english && <p lang="id">Overtime, standby, special request, atau layanan di luar</p>}
       <p>@byriendiaa</p>
     </section>
   );
@@ -193,7 +197,7 @@ function Products() {
   return (
     <section id="guide-products" aria-labelledby="guide-products-title">
       <h2 id="guide-products-title">{copy("Product Used", "Produk yang digunakan")}</h2>
-      <ul>
+      <ul className="guide-products-list">
         <li>Dior</li>
         <li>ARMANI<br />beauty</li>
         <li>NARS</li>
@@ -229,15 +233,17 @@ export default function PriceGuide({ guide, data, status, retry }) {
     <main className="price-guide">
       <nav aria-label={t("Pricelists")} className="price-guide-nav">
         <a href={`/${clientLanguageQuery}#pricelists`}><ArrowLeft size={17} aria-hidden="true" /> {t("Back to pricelists")}</a>
-        {detail && <a href={`/pricelists/${guide}.pdf`} download><Download size={17} aria-hidden="true" /> {copy("Download PDF (original)", "Unduh PDF asli")}</a>}
+        <div className="price-guide-nav-tools">
+          {detail && <a href={`/pricelists/${guide}.pdf`} download><Download size={17} aria-hidden="true" /> {copy("Download PDF (original)", "Unduh PDF asli")}</a>}
+          <LanguagePicker className="price-guide-language" />
+        </div>
       </nav>
       {detail ? (
         <article>
-          <header>
+          <header className="price-guide-header">
             <h1>{detail.title}</h1>
-            <p>{copy("Current package prices", "Harga paket terkini")}</p>
-            <p>{copy(detail.subtitle, { bride: "Lamaran dan keluarga", graduation: "Untuk wisudawan dan pendamping", guest: "Untuk tamu dan acara spesial", moment: "Untuk momen istimewa" }[guide])}</p>
-            <p>@byriendiaa</p>
+            <p className="guide-subtitle">{copy(detail.subtitle, { bride: "Lamaran dan keluarga", graduation: "Untuk wisudawan dan pendamping", guest: "Untuk tamu dan acara spesial", moment: "Untuk momen istimewa" }[guide])}</p>
+            <p className="guide-meta">{copy("Current package prices", "Harga paket terkini")} · @byriendiaa</p>
           </header>
           {!data && <section className="catalog-status" aria-label={copy("Package prices", "Harga paket")}>
             <p role={status === "error" ? "alert" : "status"} className={status === "error" ? "error" : undefined}>{status === "error"

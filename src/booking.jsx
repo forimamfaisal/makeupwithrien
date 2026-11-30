@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
-import { bookingMessage, clientLanguageQuery, localize, t } from "./i18n.jsx";
+import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, Modal, variantLabel } from "./ui-shared.jsx";
 
@@ -36,7 +36,6 @@ export function BookingModal({
     maps_url: "",
     notes: "",
   });
-  const requests = useRef(new Map());
   const pointerSubmit = useRef(false);
   const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
   const inquiry =
@@ -47,7 +46,16 @@ export function BookingModal({
   const weekKey = `${weekStart}:${requestKey}`;
   const dateKey = `${date}:${requestKey}:${dateAttempt}`;
   const weekResult = weekAvailability?.key === weekKey ? weekAvailability : null;
-  const dateResult = dateAvailability?.key === dateKey ? dateAvailability : null;
+  const dateInWeek = date >= weekStart && date <= addDays(weekStart, 6);
+  const dateResult = dateInWeek
+    ? weekResult?.failed
+      ? { key: dateKey, failed: true }
+      : weekResult?.days?.[date]
+        ? { key: dateKey, ...weekResult.days[date] }
+        : null
+    : dateAvailability?.key === dateKey
+      ? dateAvailability
+      : null;
   const slots = dateResult?.slots ?? [];
   const time = selection?.key === dateKey && slots.includes(selection.time)
     ? selection.time
@@ -60,74 +68,50 @@ export function BookingModal({
     setDate(next);
   };
   const retryAvailability = () => setAvailabilityAttempt((n) => n + 1);
-  function requestAvailability(day) {
-    const key = `${requestKey}:${day}`;
-    const pending = requests.current;
-    let request = pending.get(key);
-    if (!request) {
-      const controller = new AbortController();
-      request = {
-        subscribers: 0,
-        controller,
-        result: api(`/availability?service=${service.id}&date=${day}${groupQuery}`, undefined, "GET", controller.signal)
-          .finally(() => {
-            if (pending.get(key) === request) pending.delete(key);
-          }),
-      };
-      pending.set(key, request);
-    }
-    request.subscribers++;
-    return {
-      result: request.result,
-      release() {
-        request.subscribers--;
-        if (!request.subscribers && pending.get(key) === request) {
-          pending.delete(key);
-          request.controller.abort();
+  useEffect(() => {
+    if (inquiry) return;
+    const controller = new AbortController();
+    api(
+      `/availability?service=${service.id}&date=${weekStart}&days=7${groupQuery}`,
+      undefined,
+      "GET",
+      controller.signal,
+    ).then(
+      (response) => {
+        if (!controller.signal.aborted) {
+          setWeekAvailability({ key: weekKey, days: response.days || {} });
         }
       },
-    };
-  }
-  useEffect(() => {
-    if (inquiry) return;
-    let active = true;
-    const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-    const subscriptions = days.map(requestAvailability);
-    Promise.all(subscriptions.map(({ result }) => result))
-      .then(
-        (rows) => {
-          if (active) setWeekAvailability({
-            key: weekKey,
-            days: Object.fromEntries(days.map((day, i) => [day, rows[i].slots.length])),
-          });
-        },
-        () => {
-          if (active) setWeekAvailability({ key: weekKey, failed: true });
-        },
-      );
-    return () => {
-      active = false;
-      subscriptions.forEach(({ release }) => release());
-    };
+      () => {
+        if (!controller.signal.aborted) {
+          setWeekAvailability({ key: weekKey, failed: true });
+        }
+      },
+    );
+    return () => controller.abort();
   }, [weekKey, inquiry]);
   useEffect(() => {
-    if (inquiry) return;
-    let active = true;
-    const { result, release } = requestAvailability(date);
-    result
-      .then(
-        (response) => {
-          if (active) setDateAvailability({ key: dateKey, ...response });
-        },
-        () => {
-          if (active) setDateAvailability({ key: dateKey, failed: true });
-        },
-      );
-    return () => {
-      active = false;
-      release();
-    };
-  }, [dateKey, inquiry]);
+    if (inquiry || dateInWeek) return;
+    const controller = new AbortController();
+    api(
+      `/availability?service=${service.id}&date=${date}${groupQuery}`,
+      undefined,
+      "GET",
+      controller.signal,
+    ).then(
+      (response) => {
+        if (!controller.signal.aborted) {
+          setDateAvailability({ key: dateKey, ...response });
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) {
+          setDateAvailability({ key: dateKey, failed: true });
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [dateKey, inquiry, dateInWeek]);
   async function submit(e) {
     e.preventDefault();
     const animateReceipt = pointerSubmit.current;
@@ -167,7 +151,7 @@ export function BookingModal({
                   date,
                   time,
                 },
-                ...saved,
+                ...(Array.isArray(saved) ? saved : []),
               ].slice(0, 5),
             ),
           );
@@ -213,17 +197,28 @@ export function BookingModal({
             <Clock3 size={32} aria-hidden="true" />
           </span>
           <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
-          <div className="summary-box">
+          <div className="summary-box booking-dossier-summary">
             <strong>{service.name}</strong>
-            <span>
-              {dateLabel(date, { weekday: "long", year: "numeric" })} · {time}{" "}
-              {timezoneLabel(s.timezone)}
-            </span>
-            <span>
-              {money(service.price * partyCount, s.currency)} ·{" "}
-              {durationLabel(service.duration * partyCount)}
-            </span>
-            <small>Reference: {result.id}</small>
+            <dl className="booking-dossier-meta">
+              <div>
+                <dt>{clientLocale === "id-ID" ? "Jadwal" : "Schedule"}</dt>
+                <dd>
+                  {dateLabel(date, { weekday: "long", year: "numeric" })} · {time}{" "}
+                  {timezoneLabel(s.timezone)}
+                </dd>
+              </div>
+              <div>
+                <dt>{clientLocale === "id-ID" ? "Estimasi paket" : "Package estimate"}</dt>
+                <dd>
+                  {money(service.price * partyCount, s.currency)} ·{" "}
+                  {durationLabel(service.duration * partyCount)}
+                </dd>
+              </div>
+              <div>
+                <dt>{clientLocale === "id-ID" ? "Referensi" : "Reference"}</dt>
+                <dd>{result.id}</dd>
+              </div>
+            </dl>
           </div>
           <p className="muted small-copy">
             {bookingMessage("bookingConfirmation")}
@@ -234,26 +229,28 @@ export function BookingModal({
             the WhatsApp draft for privacy. If you have not heard back, contact
             the studio before requesting again.
           </p>
-          {validWhatsApp(s.phone) && (
+          <div className="booking-success-actions">
             <a
               className="button full"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(bookingMessage("quoteRequest", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
-              target="_blank"
-              rel="noreferrer"
+              href={"/booking/" + result.token + clientLanguageQuery}
             >
-              <MessageCircle size={18} aria-hidden="true" /> Optional: message the studio
+              Save / view booking status
             </a>
-          )}
-          <Button type="button" secondary onClick={onClose} className="full">
-            Back to services
-          </Button>
-          <a
-            className="button secondary full"
-            href={"/booking/" + result.token + clientLanguageQuery}
-          >
-            Save / view booking status
-          </a>
-          <p className="small-copy muted">
+            {validWhatsApp(s.phone) && (
+              <a
+                className="button secondary full"
+                href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(bookingMessage("quoteRequest", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MessageCircle size={18} aria-hidden="true" /> Optional: message the studio
+              </a>
+            )}
+            <Button secondary onClick={onClose} className="full">
+              Back to services
+            </Button>
+          </div>
+          <p className="small-copy muted booking-status-hint">
             Keep this private status link to check your booking, request a
             different time, or request a cancellation.
           </p>
@@ -306,7 +303,7 @@ export function BookingModal({
           </select>
         </Field>
       )}
-      <p className="small-copy">{service.description}</p>
+      <p className="small-copy booking-description">{service.description}</p>
       <Field label="How many people?">
         <select
           value={partySize}
@@ -438,7 +435,7 @@ export function BookingModal({
                 (d) => {
                   const open = d === date
                     ? dateResult?.slots?.length
-                    : weekResult?.days?.[d];
+                    : weekResult?.days?.[d]?.slots?.length;
                   const status = open === undefined ? "" : open ? "Open" : "No slots";
                   const failed = d === date ? dateResult?.failed : weekResult?.failed;
                   const label = dateLabel(d, { weekday: "long", year: "numeric" });
@@ -654,7 +651,7 @@ function BookingTerms() {
         {["termsDeposit", "termsPayment", "termsCancellation", "termsTransport"]
           .map((key) => <li key={key}>{bookingMessage(key)}</li>)}
       </ul>
-      <details>
+      <details className="booking-terms-details">
         <summary>{bookingMessage("termsTitle")}</summary>
         <ul>
           {["termsPackage", "termsTiming", "termsSpace", "termsPreparation"]
