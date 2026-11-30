@@ -230,9 +230,15 @@ export default function PublicBooking({ token }) {
                   )}{" "}
                   {bookingMessage("termsTransport")}
                 </>
-              ) : copy(
+              ) : b.status === "cancelled" ? copy(
+                "This booking is cancelled or expired. Please do not make a payment.",
+                "Pemesanan ini dibatalkan atau kedaluwarsa. Mohon tidak melakukan pembayaran.",
+              ) : b.status === "confirmed" ? copy(
                 "A 50% deposit confirms the slot; pay the balance by seven days before. Bookings less than seven days ahead pay in full. Transport is quoted separately.",
                 "DP 50% mengonfirmasi jadwal, pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari wajib lunas. Transport dihitung terpisah.",
+              ) : copy(
+                "50% deposit confirms the slot. Transport is quoted separately.",
+                "DP 50% mengamankan jadwal. Transportasi dihitung terpisah.",
               )}
             </dd>
           </div>
