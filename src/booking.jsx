@@ -268,6 +268,13 @@ export function BookingModal({
       onClose={onClose}
       status={busy ? t("Sending your request…") : ""}
       steadyBackdrop={!ownerMode}
+      footer={step === 0 ? (
+        <div className="booking-continue" hidden={inquiry}>
+          <Button type="submit" form="booking-request" className="full" disabled={!time || inquiry}>
+            {t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+      ) : null}
     >
       <div className="booking-service">
         <CalendarDays size={23} aria-hidden="true" />
@@ -627,7 +634,7 @@ export function BookingModal({
         <div role="alert">
           {error && <p className="error">{error}</p>}
         </div>
-        <Button
+        {step === 1 && <Button
           type="submit"
           className="full"
           disabled={busy || !time || inquiry}
@@ -635,11 +642,9 @@ export function BookingModal({
         >
           {busy
             ? "Sending your request…"
-            : step === 0
-              ? "Continue to your details"
-              : "Request appointment"}{" "}
+            : "Request appointment"}{" "}
           <ArrowRight size={17} aria-hidden="true" />
-        </Button>
+        </Button>}
       </form>
     </Modal>,
   );
