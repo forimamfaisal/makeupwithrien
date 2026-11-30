@@ -1004,6 +1004,51 @@ test("booking links are private, group slots require a quote, stale quotes are r
   );
 });
 
+test("impossible ready-by times explain the constraint without hiding date restrictions", async () => {
+  const { settings } = (await request("/studio")).data;
+  const service = publicData.services[0];
+  const date = tomorrow(70);
+  const get = async (ready, day = date, extra = "") =>
+    (await request(`/availability?service=${service.id}&date=${day}&party_size=2&ready_by=${ready}${extra}`)).data;
+  try {
+    assert.equal((await request("/settings", {
+      ...settings, hoursStart: "04:00", hoursEnd: "22:00", openDays: [0, 1, 2, 3, 4, 5, 6],
+    }, "PUT")).res.status, 200);
+    const impossible = await get("04:00");
+    assert.deepEqual(impossible.slots, []);
+    assert.equal(impossible.reasonCode, "ready_by_too_early");
+    assert.match(impossible.reason, /ready-by time.*studio hours/i);
+    assert.doesNotMatch(impossible.reason, /nearby date/i);
+    assert.equal((await get("07:59")).reasonCode, "ready_by_too_early");
+    assert.deepEqual((await get("08:00")).slots, ["04:00"]);
+    const feasible = await get("15:00");
+    assert.equal(feasible.reasonCode, undefined);
+    assert.deepEqual(feasible.slots, Array.from({ length: 15 }, (_, i) =>
+      `${String(4 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`));
+    const week = await get("04:00", date, "&days=7");
+    assert.ok(Object.values(week.days).every((day) => day.reasonCode === "ready_by_too_early"));
+    assert.equal((await get("04:00", tomorrow(-1))).reason, "This date has passed.");
+    assert.equal((await get("04:00", tomorrow(91))).reason, "Bookings open up to 90 days ahead.");
+    await request("/blocked-dates", { date });
+    assert.deepEqual(await get("04:00"), { slots: [], reason: "The studio is unavailable on this date." });
+    await request("/blocked-dates/" + date, {}, "DELETE");
+    const weekday = new Date(date + "T12:00:00Z").getUTCDay();
+    await request("/settings", { ...settings, openDays: [0, 1, 2, 3, 4, 5, 6].filter((day) => day !== weekday) }, "PUT");
+    assert.deepEqual(await get("04:00"), { slots: [], reason: "The studio is closed on this weekday." });
+    // The only unconstrained start is midnight, which has already passed today.
+    await request("/settings", { ...settings, hoursStart: "00:00", hoursEnd: "04:00", openDays: [0, 1, 2, 3, 4, 5, 6] }, "PUT");
+    assert.deepEqual(await get("00:00", todayAtStudio(settings.timezone)), {
+      slots: [], reason: "No appointment fits the remaining studio hours today.",
+    });
+    // A group longer than the whole working day is not caused by its deadline.
+    await request("/settings", { ...settings, hoursStart: "09:00", hoursEnd: "12:00", openDays: [0, 1, 2, 3, 4, 5, 6] }, "PUT");
+    assert.deepEqual(await get("15:00"), { slots: [], reason: "No times remain for this service. Try a nearby date." });
+  } finally {
+    await request("/blocked-dates/" + date, {}, "DELETE");
+    await request("/settings", settings, "PUT");
+  }
+});
+
 test("groups reserve two consecutive hours per person and keep addresses private", async () => {
   const service = publicData.services[0],
     date = "2027-01-20";
@@ -1052,6 +1097,11 @@ test("groups reserve two consecutive hours per person and keep addresses private
       .slots,
     [],
   );
+  for (const ready of ["04:00", "17:00"])
+    assert.deepEqual(
+      (await request(`/availability?service=${service.id}&date=${date}&party_size=4&ready_by=${ready}`)).data,
+      { slots: [], reason: "No times remain for this service. Try a nearby date." },
+    );
   assert.equal(
     (
       await request(

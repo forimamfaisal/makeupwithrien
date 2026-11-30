@@ -304,7 +304,7 @@ const id = {
     "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
   "Send the details on WhatsApp (optional)": "Kirim detail via WhatsApp (opsional)",
   "Back to services": "Kembali ke layanan",
-  "Save / view booking status": "Simpan / lihat status pengajuan",
+  "View booking status": "Lihat status pengajuan",
   "How many people?": "Untuk berapa orang?",
   "1 person": "1 orang",
   "5+ people (group inquiry)": "5+ orang (tanya grup)",

@@ -197,6 +197,17 @@ export function BookingModal({
             <Clock3 size={32} aria-hidden="true" />
           </span>
           <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
+          <a
+            className="button full"
+            href={"/booking/" + result.token + clientLanguageQuery}
+            aria-describedby="booking-status-hint"
+          >
+            View booking status
+          </a>
+          <p id="booking-status-hint" className="small-copy muted booking-status-hint">
+            Keep this private status link to check your booking, request a
+            different time, or request a cancellation.
+          </p>
           <div className="summary-box booking-dossier-summary">
             <strong>{service.name}</strong>
             <dl className="booking-dossier-meta">
@@ -230,12 +241,6 @@ export function BookingModal({
             the studio before requesting again.
           </p>
           <div className="booking-success-actions">
-            <a
-              className="button full"
-              href={"/booking/" + result.token + clientLanguageQuery}
-            >
-              Save / view booking status
-            </a>
             {validWhatsApp(s.phone) && (
               <a
                 className="button secondary full"
@@ -250,10 +255,6 @@ export function BookingModal({
               Back to services
             </Button>
           </div>
-          <p className="small-copy muted booking-status-hint">
-            Keep this private status link to check your booking, request a
-            different time, or request a cancellation.
-          </p>
         </div>
       </Modal>,
     );
@@ -267,6 +268,13 @@ export function BookingModal({
       onClose={onClose}
       status={busy ? t("Sending your request…") : ""}
       steadyBackdrop={!ownerMode}
+      footer={step === 0 ? (
+        <div className="booking-continue" hidden={inquiry}>
+          <Button type="submit" form="booking-request" className="full" disabled={!time || inquiry}>
+            {t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+      ) : null}
     >
       <div className="booking-service">
         <CalendarDays size={23} aria-hidden="true" />
@@ -433,10 +441,11 @@ export function BookingModal({
             <div className="date-grid">
               {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
                 (d) => {
-                  const open = d === date
-                    ? dateResult?.slots?.length
-                    : weekResult?.days?.[d]?.slots?.length;
-                  const status = open === undefined ? "" : open ? "Open" : "No slots";
+                  const dayResult = d === date ? dateResult : weekResult?.days?.[d];
+                  const open = dayResult?.slots?.length;
+                  const status = open === undefined ? ""
+                    : dayResult.reasonCode === "ready_by_too_early" ? bookingMessage("readyByDateStatus")
+                      : open ? t("Open") : t("No slots");
                   const failed = d === date ? dateResult?.failed : weekResult?.failed;
                   const label = dateLabel(d, { weekday: "long", year: "numeric" });
                   return (
@@ -446,7 +455,7 @@ export function BookingModal({
                       className={"date-button " + (d === date ? "selected" : "")}
                       onClick={() => chooseDate(d)}
                       aria-pressed={d === date}
-                      aria-label={status ? `${label}, ${t(status)}` : label}
+                      aria-label={status ? `${label}, ${status}` : label}
                       disabled={d > addDays(today, 90)}
                     >
                       <span>
@@ -515,8 +524,15 @@ export function BookingModal({
               </div>
             ) : (
               <div className="inline-empty" role="status">
-                {dateResult.reason ||
-                  "No times available on this date. Try another day."}
+                {dateResult.reasonCode === "ready_by_too_early"
+                  ? bookingMessage("readyByUnavailable", {
+                    duration: durationLabel(service.duration * partyCount).trim(),
+                    ready: readyBy,
+                    start: s.hoursStart,
+                    end: s.hoursEnd,
+                    zone: timezoneLabel(s.timezone),
+                  })
+                  : dateResult.reason || "No times available on this date. Try another day."}
               </div>
             )}
             <p className="muted small-copy">
@@ -626,7 +642,7 @@ export function BookingModal({
         <div role="alert">
           {error && <p className="error">{error}</p>}
         </div>
-        <Button
+        {step === 1 && <Button
           type="submit"
           className="full"
           disabled={busy || !time || inquiry}
@@ -634,13 +650,11 @@ export function BookingModal({
         >
           {busy
             ? "Sending your request…"
-            : step === 0
-              ? "Continue to your details"
-              : ownerMode
-                ? "Request appointment"
-                : "Send booking request"}{" "}
+            : ownerMode
+              ? "Request appointment"
+              : "Send booking request"}{" "}
           <ArrowRight size={17} aria-hidden="true" />
-        </Button>
+        </Button>}
       </form>
     </Modal>,
   );

@@ -1130,6 +1130,102 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  for (const [locale, badge, explanation] of [
+    ["en", "Change time", "Change the ready-by time or ask Rien"],
+    ["id", "Ubah jam", "Ubah jam selesai atau tanyakan jadwal kepada Rien"],
+  ]) {
+    await t.test(`${locale} impossible group deadlines explain the remedy instead of full dates`, async () => {
+      const page = await newPage(390);
+      try {
+        await page.goto(`${base}/?lang=${locale}`);
+        await page.locator(".service-group-book").first().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("combobox", { name: locale === "id" ? "Untuk berapa orang?" : "How many people?" }).selectOption("2");
+        const ready = dialog.locator('input[type="time"]');
+        await ready.fill("04:00");
+        await dialog.locator('input[type="date"]').fill(day);
+        await dialog.getByRole("button", { name: locale === "id" ? /Tanggal berikutnya/ : /Later dates/ }).click();
+        await dialog.getByRole("status").filter({ hasText: explanation }).waitFor();
+        assert.match(await dialog.getByRole("status").filter({ hasText: explanation }).innerText(), locale === "id" ? /4 jam,/ : /4 hr,/);
+        assert.deepEqual(await dialog.locator(".date-button small:last-child").allTextContents(), Array(7).fill(badge));
+        assert.match(await dialog.locator(".date-button").first().getAttribute("aria-label"), new RegExp(badge));
+        assert.equal(await dialog.locator(".time-button").count(), 0);
+        await ready.fill("15:00");
+        await page.waitForFunction(() => document.querySelectorAll("dialog .time-button").length === 15);
+        assert.equal(await dialog.getByText(explanation, { exact: false }).count(), 0);
+        assert.equal(await dialog.locator(".time-button").first().innerText(), "04:00");
+        assert.equal(await dialog.locator(".time-button").last().innerText(), "11:00");
+        await dialog.locator(".time-button").first().click();
+        await ready.fill("04:00");
+        await dialog.getByRole("status").filter({ hasText: explanation }).waitFor();
+        assert.ok(await dialog.locator('button[type="submit"]').isDisabled());
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
+
+  for (const locale of ["en", "id"]) {
+    for (const width of [320, 390, 844]) {
+      await t.test(`${locale} ${width}px time-step Continue stays reachable without covering options`, async () => {
+        const height = width === 844 ? 390 : 844;
+        const page = await newPage(width, {
+          viewport: { width, height }, isMobile: true, hasTouch: true,
+        });
+        try {
+          await page.goto(`${base}/?lang=${locale}`);
+          await page.locator(".service-group-book").first().click();
+          const dialog = page.getByRole("dialog");
+          const next = dialog.getByRole("button", {
+            name: locale === "id" ? "Lanjutkan ke data diri" : "Continue to your details",
+          });
+          const scroll = dialog.locator(".modal-scroll");
+          const date = dialog.locator('input[type="date"]');
+          await date.fill(day);
+          await dialog.locator(".time-button").first().waitFor();
+          assert.ok(await next.isDisabled());
+
+          const assertBar = async () => {
+            const box = await next.boundingBox();
+            const sheet = await dialog.boundingBox();
+            const body = await scroll.boundingBox();
+            assert.ok(box.height >= 44);
+            assert.ok(box.y >= body.y + body.height, "bar reserves space below the scroll area");
+            assert.ok(box.y + box.height <= sheet.y + sheet.height);
+            assert.ok(box.y + box.height <= height);
+            assert.equal(await dialog.evaluate((node) => node.scrollWidth > node.clientWidth), false);
+          };
+          await assertBar();
+          await dialog.locator(".time-button").first().press("Space");
+          assert.ok(await next.isEnabled());
+          assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "0");
+          await assertBar();
+
+          const last = dialog.locator(".time-button").last();
+          await last.focus();
+          const option = await last.boundingBox();
+          const body = await scroll.boundingBox();
+          assert.ok(option.y >= body.y && option.y + option.height <= body.y + body.height,
+            "keyboard focus scrolls the last time fully above the bar");
+          await last.press("Space");
+          await assertBar();
+
+          await date.fill(addDays(day, 1));
+          assert.ok(await next.isDisabled(), "changing dates clears the selected time");
+          await date.fill(day);
+          await dialog.locator(".time-button").first().press("Space");
+          await next.press("Enter");
+          assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "1");
+          assert.equal(await dialog.locator(".booking-continue").count(), 0);
+          const heading = dialog.getByRole("heading", { level: 2 });
+          assert.ok(await heading.evaluate((node) => node === document.activeElement));
+        } finally {
+          await page.context().close();
+        }
+      });
+    }
+  }
+
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Add your details.", "Continue to your details"],
     ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Lengkapi data Anda.", "Lanjutkan ke data diri"],

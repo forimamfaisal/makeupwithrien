@@ -190,6 +190,15 @@ export default function PublicBooking({ token }) {
           <Badge status={b.status} />
         </div>
         <h2 className="booking-dossier-service">{b.service_name}</h2>
+        {b.status === "pending" && (
+          <p className="booking-dossier-next-step">
+            <strong>{copy(
+              "Wait for Rien to check availability and send the final quote before paying.",
+              "Tunggu Rien memeriksa jadwal dan mengirim harga akhir sebelum membayar.",
+            )}</strong>{" "}
+            {copy("A request does not reserve a slot.", "Pengajuan tidak mengamankan jadwal.")}
+          </p>
+        )}
         <dl className="booking-dossier-grid">
           <div>
             <dt>{copy("Schedule", "Jadwal")}</dt>
@@ -212,7 +221,16 @@ export default function PublicBooking({ token }) {
           <div>
             <dt>{copy("Payment & transport", "Pembayaran & transport")}</dt>
             <dd>
-              {copy(
+              {b.status === "pending" ? (
+                <>
+                  {bookingMessage("bookingConfirmation")}{" "}
+                  {copy(
+                    "Pay the balance no later than seven days before the appointment.",
+                    "Pelunasan maksimal H-7.",
+                  )}{" "}
+                  {bookingMessage("termsTransport")}
+                </>
+              ) : copy(
                 "A 50% deposit confirms the slot; pay the balance by seven days before. Bookings less than seven days ahead pay in full. Transport is quoted separately.",
                 "DP 50% mengonfirmasi jadwal, pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari wajib lunas. Transport dihitung terpisah.",
               )}
@@ -242,7 +260,6 @@ export default function PublicBooking({ token }) {
                   ? "Your appointment is confirmed by the studio."
                   : "Appointment completed."}
           </p>
-          {b.status === "pending" && <p>{bookingMessage("bookingConfirmation")}</p>}
           <p className="muted">
             To correct other details, contact the studio using this reference.
             Keep this link private.

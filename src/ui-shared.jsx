@@ -204,8 +204,9 @@ export const variantLabel = (service) => {
   return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
 };
 
-export function Modal({ children, title, onClose, status, wide = false, pending = false, steadyBackdrop = false }) {
+export function Modal({ children, footer, title, onClose, status, wide = false, pending = false, steadyBackdrop = false }) {
   const dialog = useRef(null);
+  const scrollArea = useRef(null);
   const heading = useRef(null);
   const headingId = useId();
   useLayoutEffect(() => {
@@ -229,10 +230,30 @@ export function Modal({ children, title, onClose, status, wide = false, pending 
   useEffect(() => {
     heading.current?.focus();
     if (dialog.current) dialog.current.scrollTop = 0;
+    if (scrollArea.current) scrollArea.current.scrollTop = 0;
   }, [title]);
+  const content = <>
+    <div className="modal-head">
+      <div>
+        <h2 id={headingId} ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
+      </div>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t("Close dialog")}
+        onClick={onClose}
+      >
+        <X size={20} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
+    {status !== undefined && <p className="sr-only" role="status">{status}</p>}
+    {children}
+  </>;
   return (
     <dialog
-      className={["modal", wide && "wide"].filter(Boolean).join(" ")}
+      className={["modal", wide && "wide", footer && "has-footer"].filter(Boolean).join(" ")}
       ref={dialog}
       aria-labelledby={headingId}
       data-pending={pending ? "" : undefined}
@@ -245,23 +266,10 @@ export function Modal({ children, title, onClose, status, wide = false, pending 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-head">
-        <div>
-          <h2 id={headingId} ref={heading} tabIndex={-1}>
-            {title}
-          </h2>
-        </div>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("Close dialog")}
-          onClick={onClose}
-        >
-          <X size={20} strokeWidth={1.5} aria-hidden="true" />
-        </button>
-      </div>
-      {status !== undefined && <p className="sr-only" role="status">{status}</p>}
-      {children}
+      {footer ? <>
+        <div className="modal-scroll" ref={scrollArea}>{content}</div>
+        {footer}
+      </> : content}
     </dialog>
   );
 }
