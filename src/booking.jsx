@@ -37,6 +37,7 @@ export function BookingModal({
     notes: "",
   });
   const pointerSubmit = useRef(false);
+  const nextHintId = useId();
   const partyCount = /^\d+$/.test(partySize) ? Number(partySize) : 1;
   const inquiry =
     partySize === "5+" || (partyCount > 1 && service.duration !== 120);
@@ -270,7 +271,10 @@ export function BookingModal({
       steadyBackdrop={!ownerMode}
       footer={step === 0 ? (
         <div className="booking-continue" hidden={inquiry}>
-          <Button type="submit" form="booking-request" className="full" disabled={!time || inquiry}>
+          <p className="booking-next-hint" id={nextHintId}>
+            {time ? bookingMessage("selectedDate", { date: dateLabel(date, { weekday: "short" }), time, zone: timezoneLabel(s.timezone) }) : t("Choose an available time to continue.")}
+          </p>
+          <Button type="submit" form="booking-request" className="full" aria-describedby={nextHintId} disabled={!time || inquiry}>
             {t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
@@ -311,7 +315,6 @@ export function BookingModal({
           </select>
         </Field>
       )}
-      <p className="small-copy booking-description">{service.description}</p>
       <Field label="How many people?">
         <select
           value={partySize}
@@ -656,6 +659,12 @@ export function BookingModal({
           <ArrowRight size={17} aria-hidden="true" />
         </Button>}
       </form>
+      {step === 0 && (
+        <details className="booking-package-details">
+          <summary>{t("Package details")}</summary>
+          <p className="small-copy booking-description">{service.description}</p>
+        </details>
+      )}
     </Modal>,
   );
 }

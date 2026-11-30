@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, MapPin, Menu, Flower2, MessageCircle, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
@@ -258,7 +258,11 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             ref={menuToggle}
             onClick={() => setMenu(!menu)}
           >
-            <Menu aria-hidden="true" />
+            <svg className="menu-glyph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16" />
+              <path d="M4 12h16" />
+              <path d="M4 18h16" />
+            </svg>
           </button>
           <nav id="booking-navigation" className={menu ? "open" : ""}>
             <a href="#services" onClick={followSection}>

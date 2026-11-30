@@ -48,6 +48,23 @@
   margin-bottom: 18px;
 }
 
+.booking-package-details {
+  margin-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.booking-package-details summary {
+  padding-block: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.booking-package-details .booking-description {
+  margin: 0 0 14px;
+}
+
 .form-section-title {
   display: flex;
   align-items: center;
