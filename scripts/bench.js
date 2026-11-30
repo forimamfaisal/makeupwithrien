@@ -258,8 +258,8 @@ try {
     const data = routeData.get(row);
     const { p50, p95, p99 } = percentiles(data.http);
     for (const [sql, times] of data.queries) {
-      const entry = queries.get(sql) ?? { sql, times: [], weight: 0, routes: [] };
-      entry.times.push(...times);
+      const entry = queries.get(sql) ?? { sql, times: [], diagnosticTimes: [], weight: 0, routes: [] };
+      (row.weight > 0 ? entry.times : entry.diagnosticTimes).push(...times);
       entry.weight += row.weight * times.length / samples;
       entry.routes.push({ name: row.name, count: times.length / samples, ...percentiles(times) });
       queries.set(sql, entry);
@@ -270,9 +270,9 @@ try {
       bytes: percentiles(data.bytes).p95,
     };
   }).sort((a, b) => b.score - a.score);
-  const sql = [...queries.values()].map(({ times, ...entry }) => {
-    const timing = percentiles(times);
-    return { ...entry, ...timing, score: entry.weight * timing.p95, plan: probe.plan(entry.sql) };
+  const sql = [...queries.values()].map(({ times, diagnosticTimes, ...entry }) => {
+    const timing = percentiles(times.length ? times : diagnosticTimes);
+    return { ...entry, ...timing, recurringSamples: times.length, score: entry.weight * timing.p95, plan: probe.plan(entry.sql) };
   }).sort((a, b) => b.score - a.score);
   const expire = sql.find(({ sql }) => sql.includes("Automatically cancelled"));
   const expiration = expire.routes.find(({ name }) => name.includes("expire one pending booking"));

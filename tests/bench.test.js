@@ -15,4 +15,9 @@ test("local latency benchmark exercises the registered API and records SQL and e
   assert.equal(report.expiration.count, 1);
   const expire = report.sql.find(({ sql }) => sql.includes("Automatically cancelled"));
   assert.ok(expire?.plan.some((detail) => detail.includes("bookings_pending_created")));
+  const recurring = new Set(report.endpoints.filter(({ weight }) => weight > 0).map(({ name }) => name));
+  const recurringExpiryRuns = expire.routes.filter(({ name }) => recurring.has(name));
+  assert.equal(expire.recurringSamples, recurringExpiryRuns.reduce((sum, { count }) => sum + count, 0));
+  const timings = recurringExpiryRuns.flatMap(({ count, p95 }) => Array(count).fill(p95)).sort((a, b) => a - b);
+  assert.equal(expire.p95, timings[Math.ceil(0.95 * timings.length) - 1]);
 });
