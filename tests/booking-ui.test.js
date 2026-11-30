@@ -257,6 +257,10 @@ test("browser booking and Studio regressions", {
       await page.getByRole("list", { name: "Portofolio riasan Rien" }).waitFor();
       assert.ok(await page.getByRole("button", { name: "Potret berikutnya" }).isVisible());
       assert.match(await page.locator(".hero-image").getAttribute("alt"), /Riasan/);
+      assert.equal(await page.locator(".recent-bookings > p").innerText(),
+        "Simpan tautan pribadi untuk mengecek jadwal atau mengajukan perubahan.");
+      assert.equal(await page.locator(".contact-band p").innerText(),
+        "Tanyakan langsung ke Rien soal paket, pemesanan grup, atau area di luar Jakarta Selatan & Pusat.");
     } finally {
       await page.context().close();
     }
@@ -1266,6 +1270,9 @@ test("browser booking and Studio regressions", {
         assert.ok(await dialog.getByText(locale === "id"
           ? "Layanan ke lokasi terutama mencakup Jakarta Selatan dan Jakarta Pusat. Untuk area lain, tanyakan ke Rien."
           : "Home service mainly covers South and Central Jakarta. Ask Rien about other areas.").isVisible());
+        assert.ok(await dialog.getByText(locale === "id"
+          ? "Dengan mengirim pengajuan, Anda setuju dihubungi studio mengenai pemesanan ini. Tidak ada pembayaran di halaman ini."
+          : "By sending this request, you agree to be contacted by the studio about your booking. No payment is taken here.", { exact: true }).isVisible());
         const checkbox = dialog.getByRole("checkbox", { name: consent });
         assert.ok(await checkbox.isVisible());
         assert.equal(await checkbox.getAttribute("required"), "");

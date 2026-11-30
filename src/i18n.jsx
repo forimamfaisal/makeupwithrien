@@ -102,6 +102,7 @@ const id = {
   "Please enter a valid Google Maps link.":
     "Masukkan tautan Google Maps yang valid.",
   "Please enter a valid makeup address.": "Masukkan alamat makeup yang valid.",
+  "Please enter a valid patokan.": "Masukkan patokan yang valid.",
   "Please enter a valid phone number.": "Masukkan nomor telepon atau WhatsApp yang valid.",
   "Please enter a valid email address.": "Masukkan alamat email yang valid.",
   "The service price changed. Please review the current price and request again.":
@@ -163,9 +164,13 @@ const id = {
   "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.":
     "Riasan pengantin tahan lama untuk hari paling berarti. Termasuk konsultasi dan bulu mata premium.",
   "Questions before you book?": "Ada pertanyaan sebelum memesan?",
+  "Ask Rien about packages, group bookings or areas outside South & Central Jakarta.":
+    "Tanyakan langsung ke Rien soal paket, pemesanan grup, atau area di luar Jakarta Selatan & Pusat.",
   "Chat with Rien on WhatsApp": "Chat Rien di WhatsApp",
   "Made with care. Worn with confidence.":
     "Dirias sepenuh hati. Tampil percaya diri.",
+  "Keep this private status link to check your booking, request a different time, or request a cancellation.":
+    "Simpan tautan pribadi ini untuk mengecek jadwal, mengajukan perubahan waktu, atau mengajukan pembatalan.",
   "Making room for a beautiful moment…": "Menyiapkan momen indah Anda…",
   "We couldn’t load the studio.": "Studio belum dapat dimuat.",
   "Try again": "Coba lagi",
@@ -185,6 +190,8 @@ const id = {
     "Pilih detail pembayaran di atas untuk menyalin",
   "After transferring, send your receipt with invoice":
     "Setelah transfer, kirim bukti pembayaran beserta nomor tagihan",
+  "to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.":
+    "ke studio. Pembayaran diperiksa dan dicatat secara manual; sisa tagihan berubah setelah studio mencatat pembayaran Anda.",
   "All services": "Semua layanan",
   Services: "Layanan",
   "Studio login": "Masuk studio",
@@ -245,6 +252,8 @@ const id = {
   Change: "Ubah",
   "Request received, not confirmed yet.":
     "Pengajuan diterima, belum dikonfirmasi.",
+  "No payment has been taken. Unconfirmed requests expire after 24 hours. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
+    "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
   "Send the details on WhatsApp (optional)": "Kirim detail via WhatsApp (opsional)",
   "Back to services": "Kembali ke layanan",
   "View booking status": "Lihat status pengajuan",
@@ -255,6 +264,10 @@ const id = {
   "Group quote required. No slot will be booked.":
     "Grup perlu penawaran khusus. Jadwal belum dipesan.",
   "Ask for a group quote": "Minta penawaran grup",
+  "Contact the studio directly for a group quote before requesting.":
+    "Hubungi studio untuk penawaran grup sebelum mengajukan.",
+  "By sending this request, you agree to be contacted by the studio about your booking. No payment is taken here.":
+    "Dengan mengirim pengajuan, Anda setuju dihubungi studio mengenai pemesanan ini. Tidak ada pembayaran di halaman ini.",
   "Your invoice, all in one place.": "Rincian tagihan Anda.",
   "Print / save as PDF": "Cetak / simpan PDF",
   "Book again / browse services": "Pesan lagi / lihat layanan",
@@ -280,6 +293,8 @@ const id = {
   "That time is no longer available. Please choose another time.": "Jam tersebut sudah tidak tersedia. Silakan pilih jam lain.",
   "Opening your invoice…": "Membuka tagihan…",
   "Your recent requests on this device": "Pengajuan terakhir di perangkat ini",
+  "Keep your private status link to check your booking or request a change.":
+    "Simpan tautan pribadi untuk mengecek jadwal atau mengajukan perubahan.",
   "No requests saved on this device yet. Choose a service above to request a date.":
     "Belum ada pengajuan yang tersimpan di perangkat ini. Pilih layanan di atas untuk mengajukan jadwal.",
   "Your booking request": "Pengajuan jadwal Anda",
@@ -289,6 +304,8 @@ const id = {
   "Appointment completed.": "Layanan selesai.",
   "This request is cancelled or expired. Contact the studio before submitting a new request.":
     "Pengajuan dibatalkan atau kedaluwarsa. Hubungi studio sebelum mengajukan ulang.",
+  "To correct other details, contact the studio using this reference. Keep this link private.":
+    "Untuk mengoreksi detail lain, hubungi studio dengan nomor referensi ini. Jaga kerahasiaan tautan.",
   "Change your booking": "Ubah jadwal Anda",
   "Request a reschedule": "Ajukan perubahan jadwal",
   "Request a cancellation": "Ajukan pembatalan",
@@ -315,6 +332,8 @@ const id = {
   "No other times are available on this date.": "Tidak ada jam lain yang tersedia pada tanggal ini.",
   "Contact studio": "Hubungi studio",
   "Close dialog": "Tutup dialog",
+  "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":
+    "Pilih “Simpan sebagai PDF” pada menu cetak atau berbagi browser. Matikan “Header dan footer” agar tautan pribadi tagihan tidak ikut dicetak. Siapa pun yang memiliki tautan dapat melihat tagihan ini.",
 };
 const catalogTranslations = [
   [
