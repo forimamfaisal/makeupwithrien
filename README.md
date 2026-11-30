@@ -185,4 +185,4 @@ Payments are manually recorded; no money is collected in the app. Monthly income
 
 ## Assets
 
-Hero portrait and designed pricelists: supplied by Rien. The homepage serves Newsreader locally and uses system fallbacks; no external font download is required. Icons: Lucide. App icon: original SVG.
+Hero portrait and designed pricelists: supplied by Rien. Fonts (Bodoni Moda and Hanken Grotesk) are served locally; no external font download is required. Icons: Lucide. App icon: original SVG.
