@@ -762,6 +762,18 @@ img {
   font-variant-numeric: tabular-nums;
 }
 
+/* If fixed controls would consume the viewport, keep the entire flow scrollable. */
+@media (max-height: 360px) {
+  .modal[open] {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .modal-scroll {
+    overflow: visible;
+  }
+}
+
 .modal-head {
   display: flex;
   justify-content: space-between;

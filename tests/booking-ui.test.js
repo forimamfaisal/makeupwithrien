@@ -1240,6 +1240,30 @@ test("browser booking and Studio regressions", {
     }
   }
 
+  await t.test("a very short viewport can scroll to the booking action", async () => {
+    const page = await newPage(320, { viewport: { width: 320, height: 240 }, isMobile: true, hasTouch: true });
+    try {
+      await page.goto(`${base}/?lang=en`);
+      await page.locator(".service-group-book").first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.locator('input[type="date"]').fill(day);
+      await dialog.locator(".time-button").first().press("Space");
+      const box = await dialog.boundingBox();
+      await page.mouse.move(box.x + box.width - 5, box.y + 30);
+      await page.mouse.wheel(0, 2000);
+      await page.waitForFunction(() => {
+        const dialog = document.querySelector("dialog[open]");
+        const button = dialog.querySelector(".booking-continue button").getBoundingClientRect();
+        const sheet = dialog.getBoundingClientRect();
+        return button.top >= sheet.top && button.bottom <= sheet.bottom;
+      }, null, { timeout: 2000 });
+      await dialog.getByRole("button", { name: "Continue to your details" }).click();
+      assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "1");
+    } finally {
+      await page.context().close();
+    }
+  });
+
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Add your details.", "Continue to your details"],
     ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Lengkapi data Anda.", "Lanjutkan ke data diri"],
