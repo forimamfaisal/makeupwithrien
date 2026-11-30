@@ -243,7 +243,7 @@ export function BookingModal({
                 target="_blank"
                 rel="noreferrer"
               >
-                <MessageCircle size={18} aria-hidden="true" /> Optional: message the studio
+                <MessageCircle size={18} aria-hidden="true" /> Send the details on WhatsApp (optional)
               </a>
             )}
             <Button secondary onClick={onClose} className="full">
@@ -261,8 +261,8 @@ export function BookingModal({
     <Modal
       title={
         step === 0
-          ? "Choose a date to request."
-          : "Your details for the request."
+          ? "Choose a date and time."
+          : "Add your details."
       }
       onClose={onClose}
       status={busy ? t("Sending your request…") : ""}
@@ -611,8 +611,8 @@ export function BookingModal({
               />
             </Field>
             <p className="muted small-copy">
-              By requesting an appointment, you agree to be contacted by the
-              studio about your booking. No payment is taken here.
+              By sending this request, you agree to be contacted by the studio
+              about your booking. No payment is taken here.
             </p>
             <BookingTerms />
             <label className="terms-consent">
@@ -636,7 +636,9 @@ export function BookingModal({
             ? "Sending your request…"
             : step === 0
               ? "Continue to your details"
-              : "Request appointment"}{" "}
+              : ownerMode
+                ? "Request appointment"
+                : "Send booking request"}{" "}
           <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </form>
