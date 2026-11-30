@@ -942,6 +942,8 @@ test("booking links are private, group slots require a quote, stale quotes are r
   const studio = (await request("/studio")).data;
   const row = studio.bookings.find((item) => item.id === booked.id);
   assert.deepEqual([row.address, row.maps_url, row.patokan], ["", "", patokan]);
+  for (const field of ["service_id", "token", "created_at", "calendar_sequence", "calendar_modified_at"])
+    assert.equal(Object.hasOwn(row, field), false, field);
   let status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "pending");
   assert.equal(status.phone, undefined);

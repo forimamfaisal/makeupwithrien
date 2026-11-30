@@ -574,7 +574,9 @@ export function createApp({
     const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, changeRequests, calendar] =
       (await db.batch([
         settingsQuery().bind(),
-        db.prepare("SELECT * FROM bookings ORDER BY date,time").bind(),
+        db.prepare(`SELECT id, service_name, price, duration, date, time, name, phone, email, notes,
+          status, address, patokan, maps_url, party_size, ready_by
+          FROM bookings ORDER BY date,time`).bind(),
         db.prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC").bind(),
         db.prepare("SELECT * FROM payments ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),

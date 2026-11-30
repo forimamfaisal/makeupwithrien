@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "start": "node server.js",
+    "bench": "node scripts/bench.js",
     "lint": "oxlint",
     "test": "npm run build && node --test tests/*.test.js"
   },
