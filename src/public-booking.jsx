@@ -186,7 +186,7 @@ export default function PublicBooking({ token }) {
       </header>
       <section className="panel padded booking-dossier">
         <div className="booking-dossier-head">
-          <h1>Your booking request</h1>
+          <h1>{b.status === "confirmed" || b.status === "completed" ? "Your booking" : "Your booking request"}</h1>
           <Badge status={b.status} />
         </div>
         <h2 className="booking-dossier-service">{b.service_name}</h2>
@@ -231,8 +231,8 @@ export default function PublicBooking({ token }) {
                   {bookingMessage("termsTransport")}
                 </>
               ) : copy(
-                "50% deposit confirms the slot. Transport is quoted separately.",
-                "DP 50% mengamankan jadwal. Transportasi dihitung terpisah.",
+                "A 50% deposit confirms the slot; pay the balance by seven days before. Bookings less than seven days ahead pay in full. Transport is quoted separately.",
+                "DP 50% mengonfirmasi jadwal, pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari wajib lunas. Transport dihitung terpisah.",
               )}
             </dd>
           </div>

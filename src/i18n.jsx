@@ -127,23 +127,26 @@ const id = {
   Home: "Beranda",
   "A LITTLE GLOW, A LOT OF YOU": "SEDIKIT GLOW, TETAP DIRI ANDA",
   "Your moment,": "Momen Anda,",
-  "Your moment, beautifully made.": "Momen Anda, dirias sepenuh hati.",
-  "Makeup for weddings, graduations and the moments in between.": "Riasan untuk pernikahan, wisuda, dan momen istimewa lainnya.",
-  "Makeup services": "Layanan rias",
+  "Your moment, beautifully made.": "Riasan sepenuh hati untuk momen Anda.",
+  "Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta.":
+    "Makeup oleh Rien untuk pengantin, wisuda, dan acara spesial, di studio atau ke lokasi Anda di Jakarta Selatan & Pusat.",
+  "Makeup artist in South & Central Jakarta": "MUA Jakarta Selatan & Pusat untuk Pengantin & Wisuda",
+  "Packages & prices": "Paket & harga",
+  "Makeup services": "Layanan makeup",
   "Engagement & family": "Lamaran dan keluarga",
   "How to book": "Cara memesan",
-  "By appointment · Studio & on-location": "Dengan janji temu · Studio dan layanan ke lokasi",
-  "Makeup Only": "Rias saja",
+  "By appointment · Studio & on-location": "Dengan janji temu · Di studio atau ke lokasi Anda",
+  "Makeup Only": "Makeup saja",
   "With Retouch (max 3 hours)": "Dengan retouch (maks. 3 jam)",
-  "Makeup Only with Retouch (max 3 hours)": "Rias dan retouch (maks. 3 jam)",
-  "Makeup + Hairdo / Hijabdo": "Rias dan hairdo atau hijabdo",
-  "Makeup + Hairdo / Hijabdo with Retouch (max 3 hours)": "Rias dan hairdo atau hijabdo dengan retouch (maks. 3 jam)",
-  "Makeup with Hairdo/Hijabdo": "Rias dan hairdo atau hijabdo",
-  "Makeup with Hairdo/Hijabdo with Retouch (max 3 hours)": "Rias dan hairdo atau hijabdo dengan retouch (maks. 3 jam)",
+  "Makeup Only with Retouch (max 3 hours)": "Makeup saja + retouch (maks. 3 jam)",
+  "Makeup + Hairdo / Hijabdo": "Makeup + hairdo / hijabdo",
+  "Makeup + Hairdo / Hijabdo with Retouch (max 3 hours)": "Makeup + hairdo / hijabdo + retouch (maks. 3 jam)",
+  "Makeup with Hairdo/Hijabdo": "Makeup + hairdo / hijabdo",
+  "Makeup with Hairdo/Hijabdo with Retouch (max 3 hours)": "Makeup + hairdo / hijabdo + retouch (maks. 3 jam)",
   "Hairdo with stylist": "Hairdo oleh penata profesional",
   "Hijabdo with stylist": "Hijabdo oleh penata profesional",
-  "Trial Wedding Makeup": "Uji coba rias pengantin",
-  "Trial wedding makeup": "Uji coba rias pengantin",
+  "Trial Wedding Makeup": "Trial makeup pengantin",
+  "Trial wedding makeup": "Trial makeup pengantin",
   "Standby fee": "Biaya standby",
   "Overtime or standby fee": "Biaya overtime atau standby",
   beautifully: "dirias",
@@ -175,12 +178,14 @@ const id = {
   "Find your look": "Pilih tampilan Anda",
   "Explore the menu and choose the service that feels right for your occasion.":
     "Lihat menu dan pilih layanan yang sesuai dengan acara Anda.",
-  "Make it a date": "Pilih tanggal",
-  "See live availability and request the time that works for you.":
-    "Lihat jadwal tersedia dan ajukan waktu yang sesuai.",
-  "Leave it to us": "Tunggu konfirmasi",
-  "We’ll confirm your appointment. All you need to do is look forward to it.":
-    "Kami akan mengonfirmasi pengajuan Anda. Tunggu kabar dari studio sebelum membuat rencana.",
+  "Compare per-person prices and pick the package for your occasion.":
+    "Bandingkan harga per orang dan pilih paket sesuai acara Anda.",
+  "Pick a date and time": "Pilih tanggal & jam",
+  "See open times, add your details and send a request. No payment is taken at this step.":
+    "Lihat jam yang masih tersedia, isi data Anda, lalu kirim pengajuan. Belum ada pembayaran di tahap ini.",
+  "Pay to confirm": "Bayar DP untuk konfirmasi",
+  "Rien checks availability, then sends the final price and a transport quote for your location. Your date is confirmed once she receives the 50% deposit, or full payment for bookings less than seven days ahead.":
+    "Rien mengecek jadwal, lalu mengirim harga akhir dan biaya transport sesuai lokasi. Jadwal terkonfirmasi setelah Rien menerima DP 50%, atau pelunasan untuk pemesanan kurang dari tujuh hari sebelum acara.",
   "Have something special in mind?": "Punya rencana istimewa?",
   "LET’S MAKE IT YOURS": "WUJUDKAN TAMPILAN ANDA",
   "Say hello on WhatsApp": "Sapa melalui WhatsApp",
@@ -200,10 +205,10 @@ const id = {
   Unpaid: "Belum dibayar",
   "Thoughtful, long-wearing bridal artistry for your most meaningful day. Includes a consultation and premium lashes.":
     "Riasan pengantin tahan lama untuk hari paling berarti. Termasuk konsultasi dan bulu mata premium.",
-  "Something special in mind?": "Punya rencana istimewa?",
-  "Let’s talk about your day, your vision, and your perfect look.":
-    "Ceritakan acara, keinginan, dan tampilan impian Anda.",
-  "Let’s chat": "Hubungi kami",
+  "Questions before you book?": "Ada pertanyaan sebelum memesan?",
+  "Ask Rien about packages, group bookings or areas outside South & Central Jakarta.":
+    "Tanyakan langsung ke Rien soal paket, pemesanan grup, atau area di luar Jakarta Selatan & Pusat.",
+  "Chat with Rien on WhatsApp": "Chat Rien di WhatsApp",
   "Made with care. Worn with confidence.":
     "Dirias sepenuh hati. Tampil percaya diri.",
   "Keep this private status link to check your booking, request a different time, or request a cancellation.":
@@ -234,8 +239,7 @@ const id = {
   Services: "Layanan",
   "How it works": "Cara pesan",
   "Studio login": "Masuk studio",
-  "Book your moment": "Pesan jadwal",
-  "Explore services": "Lihat layanan",
+    "Explore services": "Lihat layanan",
   "Current prices and dates are unavailable. You can still browse Rien’s looks and original pricelists.":
     "Harga dan jadwal terbaru belum tersedia. Anda tetap bisa melihat hasil riasan dan pricelist asli Rien.",
   "Loading current prices and dates…": "Memuat harga dan jadwal terbaru…",
@@ -261,8 +265,8 @@ const id = {
     "Riasan segar siap kamera untuk wisuda. Termasuk bulu mata dan perlengkapan touch-up.",
   "A polished, natural finish that enhances your features. Lightweight skin, a little definition, and effortless confidence.":
     "Riasan natural ringan yang menonjolkan kecantikan Anda untuk tampil percaya diri.",
-  "Choose a date to request.": "Pilih tanggal pengajuan.",
-  "Your details for the request.": "Data untuk pengajuan Anda.",
+  "Choose a date and time.": "Pilih tanggal & jam.",
+  "Add your details.": "Lengkapi data Anda.",
   "Choose your date": "Pilih tanggal",
   "Earlier dates": "Tanggal sebelumnya",
   "Later dates": "Tanggal berikutnya",
@@ -291,13 +295,14 @@ const id = {
     "Catatan acara, alamat, atau kebutuhan lain (opsional)",
   "Your occasion or preferred look…": "Acara atau tampilan yang diinginkan…",
   "Request appointment": "Ajukan jadwal",
+  "Send booking request": "Kirim pengajuan jadwal",
   "Sending your request…": "Mengirim pengajuan…",
   Change: "Ubah",
   "Request received, not confirmed yet.":
     "Pengajuan diterima, belum dikonfirmasi.",
   "No payment has been taken. Unconfirmed requests expire after 24 hours. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
     "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
-  "Optional: message the studio": "Opsional: hubungi studio",
+  "Send the details on WhatsApp (optional)": "Kirim detail via WhatsApp (opsional)",
   "Back to services": "Kembali ke layanan",
   "View booking status": "Lihat status pengajuan",
   "How many people?": "Untuk berapa orang?",
@@ -311,8 +316,8 @@ const id = {
   "Ask for a group quote": "Minta penawaran grup",
   "Contact the studio directly for a group quote before requesting.":
     "Hubungi studio untuk penawaran grup sebelum mengajukan.",
-  "By requesting an appointment, you agree to be contacted by the studio about your booking. No payment is taken here.":
-    "Dengan mengajukan jadwal, Anda setuju dihubungi studio mengenai pesanan. Tidak ada pembayaran di sini.",
+  "By sending this request, you agree to be contacted by the studio about your booking. No payment is taken here.":
+    "Dengan mengirim pengajuan, Anda setuju dihubungi studio mengenai pemesanan ini. Tidak ada pembayaran di halaman ini.",
   "Your invoice, all in one place.": "Rincian tagihan Anda.",
   "Print / save as PDF": "Cetak / simpan PDF",
   "Book again / browse services": "Pesan lagi / lihat layanan",
@@ -346,6 +351,7 @@ const id = {
   "No requests saved on this device yet. Submit an appointment request and your private status link will appear here.":
     "Belum ada pengajuan di perangkat ini. Kirim pengajuan jadwal dan tautan status pribadi Anda akan muncul di sini.",
   "Your booking request": "Pengajuan jadwal Anda",
+  "Your booking": "Jadwal Anda",
   "Your appointment is confirmed by the studio.":
     "Jadwal Anda sudah dikonfirmasi studio.",
   "Appointment completed.": "Layanan selesai.",

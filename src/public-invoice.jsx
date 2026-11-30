@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight, Download, ReceiptText } from "lucide-react";
-import { clientLanguageQuery, LanguagePicker, localize } from "./i18n.jsx";
+import { clientLanguageQuery, LanguagePicker, localize, t } from "./i18n.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 import { api, Button, Empty } from "./ui-shared.jsx";
 
@@ -15,7 +15,7 @@ export default function PublicInvoice({ token }) {
         if (!controller.signal.aborted) {
           setData(d);
           setError("");
-          document.title = `${d.settings.businessName} - ${d.invoice.id} - ${d.invoice.date}`;
+          document.title = `${t("Invoice")} ${d.invoice.id} | ${d.settings.businessName}`;
         }
       })
       .catch((e) => {

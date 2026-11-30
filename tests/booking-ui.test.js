@@ -308,7 +308,7 @@ test("browser booking and Studio regressions", {
         return url.pathname === "/api/availability" && url.searchParams.get("service") === String(bride[1].id);
       });
       await opener.press("Enter");
-      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      const dialog = page.getByRole("dialog", { name: "Choose a date and time." });
       await dialog.waitFor();
       assert.equal(await dialog.getByLabel("Choose your package").inputValue(), String(bride[1].id));
       await availability;
@@ -371,7 +371,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await menu.getAttribute("aria-expanded"), "false");
       assert.equal(await page.locator(":focus").evaluate((node) => node.closest("section").id), "services");
       await menu.click();
-      const link = page.getByRole("link", { name: "Our services" });
+      const link = page.getByRole("link", { name: "Packages & prices" });
       await link.focus();
       await page.keyboard.press("Escape");
       assert.equal(await menu.getAttribute("aria-expanded"), "false");
@@ -453,7 +453,7 @@ test("browser booking and Studio regressions", {
         await menu.click();
         await menu.click();
         assert.equal(await menu.getAttribute("aria-expanded"), "true");
-        await nav.getByRole("link", { name: "Our services" }).waitFor();
+        await nav.getByRole("link", { name: "Packages & prices" }).waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
@@ -613,7 +613,7 @@ test("browser booking and Studio regressions", {
         await dialog.getByLabel("WhatsApp / phone").fill("+620000000000");
         await dialog.getByLabel("Makeup location / address").fill("Test address");
         await dialog.getByRole("checkbox").check();
-        const submit = dialog.getByRole("button", { name: "Request appointment" });
+        const submit = dialog.getByRole("button", { name: "Send booking request" });
         const submitted = page.waitForRequest(base + "/api/bookings");
         if (pendingKey) await submit.tap();
         else if (input === "pointer") await submit.click();
@@ -687,7 +687,7 @@ test("browser booking and Studio regressions", {
         getComputedStyle(node, "::backdrop").transitionDuration,
       ]), ["0s", "0s"]);
       release();
-      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      const dialog = page.getByRole("dialog", { name: "Choose a date and time." });
       await dialog.locator(".date-grid").waitFor();
       assert.deepEqual(await dialog.evaluate((node) => {
         const panel = getComputedStyle(node);
@@ -815,7 +815,7 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/pricelists/bride?lang=id");
       const rate = page.locator("#guide-bride + .guide-rates > div").filter({
-        has: page.getByText("Rias saja", { exact: true }),
+        has: page.getByText("Makeup saja", { exact: true }),
       });
       await rate.getByText("Rp 1.777.000", { exact: true }).waitFor();
     } finally {
@@ -870,7 +870,7 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/pricelists/bride?lang=id");
       const edited = page.locator("#guide-bride + .guide-rates > div").filter({
-        has: page.getByText("Rias saja", { exact: true }),
+        has: page.getByText("Makeup saja", { exact: true }),
       });
       await edited.getByText(customHairdo).waitFor();
       const description = await edited.innerText();
@@ -931,7 +931,7 @@ test("browser booking and Studio regressions", {
       try {
         await page.goto(base + "/?lang=en");
         await page.locator(".service-group-book").first().click();
-        const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+        const dialog = page.getByRole("dialog", { name: "Choose a date and time." });
         const date = dialog.getByLabel("Or choose another date");
         const layout = await date.evaluate((input) => {
           const dialog = input.closest("dialog");
@@ -979,7 +979,7 @@ test("browser booking and Studio regressions", {
       };
       page.on("request", trackRequest);
       await opener.click();
-      const dialog = page.getByRole("dialog", { name: "Choose a date to request." });
+      const dialog = page.getByRole("dialog", { name: "Choose a date and time." });
       await dialog.getByText("WIB (Jakarta)", { exact: true }).waitFor();
       await page.waitForFunction(() => {
         const labels = [...document.querySelectorAll(".date-button > small:last-child")];
@@ -1227,8 +1227,8 @@ test("browser booking and Studio regressions", {
   }
 
   for (const [locale, width, terms, consent, details, next] of [
-    ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Your details for the request.", "Continue to your details"],
-    ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Data untuk pengajuan Anda.", "Lanjutkan ke data diri"],
+    ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Add your details.", "Continue to your details"],
+    ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Lengkapi data Anda.", "Lanjutkan ke data diri"],
   ]) {
     await t.test(`${locale} terms and consent follow the selected locale`, async () => {
       const page = await newPage(width);
@@ -1773,7 +1773,7 @@ test("browser booking and Studio regressions", {
       await dialog.getByLabel("WhatsApp / phone").fill("+620000000000");
       await dialog.getByLabel("Landmark / patokan (optional)").fill("TEST Blue gate");
       await dialog.getByRole("checkbox").check();
-      const submit = dialog.getByRole("button", { name: "Request appointment" });
+      const submit = dialog.getByRole("button", { name: "Send booking request" });
       const location = dialog.getByRole("group", { name: "Makeup location (address or Google Maps link required)" });
       const address = location.getByLabel("Makeup location / address");
       const mapsInput = location.getByLabel("Google Maps link");
@@ -1943,7 +1943,7 @@ test("browser booking and Studio regressions", {
       await client.getByRole("status").getByText("The studio approved your change request.").waitFor();
       const { booking } = await (await client.request.get(`${base}/api/booking/${token}`)).json();
       assert.deepEqual([booking.date, booking.time, booking.status], [proposed, time, "confirmed"]);
-      assert.ok(await client.locator("section").filter({ has: client.getByRole("heading", { name: "Your booking request" }) }).getByText(new RegExp(` · ${time}`)).isVisible());
+      assert.ok(await client.locator("section").filter({ has: client.getByRole("heading", { name: "Your booking", exact: true }) }).getByText(new RegExp(` · ${time}`)).isVisible());
       await saveShot(client, "booking-status-reschedule-approved", { fullPage: true });
     } finally {
       await Promise.all([client.context().close(), studio.context().close()]);

@@ -186,7 +186,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     navigate(url, { scroll: false });
   }
   useEffect(() => {
-    document.title = s.businessName + ": Makeup & moments";
+    document.title = `${s.businessName} | ${t("Makeup artist in South & Central Jakarta")}`;
   }, [s.businessName]);
   useEffect(() => {
     if (restoreFocus.current) {
@@ -262,7 +262,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           </button>
           <nav id="booking-navigation" className={menu ? "open" : ""}>
             <a href="#services" onClick={followSection}>
-              Our services
+              Packages & prices
             </a>
             <a href="#the-looks" onClick={followSection}>
               The looks
@@ -271,7 +271,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               Pricelists
             </a>
             <a href="#how-it-works" onClick={followSection}>
-              The experience
+              How to book
             </a>
             <a href="/studio" className="text-button" onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -285,7 +285,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           </nav>
           <LanguagePicker className="header-language" />
           <a href="#services" className="button small header-book" onClick={followSection}>
-            Book your moment
+            Check dates
           </a>
         </div>
       </header>
@@ -295,7 +295,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 {s.tagline}
               </h1>
-              <p>Makeup for weddings, graduations and the moments in between.</p>
+              <p>Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta.</p>
             </div>
             <HomeGallery groups={groups} currency={s.currency} languageQuery={clientLanguageQuery}
               onChoose={(service, event) => fromTrigger(() => setSelected(service))(event)} />
@@ -304,7 +304,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           <div className="section-heading">
             <div>
               <h2 tabIndex={-1}>
-                Our services
+                Packages & prices
               </h2>
             </div>
             <p className="service-location"><MapPin size={16} aria-hidden="true" /> {s.location}</p>
@@ -323,7 +323,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </div>
           ) : <>
           <div className="filter-row">
-            <div className="category-tabs" role="group" aria-label="Our services">
+            <div className="category-tabs" role="group" aria-label="Packages & prices">
               {categories.map((c) => (
                 <button
                   type="button"
@@ -470,18 +470,18 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               {[
                 [
                   "01",
-                  "Find your look",
-                  "Explore the menu and choose the service that feels right for your occasion.",
+                  "Choose your package",
+                  "Compare per-person prices and pick the package for your occasion.",
                 ],
                 [
                   "02",
-                  "Make it a date",
-                  "See live availability and request the time that works for you.",
+                  "Pick a date and time",
+                  "See open times, add your details and send a request. No payment is taken at this step.",
                 ],
                 [
                   "03",
-                  "Leave it to us",
-                  "We’ll confirm your appointment. All you need to do is look forward to it.",
+                  "Pay to confirm",
+                  "Rien checks availability, then sends the final price and a transport quote for your location. Your date is confirmed once she receives the 50% deposit, or full payment for bookings less than seven days ahead.",
                 ],
               ].map(([n, title, copy]) => (
                 <div className="step" key={n}>
@@ -520,9 +520,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
         </section>
         <section className="contact-band container">
           <div>
-            <h2>Something special in mind?</h2>
+            <h2>Questions before you book?</h2>
             <p>
-              Let’s talk about your day, your vision, and your perfect look.
+              Ask Rien about packages, group bookings or areas outside South &
+              Central Jakarta.
             </p>
           </div>
           {validWhatsApp(s.phone) ? (
@@ -532,7 +533,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               target="_blank"
               rel="noreferrer"
             >
-              Let’s chat <MessageCircle size={17} aria-hidden="true" />
+              Chat with Rien on WhatsApp <MessageCircle size={17} aria-hidden="true" />
             </a>
           ) : (
             <a href="#services" className="button secondary" onClick={followSection}>
