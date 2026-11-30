@@ -433,10 +433,11 @@ export function BookingModal({
             <div className="date-grid">
               {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map(
                 (d) => {
-                  const open = d === date
-                    ? dateResult?.slots?.length
-                    : weekResult?.days?.[d]?.slots?.length;
-                  const status = open === undefined ? "" : open ? "Open" : "No slots";
+                  const dayResult = d === date ? dateResult : weekResult?.days?.[d];
+                  const open = dayResult?.slots?.length;
+                  const status = open === undefined ? ""
+                    : dayResult.reasonCode === "ready_by_too_early" ? bookingMessage("readyByDateStatus")
+                      : open ? t("Open") : t("No slots");
                   const failed = d === date ? dateResult?.failed : weekResult?.failed;
                   const label = dateLabel(d, { weekday: "long", year: "numeric" });
                   return (
@@ -446,7 +447,7 @@ export function BookingModal({
                       className={"date-button " + (d === date ? "selected" : "")}
                       onClick={() => chooseDate(d)}
                       aria-pressed={d === date}
-                      aria-label={status ? `${label}, ${t(status)}` : label}
+                      aria-label={status ? `${label}, ${status}` : label}
                       disabled={d > addDays(today, 90)}
                     >
                       <span>
@@ -515,8 +516,15 @@ export function BookingModal({
               </div>
             ) : (
               <div className="inline-empty" role="status">
-                {dateResult.reason ||
-                  "No times available on this date. Try another day."}
+                {dateResult.reasonCode === "ready_by_too_early"
+                  ? bookingMessage("readyByUnavailable", {
+                    duration: durationLabel(service.duration * partyCount).trim(),
+                    ready: readyBy,
+                    start: s.hoursStart,
+                    end: s.hoursEnd,
+                    zone: timezoneLabel(s.timezone),
+                  })
+                  : dateResult.reason || "No times available on this date. Try another day."}
               </div>
             )}
             <p className="muted small-copy">

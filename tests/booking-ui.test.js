@@ -1130,6 +1130,41 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  for (const [locale, badge, explanation] of [
+    ["en", "Change time", "Change the ready-by time or ask Rien"],
+    ["id", "Ubah jam", "Ubah jam selesai atau tanyakan jadwal kepada Rien"],
+  ]) {
+    await t.test(`${locale} impossible group deadlines explain the remedy instead of full dates`, async () => {
+      const page = await newPage(390);
+      try {
+        await page.goto(`${base}/?lang=${locale}`);
+        await page.locator(".service-group-book").first().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("combobox", { name: locale === "id" ? "Untuk berapa orang?" : "How many people?" }).selectOption("2");
+        const ready = dialog.locator('input[type="time"]');
+        await ready.fill("04:00");
+        await dialog.locator('input[type="date"]').fill(day);
+        await dialog.getByRole("button", { name: locale === "id" ? /Tanggal berikutnya/ : /Later dates/ }).click();
+        await dialog.getByRole("status").filter({ hasText: explanation }).waitFor();
+        assert.match(await dialog.getByRole("status").filter({ hasText: explanation }).innerText(), locale === "id" ? /4 jam,/ : /4 hr,/);
+        assert.deepEqual(await dialog.locator(".date-button small:last-child").allTextContents(), Array(7).fill(badge));
+        assert.match(await dialog.locator(".date-button").first().getAttribute("aria-label"), new RegExp(badge));
+        assert.equal(await dialog.locator(".time-button").count(), 0);
+        await ready.fill("15:00");
+        await page.waitForFunction(() => document.querySelectorAll("dialog .time-button").length === 15);
+        assert.equal(await dialog.getByText(explanation, { exact: false }).count(), 0);
+        assert.equal(await dialog.locator(".time-button").first().innerText(), "04:00");
+        assert.equal(await dialog.locator(".time-button").last().innerText(), "11:00");
+        await dialog.locator(".time-button").first().click();
+        await ready.fill("04:00");
+        await dialog.getByRole("status").filter({ hasText: explanation }).waitFor();
+        assert.ok(await dialog.locator('button[type="submit"]').isDisabled());
+      } finally {
+        await page.context().close();
+      }
+    });
+  }
+
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Your details for the request.", "Continue to your details"],
     ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Data untuk pengajuan Anda.", "Lanjutkan ke data diri"],
