@@ -2,7 +2,6 @@ import express from "express";
 import { rienCatalog, bookingPolicy } from "./shared/catalog.js";
 import { DEFAULT_STUDIO_TIMEZONE } from "./shared/studio-time.js";
 import { migrateStudioName } from "./shared/studio-name.js";
-import helmet from "helmet";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
