@@ -49,6 +49,14 @@
   font: var(--home-display-weight) 1.875rem/1.1 var(--home-display);
 }
 
+.startup-header a {
+  color: var(--home-ink);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .client-app .client-header :is(.logo-mark, .logo small) {
   display: none;
 }
@@ -168,6 +176,29 @@
 
 .client-app .pricelist-section { padding-block: 2.25rem 4.875rem; }
 
+.client-app .pricelist-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.client-app .pricelist-card > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.client-app .pricelist-card a:first-of-type {
+  margin-top: auto;
+}
+
+.client-app .section-heading > div {
+  flex: 0 1 auto;
+}
+
+.client-app .pricelist-section .section-heading > p {
+  max-width: 44ch;
+}
+
 .client-app {
   --home-muted: var(--text);
   --text-muted: var(--text);
@@ -192,8 +223,18 @@
   .client-app .gallery-opening { min-height: calc(100svh - 6.5rem); padding-bottom: .5rem; }
 }
 
+@media (min-width: 641px) and (max-width: 1024px) {
+  .client-app .pricelist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (min-width: 1101px) {
   :root { --home-gutter: 1.5rem; }
+}
+
+@media (max-width: 1100px) {
+  .client-app .client-header .mobile-menu { margin-left: auto; }
+  .client-app .client-header nav.open { left: var(--home-gutter); right: var(--home-gutter); padding: 1.25rem; }
+  .client-app .client-header nav > button { min-height: 44px; text-align: start; }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -252,37 +293,11 @@ body:has(#root:empty + #catalog-startup) {
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
-.client-app .hero-band {
-  background: var(--home-cream);
-}
-
-#catalog-startup .hero,
 .client-app .container {
   box-sizing: border-box;
   max-width: var(--home-width);
   margin-inline: auto;
   padding-inline: var(--home-gutter);
-}
-
-#catalog-startup .hero,
-.client-app .hero {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: clamp(1.5rem, 5vw, 4.5rem);
-  padding-block: 1.75rem;
-}
-
-#catalog-startup .hero {
-  padding-top: calc(6.25rem + env(safe-area-inset-top, 0px));
-}
-
-#catalog-startup h1,
-.client-app .hero h1 {
-  color: var(--home-ink);
-  font: var(--home-display-weight) var(--home-title-size)/0.94 var(--home-display);
-  letter-spacing: -0.025em;
-  margin: 0 0 1rem;
 }
 
 .client-app :is(h1, h2, h3),
@@ -292,45 +307,8 @@ body:has(#root:empty + #catalog-startup) {
   min-width: 0;
 }
 
-.client-app .hero-copy > p {
-  color: var(--home-ink);
-  font-size: 1rem;
-  line-height: 1.5;
-  max-width: 33ch;
-  margin: 0 0 1.25rem;
-}
-
-.client-app .hero-actions {
-  flex-wrap: wrap;
-  gap: 0.5rem 1.125rem;
-  align-items: center;
-}
-
-.client-app .hero-actions a {
-  min-height: 44px;
-}
-
-#catalog-startup .hero-visual,
-.client-app .hero-visual {
-  background: var(--home-warm);
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  overflow: clip;
-}
-
-.client-app .hero-visual::after {
-  content: none;
-}
-
-#catalog-startup img,
 .client-app .hero-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
-  object-position: center 23%;
+  object-position: 50% 10%;
 }
 
 .client-app .client-header nav {
@@ -362,6 +340,32 @@ body:has(#root:empty + #catalog-startup) {
   font-size: 1rem;
 }
 
+.client-app .catalog-status {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.client-app .catalog-status[data-state="error"] {
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+.client-app .catalog-status[data-state="error"] p {
+  color: var(--error);
+}
+
+.client-app .catalog-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+}
+
 .client-app .filter-row {
   margin-block: 1rem 1.25rem;
 }
@@ -376,15 +380,21 @@ body:has(#root:empty + #catalog-startup) {
 .client-app .filter {
   min-height: 44px;
   border-radius: 0;
-  border-color: var(--border);
+  border-color: var(--control-border);
   padding: 0.5rem 0.75rem;
   text-align: start;
   white-space: nowrap;
 }
 
 .client-app .filter.active {
+  background: var(--soft);
   color: var(--accent);
   border-color: var(--accent);
+  font-weight: 600;
+}
+
+.client-app .filter:not(.active):active {
+  background: var(--soft);
 }
 
 .client-app .currency-note {
@@ -437,12 +447,14 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .service-group-book {
   min-height: 44px;
+  min-width: 44px;
   padding: 0;
   color: var(--accent);
   background: none;
   border: 0;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+  white-space: nowrap;
 }
 
 .client-app .service-content {
@@ -521,7 +533,31 @@ body:has(#root:empty + #catalog-startup) {
   overflow-wrap: anywhere;
 }
 
-.client-app :is(.hero-band, .services-section, .pricelist-section, .portfolio-section) :is(a, button, select, [tabindex]):focus-visible {
+.client-app .recent-bookings {
+  margin-top: 2.5rem;
+  padding-block: 0 1rem;
+}
+
+.client-app .recent-bookings-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.client-app .recent-bookings-empty p {
+  font-size: 0.875rem;
+  color: var(--home-muted);
+  max-width: 54ch;
+}
+
+.client-app :is(a, button, select, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -550,30 +586,6 @@ body:has(#root:empty + #catalog-startup) {
 
   .client-app .client-header .logo {
     max-width: none;
-  }
-
-  #catalog-startup .hero,
-  .client-app .hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    padding-block: 1.125rem;
-  }
-
-  #catalog-startup .hero {
-    padding-top: calc(5.625rem + env(safe-area-inset-top, 0px));
-  }
-
-  .client-app .hero h1 {
-    margin-bottom: 0.625rem;
-  }
-
-  .client-app .hero-copy > p {
-    margin-bottom: 0.875rem;
-  }
-
-  #catalog-startup img,
-  .client-app .hero-image {
-    aspect-ratio: 16 / 9;
   }
 
   .client-app .services-section {
@@ -618,33 +630,37 @@ body:has(#root:empty + #catalog-startup) {
   }
 
   .client-app .service-bottom {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
   }
 
   .client-app .service-bottom:has(.service-art) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: 0.625rem;
+    grid-template-columns: minmax(0, 1fr) 4.25rem;
+    column-gap: 1rem;
   }
 
   .client-app .service-art {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-    width: 3.5rem;
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: 4.25rem;
     margin: 0;
+    align-self: start;
   }
 
   .client-app .service-bottom h3 {
     grid-column: 1;
+    margin-bottom: 0;
   }
 
   .client-app .service-bottom strong {
+    grid-column: 1;
     grid-row: 2;
   }
 
   .client-app .service-group-book {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
   }
 
   .client-app .service-variant-summary {
@@ -655,6 +671,18 @@ body:has(#root:empty + #catalog-startup) {
 
   .client-app .service-variant-summary > span:first-child {
     grid-column: 1 / -1;
+  }
+
+  .client-app .client-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .client-app .client-footer > span {
+    width: auto;
+    margin-left: 0;
+    text-align: start;
   }
 }
 

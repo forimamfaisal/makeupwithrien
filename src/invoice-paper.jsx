@@ -7,6 +7,7 @@ export const invoiceCancellationNotice = "This booking is cancelled or expired. 
 
 export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
+  const [copyStatus, setCopyStatus] = useState("");
   const cancelled = i.booking_status === "cancelled";
   const Title = standalone ? "h1" : "span";
   const SectionHeading = standalone ? "h2" : "h3";
@@ -77,13 +78,16 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
               try {
                 await navigator.clipboard.writeText(i.bank_details);
                 setCopyState("Payment details copied");
+                setCopyStatus("Payment details copied");
               } catch {
                 setCopyState("Select the payment details above to copy");
+                setCopyStatus("Select the payment details above to copy");
               }
             }}
           >
-            <Copy size={15} /> {copyState}
+            <Copy size={15} aria-hidden="true" /> {copyState}
           </button>
+          <span className="sr-only" role="status">{copyStatus}</span>
           <p className="small-copy">
             After transferring, send your receipt with invoice {i.id} to the
             studio. Payments are checked and recorded manually; the balance
@@ -96,7 +100,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
               rel="noreferrer"
               href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.", { studio: s.businessName, ref: i.id }))}`}
             >
-              <MessageCircle size={15} /> Contact studio about payment
+              <MessageCircle size={15} aria-hidden="true" /> Contact studio about payment
             </a>
           )}
         </div>
@@ -114,6 +118,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
                 <strong>{money(p.amount, s.currency)}</strong>
                 {onVoid && !p.voided_at && (
                   <button
+                    type="button"
                     className="text-button no-print"
                     onClick={() => onVoid(p)}
                   >

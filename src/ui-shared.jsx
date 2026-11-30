@@ -15,7 +15,10 @@ export async function api(path, body, method = "POST", signal) {
           body: JSON.stringify(body),
         },
   );
-  const data = await r.json();
+  let data = {};
+  try {
+    data = await r.json();
+  } catch {}
   if (!r.ok)
     throw new Error(data.error || "Something went wrong. Please try again.");
   return data;
@@ -59,7 +62,7 @@ export function Logo({ name }) {
   return (
     <span className="logo">
       <span className="logo-mark">
-        <Flower2 size={26} strokeWidth={1.3} />
+        <Flower2 size={26} strokeWidth={1.3} aria-hidden="true" />
       </span>
       <span>
         {name || "byriendiaa"}
@@ -68,9 +71,10 @@ export function Logo({ name }) {
     </span>
   );
 }
-export function Button({ children, secondary, className = "", ...props }) {
+export function Button({ children, secondary, className = "", type = "button", ...props }) {
   return (
     <button
+      type={type}
       className={`${secondary ? "button secondary" : "button"} ${className}`}
       {...props}
     >
@@ -86,8 +90,19 @@ export function Field({ label, children, ...props }) {
     </label>
   );
 }
-export function MoneyField({ value, onChange, currency = "IDR", ...props }) {
+export function MoneyField({
+  value,
+  onChange,
+  currency = "IDR",
+  id: propId,
+  "aria-describedby": propDescribedBy,
+  "aria-invalid": propInvalid,
+  ...props
+}) {
   const inputRef = useRef(null);
+  const generatedId = useId();
+  const errorId = useId();
+  const inputId = propId || generatedId;
   const [entryError, setEntryError] = useState("");
   const [editing, setEditing] = useState(false),
     [draft, setDraft] = useState("");
@@ -98,13 +113,19 @@ export function MoneyField({ value, onChange, currency = "IDR", ...props }) {
       inputRef.current?.setCustomValidity("");
     }
   }, [value, currency]);
+  const describedBy =
+    [propDescribedBy, entryError ? errorId : null].filter(Boolean).join(" ") ||
+    undefined;
   return (
     <div className="money-field">
       <Field
         ref={inputRef}
         {...props}
+        id={inputId}
         type="text"
         inputMode="numeric"
+        aria-invalid={entryError ? "true" : propInvalid}
+        aria-describedby={describedBy}
         value={
           editing
             ? draft
@@ -134,7 +155,7 @@ export function MoneyField({ value, onChange, currency = "IDR", ...props }) {
         }}
       />
       {entryError && (
-        <p className="error small-copy" role="alert">
+        <p id={errorId} className="error small-copy" role="alert">
           {entryError}
         </p>
       )}
@@ -151,6 +172,9 @@ export function Badge({ status }) {
     partial: "Part paid",
     "part-paid": "Part paid",
     unpaid: "Unpaid",
+    active: "Active",
+    hidden: "Hidden",
+    overdue: "Overdue",
   };
   return (
     <span className={"status " + (status === "part-paid" ? "partial" : status)}>
@@ -161,9 +185,9 @@ export function Badge({ status }) {
 export function Empty({ icon: Icon = CalendarDays, title, description, action }) {
   return (
     <div className="empty">
-      <Icon size={30} strokeWidth={1.2} />
+      <Icon size={30} strokeWidth={1.2} aria-hidden="true" />
       <h3>{title}</h3>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
       {action}
     </div>
   );
@@ -226,11 +250,12 @@ export function Modal({ children, title, onClose, status, wide = false, pending 
           </h2>
         </div>
         <button
+          type="button"
           className="icon-button"
           aria-label={t("Close dialog")}
           onClick={onClose}
         >
-          <X size={20} />
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
       {status !== undefined && <p className="sr-only" role="status">{status}</p>}
