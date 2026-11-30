@@ -1,4 +1,4 @@
-# Makeup with Rien
+# byriendiaa
 
 A mobile-friendly first version of a makeup artist booking and studio-management app.
 
@@ -31,10 +31,10 @@ It was installed with Impeccable 4.10.0 and includes the Apache-2.0
 [license](.devin/skills/impeccable/LICENSE); its launcher uses engine 0.1.27.
 This is agent tooling, not an application dependency or a deployed feature.
 
-Init has captured the existing product brief in [`PRODUCT.md`](PRODUCT.md),
-without changing the app or Rien's branding. Future landing pages and showcase
-surfaces default to code-first in [`.impeccable/config.json`](.impeccable/config.json).
-No new visual system or `DESIGN.md` is created by init.
+The product brief lives in [`PRODUCT.md`](PRODUCT.md), and the current lookbook
+design system is documented in [`DESIGN.md`](DESIGN.md). Landing pages and
+showcase surfaces default to code-first in
+[`.impeccable/config.json`](.impeccable/config.json).
 
 In a Devin chat for this repository, use `/impeccable init` to revisit the brief,
 `/impeccable critique <target>` to review a surface, or `/impeccable polish <target>`
@@ -56,9 +56,9 @@ entry points. Use live mode only against an isolated local preview following
 Vite has no development CSP configured; production CSP headers remain unchanged.
 Live mode was configured, not started or browser-tested, during init.
 
-Commit the skill, `PRODUCT.md`, and shared Impeccable configuration. If later
-commands create `DESIGN.md`, `.impeccable/surfaces/`, `.impeccable/design.json`, or
-`.impeccable/critique/ignore.md`, keep those shared artifacts tracked too.
+Keep the skill, `PRODUCT.md`, `DESIGN.md`, and shared Impeccable configuration
+tracked, including `.impeccable/design.json` and `.impeccable/surfaces/`. If a
+later command creates `.impeccable/critique/ignore.md`, track that too.
 The scoped ignore rules exclude local overrides, screenshots, and runtime state;
 do not blanket-ignore `.impeccable/`.
 
@@ -152,12 +152,12 @@ The currency locks after the first booking or financial record to avoid mixing c
 
 - Service catalog, categories, editable prices and durations.
 - Live availability in the studio timezone, 30-minute start increments, a configurable booking gap (15 minutes by default), a 90-day booking window, weekly hours, and blocked dates.
-- Client requests include contact details, a makeup address or Google Maps link, optional patokan (landmark), notes, a booking reference and a private status link. Rien quotes transport separately. Recent links are kept on the same device; no public lookup by name or reference is provided. For future pending or confirmed bookings, clients can request cancellation or rescheduling from the private status page. The booking changes only on Studio approval; clients contact the studio to correct other details.
-- Rien’s 22 editable package variants use the supplied pricelists, with cream surfaces, burgundy accents and her own photography. The HTML pricelists show current package prices, retain the unfinished Additional clause from the supplied terms, and link to Rien’s original PDFs.
-- The editorial hero and swipeable portfolio use Rien’s eight supplied HD portraits, served locally as 480px and 853px WebP variants, plus a 1365px bridal highlight and AVIF variants for the bridal portrait on the mobile homepage. The veil-and-jasmine bridal portrait leads the hero, portfolio and Bride service. Native scroll snapping preserves touch momentum, vertical page scrolling, keyboard access and pinch zoom; there is no autoplay or scroll hijacking. The hero reserves its aspect ratio before loading, and reduced-motion users get immediate controls without entrance or hover motion.
-- Client requests for 2–4 people in the same two-hour package reserve a consecutive two-hour block per person only after owner confirmation. A ready-by deadline filters starts and the total is per-person price × headcount. Public 5+ and retouch/custom-duration groups go to WhatsApp for an exact quote. Studio intake supports exact groups up to eight; there are no parallel artists.
+- Client requests include contact details, a makeup address or Google Maps link, and optional patokan (landmark) and notes. The receipt shows the booking reference and a **View booking status** link. Recent links are kept on the same device; no public lookup by name or reference is provided. For future pending or confirmed bookings, clients can request cancellation or rescheduling from the private status page. The booking changes only on Studio approval; clients contact the studio to correct other details.
+- Rien’s 22 editable package variants use the supplied pricelists and her own photography in the lookbook design. The HTML pricelists show current package prices, retain the unfinished Additional clause from the supplied terms, and link to Rien’s original PDFs.
+- A bride-led, four-look package gallery opens the homepage. Each look shows its lowest active package price and opens date selection, or links to the pricelist when no price is available. A separate swipeable portfolio shows eight portraits, and the service catalog uses the original pricelist covers. Portraits use local 480px and 853px WebP variants, with 1365px bridal options and mobile AVIF variants for the opening bridal portrait. The images reserve space before loading. The portfolio uses native scroll snapping, preserving touch momentum, vertical scrolling, keyboard access and pinch zoom without autoplay or scroll hijacking. With reduced motion, the opening gallery uses a short fade without movement.
+- Client requests for 2–4 people in the same two-hour package reserve a consecutive two-hour block per person only after owner confirmation. A ready-by deadline filters starts; when it is too early for a group that could otherwise book that date, the form explains the constraint and suggests a later deadline or contacting Rien. The total is per-person price × headcount. Public 5+ and retouch/custom-duration groups go to WhatsApp for an exact quote. Studio intake supports exact groups up to eight; there are no parallel artists.
 - Studio can enter WhatsApp bookings directly, edit their location, confirm, invoice, record deposits and open a WhatsApp reminder containing the date, time, address and on-the-day checklist. Overview lists all confirmed appointments for tomorrow in the Studio time zone with one-tap reminder drafts. Sending remains manual; there is no automated reminder service.
-- New studios default to 04:00–20:00 daily in Asia/Jakarta (WIB). Hours, days off, booking gap, services and payment details remain editable. Linked invoices default to H-7 (today when inside seven days). Terms require 50% DP before confirmation and full payment for bookings inside seven days; the owner checks receipt before manually confirming. Transport is calculated manually and can be included in the editable invoice total and description.
+- New studios default to 04:00–20:00 daily in Asia/Jakarta (WIB). Hours, days off, booking gap, services and payment details remain editable. The receipt and pending status page tell clients to wait for Rien to check availability and send the final price and separate transport quote before paying. Terms require a 50% deposit before confirmation and full payment for bookings inside seven days; the owner checks receipt before manually confirming. Linked invoices default to H-7 (today when inside seven days), and the editable invoice total and description can include transport. Cancelled or expired requests tell clients not to pay.
 - Standard makeup duration is two hours per person. Solo retouch packages conservatively reserve up to five hours including the three-hour retouch window; the owner can change service durations. Group retouch schedules require a separate studio quote.
 - Confirmed and completed bookings count toward availability; pending requests never hold slots. Confirmation rechecks current availability and atomically rejects overlap; competing requests require the owner to contact clients. Pending requests older than 24 hours are cancelled on the next API request. Cancellations release any held time. Cancelled and completed bookings cannot be reopened.
 - Private owner login with salted scrypt password hashing, HTTP-only session cookies, rate-limited authentication, and origin checks on write requests.
@@ -166,14 +166,14 @@ The currency locks after the first booking or financial record to avoid mixing c
 - Invoice creation, deposits, additional payment recording with dates, booking-level DP and balance tracking, share links, and printable PDF-friendly invoice pages.
 - Product, transport, equipment, and other expenses, monthly income and estimated profit, and payment / expense CSV export. Expense entries can be edited. Incorrect payments can be voided with a reason and re-entered, retaining an audit history; this is not a refund feature.
 - **Open in WhatsApp** with client, invoice items, total, recorded payments, due date, bank details, and the invoice link. The owner still taps Send inside WhatsApp. The app records when WhatsApp is opened; it cannot confirm that a message was sent, delivered, or read.
-- Optional client-side **Notify studio on WhatsApp** after a booking request, using the studio WhatsApp number in Settings. This is not an automatic notification.
+- The booking receipt offers **Send the details on WhatsApp (optional)** when the studio has a valid WhatsApp number in Settings. It opens a draft, not an automatic notification.
 - Home-screen manifest and PNG icons. No service worker or offline capability.
 
 ## Data and hosting
 
 D1 stores settings, bookings, invoices, payments, expenses, and Studio sessions. The initial migration seeds Rien's packages and Studio defaults; it does not import private SQLite preview data. [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) has a seven-day restore window on the free plan. Do not commit databases, credentials, or session cookies.
 
-Catalog upgrades belong in new D1 migrations, not edits to the initial seed. Leave existing settings and customized packages unchanged; use `INSERT OR IGNORE` for missing setting defaults.
+Catalog upgrades belong in new D1 migrations, not edits to the initial seed. Leave existing settings and customized packages unchanged; use `INSERT OR IGNORE` for missing setting defaults. The one-time byriendiaa name migration updates only the former default names, Makeup with Rien and Atelier Beauty, in D1 and the Node preview.
 
 Invoices are accessible by unguessable bearer links. Anyone who has a link can see that invoice, so share only with the intended recipient. The public endpoint excludes client contact details. Client service and booking endpoints do not expose the owner workspace.
 

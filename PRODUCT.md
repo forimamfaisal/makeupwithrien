@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- Rien's clients use a mobile-friendly public site to explore makeup packages, check availability, and request appointments for weddings, graduations, engagements, and other occasions.
+- Rien's clients use a mobile-friendly public site to explore makeup packages, check availability, and request studio or on-location appointments for weddings, graduations, engagements, and other occasions in South and Central Jakarta. Clients can ask Rien about other areas.
 - Rien uses the private Studio workspace to manage services, availability, bookings, invoices, payments, expenses, and income.
 
 ## Product Purpose
@@ -20,7 +20,7 @@ Help clients request the right makeup appointment and give Rien one place to man
 - The public interface defaults to Indonesian and offers English. Studio uses English.
 - The studio defaults to Asia/Jakarta (WIB) and IDR. Timezone, working hours, services, and payment details are configurable; currency locks after the first booking or financial record.
 - Clients choose a package, date and time, provide contact details and a makeup address or Maps link, and receive a private booking-status link. A landmark and notes are optional.
-- Rien checks receipt of the required deposit or full payment, quotes transport separately, and manually confirms availability. WhatsApp bookings can also be entered directly in Studio.
+- Rien checks availability and sends the final price and a separate transport quote before clients pay. She verifies the required deposit or full payment before manually confirming. WhatsApp bookings can also be entered directly in Studio.
 - WhatsApp actions prepare drafts for a person to send. The private subscription calendar is read-only, and Google controls its refresh timing.
 
 ## Capabilities and Constraints
@@ -44,7 +44,7 @@ Help clients request the right makeup appointment and give Rien one place to man
 
 - `README.md` describes the supported workflows, policies, hosting, and current limitations; `ARCHITECTURE.md` maps routing and data flows.
 - `shared/catalog.js` and the D1 migrations define package content and defaults; Studio can customize current services.
-- `public/pricelists/` contains Rien's supplied original PDFs and covers. `public/looks/` contains the supplied portrait variants used by the site.
+- `public/pricelists/` contains Rien's supplied original PDFs and covers. `public/looks/` contains the portrait variants used by the package gallery and portfolio; their provenance is in [`docs/looks-provenance/`](docs/looks-provenance/). [`DESIGN.md`](DESIGN.md) documents the lookbook visual system.
 - `src/i18n.jsx` contains the bilingual public copy. The existing application, rather than invented testimonials, claims, or example customers, is the product evidence.
 
 ## Product Principles
