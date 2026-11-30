@@ -1130,6 +1130,64 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  for (const locale of ["en", "id"]) {
+    for (const width of [320, 390]) {
+      await t.test(`${locale} ${width}px time-step Continue stays reachable without covering options`, async () => {
+        const page = await newPage(width);
+        try {
+          await page.goto(`${base}/?lang=${locale}`);
+          await page.locator(".service-group-book").first().click();
+          const dialog = page.getByRole("dialog");
+          const next = dialog.getByRole("button", {
+            name: locale === "id" ? "Lanjutkan ke data diri" : "Continue to your details",
+          });
+          const scroll = dialog.locator(".modal-scroll");
+          const date = dialog.locator('input[type="date"]');
+          await date.fill(day);
+          await dialog.locator(".time-button").first().waitFor();
+          assert.ok(await next.isDisabled());
+
+          const assertBar = async () => {
+            const box = await next.boundingBox();
+            const sheet = await dialog.boundingBox();
+            const body = await scroll.boundingBox();
+            assert.ok(box.height >= 44);
+            assert.ok(box.y >= body.y + body.height, "bar reserves space below the scroll area");
+            assert.ok(box.y + box.height <= sheet.y + sheet.height);
+            assert.ok(box.y + box.height <= 844);
+            assert.equal(await dialog.evaluate((node) => node.scrollWidth > node.clientWidth), false);
+          };
+          await assertBar();
+          await dialog.locator(".time-button").first().press("Space");
+          assert.ok(await next.isEnabled());
+          assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "0");
+          await assertBar();
+
+          const last = dialog.locator(".time-button").last();
+          await last.focus();
+          const option = await last.boundingBox();
+          const body = await scroll.boundingBox();
+          assert.ok(option.y >= body.y && option.y + option.height <= body.y + body.height,
+            "keyboard focus scrolls the last time fully above the bar");
+          await last.press("Space");
+          await assertBar();
+
+          await date.fill(addDays(day, 1));
+          assert.ok(await next.isDisabled(), "changing dates clears the selected time");
+          await date.fill(day);
+          await dialog.locator(".time-button").first().press("Space");
+          await next.press("Enter");
+          assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "1");
+          assert.equal(await dialog.locator(".booking-continue").count(), 0);
+          const heading = dialog.getByRole("heading", { level: 2 });
+          assert.ok(await heading.evaluate((node) => node === document.activeElement));
+        } finally {
+          await page.context().close();
+        }
+      });
+    }
+  }
+
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Your details for the request.", "Continue to your details"],
     ["id", 390, "Ketentuan pemesanan & persiapan", "Saya telah membaca dan menyetujui ketentuan pemesanan, pembayaran dan pembatalan di atas.", "Data untuk pengajuan Anda.", "Lanjutkan ke data diri"],
