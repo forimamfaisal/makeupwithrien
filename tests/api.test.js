@@ -1035,6 +1035,11 @@ test("impossible ready-by times explain the constraint without hiding date restr
     const weekday = new Date(date + "T12:00:00Z").getUTCDay();
     await request("/settings", { ...settings, openDays: [0, 1, 2, 3, 4, 5, 6].filter((day) => day !== weekday) }, "PUT");
     assert.deepEqual(await get("04:00"), { slots: [], reason: "The studio is closed on this weekday." });
+    // The only unconstrained start is midnight, which has already passed today.
+    await request("/settings", { ...settings, hoursStart: "00:00", hoursEnd: "04:00", openDays: [0, 1, 2, 3, 4, 5, 6] }, "PUT");
+    assert.deepEqual(await get("00:00", todayAtStudio(settings.timezone)), {
+      slots: [], reason: "No appointment fits the remaining studio hours today.",
+    });
     // A group longer than the whole working day is not caused by its deadline.
     await request("/settings", { ...settings, hoursStart: "09:00", hoursEnd: "12:00", openDays: [0, 1, 2, 3, 4, 5, 6] }, "PUT");
     assert.deepEqual(await get("15:00"), { slots: [], reason: "No times remain for this service. Try a nearby date." });
@@ -1092,10 +1097,11 @@ test("groups reserve two consecutive hours per person and keep addresses private
       .slots,
     [],
   );
-  assert.deepEqual(
-    (await request(`/availability?service=${service.id}&date=${date}&party_size=4&ready_by=17:00`)).data,
-    { slots: [], reason: "No times remain for this service. Try a nearby date." },
-  );
+  for (const ready of ["04:00", "17:00"])
+    assert.deepEqual(
+      (await request(`/availability?service=${service.id}&date=${date}&party_size=4&ready_by=${ready}`)).data,
+      { slots: [], reason: "No times remain for this service. Try a nearby date." },
+    );
   assert.equal(
     (
       await request(

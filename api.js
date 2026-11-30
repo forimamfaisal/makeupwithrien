@@ -130,12 +130,15 @@ export function createApp({
       ready &&
       minutes(s.hoursStart) + duration <= minutes(s.hoursEnd) &&
       minutes(s.hoursStart) + duration > minutes(ready)
-    )
+    ) {
+      const withoutDeadline = await availability(date, duration, s, "", excludeId);
+      if (!withoutDeadline.slots.length) return withoutDeadline;
       return {
         slots: [],
         reasonCode: "ready_by_too_early",
         reason: "This ready-by time does not allow the appointment to fit within studio hours. Choose a later ready-by time or contact the studio.",
       };
+    }
     const bookings = await db
       .prepare(
         "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed') AND id != ?",
