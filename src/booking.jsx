@@ -197,6 +197,17 @@ export function BookingModal({
             <Clock3 size={32} aria-hidden="true" />
           </span>
           <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
+          <a
+            className="button full"
+            href={"/booking/" + result.token + clientLanguageQuery}
+            aria-describedby="booking-status-hint"
+          >
+            View booking status
+          </a>
+          <p id="booking-status-hint" className="small-copy muted booking-status-hint">
+            Keep this private status link to check your booking, request a
+            different time, or request a cancellation.
+          </p>
           <div className="summary-box booking-dossier-summary">
             <strong>{service.name}</strong>
             <dl className="booking-dossier-meta">
@@ -230,12 +241,6 @@ export function BookingModal({
             the studio before requesting again.
           </p>
           <div className="booking-success-actions">
-            <a
-              className="button full"
-              href={"/booking/" + result.token + clientLanguageQuery}
-            >
-              Save / view booking status
-            </a>
             {validWhatsApp(s.phone) && (
               <a
                 className="button secondary full"
@@ -250,10 +255,6 @@ export function BookingModal({
               Back to services
             </Button>
           </div>
-          <p className="small-copy muted booking-status-hint">
-            Keep this private status link to check your booking, request a
-            different time, or request a cancellation.
-          </p>
         </div>
       </Modal>,
     );
@@ -267,6 +268,13 @@ export function BookingModal({
       onClose={onClose}
       status={busy ? t("Sending your request…") : ""}
       steadyBackdrop={!ownerMode}
+      footer={step === 0 ? (
+        <div className="booking-continue" hidden={inquiry}>
+          <Button type="submit" form="booking-request" className="full" disabled={!time || inquiry}>
+            {t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
+          </Button>
+        </div>
+      ) : null}
     >
       <div className="booking-service">
         <CalendarDays size={23} aria-hidden="true" />
@@ -634,7 +642,7 @@ export function BookingModal({
         <div role="alert">
           {error && <p className="error">{error}</p>}
         </div>
-        <Button
+        {step === 1 && <Button
           type="submit"
           className="full"
           disabled={busy || !time || inquiry}
@@ -642,11 +650,9 @@ export function BookingModal({
         >
           {busy
             ? "Sending your request…"
-            : step === 0
-              ? "Continue to your details"
-              : "Request appointment"}{" "}
+            : "Request appointment"}{" "}
           <ArrowRight size={17} aria-hidden="true" />
-        </Button>
+        </Button>}
       </form>
     </Modal>,
   );
