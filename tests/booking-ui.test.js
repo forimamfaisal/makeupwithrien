@@ -156,17 +156,17 @@ test("browser booking and Studio regressions", {
     const page = await newPage(390);
     try {
       const fontResponse = page.waitForResponse((response) =>
-        new URL(response.url()).pathname === "/fonts/newsreader-latin.woff2",
+        new URL(response.url()).pathname === "/fonts/bodoni-moda-latin.woff2",
       );
       await page.goto(base + "/?lang=en");
       assert.ok((await fontResponse).ok());
       const hero = page.locator(".client-app .gallery-intro h1");
       await hero.waitFor();
-      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^Newsreader,/);
+      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Bodoni Moda"?,/);
       await page.locator(".service-group-book").first().press("Enter");
       const dialog = page.locator("dialog .date-grid");
       await dialog.waitFor();
-      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Newsreader/);
+      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Bodoni Moda/);
     } finally {
       await page.context().close();
     }

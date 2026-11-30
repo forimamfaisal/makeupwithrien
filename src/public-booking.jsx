@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { addDays } from "../shared/studio-time.js";
-import { bookingMessage, clientLanguageQuery, localize, t } from "./i18n.jsx";
+import { bookingMessage, clientLanguageQuery, clientLocale, LanguagePicker, localize, t } from "./i18n.jsx";
 import { api, Badge, Button, dateLabel, durationLabel, Field, Logo, messageText, money, timezoneLabel, validWhatsApp, whatsapp } from "./ui-shared.jsx";
+
+const copy = (en, id) => clientLocale === "id-ID" ? id : en;
 
 function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
   const [kind, setKind] = useState(""),
@@ -147,9 +149,9 @@ export default function PublicBooking({ token }) {
   }, [data?.settings?.businessName]);
   if (!data)
     return localize(
-      <main className="public-invoice">
+      <main className="public-invoice public-booking-page">
         <Logo name="byriendiaa" />
-        <section className="panel padded">
+        <section className="panel padded public-dossier-empty">
           {error ? (
             <>
               <h1>We couldn’t load your booking.</h1>
@@ -177,45 +179,86 @@ export default function PublicBooking({ token }) {
     );
   const { booking: b, settings: s, changeRequest, canRequestChange, today } = data;
   return localize(
-    <main className="public-invoice">
-      <Logo name={s.businessName} />
-      <section className="panel padded">
-        <h1>Your booking request</h1>
-        <Badge status={b.status} />
-        <h2>{b.service_name}</h2>
-        <p>
-          {dateLabel(b.date, { year: "numeric" })} · {b.time}{" "}
-          {timezoneLabel(s.timezone)}
-        </p>
-        <p>
-          {money(b.price, s.currency)} · {durationLabel(b.duration)} ·{" "}
-          {b.party_size || 1}{" "}
-          {t((b.party_size || 1) === 1 ? "person" : "people")}
-        </p>
-        <p>Reference: {b.id}</p>
-        <p>
-          {b.status === "pending"
-            ? bookingMessage("pendingStatus")
-            : b.status === "cancelled"
-              ? "This request is cancelled or expired. Contact the studio before submitting a new request."
-              : b.status === "confirmed"
-                ? "Your appointment is confirmed by the studio."
-                : "Appointment completed."}
-        </p>
-        {b.status === "pending" && <p>{bookingMessage("bookingConfirmation")}</p>}
-        <p>
-          To correct other details, contact the studio using this reference.
-          Keep this link private.
-        </p>
+    <main className="public-invoice public-booking-page">
+      <header className="public-dossier-bar">
+        <Logo name={s.businessName} />
+        <LanguagePicker />
+      </header>
+      <section className="panel padded booking-dossier">
+        <div className="booking-dossier-head">
+          <h1>Your booking request</h1>
+          <Badge status={b.status} />
+        </div>
+        <h2 className="booking-dossier-service">{b.service_name}</h2>
+        <dl className="booking-dossier-grid">
+          <div>
+            <dt>{copy("Schedule", "Jadwal")}</dt>
+            <dd>
+              {dateLabel(b.date, { year: "numeric" })} · {b.time}{" "}
+              {timezoneLabel(s.timezone)}
+            </dd>
+          </div>
+          <div>
+            <dt>{copy("Duration & party", "Durasi & jumlah")}</dt>
+            <dd>
+              {durationLabel(b.duration)} · {b.party_size || 1}{" "}
+              {t((b.party_size || 1) === 1 ? "person" : "people")}
+            </dd>
+          </div>
+          <div>
+            <dt>{copy("Package estimate", "Estimasi paket")}</dt>
+            <dd>{money(b.price, s.currency)}</dd>
+          </div>
+          <div>
+            <dt>{copy("Payment & transport", "Pembayaran & transport")}</dt>
+            <dd>
+              {copy(
+                "50% deposit confirms the slot. Transport is quoted separately.",
+                "DP 50% mengamankan jadwal. Transportasi dihitung terpisah.",
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{copy("Location", "Lokasi")}</dt>
+            <dd>
+              {copy(
+                "On-location or Studio (confirm details with Rien using your reference)",
+                "Ke lokasi atau Studio (konfirmasi detail dengan Rien menggunakan referensi)",
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{copy("Reference", "Referensi")}</dt>
+            <dd className="booking-dossier-ref">{b.id}</dd>
+          </div>
+        </dl>
+        <div className="booking-dossier-status">
+          <p>
+            {b.status === "pending"
+              ? bookingMessage("pendingStatus")
+              : b.status === "cancelled"
+                ? "This request is cancelled or expired. Contact the studio before submitting a new request."
+                : b.status === "confirmed"
+                  ? "Your appointment is confirmed by the studio."
+                  : "Appointment completed."}
+          </p>
+          {b.status === "pending" && <p>{bookingMessage("bookingConfirmation")}</p>}
+          <p className="muted">
+            To correct other details, contact the studio using this reference.
+            Keep this link private.
+          </p>
+        </div>
         {validWhatsApp(s.phone) && (
-          <a
-            className="button"
-            target="_blank"
-            rel="noreferrer"
-            href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
-          >
-            Contact studio <MessageCircle size={16} aria-hidden="true" />
-          </a>
+          <div className="booking-dossier-actions">
+            <a
+              className="button"
+              target="_blank"
+              rel="noreferrer"
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
+            >
+              Contact studio <MessageCircle size={16} aria-hidden="true" />
+            </a>
+          </div>
         )}
       </section>
       {(changeRequest || canRequestChange) && (
@@ -232,7 +275,7 @@ export default function PublicBooking({ token }) {
           )}
           {canRequestChange && (
             <>
-              <p>Changes take effect only after the studio approves your request.</p>
+              <p className="muted small-copy">Changes take effect only after the studio approves your request.</p>
               <BookingChangeForm
                 key={token}
                 token={token}
@@ -245,9 +288,11 @@ export default function PublicBooking({ token }) {
           )}
         </section>
       )}
-      <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
-        Book again / browse services
-      </a>
+      <div className="public-dossier-footer">
+        <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
+          Book again / browse services
+        </a>
+      </div>
     </main>,
   );
 }
