@@ -197,6 +197,17 @@ export function BookingModal({
             <Clock3 size={32} aria-hidden="true" />
           </span>
           <p>{bookingMessage("requestReceived", { name: details.name.split(" ")[0] })}</p>
+          <a
+            className="button full"
+            href={"/booking/" + result.token + clientLanguageQuery}
+            aria-describedby="booking-status-hint"
+          >
+            View booking status
+          </a>
+          <p id="booking-status-hint" className="small-copy muted booking-status-hint">
+            Keep this private status link to check your booking, request a
+            different time, or request a cancellation.
+          </p>
           <div className="summary-box booking-dossier-summary">
             <strong>{service.name}</strong>
             <dl className="booking-dossier-meta">
@@ -230,12 +241,6 @@ export function BookingModal({
             the studio before requesting again.
           </p>
           <div className="booking-success-actions">
-            <a
-              className="button full"
-              href={"/booking/" + result.token + clientLanguageQuery}
-            >
-              Save / view booking status
-            </a>
             {validWhatsApp(s.phone) && (
               <a
                 className="button secondary full"
@@ -250,10 +255,6 @@ export function BookingModal({
               Back to services
             </Button>
           </div>
-          <p className="small-copy muted booking-status-hint">
-            Keep this private status link to check your booking, request a
-            different time, or request a cancellation.
-          </p>
         </div>
       </Modal>,
     );
