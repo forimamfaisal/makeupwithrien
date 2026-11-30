@@ -1131,9 +1131,12 @@ test("browser booking and Studio regressions", {
   });
 
   for (const locale of ["en", "id"]) {
-    for (const width of [320, 390]) {
+    for (const width of [320, 390, 844]) {
       await t.test(`${locale} ${width}px time-step Continue stays reachable without covering options`, async () => {
-        const page = await newPage(width);
+        const height = width === 844 ? 390 : 844;
+        const page = await newPage(width, {
+          viewport: { width, height }, isMobile: true, hasTouch: true,
+        });
         try {
           await page.goto(`${base}/?lang=${locale}`);
           await page.locator(".service-group-book").first().click();
@@ -1154,7 +1157,7 @@ test("browser booking and Studio regressions", {
             assert.ok(box.height >= 44);
             assert.ok(box.y >= body.y + body.height, "bar reserves space below the scroll area");
             assert.ok(box.y + box.height <= sheet.y + sheet.height);
-            assert.ok(box.y + box.height <= 844);
+            assert.ok(box.y + box.height <= height);
             assert.equal(await dialog.evaluate((node) => node.scrollWidth > node.clientWidth), false);
           };
           await assertBar();
