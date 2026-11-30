@@ -821,8 +821,8 @@ function Overview({
   return (
     <>
       <div className="overview-action-grid">
-        <ReminderQueue data={data} />
         <DecisionQueue data={data} setPage={setPage} />
+        <ReminderQueue data={data} />
       </div>
       <Stats data={data} />
       <section className="panel overview-appointments">
@@ -1110,7 +1110,10 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
         </span>
       </div>
       <div className="booking-info">
-        <h3 tabIndex={-1} data-booking-name={b.id}>{b.name}</h3>
+        <div className="booking-identity">
+          <h3 tabIndex={-1} data-booking-name={b.id}>{b.name}</h3>
+          <Badge status={b.status} />
+        </div>
         <span>
           {b.service_name} · {b.time} {timezoneLabel(data.settings.timezone)}
           {" · "}{durationLabel(b.duration)}
@@ -1149,9 +1152,6 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
         )}
       </div>
       <div className="booking-actions">
-        <div className="booking-status-summary">
-          <Badge status={b.status} />
-        </div>
         <div className="booking-payment">
           <span className="booking-total">
             Total <strong>{money(total, data.settings.currency)}</strong>

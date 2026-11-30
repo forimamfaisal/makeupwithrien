@@ -712,10 +712,11 @@ img {
   border-radius: var(--radius);
   max-width: 580px;
   --modal-gutter: 20px;
+  --modal-padding: 30px;
   width: calc(100% - 2 * (var(--modal-gutter) + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))));
-  padding: 30px;
+  padding: 0;
   max-height: calc(100dvh - 2 * (var(--modal-gutter) + max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))));
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   box-shadow: var(--shadow);
 }
@@ -728,31 +729,48 @@ img {
   background: var(--overlay);
 }
 
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px var(--modal-padding) var(--modal-padding);
+  scroll-padding-block: 12px;
+}
+
 .booking-continue .button {
   white-space: normal;
 }
 
-@media (max-width: 680px), (max-height: 500px) and (pointer: coarse) {
-  .modal.has-footer {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding: 0;
-  }
+.booking-continue {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  padding: 12px var(--modal-padding) max(12px, env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+}
 
-  .modal.has-footer .modal-scroll {
-    min-height: 0;
+.booking-next-hint {
+  margin-bottom: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* If fixed controls would consume the viewport, keep the entire flow scrollable. */
+@media (max-height: 360px) {
+  .modal[open] {
+    display: block;
     overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 30px;
-    scroll-padding-block: 8px;
   }
 
-  .booking-continue {
-    flex-shrink: 0;
-    border-top: 1px solid var(--border);
-    padding: 12px 30px max(12px, env(safe-area-inset-bottom, 0px));
-    background: var(--surface);
+  .modal-scroll {
+    overflow: visible;
   }
 }
 
@@ -761,7 +779,10 @@ img {
   justify-content: space-between;
   gap: 15px;
   align-items: flex-start;
-  margin-bottom: 26px;
+  flex-shrink: 0;
+  padding: 20px var(--modal-padding) 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .modal-head h2 {
@@ -1694,16 +1715,8 @@ img {
   }
 
   .modal {
-    padding: 23px 20px;
+    --modal-padding: 20px;
     --modal-gutter: 12px;
-  }
-
-  .modal.has-footer .modal-scroll {
-    padding: 23px 20px;
-  }
-
-  .booking-continue {
-    padding-inline: 20px;
   }
 
   .modal-head h2 {
@@ -1799,19 +1812,7 @@ img {
   .modal,
   .modal.wide {
     --modal-gutter: 10px;
-    padding: 22px 16px;
-  }
-
-  .modal.has-footer {
-    padding: 0;
-  }
-
-  .modal.has-footer .modal-scroll {
-    padding: 22px 16px;
-  }
-
-  .booking-continue {
-    padding-inline: 16px;
+    --modal-padding: 16px;
   }
 
   .button-row > .button {

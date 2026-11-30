@@ -462,7 +462,8 @@ test("browser booking and Studio regressions", {
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
         } else {
-          assert.equal(await nav.evaluate((node) => getComputedStyle(node).transitionProperty), "opacity");
+          assert.equal(await nav.evaluate((node) => getComputedStyle(node).transitionProperty), "clip-path");
+          assert.equal(await nav.evaluate((node) => getComputedStyle(node).opacity), "1", "the menu never fades its labels over page content");
         }
         await nav.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
         await saveShot(page, `motion-390-menu-${reducedMotion}`);
@@ -1093,6 +1094,7 @@ test("browser booking and Studio regressions", {
       assert.match(await customRow.innerText(), /^Afternoon\s/);
       await card.getByRole("button", { name: "Check dates for The Guest" }).click();
       const dialog = page.getByRole("dialog");
+      await dialog.getByText("Package details", { exact: true }).click();
       await dialog.getByText(inclusion, { exact: false }).waitFor();
       assert.ok(await dialog.getByText(inclusion, { exact: false }).isVisible());
       await dialog.getByLabel("Choose your package").selectOption(String(makeup.id));
@@ -1127,6 +1129,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
       await card.getByRole("button", { name: "Check dates for The Bride" }).click();
       const dialog = page.getByRole("dialog");
+      await dialog.getByText("Package details", { exact: true }).click();
       await dialog.getByLabel("Choose your package").selectOption(String(edited.id));
       assert.ok(await dialog.getByText(customCopy, { exact: true }).isVisible());
     } finally {
@@ -1170,7 +1173,7 @@ test("browser booking and Studio regressions", {
   }
 
   for (const locale of ["en", "id"]) {
-    for (const width of [320, 390, 844]) {
+    for (const width of [320, 390, 844, 1440]) {
       await t.test(`${locale} ${width}px time-step Continue stays reachable without covering options`, async () => {
         const height = width === 844 ? 390 : 844;
         const page = await newPage(width, {
@@ -1184,9 +1187,11 @@ test("browser booking and Studio regressions", {
             name: locale === "id" ? "Lanjutkan ke data diri" : "Continue to your details",
           });
           const scroll = dialog.locator(".modal-scroll");
+          const close = dialog.getByRole("button", { name: locale === "id" ? "Tutup dialog" : "Close dialog" });
           const date = dialog.locator('input[type="date"]');
           await date.fill(day);
           await dialog.locator(".time-button").first().waitFor();
+          const headerBox = await dialog.locator(".modal-head").boundingBox();
           assert.ok(await next.isDisabled());
 
           const assertBar = async () => {
@@ -1211,6 +1216,11 @@ test("browser booking and Studio regressions", {
           const body = await scroll.boundingBox();
           assert.ok(option.y >= body.y && option.y + option.height <= body.y + body.height,
             "keyboard focus scrolls the last time fully above the bar");
+          const closeBox = await close.boundingBox();
+          assert.ok(closeBox.y >= 0 && closeBox.y + closeBox.height <= body.y,
+            "the close control remains above the scrolled content");
+          assert.deepEqual(await dialog.locator(".modal-head").boundingBox(), headerBox,
+            "scrolling time options does not move the dialog heading");
           await last.press("Space");
           await assertBar();
 
@@ -1229,6 +1239,30 @@ test("browser booking and Studio regressions", {
       });
     }
   }
+
+  await t.test("a very short viewport can scroll to the booking action", async () => {
+    const page = await newPage(320, { viewport: { width: 320, height: 240 }, isMobile: true, hasTouch: true });
+    try {
+      await page.goto(`${base}/?lang=en`);
+      await page.locator(".service-group-book").first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.locator('input[type="date"]').fill(day);
+      await dialog.locator(".time-button").first().press("Space");
+      const box = await dialog.boundingBox();
+      await page.mouse.move(box.x + box.width - 5, box.y + 30);
+      await page.mouse.wheel(0, 2000);
+      await page.waitForFunction(() => {
+        const dialog = document.querySelector("dialog[open]");
+        const button = dialog.querySelector(".booking-continue button").getBoundingClientRect();
+        const sheet = dialog.getBoundingClientRect();
+        return button.top >= sheet.top && button.bottom <= sheet.bottom;
+      }, null, { timeout: 2000 });
+      await dialog.getByRole("button", { name: "Continue to your details" }).click();
+      assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "1");
+    } finally {
+      await page.context().close();
+    }
+  });
 
   for (const [locale, width, terms, consent, details, next] of [
     ["en", 1440, "Booking and preparation terms", "I have read and agree to the booking, payment and cancellation terms above.", "Add your details.", "Continue to your details"],
@@ -1251,6 +1285,12 @@ test("browser booking and Studio regressions", {
         assert.deepEqual(await partySize.locator("option").allTextContents(), locale === "id"
           ? ["1 orang", "2 orang (4 jam)", "3 orang (6 jam)", "4 orang (8 jam)", "5+ orang (tanya grup)"]
           : ["1 person", "2 people (4 hours)", "3 people (6 hours)", "4 people (8 hours)", "5+ people (group inquiry)"]);
+        await partySize.selectOption("5+");
+        await dialog.locator(".booking-package-details summary").click();
+        assert.ok(await dialog.locator(".booking-description").isVisible(), "group inquiry preserves the supplied package copy");
+        assert.equal(await dialog.locator("#booking-request").isVisible(), false);
+        assert.equal(await dialog.getByRole("button", { name: next }).isVisible(), false);
+        await partySize.selectOption("1");
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
         await dialog.getByRole("button", { name: next }).click();

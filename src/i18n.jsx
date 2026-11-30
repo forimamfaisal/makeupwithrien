@@ -17,6 +17,8 @@ export function setInterfaceLanguage(studio) {
 export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
 export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
+  "Package details": "Rincian paket",
+  "Choose an available time to continue.": "Pilih jam yang tersedia untuk melanjutkan.",
   "We recommend using a hydrating sheet mask before your appointment.":
     "Disarankan menghidrasi kulit dengan sheet mask sebelum appointment.",
   "Have any laser or injection treatments at least one month before your appointment.":

@@ -5,7 +5,7 @@
   --motion-feedback: 160ms;
   --motion-menu: 180ms;
   --motion-enter: 200ms;
-  --motion-gallery: 240ms;
+  --motion-gallery: 360ms;
   --motion-gallery-reduced: 120ms;
 }
 
@@ -15,18 +15,18 @@
     transition: opacity var(--motion-gallery) var(--ease-out), transform var(--motion-gallery) var(--ease-out);
   }
 
-  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(1) .gallery-photo { transition-delay: 35ms; }
-  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(2) .gallery-photo { transition-delay: 75ms; }
+  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(1) .gallery-photo { transition-delay: 50ms; }
+  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(2) .gallery-photo { transition-delay: 90ms; }
   :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(3) .gallery-photo { transition-delay: 120ms; }
 
   @starting-style {
     :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
-      opacity: .88;
-      transform: translateY(6px);
+      opacity: .72;
+      transform: translateY(8px);
     }
 
     :root:not([data-input="keyboard"]) .client-app .gallery-intro { transform: translateY(4px); }
-    :root:not([data-input="keyboard"]) .gallery-look-bride .gallery-photo { transform: translateY(8px); }
+    :root:not([data-input="keyboard"]) .gallery-look-bride .gallery-photo { transform: translateY(12px); }
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -49,11 +49,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-input="pointer"] :is(.button, .icon-button, .gallery-book) {
+  :root[data-input="pointer"] :is(.button, .icon-button, .gallery-book, .date-button, .time-button, .filter) {
     transition: transform var(--motion-release) var(--ease-out);
   }
 
-  :root[data-input="pointer"] :is(.button, .icon-button, .gallery-book):active:not(:disabled) {
+  :root[data-input="pointer"] :is(.button, .icon-button, .gallery-book, .date-button, .time-button, .filter):active:not(:disabled) {
     transform: scale(0.97);
     transition-duration: var(--motion-press);
   }
@@ -79,14 +79,29 @@
 
   @media (max-width: 1100px) {
     :root[data-input="pointer"] .client-header nav.open {
-      transition: opacity var(--motion-menu) var(--ease-out);
+      /* Reveal one opaque sheet, rather than fading labels over the headline. */
+      clip-path: inset(0);
+      transition: clip-path var(--motion-menu) var(--ease-out);
     }
 
     @starting-style {
       :root[data-input="pointer"] .client-header nav.open {
-        opacity: 0;
+        clip-path: inset(0 0 100% 0);
       }
     }
+  }
+}
+
+/* The menu's close state stays legible even when motion is disabled. */
+.menu-glyph path:first-child { transform-origin: 12px 6px; }
+.menu-glyph path:last-child { transform-origin: 12px 18px; }
+.mobile-menu[aria-expanded="true"] .menu-glyph path:first-child { transform: translateY(6px) rotate(45deg); }
+.mobile-menu[aria-expanded="true"] .menu-glyph path:nth-child(2) { opacity: 0; }
+.mobile-menu[aria-expanded="true"] .menu-glyph path:last-child { transform: translateY(-6px) rotate(-45deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-input="pointer"] .menu-glyph path {
+    transition: transform var(--motion-menu) var(--ease-out), opacity var(--motion-release) var(--ease-out);
   }
 }
 
@@ -107,7 +122,7 @@
 }
 
 /* Keyboard actions stay immediate, even if a pointer transition is in flight. */
-:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .gallery-book svg, .gallery-intro, .gallery-photo, .modal, #booking-request, .client-header nav),
+:root[data-input="keyboard"] :is(.button, .icon-button, .gallery-book, .date-button, .time-button, .filter, .menu-glyph path, .gallery-book svg, .gallery-intro, .gallery-photo, .modal, #booking-request, .client-header nav),
 :root[data-input="keyboard"] .modal::backdrop {
   transition: none;
 }

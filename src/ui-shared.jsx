@@ -232,8 +232,7 @@ export function Modal({ children, footer, title, onClose, status, wide = false, 
     if (dialog.current) dialog.current.scrollTop = 0;
     if (scrollArea.current) scrollArea.current.scrollTop = 0;
   }, [title]);
-  const content = <>
-    <div className="modal-head">
+  const header = <div className="modal-head">
       <div>
         <h2 id={headingId} ref={heading} tabIndex={-1}>
           {title}
@@ -247,10 +246,7 @@ export function Modal({ children, footer, title, onClose, status, wide = false, 
       >
         <X size={20} strokeWidth={1.5} aria-hidden="true" />
       </button>
-    </div>
-    {status !== undefined && <p className="sr-only" role="status">{status}</p>}
-    {children}
-  </>;
+    </div>;
   return (
     <dialog
       className={["modal", wide && "wide", footer && "has-footer"].filter(Boolean).join(" ")}
@@ -266,10 +262,12 @@ export function Modal({ children, footer, title, onClose, status, wide = false, 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {footer ? <>
-        <div className="modal-scroll" ref={scrollArea}>{content}</div>
-        {footer}
-      </> : content}
+      {header}
+      <div className="modal-scroll" ref={scrollArea}>
+        {status !== undefined && <p className="sr-only" role="status">{status}</p>}
+        {children}
+      </div>
+      {footer}
     </dialog>
   );
 }
