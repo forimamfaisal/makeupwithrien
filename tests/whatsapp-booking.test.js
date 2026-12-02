@@ -198,3 +198,13 @@ test("an explicit add-on follow-up updates the requested package or exposes a co
     value: String(services[7].id), messages: [1, 2],
   });
 });
+
+test("copied chat lines retain distinct names and dates for review", () => {
+  const { fields } = parse(`Nama saya Nara Demo
+Nama saya Lani Demo
+Besok
+12 Des 2026`);
+  assert.deepEqual(fields.name, { conflict: true });
+  assert.deepEqual(fields.date, { conflict: true });
+  assert.deepEqual(parse("Tanggal:\n12 Des 2026").fields.date, { value: "2026-12-12", message: 1 });
+});

@@ -270,13 +270,15 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
       return "\n";
     });
     collectHere("notes", notes.join("\n"));
-    const name = details.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^\n,.;!?]+)/i)?.[1]?.trim();
-    if (name && name.length <= 100) collectHere("name", name);
+    for (const line of details.split("\n")) {
+      const name = line.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^,.;!?]+)/i)?.[1]?.trim();
+      if (name && name.length <= 100) collectHere("name", name);
+      for (const value of dates(line, date || today)) collectHere("date", value);
+    }
     for (const phone of phoneNumbers(details)) collectHere("phone", phone);
     const address = details.match(/\b((?:jl\.?|jalan)\s+[^\n;]+)/i)?.[1];
     if (address) collectHere("address", address.split(/[,\s]+(?:patokan|landmark)\b/i)[0].trim());
     collectHere("patokan", details.match(/\b(?:patokan(?:nya)?|landmark)\s*[:=]?\s+([^\n;]+)/i)?.[1]?.trim());
-    for (const value of dates(details, date || today)) collectHere("date", value);
     for (const value of readyTimes(details)) collectHere("readyBy", value);
     for (const match of details.matchAll(/\b(\d{1,2}|satu|dua|tiga|empat|lima|one|two|three|four|five)\s*(?:orang|people|person|pax|org)\b/gi)) {
       const value = countValue(match[1]);
