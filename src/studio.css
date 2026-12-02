@@ -2170,7 +2170,7 @@ td small {
   }
 
   .studio-app {
-    display: block;
+    flex-direction: column;
   }
 
   .sidebar {
