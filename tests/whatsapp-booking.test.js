@@ -8,7 +8,7 @@ const now = new Date("2026-12-01T18:00:00Z");
 const parse = (chat, catalog = services) => parseWhatsAppBooking(chat, catalog, { now });
 
 test("imports a multiline Indonesian export with per-field provenance", () => {
-  const result = parse(`[02/12/26 14.03] Demo Client: Kak, mau The Graduate, makeup saja untuk dua orang Sabtu, 12 Des.
+  const result = parse(`[02/12/26 14.03] Demo Client: Kak, mau The Graduate, makeup saja untuk dua orang Sabtu, 12 Des 2026.
 [02/12/26 14.05] Demo Client: Nama: Nara Demo
 No. WA: +62 800-0000-0001
 Alamat: Jalan Uji Coba 12
@@ -32,13 +32,13 @@ Transport Rp 75.000`);
 
 test("anchors relative dates to export timestamps and unheaded copies to WIB today", () => {
   assert.deepEqual(parse("30/11/26, 14:03 - Demo: Ready by 2 pm besok").fields, {
-    name: { value: "Demo", message: 1 },
     date: { value: "2026-12-01", message: 1 },
     readyBy: { value: "14:00", message: 1 },
   });
   assert.equal(parse("For lusa").fields.date.value, "2026-12-04");
-  assert.equal(parse("Hari Sabtu").fields.date.value, "2026-12-05");
-  assert.equal(parse("On 23 Jan").fields.date.value, "2027-01-23");
+  assert.deepEqual(parse("Hari Sabtu").fields.date, { check: "Check: confirm the exact date and year", message: 1 });
+  assert.deepEqual(parse("On 23 Jan").fields.date, { check: "Check: confirm the exact date and year", message: 1 });
+  assert.equal(parse("On 23 Jan 2027").fields.date.value, "2027-01-23");
 });
 
 test("leaves overlapping suggestions and invalid or absent data blank", () => {
@@ -70,20 +70,24 @@ test("a retouch modifier upgrades a named package while preserving its hair opti
 
 test("ready-by times retain punctuation and Indonesian time-of-day qualifiers", () => {
   const phrases = [
-    "Siap jam 8 malam.", "Siap jam 11:00.", "Siap pukul 8.30 pagi.",
+    "Siap jam 8 malam.", "Siap jam 14:00.", "Siap pukul 8.30 pagi.",
     "Selesai jam 1 siang.", "Siap jam 4 sore.", "Siap jam 12 malam.",
     "Siap jam 12 siang.", "Ready by 11:00 am.", "Siap jam 11:000.",
   ];
   assert.deepEqual(phrases.map((phrase) => parse(phrase).fields.readyBy?.value), [
-    "20:00", "11:00", "08:30", "13:00", "16:00", "00:00", "12:00", "11:00", undefined,
+    "20:00", "14:00", "08:30", "13:00", "16:00", "00:00", "12:00", "11:00", undefined,
   ]);
+  assert.deepEqual(parse("Siap jam 11:00.").fields.readyBy, { check: "Check: morning or evening?", message: 1 });
+  assert.deepEqual(parse("Siap jam 8 pagi atau 8 malam.").fields.readyBy, { conflict: true });
 });
 
 test("mixed relative and absolute date alternatives are not silently resolved", () => {
   const alternatives = ["Besok atau tanggal 12 Des?", "12 Dec or tomorrow?", "Besok atau Sabtu, 12 Des?"];
   assert.deepEqual(alternatives.map((text) => parse(text).fields.date), alternatives.map(() => ({ conflict: true })));
-  assert.deepEqual(parse("Besok atau 3 Des?").fields.date, { value: "2026-12-03", message: 1 });
-  assert.deepEqual(parse("Sabtu, 12 Des").fields.date, { value: "2026-12-12", message: 1 });
+  assert.deepEqual(parse("Besok atau 3 Des 2026?").fields.date, { value: "2026-12-03", message: 1 });
+  assert.deepEqual(parse("Sabtu, 12 Des 2026").fields.date, { value: "2026-12-12", message: 1 });
+  assert.deepEqual(parse("Senin, 12 Des 2026").fields.date, { check: "Check: confirm the exact date and year", message: 1 });
+  assert.deepEqual(parse("Tanggal: 09/12/2026").fields.date, { check: "Check: confirm the exact date and year", message: 1 });
 });
 
 test("distinct WhatsApp numbers in one message require manual review", () => {
@@ -97,4 +101,72 @@ test("distinct WhatsApp numbers in one message require manual review", () => {
   assert.deepEqual(parse("WA saya +62 800-0000-0001 atau 0800-0000-0001.").fields.phone, {
     value: "+6280000000001", message: 1,
   });
+});
+
+const bookingPrompt = `Baik kak, untuk booking boleh dibantu infokan:
+
+Nama :
+Tanggal:
+Selesai Makeup Jam:
+Alamat lokasi:
+Makeup untuk:
+Pax:
++ Hairdo/ Hijabdo:
++ Retouch:`;
+
+test("the filled booking template wins over the studio's blank prompt", () => {
+  const { fields } = parse(`[02/12/26 14.03] Rien: ${bookingPrompt}
+[02/12/26 14.05] Demo Sender: Nama : Nara Demo
+Tanggal : Sabtu, 12 Des 2026
+Selesai   Makeup   Jam： 10.30 pagi
+Alamat lokasi: Gedung Uji Coba, patokan: Pintu Contoh
+Makeup untuk: The Graduate
+Pax: 2 orang
++ Hairdo/ Hijabdo: 2
++ Retouch: tidak`);
+  assert.deepEqual(fields, {
+    name: { value: "Nara Demo", message: 2 },
+    date: { value: "2026-12-12", message: 2 },
+    readyBy: { value: "10:30", message: 2 },
+    address: { value: "Gedung Uji Coba", message: 2 },
+    patokan: { value: "Pintu Contoh", message: 2 },
+    partySize: { value: "2", message: 2 },
+    serviceId: { value: String(services[8].id), message: 2 },
+  });
+  assert.deepEqual(parse("[02/12/26 14.03] Demo Sender: " + bookingPrompt).fields, {});
+});
+
+test("a plain template matches real variants and preserves unresolved requests in notes", () => {
+  const snippet = (occasion, pax, hair, retouch) => `Makeup untuk: ${occasion}
+Pax : ${pax}
++ Hairdo / Hijabdo : ${hair}
++ Retouch
+: ${retouch}`;
+  assert.equal(parse(snippet("The Graduate", "satu", "-", "iya")).fields.serviceId?.value, String(services[7].id));
+  assert.equal(parse(snippet(services[0].name, 1, "", "ya")).fields.serviceId?.value, String(services[1].id));
+  const partial = parse(snippet("The Graduate", 2, 1, "tidak")).fields;
+  assert.deepEqual(partial.serviceId, { check: "Check: confirm the package and add-ons", message: 1 });
+  assert.match(partial.notes.value, /Hairdo \/ Hijabdo: 1/);
+  for (const occasion of ["wisuda", "akad", "lamaran", "acara demo pribadi"]) {
+    const unknown = parse(snippet(occasion, 1, "ya", "-")).fields;
+    assert.equal(unknown.serviceId, undefined);
+    assert.match(unknown.notes.value, new RegExp("Makeup untuk: " + occasion));
+    assert.match(unknown.notes.value, /Hairdo \/ Hijabdo: ya/);
+  }
+  assert.equal(parse(snippet("The Graduate", 1, "", "tidak")).fields.serviceId?.value, undefined);
+  assert.deepEqual(parse(snippet(services[7].name, 1, "", "tidak")).fields.serviceId, {
+    check: "Check: confirm the package and add-ons", message: 1,
+  });
+  assert.deepEqual(parse("30/11/26, 14:03 - Demo Sender: Tanggal: besok").fields, {
+    date: { value: "2026-12-01", message: 1 },
+  });
+});
+
+test("a template cannot override conflicting chat details or replace separately pasted notes", () => {
+  const { fields } = parse(`[02/12/26 14.03] Demo: Tanggal: 12 Des 2026
+Makeup untuk: wisuda
+[02/12/26 14.05] Demo: Bisa booking 13 Des 2026.
+Catatan: Tolong bawa cermin.`);
+  assert.deepEqual(fields.date, { conflict: true });
+  assert.deepEqual(fields.notes, { value: "Makeup untuk: wisuda\nTolong bawa cermin.", messages: [1, 2] });
 });

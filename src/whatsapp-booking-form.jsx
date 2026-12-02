@@ -35,6 +35,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const current = query && availability?.key === availabilityKey ? availability : null;
   const slots = current?.slots ?? [];
   const time = selection?.key === availabilityKey && slots.includes(selection.time) ? selection.time : "";
+  const canSave = Boolean(time && values.name?.trim() && values.phone?.trim());
 
   useLayoutEffect(() => {
     heading.current?.focus();
@@ -75,7 +76,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
 
   async function save(event) {
     event.preventDefault();
-    if (busy || !service || !time) return;
+    if (busy || !service || !canSave) return;
     setBusy(true);
     setError("");
     const saved = await onSave({
@@ -100,8 +101,10 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   function field(fieldName, label, options = {}) {
     const id = baseId + fieldName;
     const source = draft.fields[fieldName];
+    const messageLabel = source?.messages ? "Messages " + source.messages.join(", ") : "Message " + source?.message;
     const { children, input: Input = "input", wide, hint, required, ...props } = options;
     const edited = values[fieldName] !== (source?.value ?? "");
+    const needsCheck = !edited && (source?.conflict || source?.check);
     return (
       <div className={"field wa-field" + (wide ? " wa-field-wide" : "")}>
         <label htmlFor={id}>{label}{required ? " (required)" : ""}</label>
@@ -113,9 +116,10 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
           required={required}
           {...props}
         >{children}</Input>
-        <small className={source?.value ? "wa-found" : undefined} id={id + "-source"}>
-          {source?.value ? <><Check size={13} aria-hidden="true" /> {edited ? "Edited · " : "Found · "}Message {source.message}</> :
-            edited ? "Entered manually" : source?.conflict ? "Multiple matches · Choose one" : "Not found · Fill in"}
+        <small className={source?.value ? "wa-found" : needsCheck ? "wa-check" : undefined} id={id + "-source"}>
+          {source?.value ? <><Check size={13} aria-hidden="true" /> {edited ? "Edited · " : "Found · "}{messageLabel}</> :
+            edited ? "Entered manually" : source?.conflict ? "Check: multiple matches · Choose one" :
+            source?.check ? source.check + " · " + messageLabel : "Not found · Fill in"}
           {hint && <span> · {hint}</span>}
         </small>
       </div>
@@ -142,15 +146,15 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
         {reviewing ? "Review booking draft" : "Paste from WhatsApp"}
       </h1>
       <p className="wa-intro">{reviewing
-        ? "Check the details against the pasted messages, then pick an available start time."
-        : "Copy the messages with the appointment details. Studio will pull what it can into an editable booking draft."}</p>
+        ? "Check the pasted messages and clarify anything unclear with the client before saving."
+        : "Paste the client's filled booking reply or copied messages. Studio will draft the clear details for you to review."}</p>
       {!reviewing ? (
         <form className="wa-pane wa-paste" onSubmit={review}>
           <div className="field wa-field">
             <label htmlFor={baseId + "chat"}>WhatsApp messages</label>
             <textarea
               id={baseId + "chat"}
-              rows={9}
+              rows={11}
               required
               maxLength={maxChatLength}
               value={chat}
@@ -226,7 +230,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
               <p>Quote transport separately. Saving adds a pending booking without messaging the client.</p>
               {error && <p className="error" role="alert">{error}</p>}
               <div className="wa-actions">
-                <Button type="submit" disabled={!time || busy}>{busy ? "Saving…" : "Save pending booking"}</Button>
+                <Button type="submit" disabled={!canSave || busy}>{busy ? "Saving…" : "Save pending booking"}</Button>
                 <Button secondary onClick={onClose} disabled={busy}>Cancel</Button>
               </div>
             </div>

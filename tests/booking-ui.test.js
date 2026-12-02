@@ -87,12 +87,16 @@ test("Studio reviews WhatsApp details before saving a pending booking", {
   const date = addDays(publicData.today, 10);
   const service = publicData.services.find(({ name }) => name.startsWith("The Graduate") && name.endsWith("Makeup Only"));
   const name = "Nara Demo";
-  const chat = `[${publicData.today} 14.03] Nara Demo: Kak, mau booking ${service.name} untuk dua orang tanggal ${date}.
-[${publicData.today} 14.05] Nara Demo: No. WA: +62 800-0000-0001
-Alamat: Jalan Uji Coba 12
-Patokan: Gedung Contoh
-[${publicData.today} 14.08] Nara Demo: Siap paling lambat jam 11.00 pagi.
-Transport Rp 75.000`;
+  const chat = `[${publicData.today} 14.03] Nara Demo: Baik kak, ini detailnya:
+Nama : Nara Demo
+Tanggal: ${date}
+Selesai Makeup Jam: 11:00
+Alamat lokasi: Jalan Uji Coba 12, patokan: Gedung Contoh
+Makeup untuk: wisuda
+Pax: 2
++ Hairdo/ Hijabdo: tidak
++ Retouch: tidak
+[${publicData.today} 14.05] Nara Demo: No. WA: +62 800-0000-0001`;
 
   for (const width of [390, 1440]) {
     const context = await browser.newContext({
@@ -126,17 +130,16 @@ Transport Rp 75.000`;
       assert.ok(await heading.evaluate((node) => node === document.activeElement));
       assert.equal(await page.getByLabel("Client name").inputValue(), name);
       assert.equal(await page.getByLabel("WhatsApp number").inputValue(), "+6280000000001");
-      assert.equal(await page.getByLabel("Service package").inputValue(), String(service.id));
+      assert.equal(await page.getByLabel("Service package").inputValue(), "");
       assert.equal(await page.getByLabel("Date", { exact: false }).inputValue(), date);
       assert.equal(await page.getByLabel("People").inputValue(), "2");
-      assert.equal(await page.getByLabel("Ready by").inputValue(), "11:00");
+      assert.equal(await page.getByLabel("Ready by").inputValue(), "");
       assert.equal(await page.getByLabel("Makeup address").inputValue(), "Jalan Uji Coba 12");
       assert.equal(await page.getByLabel("Patokan / landmark").inputValue(), "Gedung Contoh");
-      assert.equal(await page.getByLabel("Notes", { exact: true }).inputValue(), "");
+      assert.equal(await page.getByLabel("Notes", { exact: true }).inputValue(), "Makeup untuk: wisuda");
       assert.ok(await page.getByText("Not found · Fill in", { exact: true }).isVisible());
-      assert.ok(await page.getByText("Found · Message 3").isVisible());
+      assert.ok(await page.getByText(/Check: morning or evening\?/).isVisible());
       const time = page.getByLabel("Start time");
-      await time.locator("option").nth(1).waitFor({ state: "attached" });
       assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(posts.length, 0);
@@ -148,8 +151,15 @@ Transport Rp 75.000`;
         assert.ok(await page.getByRole("button", { name: "Paste from WhatsApp" }).evaluate((node) => node === document.activeElement));
         assert.equal(posts.length, 0);
       } else {
+        await page.getByLabel("Service package").selectOption(String(service.id));
+        await page.getByLabel("Ready by").fill("11:00");
+        await time.locator("option").nth(1).waitFor({ state: "attached" });
+        const phone = page.getByLabel("WhatsApp number");
+        await phone.clear();
         await page.getByLabel("Notes", { exact: true }).fill("Synthetic booking note");
         await time.selectOption({ index: 1 });
+        assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
+        await phone.fill("+6280000000001");
         await page.getByRole("button", { name: "Save pending booking" }).click();
         await page.getByText("Pending booking saved", { exact: true }).waitFor();
         const booking = (await (await page.request.get(base + "/api/studio")).json()).bookings.find((item) => item.name === name);

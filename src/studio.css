@@ -441,6 +441,10 @@
   color: var(--success);
 }
 
+.wa-field small.wa-check {
+  color: var(--warning);
+}
+
 .wa-save {
   border-top: 1px solid var(--border);
   padding-top: 16px;
