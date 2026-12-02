@@ -6,6 +6,7 @@ import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studi
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import StudioAppSettings from "./studio-app-settings.jsx";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -163,6 +164,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [Sparkles, "Services"],
     [SlidersHorizontal, "Availability"],
     [Settings2, "Settings"],
+    [BellRing, "App & reminders"],
   ];
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
@@ -273,6 +275,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                     Availability:
                       "Weekly studio hours and blocked dates.",
                     Settings: "Studio profile, timezone, booking buffer, and bank details.",
+                    "App & reminders": "Install Studio and manage your notifications.",
                   }[page]
                 }
               </p>
@@ -419,6 +422,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               }}
             />
           )}
+          {page === "App & reminders" && <StudioAppSettings />}
           <footer className="workspace-footer">
             <span>{s.businessName} · Private Studio</span>
             <span>{timezoneLabel(s.timezone)} · {s.currency}</span>

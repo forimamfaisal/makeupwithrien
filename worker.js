@@ -5,6 +5,7 @@ import { createApp } from "./api.js";
 
 const api = httpServerHandler(createServer(createApp({
   database: env.DB,
+  pushPreviewPublicKey: env.STUDIO_PUSH_PREVIEW_PUBLIC_KEY,
   edge: {
     setupKey: env.RIEN_OWNER_SETUP_KEY,
     passwordPepper: env.STUDIO_PASSWORD_PEPPER,

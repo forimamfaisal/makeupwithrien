@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, description TEXT NOT N
 `);
 db.exec(readFileSync(join(root, "migrations/0005_booking_change_requests.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0006_reschedule_invoice_due.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0009_studio_push.sql"), "utf8"));
 const invoiceDeadlineMigration = readFileSync(join(root, "migrations/0007_reschedule_invoice_h7.sql"), "utf8");
 db.exec(`BEGIN; ${invoiceDeadlineMigration} COMMIT;`);
 if (
@@ -221,6 +222,7 @@ createApp({
       return null;
     }
   },
+  pushPreviewPublicKey: process.env.STUDIO_PUSH_PREVIEW_PUBLIC_KEY,
   mountAssets(app) {
     app.get("/", (req, res) => res.sendFile("home.html", { root: join(root, "dist") }));
     app.use(express.static(join(root, "dist")));

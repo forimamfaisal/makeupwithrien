@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createECDH } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { Agent, createServer, request } from "node:http";
 import { once } from "node:events";
@@ -17,6 +18,7 @@ const { values } = parseArgs({ options: {
 } });
 const samples = Number(values.samples);
 const warmup = Number(values.warmup);
+const pushKey = createECDH("prime256v1").generateKeys().toString("base64url");
 assert(Number.isSafeInteger(samples) && samples > 0, "--samples must be a positive integer");
 assert(Number.isSafeInteger(warmup) && warmup >= 0, "--warmup must be a nonnegative integer");
 
@@ -85,6 +87,13 @@ function scenarios(db, f) {
   });
   row("GET", "/calendar/:token.ics", `/calendar/${f.calendar}.ics`, 0.5);
   row("POST", "/studio/calendar", "/studio/calendar", 0.1, { ...auth, body: {}, after: calendar });
+  const pushPath = "/studio/push";
+  const endpoint = "https://push.example.test/benchmark";
+  const subscription = { endpoint, keys: { p256dh: pushKey, auth: "AAAAAAAAAAAAAAAAAAAAAA" } };
+  row("GET", pushPath, pushPath, 0, auth);
+  row("POST", pushPath + "/status", pushPath + "/status", 0, { ...auth, body: { endpoint } });
+  row("PUT", pushPath, pushPath, 0, { ...auth, body: subscription });
+  row("DELETE", pushPath, pushPath, 0, { ...auth, body: { endpoint } });
   row("GET", "/studio", "/studio", 54, auth);
   row("PATCH", "/bookings/:id/change-requests/:requestId", "/bookings/BK-2001/change-requests/change-future", 2, {
     ...auth, body: { status: "declined" },
@@ -217,6 +226,7 @@ try {
       database: probe.database,
       ownerSetupHash: () => hash(f.setupKey),
       testerAccess: () => f.testerAccess,
+      pushPreviewPublicKey: pushKey,
     });
   }
   app = freshApp();

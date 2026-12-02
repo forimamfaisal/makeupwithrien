@@ -26,6 +26,7 @@ export function createApp({
   testerAccess = () => null,
   mountAssets,
   edge,
+  pushPreviewPublicKey,
 }) {
   const db = {
     prepare(sql) {
@@ -41,6 +42,9 @@ export function createApp({
     batch: (queries) => database.batch(queries),
   };
   const app = express();
+  const p256Key = (value) => typeof value === "string" &&
+    /^B[A-Za-z0-9_-]{86}$/.test(value) && Buffer.from(value, "base64url")[0] === 4;
+  const pushKey = p256Key(pushPreviewPublicKey) ? pushPreviewPublicKey : null;
   if (!edge) app.set("trust proxy", 1);
   const settingsQuery = () => db.prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'");
   const parseSettings = (rows) =>
@@ -568,6 +572,42 @@ export function createApp({
     await db.prepare(`INSERT INTO settings VALUES ('auth_calendar_token', ?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(randomBytes(24).toString("hex"));
     res.json({ ok: true });
+  });
+  const pushOwner = (req, res, next) => {
+    if (res.locals.studioSession.is_tester)
+      return next(error(403, "Only the Studio owner can manage reminder notifications."));
+    next();
+  };
+  function pushEndpoint(body) {
+    const endpoint = string(body?.endpoint, "notification endpoint", 2048);
+    const url = URL.parse(endpoint);
+    if (!url || url.protocol !== "https:" || url.username || url.password || url.hash)
+      throw error(400, "Invalid notification endpoint.");
+    return endpoint;
+  }
+  app.get("/api/studio/push", auth, (req, res) => {
+    const owner = !res.locals.studioSession.is_tester;
+    res.json({ owner, publicKey: owner ? pushKey : null });
+  });
+  app.post("/api/studio/push/status", auth, pushOwner, async (req, res) => {
+    const row = await db.prepare("SELECT 1 FROM studio_push_subscriptions WHERE endpoint=?")
+      .get(pushEndpoint(req.body));
+    res.json({ saved: Boolean(row) });
+  });
+  app.put("/api/studio/push", auth, pushOwner, async (req, res) => {
+    if (!pushKey) throw error(503, "Notifications aren't configured on this preview.");
+    const endpoint = pushEndpoint(req.body);
+    const keys = req.body?.keys;
+    if (!p256Key(keys?.p256dh) || typeof keys.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth))
+      throw error(400, "Invalid notification subscription keys.");
+    await db.prepare(`INSERT INTO studio_push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth`)
+      .run(endpoint, keys.p256dh, keys.auth);
+    res.json({ saved: true });
+  });
+  app.delete("/api/studio/push", auth, pushOwner, async (req, res) => {
+    await db.prepare("DELETE FROM studio_push_subscriptions WHERE endpoint=?").run(pushEndpoint(req.body));
+    res.json({ saved: false });
   });
   app.get("/api/studio", auth, async (req, res) => {
     const isOwner = !res.locals.studioSession.is_tester;

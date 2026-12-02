@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createECDH, createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -21,7 +21,7 @@ const chrome = [
 ].find((path) => path && existsSync(path));
 const evidenceDir = process.env.UI_SCREENSHOTS_DIR;
 
-async function startStudio(t) {
+async function startStudio(t, env = {}) {
   const dir = await mkdtemp(join(tmpdir(), "rien-test-ui-"));
   const password = randomUUID();
   const setupKey = randomUUID();
@@ -32,7 +32,7 @@ async function startStudio(t) {
   const { port } = socket.address();
   await new Promise((resolve) => socket.close(resolve));
   const child = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, DATA_DIR: dir, PORT: String(port) },
+    env: { ...process.env, ...env, DATA_DIR: dir, PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   t.after(async () => {
@@ -74,6 +74,64 @@ const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi s
 test("only the legacy default booking note is normalized", () => {
   assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
+});
+
+test("Studio offers installation help and per-device notification controls", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const publicKey = createECDH("prime256v1").generateKeys().toString("base64url");
+  const { base, setupKey, password } = await startStudio(t, { STUDIO_PUSH_PREVIEW_PUBLIC_KEY: publicKey });
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const login = await page.request.post(base + "/api/setup", { data: { password, setupKey } });
+  assert.equal(login.status(), 200);
+  const endpoint = "https://push.example.test/browser";
+  const keys = {
+    p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+    auth: randomBytes(16).toString("base64url"),
+  };
+  await page.addInitScript(({ endpoint, keys }) => {
+    let subscription = null;
+    PushManager.prototype.getSubscription = async () => subscription;
+    PushManager.prototype.subscribe = async ({ applicationServerKey, userVisibleOnly }) => {
+      if (applicationServerKey.length !== 65 || !userVisibleOnly) throw new Error("Invalid subscription options");
+      subscription = {
+        endpoint,
+        toJSON: () => ({ endpoint, keys }),
+        unsubscribe: async () => { subscription = null; return true; },
+      };
+      return subscription;
+    };
+    ServiceWorkerRegistration.prototype.showNotification = async (title, options) => {
+      document.body.dataset.notification = title + ": " + options.tag;
+    };
+  }, { endpoint, keys });
+
+  await page.goto(base + "/studio");
+  await page.getByRole("combobox").selectOption("App & reminders");
+  await page.getByText(/Add to Home Screen.*16\.4\+/).waitFor();
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  assert.equal(href, "/studio.webmanifest");
+  const manifest = await (await page.request.get(base + href)).json();
+  assert.deepEqual([manifest.id, manifest.scope, manifest.start_url, manifest.display], ["/studio", "/studio", "/studio", "standalone"]);
+  await page.getByRole("button", { name: "Enable notifications" }).click();
+  await page.getByRole("button", { name: "Send test notification" }).waitFor();
+  assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: true });
+  assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope), base + "/studio");
+  await page.getByRole("button", { name: "Send test notification" }).click();
+  await page.getByText("Check your device for the test notification.").waitFor();
+  assert.equal(await page.locator("body").getAttribute("data-notification"), "Studio test notification: studio-test");
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await page.getByText("Notifications are off for this device.").waitFor();
+  assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: false });
+  await page.goto(base + "/");
+  assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
+  assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);
 });
 
 test("browser booking and Studio regressions", {

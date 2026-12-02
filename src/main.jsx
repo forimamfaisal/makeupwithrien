@@ -6,6 +6,7 @@ import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusion
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio from "./portfolio.jsx";
 import HomeGallery from "./home-gallery.jsx";
+import { setStudioManifest } from "./studio-install.js";
 import "./homepage.css";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
@@ -39,6 +40,7 @@ function App() {
     if (url.href !== location.href) history.pushState({}, "", url);
     restoreClientFocus.current = url.pathname === "/" && path !== "/";
     setInterfaceLanguage(url.pathname.startsWith("/studio"));
+    setStudioManifest(url.pathname);
     setRoute(url);
     if (scroll) window.scrollTo(0, 0);
   }
@@ -46,6 +48,7 @@ function App() {
     const fn = () => {
       restoreClientFocus.current = location.pathname === "/";
       setInterfaceLanguage(location.pathname.startsWith("/studio"));
+      setStudioManifest(location.pathname);
       setRoute(new URL(location.href));
     };
     window.addEventListener("popstate", fn);

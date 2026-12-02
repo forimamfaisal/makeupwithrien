@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { randomBytes, scryptSync, createHash } from "node:crypto";
+import { randomBytes, scryptSync, createHash, createECDH } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +16,7 @@ const testWorker = process.env.TEST_WORKER === "1";
 const port = 3189;
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
+const pushPublicKey = createECDH("prime256v1").generateKeys().toString("base64url");
 async function request(path, body, method = "POST", owner = true, clientIp) {
   const headers = { "Content-Type": "application/json" };
   if (owner && cookie) headers.Cookie = cookie;
@@ -36,7 +37,7 @@ async function startServer() {
       port: 0,
       local: true,
       persistTo: dir,
-      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper },
+      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper, STUDIO_PUSH_PREVIEW_PUBLIC_KEY: pushPublicKey },
       logLevel: "error",
       experimental: { watch: false, disableExperimentalWarning: true, disableDevRegistry: true },
     });
@@ -45,7 +46,7 @@ async function startServer() {
   }
   base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dir },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dir, STUDIO_PUSH_PREVIEW_PUBLIC_KEY: pushPublicKey },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -240,6 +241,45 @@ test("private workspace requires authentication and setup cannot be overwritten"
   );
   publicData = (await request("/public", undefined, undefined, false)).data;
   assert.ok(!JSON.stringify(publicData).includes("auth_password"));
+});
+
+test("only the owner can register and remove a valid Studio push subscription", async () => {
+  const path = "/studio/push";
+  const endpoint = "https://push.example.test/subscription";
+  const keys = {
+    p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+    auth: randomBytes(16).toString("base64url"),
+  };
+  assert.deepEqual((await request(path)).data, { owner: true, publicKey: pushPublicKey });
+  assert.equal((await request(path, undefined, undefined, false)).res.status, 401);
+  assert.equal((await request(path, { endpoint, keys }, "PUT", false)).res.status, 401);
+  assert.equal((await request(path, { endpoint: "http://push.example.test", keys }, "PUT")).res.status, 400);
+  assert.equal((await request(path, { endpoint, keys: { ...keys, auth: "" } }, "PUT")).res.status, 400);
+  assert.deepEqual((await request(path + "/status", { endpoint })).data, { saved: false });
+  for (let i = 0; i < 2; i++) {
+    const saved = await request(path, { endpoint, keys }, "PUT");
+    assert.equal(saved.res.status, 200);
+    assert.deepEqual(saved.data, { saved: true });
+  }
+  assert.deepEqual((await request(path + "/status", { endpoint })).data, { saved: true });
+  assert.deepEqual((await request(path, { endpoint }, "DELETE")).data, { saved: false });
+  assert.deepEqual((await request(path + "/status", { endpoint })).data, { saved: false });
+});
+
+test("tester sessions cannot manage push subscriptions", { skip: testWorker }, async () => {
+  const { password, access, path } = testerFixture();
+  await writeFile(path, JSON.stringify(access));
+  try {
+    const login = await request("/tester-login", { password }, "POST", false);
+    const headers = { Cookie: login.res.headers.get("set-cookie").split(";")[0] };
+    const pushPath = base + "/api/studio/push";
+    assert.deepEqual(await (await fetch(pushPath, { headers })).json(), { owner: false, publicKey: null });
+    for (const method of ["PUT", "DELETE"])
+      assert.equal((await fetch(pushPath, { method, headers })).status, 403);
+    assert.equal((await fetch(pushPath + "/status", { method: "POST", headers })).status, 403);
+  } finally {
+    await rm(path);
+  }
 });
 
 test("private booking calendar persists, updates events and revokes rotated URLs", async () => {
