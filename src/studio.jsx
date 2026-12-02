@@ -37,10 +37,15 @@ function calendarLink(booking, settings) {
 }
 
 export default function Studio({ publicData, refreshPublic, navigate }) {
+  const [googleCallback, setGoogleCallback] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const result = params.get("google");
+    return params.get("section") === "settings" && ["connected", "error"].includes(result) ? result : null;
+  });
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
-      getStored("sessionStorage", "rien-studio-page", "Today"),
+      googleCallback ? "Settings" : getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -54,6 +59,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const restoreImportFocus = useRef(false);
   const pageFromPicker = useRef(null);
   const ready = !!data && !!auth?.authenticated;
+  useEffect(() => {
+    if (!ready || !googleCallback) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("section");
+    url.searchParams.delete("google");
+    history.replaceState(history.state, "", url);
+  }, [ready, googleCallback]);
   useEffect(() => {
     document.title = `${ready ? page : "Studio"} | ${publicData.settings.businessName}`;
   }, [ready, page, publicData.settings.businessName]);
@@ -455,14 +467,18 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           {page === "Settings" && (
-            <Settings
-              data={data}
-              action={async (...args) => {
-                const ok = await action(...args);
-                if (ok) await refreshPublic();
-                return ok;
-              }}
-            />
+            <>
+              <Settings
+                data={data}
+                action={async (...args) => {
+                  const ok = await action(...args);
+                  if (ok) await refreshPublic();
+                  return ok;
+                }}
+              />
+              <GoogleCalendarSync data={data} action={action} callback={googleCallback}
+                clearCallback={() => setGoogleCallback(null)} />
+            </>
           )}
           <footer className="workspace-footer">
             <span>{s.businessName} · Private Studio</span>
@@ -2981,7 +2997,6 @@ function Settings({ data, action }) {
           <Check size={17} aria-hidden="true" />
         </Button>
       </div>
-      <GoogleCalendarSync />
     </form>
   );
 }

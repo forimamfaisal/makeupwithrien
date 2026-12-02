@@ -2125,11 +2125,12 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("Studio month shows local bookings, availability, and opt-in sample Google busy times", async () => {
+  await t.test("Studio month shows local bookings, availability, and Google busy times from Studio data", async () => {
     const page = await newPage(390);
     try {
       assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
       const today = "2026-12-07";
+      let googleBusy = [];
       const template = {
         date: today, duration: 120, service_name: service.name, price: service.price,
         phone: "+620000000000", email: "", address: "TEST Studio",
@@ -2140,6 +2141,7 @@ test("browser booking and Studio regressions", {
         data.today = today;
         data.settings.openDays = [1, 2, 3, 4, 5, 6];
         data.blockedDates = ["2026-12-08"];
+        data.googleBusy = googleBusy;
         data.bookings = [
           { ...template, id: "TEST-MONTH-A", date: today, time: "09:00", duration: 120, name: "TEST Calendar", status: "confirmed" },
           { ...template, id: "TEST-MONTH-B", date: today, time: "13:00", name: "TEST Cancelled", status: "cancelled" },
@@ -2196,16 +2198,93 @@ test("browser booking and Studio regressions", {
       await grid.getByRole("button", { name: "Wednesday, December 9", exact: true }).click();
       assert.equal(await agenda.getByText("Busy · Google", { exact: true }).count(), 0);
 
-      await page.goto(base + "/studio?calendarPreview=1");
+      googleBusy = [
+        { date: "2026-12-09", start: "11:30", end: "13:00" },
+        { date: "2026-12-10", start: "00:00", end: "24:00" },
+      ];
+      await page.reload();
       await page.getByRole("button", { name: "Month", exact: true }).click();
+      await page.locator(".calendar-legend").getByRole("listitem").filter({ hasText: /Busy · Google$/ }).waitFor();
       await grid.getByRole("button", { name: "Wednesday, December 9, Busy · Google" }).click();
       await agenda.getByText("Busy · Google", { exact: true }).waitFor();
       await agenda.getByText("11:30–13:00").waitFor();
+      await grid.getByRole("button", { name: "Thursday, December 10, Busy · Google" }).click();
+      await agenda.getByText("All day", { exact: true }).waitFor();
 
       await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Settings");
       const connect = page.getByRole("button", { name: "Connect Google Calendar" });
       assert.equal(await connect.isDisabled(), true);
-      await page.getByText("Sample only. No account is connected.").waitFor();
+      await page.getByText("Google sync isn't set up yet.").waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("Google sync settings handle callback, sync, disconnect, and tester access", async () => {
+    const page = await newPage(390);
+    try {
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      let connected = true;
+      let tester = false;
+      let lastError = "Previous Google sync failed.";
+      const syncedAt = "2026-12-08T03:25:00Z";
+      const requests = [];
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.google = { configured: true, connected };
+        if (tester) delete data.googleBusy;
+        else Object.assign(data.google, { lastError, lastSyncedAt: connected ? syncedAt : null });
+        await route.fulfill({ response, json: data });
+      });
+      await page.route(base + "/api/google/*", async (route) => {
+        const req = route.request();
+        const endpoint = new URL(req.url()).pathname;
+        requests.push([req.method(), endpoint]);
+        if (endpoint === "/api/google/sync" && lastError) {
+          lastError = null;
+          return route.fulfill({ status: 502, json: { error: "Google Calendar could not sync. Try again." } });
+        }
+        if (endpoint === "/api/google/disconnect") connected = false;
+        await route.fulfill({ json: { ok: true } });
+      });
+      await page.goto(base + "/studio?section=settings&google=connected");
+      const panel = page.getByRole("heading", { name: "Google Calendar sync" }).locator("xpath=ancestor::section");
+      await panel.getByRole("status").getByText("Google Calendar connected.").waitFor();
+      assert.equal(await page.getByRole("combobox", { name: /^Studio section/ }).inputValue(), "Settings");
+      await page.waitForURL(base + "/studio");
+      assert.equal(await panel.locator("time").getAttribute("datetime"), syncedAt);
+      await panel.getByRole("alert").getByText("Previous Google sync failed.").waitFor();
+      await panel.getByRole("button", { name: "Sync now" }).click();
+      await panel.getByRole("alert").getByText("Google Calendar could not sync. Try again.").waitFor();
+      await panel.getByRole("button", { name: "Sync now" }).click();
+      await page.getByRole("status").getByText("Google Calendar synced", { exact: true }).waitFor();
+      assert.equal(await panel.getByRole("alert").count(), 0);
+
+      let disconnectPrompt;
+      page.once("dialog", (dialog) => {
+        disconnectPrompt = dialog.message();
+        return dialog.dismiss();
+      });
+      await panel.getByRole("button", { name: "Disconnect" }).click();
+      assert.match(disconnectPrompt, /^Disconnect Google for Studio\?/);
+      assert.deepEqual(requests, [["POST", "/api/google/sync"], ["POST", "/api/google/sync"]]);
+      page.once("dialog", (dialog) => dialog.accept());
+      await panel.getByRole("button", { name: "Disconnect" }).click();
+      assert.equal(await panel.getByRole("link", { name: "Connect Google Calendar" }).getAttribute("href"), "/api/google/connect");
+      assert.deepEqual(requests.at(-1), ["POST", "/api/google/disconnect"]);
+
+      await page.goto(base + "/studio?section=settings&google=error");
+      await panel.getByRole("alert").getByText("Google Calendar setup could not finish. Try again below.").waitFor();
+      await page.waitForURL(base + "/studio");
+      tester = true;
+      connected = true;
+      await page.reload();
+      await panel.getByText("Connected", { exact: true }).waitFor();
+      await panel.getByText("Only the studio owner can manage this connection.").waitFor();
+      assert.equal(await panel.getByRole("button").count(), 0);
+      assert.equal(await panel.getByRole("link").count(), 0);
+      assert.equal(await panel.getByText("Last synced").count(), 0);
     } finally {
       await page.context().close();
     }

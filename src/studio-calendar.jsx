@@ -2,7 +2,6 @@ import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, LockKeyhole } from "lucide-react";
 import { addDays } from "../shared/studio-time.js";
 import { Badge, Button, timezoneLabel } from "./ui-shared.jsx";
-import { calendarPreviewBusyTimes } from "./calendar-preview-fixture.js";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const statuses = { pending: Clock, confirmed: Check, completed: CircleCheck };
@@ -40,11 +39,12 @@ function CalendarStatusIcon({ status }) {
 
 function AgendaEntries({ bookings, busy, renderBooking }) {
   const [expanded, setExpanded] = useState(null);
-  const entries = [...bookings.map((booking) => ({ booking, time: booking.time })), ...busy]
+  const entries = [...bookings.map((booking) => ({ booking, time: booking.time })),
+    ...busy.map(({ start, end }) => ({ time: start, end }))]
     .sort((a, b) => a.time.localeCompare(b.time));
   return entries.length ? (
     <ul className="calendar-agenda-list">
-      {entries.map(({ booking, time, end }) => booking ? (
+      {entries.map(({ booking, time, end }, index) => booking ? (
         <li key={booking.id}>
           <details className="calendar-agenda-booking" open={expanded === booking.id} onToggle={(event) => {
             if (event.currentTarget.open) setExpanded(booking.id);
@@ -65,9 +65,9 @@ function AgendaEntries({ bookings, busy, renderBooking }) {
           </details>
         </li>
       ) : (
-        <li className="calendar-agenda-busy" key={time}>
+        <li className="calendar-agenda-busy" key={`busy-${time}-${end}-${index}`}>
           <LockKeyhole size={16} aria-hidden="true" />
-          <span><small>{time}–{end}</small><strong>Busy · Google</strong></span>
+          <span><small>{time === "00:00" && end === "24:00" ? "All day" : `${time}–${end}`}</small><strong>Busy · Google</strong></span>
         </li>
       ))}
     </ul>
@@ -98,7 +98,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
   const last = addDays(shiftMonth(month, 1), -1);
   const weeks = Math.ceil((weekdayIndex(month) + dayDate(last).getUTCDate()) / 7);
   const bookings = groupByDate(data.bookings.filter((booking) => Object.hasOwn(statuses, booking.status)));
-  const busy = groupByDate(calendarPreviewBusyTimes(data.today));
+  const busy = groupByDate(data.googleBusy ?? []);
   const blocked = new Set(data.blockedDates);
   const isClosed = (day) => !data.settings.openDays.includes(dayDate(day).getUTCDay());
 
@@ -190,7 +190,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
           {Object.keys(statuses).map((status) => <li key={status}><CalendarStatusIcon status={status} />{statusLabels[status]}</li>)}
           <li><LockKeyhole size={13} aria-hidden="true" />Blocked</li>
           <li><span className="calendar-closed-swatch" aria-hidden="true" />Closed</li>
-          {busy.size > 0 && <li><span className="calendar-google-marker" aria-hidden="true">G</span>Busy · Google (sample)</li>}
+          {busy.size > 0 && <li><span className="calendar-google-marker" aria-hidden="true">G</span>Busy · Google</li>}
         </ul>
       </div>
       <DayAgenda day={selected} bookings={bookings.get(selected) || []} busy={busy.get(selected) || []}
@@ -199,7 +199,27 @@ export function StudioMonthCalendar({ data, renderBooking }) {
   );
 }
 
-export function GoogleCalendarSync() {
+export function GoogleCalendarSync({ data, action, callback, clearCallback }) {
+  const { configured, connected, lastSyncedAt, lastError } = data.google ?? {};
+  const isOwner = Object.hasOwn(data, "googleBusy");
+  const [pending, setPending] = useState("");
+  const [requestError, setRequestError] = useState("");
+  const synced = lastSyncedAt && new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium", timeStyle: "short", timeZone: data.settings.timezone,
+  }).format(new Date(lastSyncedAt));
+
+  async function update(kind) {
+    if (kind === "disconnect" && !confirm("Disconnect Google for Studio? Google busy times will no longer block slots. Your bookings calendar will stay in Google.")) return;
+    clearCallback();
+    setRequestError("");
+    setPending(kind);
+    try {
+      await action("/google/" + kind, {}, "POST", kind === "sync" ? "Google Calendar synced" : "Google Calendar disconnected", setRequestError);
+    } finally {
+      setPending("");
+    }
+  }
+
   return (
     <section className="panel padded calendar-sync">
       <div className="calendar-sync-head">
@@ -207,8 +227,13 @@ export function GoogleCalendarSync() {
           <h2>Google Calendar sync</h2>
           <p>See confirmed bookings in Google Calendar and keep personal plans out of your available booking slots.</p>
         </div>
-        <span className="calendar-sync-label">Design preview</span>
+        <span className="calendar-sync-label" data-connected={connected || undefined}>
+          {connected && <Check size={14} aria-hidden="true" />}
+          {connected ? "Connected" : "Not connected"}
+        </span>
       </div>
+      {callback === "connected" && <p role="status" className="calendar-sync-message">Google Calendar connected.</p>}
+      {callback === "error" && <p role="alert" className="error calendar-sync-message">Google Calendar setup could not finish. Try again below.</p>}
       <div className="calendar-sync-body">
         <dl className="calendar-sync-directions">
           <div>
@@ -220,19 +245,27 @@ export function GoogleCalendarSync() {
             <dd>Busy times from your personal calendar block booking slots. Studio stores only busy times, never event titles or details.</dd>
           </div>
         </dl>
-        <div className="calendar-sync-example">
-          <h3>Connected example</h3>
-          <p><Check size={16} aria-hidden="true" /> rien@example.com</p>
+        {connected && isOwner && (
           <dl>
-            <div><dt>Send bookings to</dt><dd>byriendiaa bookings</dd></div>
-            <div><dt>Block busy times from</dt><dd>Personal calendar</dd></div>
+            <div><dt>Last synced</dt><dd>{synced ? (
+              <time dateTime={lastSyncedAt}>{synced} · {timezoneLabel(data.settings.timezone)}</time>
+            ) : "Not yet synced"}</dd></div>
           </dl>
-          <small>Sample only. No account is connected.</small>
-        </div>
+        )}
       </div>
+      {(requestError || lastError) && <p className="error calendar-sync-message" role="alert">{requestError || lastError}</p>}
       <div className="calendar-sync-actions">
-        <Button secondary disabled>Connect Google Calendar</Button>
-        <p>Not available in this preview.</p>
+        {!configured ? (
+          <>
+            <Button secondary disabled>Connect Google Calendar</Button>
+            <p>Google sync isn't set up yet.</p>
+          </>
+        ) : !isOwner ? <p>Only the studio owner can manage this connection.</p> : connected ? (
+          <>
+            <Button disabled={!!pending} onClick={() => update("sync")}>{pending === "sync" ? "Syncing…" : "Sync now"}</Button>
+            <Button secondary disabled={!!pending} onClick={() => update("disconnect")}>{pending === "disconnect" ? "Disconnecting…" : "Disconnect"}</Button>
+          </>
+        ) : <a className="button" href="/api/google/connect">Connect Google Calendar</a>}
       </div>
     </section>
   );
