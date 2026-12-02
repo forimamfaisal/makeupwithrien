@@ -159,6 +159,16 @@ test("Studio offers installation help and per-device notification controls", {
   await draft.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("button", { name: "Open reminder" }).click();
   await page.locator("#today-reminders:focus").waitFor();
+  const { today } = await (await page.request.get(base + "/api/studio")).json();
+  await page.goto(base + "/studio?reminder=jobs&date=" + today);
+  const jobsHeading = page.locator("#today-jobs:focus");
+  await jobsHeading.waitFor();
+  assert.equal(await jobsHeading.textContent(), "Today’s jobs");
+  await page.goto(base + "/studio?reminder=jobs&date=" + addDays(today, -1));
+  await jobsHeading.waitFor();
+  assert.match(await jobsHeading.textContent(), /^Jobs for /);
+  await page.getByRole("button", { name: "Back to today’s jobs" }).click();
+  await page.getByRole("heading", { name: "Today’s jobs" }).waitFor();
   await page.goto(base + "/");
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);

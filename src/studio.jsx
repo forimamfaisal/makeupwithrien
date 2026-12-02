@@ -39,11 +39,14 @@ function calendarLink(booking, settings) {
 }
 
 export default function Studio({ publicData, refreshPublic, navigate }) {
-  const reminder = useRef(new URLSearchParams(location.search).get("reminder"));
+  const params = new URLSearchParams(location.search);
+  const reminder = useRef({ section: params.get("reminder"), targetDate: params.get("date") });
+  const agendaDate = (message) => message?.section === "jobs" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(message.targetDate) ? message.targetDate : null;
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
-      reminder.current === "jobs" ? "Today" : reminder.current === "payments" ? "Overview" :
+      reminder.current.section === "jobs" ? "Today" : reminder.current.section === "payments" ? "Overview" :
         getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
@@ -54,23 +57,26 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null),
     [pendingReminder, setPendingReminder] = useState(null),
-    [reminderTarget, setReminderTarget] = useState(null);
+    [reminderTarget, setReminderTarget] = useState(null),
+    [jobDate, setJobDate] = useState(() => agendaDate(reminder.current));
   const heading = useRef(null);
   const importTrigger = useRef(null);
   const restoreImportFocus = useRef(false);
   const pageFromPicker = useRef(null);
+  const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
-  function openReminder(section) {
+  function openReminder({ section, targetDate }) {
     setPendingReminder(null);
     setPage(section === "jobs" ? "Today" : "Overview");
-    setReminderTarget({ section });
+    setJobDate(agendaDate({ section, targetDate }));
+    setReminderTarget({ section, targetDate });
   }
   useEffect(() => {
     if (!ready || !navigator.serviceWorker) return;
     const receive = ({ data: message }) => {
       if (message?.type !== "studio-reminder" || !["jobs", "payments"].includes(message.section)) return;
-      if (importBooking || document.querySelector("dialog[open]")) setPendingReminder(message.section);
-      else openReminder(message.section);
+      if (importBooking || document.querySelector("dialog[open]")) setPendingReminder(message);
+      else openReminder(message);
     };
     navigator.serviceWorker.addEventListener("message", receive);
     return () => navigator.serviceWorker.removeEventListener("message", receive);
@@ -80,22 +86,25 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }, [ready, page, publicData.settings.businessName]);
   useEffect(() => {
     if (!ready) return;
-    const sectionName = reminderTarget?.section || reminder.current;
+    const message = reminderTarget !== lastReminder.current ? reminderTarget : reminder.current;
+    const sectionName = message?.section;
     if (sectionName === "jobs" || sectionName === "payments") {
-      const section = sectionName === "jobs" ? "today-reminders" : "money-alerts-title";
+      const section = sectionName === "jobs" ? (agendaDate(message) ? "today-jobs" : "today-reminders") : "money-alerts-title";
       const target = document.getElementById(section);
       target?.focus();
       target?.scrollIntoView();
       const url = new URL(location.href);
       url.searchParams.delete("reminder");
+      url.searchParams.delete("date");
       history.replaceState(history.state, "", url);
       reminder.current = null;
-      if (reminderTarget) setReminderTarget(null);
+      lastReminder.current = reminderTarget;
     } else if (pageFromPicker.current !== page) heading.current?.focus();
     pageFromPicker.current = null;
   }, [ready, page, reminderTarget]);
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
+    if (page !== "Today") setJobDate(null);
   }, [page]);
   useLayoutEffect(() => {
     if (importBooking || !restoreImportFocus.current) return;
@@ -392,7 +401,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             </section>
           )}
           {page === "Today" && (
-            <StudioToday data={data} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
+            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
           )}
           {page === "Overview" && (
             <Overview
@@ -839,9 +848,11 @@ ${transfer}Terima kasih dear🤍`;
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
-function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
+function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice }) {
   const { bookings, invoices, settings, today } = data;
   const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
+  const datedAgenda = jobDate && jobDate !== today;
+  const agenda = datedAgenda ? bookings.filter((booking) => booking.date === jobDate && booking.status !== "cancelled") : jobs;
   const jobIds = new Set(jobs.map((booking) => booking.id));
   const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
   const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
@@ -876,16 +887,17 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
   return (
     <>
       <nav className="today-jumps" aria-label="On this page">
-        <a href="#today-jobs">Jobs <span>{jobs.length}</span></a>
+        <a href="#today-jobs">Jobs <span>{agenda.length}</span></a>
         <a href="#today-payments">Payments <span>{payments.length}</span></a>
         <a href="#today-reminders">Reminders <span>{reminders.length}</span></a>
       </nav>
       <div className="today-layout">
         <section className="today-section" aria-labelledby="today-jobs">
-          <h2 id="today-jobs" tabIndex={-1}>Today’s jobs</h2>
-          {jobs.length ? (
+          <h2 id="today-jobs" tabIndex={-1}>{datedAgenda ? "Jobs for " + dateLabel(jobDate, { weekday: "long", year: "numeric" }) : "Today’s jobs"}</h2>
+          {datedAgenda && <button className="text-button" type="button" onClick={onToday}>Back to today’s jobs</button>}
+          {agenda.length ? (
             <ol className="today-agenda" role="list">
-              {jobs.map((job) => {
+              {agenda.map((job) => {
                 const mapLink = job.maps_url || (job.address
                   ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`
                   : null);
@@ -913,7 +925,7 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
                 );
               })}
             </ol>
-          ) : <p className="today-empty">No jobs scheduled for today.</p>}
+          ) : <p className="today-empty">{datedAgenda ? "No jobs scheduled for this date." : "No jobs scheduled for today."}</p>}
         </section>
         <div className="today-followups">
           <section className="today-section" aria-labelledby="today-payments">

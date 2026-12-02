@@ -85,6 +85,7 @@ test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send d
   assert.equal(message.title, "Tomorrow: 1 job · 3 DP unpaid · 1 due H-7");
   assert.equal(message.body, "10:00 · Dita · TEST Park\nOpen Studio to review payments.");
   assert.equal(message.section, "jobs");
+  assert.equal(message.targetDate, "2026-11-01");
 });
 
 test("daily delivery captures one encrypted POST per device, deduplicates overlap, and removes a 410 subscription", async () => {

@@ -32,6 +32,7 @@ export function reminderMessage({ jobs, deposits, balances }, tomorrow) {
     body: lines.join("\n"),
     tag: "studio-reminder-" + tomorrow,
     section: jobs.length ? "jobs" : "payments",
+    targetDate: tomorrow,
   };
 }
 
