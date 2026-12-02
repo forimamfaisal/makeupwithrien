@@ -131,13 +131,13 @@ function phoneNumber(text) {
 
 function readyTimes(text) {
   const times = [];
-  for (const match of text.matchAll(/\b(?:ready(?:\s+by)?|siap|selesai|finish(?:ed)?)(?:\s+(?:by|at|paling lambat|jam|pukul|sebelum|maksimal))*\s*[:=]?\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(am|pm|pagi|siang|sore|malam))?(?![\d.:])/gi)) {
+  for (const match of text.matchAll(/\b(?:ready(?:\s+by)?|siap|selesai|finish(?:ed)?)(?:\s+(?:by|at|paling lambat|jam|pukul|sebelum|maksimal))*\s*[:=]?\s*(\d{1,2})(?:[:.](\d{2}))?(?:\s*(am|pm|pagi|siang|sore|malam))?(?![\w:]|\.\d)/gi)) {
     let hour = +match[1];
     const minute = +(match[2] || 0);
     const period = match[3]?.toLowerCase();
     if (["am", "pm"].includes(period) && (hour < 1 || hour > 12)) continue;
-    if (period === "am" && hour === 12) hour = 0;
-    if (["pm", "siang", "sore", "malam"].includes(period) && hour < 12) hour += 12;
+    if (hour === 12 && ["am", "malam"].includes(period)) hour = 0;
+    else if (hour > 0 && hour < 12 && ["pm", "siang", "sore", "malam"].includes(period)) hour += 12;
     if (hour < 24 && minute < 60) times.push([hour, minute].map((n) => String(n).padStart(2, "0")).join(":"));
   }
   return times;

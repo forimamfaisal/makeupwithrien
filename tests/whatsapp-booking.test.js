@@ -67,3 +67,14 @@ test("a retouch modifier upgrades a named package while preserving its hair opti
   assert.equal(parse("The Graduate Makeup Only without retouch").fields.serviceId?.value, String(services[6].id));
   assert.equal(parse("The Graduate Makeup Only + retouch", services.filter((item) => item.id !== services[7].id)).fields.serviceId, undefined);
 });
+
+test("ready-by times retain punctuation and Indonesian time-of-day qualifiers", () => {
+  const phrases = [
+    "Siap jam 8 malam.", "Siap jam 11:00.", "Siap pukul 8.30 pagi.",
+    "Selesai jam 1 siang.", "Siap jam 4 sore.", "Siap jam 12 malam.",
+    "Siap jam 12 siang.", "Ready by 11:00 am.", "Siap jam 11:000.",
+  ];
+  assert.deepEqual(phrases.map((phrase) => parse(phrase).fields.readyBy?.value), [
+    "20:00", "11:00", "08:30", "13:00", "16:00", "00:00", "12:00", "11:00", undefined,
+  ]);
+});
