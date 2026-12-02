@@ -97,7 +97,7 @@ test("Studio section links persist through sign-in, Back, Forward and reload", {
   }), { mode: 0o600 });
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
   await page.route("**/*", (route) =>
     route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
   );
@@ -109,6 +109,13 @@ test("Studio section links persist through sign-in, Back, Forward and reload", {
   await page.getByLabel("Studio password").fill(password);
   await page.getByRole("button", { name: "Open my studio" }).click();
   await heading("Today").waitFor();
+  const dock = await studioNav(page).evaluate((nav) => ({
+    bottom: nav.getBoundingClientRect().bottom,
+    viewport: window.innerHeight,
+    scrollHeight: document.documentElement.scrollHeight,
+  }));
+  assert.equal(dock.scrollHeight, dock.viewport, "Today should fit in the viewport");
+  assert.ok(Math.abs(dock.bottom - dock.viewport) <= 1, `Studio tab bar is not docked: ${JSON.stringify(dock)}`);
   await tapSection(page, "Bookings");
   await page.waitForURL(root + "&section=bookings");
   await tapSection(page, "Invoices");
