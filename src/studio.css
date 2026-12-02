@@ -316,6 +316,216 @@
   flex-shrink: 0;
 }
 
+.booking-entry-actions,
+.wa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.booking-entry-actions {
+  justify-content: flex-end;
+}
+
+.wa-booking {
+  max-width: 1080px;
+  padding-bottom: 24px;
+}
+
+.wa-booking .wa-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+
+.wa-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.wa-stage [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+
+.wa-booking h1 {
+  margin: 12px 0 4px;
+  font-size: clamp(1.625rem, 4vw, 2rem);
+}
+
+.wa-intro {
+  max-width: 64ch;
+  margin: 0 0 20px;
+  color: var(--text-muted);
+}
+
+.wa-pane {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.wa-paste {
+  max-width: 760px;
+}
+
+.wa-paste .wa-field textarea {
+  background: var(--bg);
+  line-height: 1.55;
+}
+
+.wa-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.wa-pane fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 20px;
+  border: 0;
+}
+
+.wa-pane legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.wa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.wa-field {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa-field-wide {
+  grid-column: 1 / -1;
+}
+
+.wa-field > label {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.wa-field :is(input, select, textarea) {
+  font-size: 1rem;
+}
+
+.wa-field small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.wa-field small svg {
+  vertical-align: -0.12em;
+}
+
+.wa-field small.wa-found {
+  color: var(--success);
+}
+
+.wa-field small.wa-check {
+  color: var(--warning);
+}
+
+.wa-save {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.wa-save p {
+  margin: 6px 0 12px;
+  color: var(--text-muted);
+}
+
+.wa-save p.error {
+  color: var(--error);
+}
+
+.wa-paste .wa-actions {
+  margin-top: 16px;
+}
+
+.wa-actions .button {
+  min-height: 44px;
+}
+
+.wa-source {
+  background: var(--bg);
+}
+
+.wa-source summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.wa-source summary > span {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.wa-source ol {
+  max-height: 540px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-source li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.wa-source li strong {
+  font-size: 0.8125rem;
+}
+
+.wa-source li p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+  .wa-review {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .booking-entry-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .wa-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Overview operational queues, metrics & panels */
 .overview-action-grid {
   display: grid;
