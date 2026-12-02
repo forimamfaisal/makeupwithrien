@@ -6,6 +6,8 @@ export const daysBetween = (from, to) => Math.round(dayNumber(to) - dayNumber(fr
 export const openBooking = (status) => status === "pending" || status === "confirmed";
 export const balanceDeadline = (date) => addDays(date, -7);
 export const depositMinimum = (total) => Math.ceil(total / 2);
+export const paymentToConfirm = (total, date, today) =>
+  balanceDeadline(date) < today ? total : depositMinimum(total);
 
 export function bookingPayment(booking, invoice) {
   const total = invoice ? invoice.amount : booking.price;
@@ -28,7 +30,8 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
     // Inside H-7 the full amount is due before the date can be secured.
     const half = depositMinimum(total);
     const deadline = balanceDeadline(b.date);
-    const deposit = paid < half && deadline <= today ? total : half;
+    const deposit = deadline < today ? paymentToConfirm(total, b.date, today) :
+      paid < half && deadline === today ? total : half;
     const due = invoice ? invoice.due : deadline > today ? deadline : today;
     const item = {
       id: b.id,
