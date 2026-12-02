@@ -1738,6 +1738,16 @@ test("browser booking and Studio regressions", {
         assert.ok(brand.x + brand.width <= (await controls[1].boundingBox()).x);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
+      await page.getByRole("button", { name: "Add booking" }).click();
+      const manual = page.getByRole("dialog");
+      await manual.locator('input[type="date"]').fill(day);
+      await manual.locator(".time-button").first().click();
+      await manual.getByRole("button", { name: "Continue to client details" }).click();
+      await manual.getByRole("heading", { name: "Add client details", exact: true }).waitFor();
+      assert.ok(await manual.getByText("Saving doesn't message the client.", { exact: true }).isVisible());
+      assert.equal(await manual.getByRole("checkbox").count(), 0);
+      assert.ok(await manual.getByRole("button", { name: "Save pending booking" }).isVisible());
+      await manual.getByRole("button", { name: "Close dialog" }).click();
       const unpaid = page.locator(".booking-row").filter({ hasText: "TEST Unpaid" });
       const payment = unpaid.getByRole("group", { name: "Payment" });
       const record = payment.getByRole("button", { name: "Record DP" });

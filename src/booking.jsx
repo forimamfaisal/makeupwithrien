@@ -264,10 +264,10 @@ export function BookingModal({
       title={
         step === 0
           ? "Choose a date and time."
-          : "Add your details."
+          : ownerMode ? "Add client details" : "Add your details."
       }
       onClose={onClose}
-      status={busy ? t("Sending your request…") : ""}
+      status={busy ? ownerMode ? "Saving…" : t("Sending your request…") : ""}
       steadyBackdrop={!ownerMode}
       footer={step === 0 ? (
         <div className="booking-continue" hidden={inquiry}>
@@ -275,7 +275,7 @@ export function BookingModal({
             {time ? bookingMessage("selectedDate", { date: dateLabel(date, { weekday: "short" }), time, zone: timezoneLabel(s.timezone) }) : t("Choose an available time to continue.")}
           </p>
           <Button type="submit" form="booking-request" className="full" aria-describedby={nextHintId} disabled={!time || inquiry}>
-            {t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
+            {ownerMode ? "Continue to client details" : t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
       ) : null}
@@ -629,14 +629,18 @@ export function BookingModal({
                 }
               />
             </Field>
-            <p className="muted small-copy">
-              By sending this request, you agree to be contacted by the studio
-              about your booking. No payment is taken here.
-            </p>
-            <BookingTerms />
-            <label className="terms-consent">
-              <input type="checkbox" required /> <span>{bookingMessage("termsConsent")}</span>
-            </label>
+            {ownerMode ? <p className="muted small-copy">Saving doesn't message the client.</p> : (
+              <>
+                <p className="muted small-copy">
+                  By sending this request, you agree to be contacted by the studio
+                  about your booking. No payment is taken here.
+                </p>
+                <BookingTerms />
+                <label className="terms-consent">
+                  <input type="checkbox" required /> <span>{bookingMessage("termsConsent")}</span>
+                </label>
+              </>
+            )}
             <p className="small-copy">
               {bookingMessage("bookingConfirmation")}
             </p>
@@ -652,9 +656,9 @@ export function BookingModal({
           onClick={(event) => { pointerSubmit.current = step === 1 && event.detail > 0; }}
         >
           {busy
-            ? "Sending your request…"
+            ? ownerMode ? "Saving…" : "Sending your request…"
             : ownerMode
-              ? "Request appointment"
+              ? "Save pending booking"
               : "Send booking request"}{" "}
           <ArrowRight size={17} aria-hidden="true" />
         </Button>}
