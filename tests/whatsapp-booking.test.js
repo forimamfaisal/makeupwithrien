@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { rienCatalog } from "../shared/catalog.js";
+import { parseWhatsAppBooking } from "../src/whatsapp-booking.js";
+
+const services = rienCatalog.map((item, index) => ({ ...item, id: index + 1, active: 1 }));
+const now = new Date("2026-12-01T18:00:00Z");
+const parse = (chat, catalog = services) => parseWhatsAppBooking(chat, catalog, { now });
+
+test("imports a multiline Indonesian export with per-field provenance", () => {
+  const result = parse(`[02/12/26 14.03] Demo Client: Kak, mau The Graduate, makeup saja untuk dua orang Sabtu, 12 Des.
+[02/12/26 14.05] Demo Client: Nama: Nara Demo
+No. WA: +62 800-0000-0001
+Alamat: Jalan Uji Coba 12
+Patokan: Gedung Contoh
+[02/12/26 14.08] Demo Client: Harus siap paling lambat jam 10.30 pagi.
+Catatan: Tolong gunakan produk tanpa pewangi.
+Transport Rp 75.000`);
+  assert.deepEqual(result.fields, {
+    name: { value: "Nara Demo", message: 2 },
+    serviceId: { value: "7", message: 1 },
+    partySize: { value: "2", message: 1 },
+    date: { value: "2026-12-12", message: 1 },
+    phone: { value: "+6280000000001", message: 2 },
+    address: { value: "Jalan Uji Coba 12", message: 2 },
+    patokan: { value: "Gedung Contoh", message: 2 },
+    notes: { value: "Tolong gunakan produk tanpa pewangi.", message: 3 },
+    readyBy: { value: "10:30", message: 3 },
+  });
+  assert.equal(result.messages.length, 3);
+});
+
+test("anchors relative dates to export timestamps and unheaded copies to WIB today", () => {
+  assert.deepEqual(parse("30/11/26, 14:03 - Demo: Ready by 2 pm besok").fields, {
+    name: { value: "Demo", message: 1 },
+    date: { value: "2026-12-01", message: 1 },
+    readyBy: { value: "14:00", message: 1 },
+  });
+  assert.equal(parse("For lusa").fields.date.value, "2026-12-04");
+  assert.equal(parse("Hari Sabtu").fields.date.value, "2026-12-05");
+  assert.equal(parse("On 23 Jan").fields.date.value, "2027-01-23");
+});
+
+test("leaves overlapping suggestions and invalid or absent data blank", () => {
+  const { fields } = parse(`02/12/26, 14:03 - Rien: 12 Des atau 13 Des?
+02/12/26, 14:05 - Demo: The Graduate. Siap jam 25:10. Acara jam 14.00.
+Nomor WA: 082
+Transport: Rp 150.000`);
+  assert.deepEqual(fields, { date: { conflict: true } });
+  assert.deepEqual(parse("Tanggal 31 Feb").fields, {});
+  assert.deepEqual(parse("Catatan: Jangan booking besok.").fields, {
+    notes: { value: "Jangan booking besok.", message: 1 },
+  });
+});
+
+test("matches active exact packages including retouch, not a shorter package prefix", () => {
+  const service = services[7];
+  assert.equal(parse(service.name).fields.serviceId.value, String(service.id));
+  assert.equal(parse("The Graduate, makeup saja", services.map((item) => ({ ...item, active: 0 }))).fields.serviceId, undefined);
+  const custom = { name: "Demo Custom Package", id: "custom", category: "Custom", active: true };
+  assert.equal(parse("I'd like Demo Custom Package", [custom]).fields.serviceId.value, "custom");
+});

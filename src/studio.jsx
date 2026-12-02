@@ -6,6 +6,7 @@ import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studi
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -43,9 +44,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [toast, setToast] = useState(null),
     [invoice, setInvoice] = useState(null),
     [newBooking, setNewBooking] = useState(false),
+    [importBooking, setImportBooking] = useState(false),
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
   const heading = useRef(null);
+  const importTrigger = useRef(null);
+  const restoreImportFocus = useRef(false);
   const pageFromPicker = useRef(null);
   const ready = !!data && !!auth?.authenticated;
   useEffect(() => {
@@ -59,6 +63,11 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
   }, [page]);
+  useLayoutEffect(() => {
+    if (importBooking || !restoreImportFocus.current) return;
+    restoreImportFocus.current = false;
+    importTrigger.current?.focus();
+  }, [importBooking]);
   async function load() {
     try {
       const a = await api("/auth");
@@ -114,6 +123,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }
   async function logout() {
     await api("/logout", {});
+    setImportBooking(false);
     setData(null);
     setAuth({ ...auth, authenticated: false });
   }
@@ -169,8 +179,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
   function changePage(title, fromPicker = false) {
     if (fromPicker && title !== page) pageFromPicker.current = title;
+    if (title !== page) setImportBooking(false);
     setPage(title);
     setError("");
+  }
+  function closeImport() {
+    restoreImportFocus.current = true;
+    setImportBooking(false);
   }
   function invoiceFromBooking(b) {
     const existing = data.invoices.find((i) => i.booking_id === b.id);
@@ -257,7 +272,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </div>
         </header>
         <div className="workspace-content">
-          <div className="workspace-title">
+          <div className="workspace-title" hidden={page === "Bookings" && importBooking}>
             <div>
               <h1 ref={heading} tabIndex={-1}>{page === "Overview" ? "Welcome to your studio." : page}</h1>
               <p>
@@ -283,13 +298,22 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               </Button>
             )}
             {page === "Bookings" && (
-              <Button
-                type="button"
-                disabled={!data.services.some((item) => item.active)}
-                onClick={fromTrigger(() => setNewBooking(true))}
-              >
-                <Plus size={17} aria-hidden="true" /> Add booking
-              </Button>
+              <div className="booking-entry-actions">
+                <Button
+                  ref={importTrigger}
+                  secondary
+                  disabled={!data.services.some((item) => item.active)}
+                  onClick={() => setImportBooking(true)}
+                >
+                  <MessageCircle size={17} aria-hidden="true" /> Paste from WhatsApp
+                </Button>
+                <Button
+                  disabled={!data.services.some((item) => item.active)}
+                  onClick={fromTrigger(() => setNewBooking(true))}
+                >
+                  <Plus size={17} aria-hidden="true" /> Add booking
+                </Button>
+              </div>
             )}
             {page === "Services" && (
               <Button
@@ -331,7 +355,21 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               onViewInvoice={setViewInvoice}
             />
           )}
-          {page === "Bookings" && (
+          {page === "Bookings" && (importBooking ? (
+            <WhatsAppBooking
+              services={data.services}
+              settings={s}
+              today={today}
+              onClose={closeImport}
+              onSave={async (values, onError) => {
+                if (await action("/bookings", values, "POST", "Pending booking saved", onError)) {
+                  closeImport();
+                  return true;
+                }
+                return false;
+              }}
+            />
+          ) : (
             <>
               <Bookings
                 data={data}
@@ -342,7 +380,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 <BookingCalendar path={data.calendarPath} action={action} />
               )}
             </>
-          )}
+          ))}
           {page === "Invoices" && (
             <Invoices
               data={data}
