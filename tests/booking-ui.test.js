@@ -180,6 +180,15 @@ test("Studio offers installation help and per-device notification controls", {
   await page.getByRole("button", { name: "Save studio settings" }).click();
   await openReminder.click();
   await page.locator("#today-reminders:focus").waitFor();
+  await page.getByRole("combobox").selectOption("Overview");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const passwordField = page.getByLabel("Studio password", { exact: true });
+  await passwordField.waitFor();
+  await deliver();
+  await page.waitForURL((url) => url.searchParams.get("reminder") === "jobs");
+  await passwordField.fill(password);
+  await page.getByRole("button", { name: "Open my studio" }).click();
+  await page.locator("#today-reminders:focus").waitFor();
   await page.goto(base + "/");
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);

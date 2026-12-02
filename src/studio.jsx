@@ -73,10 +73,18 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     setReminderTarget({ section, targetDate });
   }
   useEffect(() => {
-    if (!ready || !navigator.serviceWorker) return;
+    if (!navigator.serviceWorker) return;
     const receive = ({ data: message }) => {
       if (message?.type !== "studio-reminder" || !["jobs", "payments"].includes(message.section)) return;
-      if (importBooking || settingsDirty || document.querySelector("dialog[open]")) setPendingReminder(message);
+      if (!ready) {
+        const url = new URL(location.href);
+        url.searchParams.set("reminder", message.section);
+        const date = agendaDate(message);
+        if (date) url.searchParams.set("date", date);
+        else url.searchParams.delete("date");
+        history.replaceState(history.state, "", url);
+        openReminder(message);
+      } else if (importBooking || settingsDirty || document.querySelector("dialog[open]")) setPendingReminder(message);
       else openReminder(message);
     };
     navigator.serviceWorker.addEventListener("message", receive);
