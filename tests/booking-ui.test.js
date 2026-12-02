@@ -262,6 +262,42 @@ test("Studio offers installation help and per-device notification controls", {
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);
 });
 
+test("Studio saves other draft fields when a first financial record locks currency", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  await page.goto(base + "/studio?section=settings");
+  const currency = page.locator(".field").filter({ hasText: "Currency" }).locator("select");
+  await currency.selectOption("USD");
+  await page.getByLabel("Tagline", { exact: true }).fill("Synthetic tagline after currency lock");
+  await page.getByRole("button", { name: "Bookings", exact: true }).click();
+  const invoice = await page.request.post(base + "/api/invoices", {
+    data: {
+      client: "TEST First financial record", description: "TEST invoice", amount: 100000,
+      date: publicData.today, due: publicData.today,
+    },
+  });
+  assert.ok(invoice.ok());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  // The UI has not refreshed, so the server must enforce the newly locked currency.
+  assert.equal(await currency.inputValue(), "USD");
+  await page.getByRole("button", { name: "Save studio settings" }).click();
+  await page.getByText(/Currency was not changed/).waitFor();
+  assert.ok(await currency.isDisabled());
+  assert.equal(await currency.inputValue(), publicData.settings.currency);
+  const { settings } = await (await page.request.get(base + "/api/studio")).json();
+  assert.equal(settings.currency, publicData.settings.currency);
+  assert.equal(settings.tagline, "Synthetic tagline after currency lock");
+});
+
 test("only a standalone Studio launch hides Studio installation help", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

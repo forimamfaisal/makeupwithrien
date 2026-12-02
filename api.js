@@ -1063,23 +1063,26 @@ export function createApp({
       .filter(([key]) => !patch || Object.hasOwn(req.body, key))
       .map(([key, value]) => [key, JSON.stringify(value)]));
     if (!Object.keys(encoded).length) return res.json({ ok: true });
-    const result = await db.prepare(`
+    const updated = await db.prepare(`
       UPDATE settings SET value=changes.value
       FROM json_each(?) AS changes WHERE settings.key=changes.key
       AND (
-        ? IS NULL OR (SELECT value FROM settings WHERE key='currency') = ?
+        ? IS NULL OR (? AND settings.key <> 'currency')
+        OR (SELECT value FROM settings WHERE key='currency') = ?
         OR (
           NOT EXISTS (SELECT 1 FROM bookings) AND NOT EXISTS (SELECT 1 FROM invoices)
           AND NOT EXISTS (SELECT 1 FROM expenses)
         )
       )
-    `).run(JSON.stringify(encoded), encoded.currency ?? null, encoded.currency ?? null);
-    if (!result.meta.changes)
+      RETURNING key
+    `).bind(JSON.stringify(encoded), encoded.currency ?? null, Number(patch), encoded.currency ?? null).all();
+    if (!patch && !updated.length)
       throw error(
         400,
         "Currency cannot change once bookings or financial records exist. This keeps your income records consistent.",
       );
-    res.json({ ok: true });
+    const currencyLocked = patch && Object.hasOwn(encoded, "currency") && !updated.some(({ key }) => key === "currency");
+    res.json(currencyLocked ? { ok: true, currencyLocked } : { ok: true });
   }
   app.put("/api/settings", auth, saveSettings);
   app.patch("/api/settings", auth, saveSettings);

@@ -297,6 +297,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     );
   const s = data.settings,
     today = data.today;
+  const currencyLocked = data.bookings.length > 0 || data.invoices.length > 0 || data.expenses.length > 0;
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
   const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
@@ -582,7 +583,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <>
               <Settings
                 data={data}
-                values={{ ...s, ...settingsDraft }}
+                values={{ ...s, ...settingsDraft, currency: currencyLocked ? s.currency : settingsDraft.currency ?? s.currency }}
+                currencyLocked={currencyLocked}
                 dirty={settingsDirty}
                 busy={settingsSaving}
                 onChange={(key, value) => setSettingsDraft((current) => {
@@ -595,12 +597,22 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                   return next;
                 })}
                 onSave={async () => {
+                  const patch = { ...settingsDraft };
+                  const lockedDraft = currencyLocked && Object.hasOwn(patch, "currency");
+                  if (lockedDraft) delete patch.currency;
+                  const showToast = toastAfterAction();
                   setSettingsSaving(true);
+                  setError("");
                   try {
-                    if (await action("/settings", settingsDraft, "PATCH", "Studio settings saved")) {
-                      setSettingsDraft({});
-                      await refreshPublic();
-                    }
+                    const saved = await api("/settings", patch, "PATCH");
+                    await load();
+                    setSettingsDraft({});
+                    await refreshPublic();
+                    showToast(lockedDraft || saved.currencyLocked
+                      ? "Currency was not changed because the studio now has a booking or financial record."
+                      : "Studio settings saved");
+                  } catch (e) {
+                    setError(e.message);
                   } finally {
                     setSettingsSaving(false);
                   }
@@ -3014,8 +3026,7 @@ function Availability({ data, action, onSettings }) {
     </div>
   );
 }
-function Settings({ data, values: v, dirty, busy, onChange, onSave }) {
-  const change = onChange;
+function Settings({ values: v, currencyLocked, dirty, busy, onChange: change, onSave }) {
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
     <form
@@ -3082,11 +3093,7 @@ function Settings({ data, values: v, dirty, busy, onChange, onSave }) {
                 <select
                   value={v.currency}
                   onChange={(e) => change("currency", e.target.value)}
-                  disabled={
-                    data.invoices.length > 0 ||
-                    data.bookings.length > 0 ||
-                    data.expenses.length > 0
-                  }
+                  disabled={currencyLocked}
                 >
                   {["IDR", "USD", "SGD", "MYR", "AUD", "GBP", "EUR"].map(
                     (c) => (
