@@ -40,6 +40,12 @@ test("a confirmed booking without an invoice is due at H-7 or today", () => {
   const { due, deposit } = moneyAlerts({ today, bookings: [booking("close", "2026-12-04"), booking("far", "2026-12-20")], invoices: [] });
   assert.deepEqual(deposit.map((x) => [x.id, x.due, x.deposit]), [["close", today, 1000000], ["far", "2026-12-13", 500000]]);
   assert.equal(due.length, 0);
+  const atH7 = moneyAlerts({
+    today,
+    bookings: [booking("h7", "2026-12-09")],
+    invoices: [invoice("I7", "h7", 1000000, 500000, today)],
+  });
+  assert.deepEqual([atH7.deposit.length, atH7.due.map((x) => [x.id, x.balance])], [0, [["h7", 500000]]]);
 });
 
 test("monthly totals compare income with expenses by category", () => {

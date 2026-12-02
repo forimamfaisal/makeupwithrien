@@ -808,7 +808,7 @@ function alertDraft(item, s) {
   const ask = {
     deposit:
       item.deposit === item.total
-        ? `mohon pelunasan sebesar ${amount(item.balance)}${appointment} agar jadwal bisa dikonfirmasi, karena appointment kurang dari 7 hari lagi.`
+        ? `mohon pelunasan sebesar ${amount(item.balance)}${appointment} agar jadwal bisa dikonfirmasi, karena appointment ${item.days ? `tinggal ${item.days} hari lagi` : "hari ini"}.`
         : `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
     due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)} (H-7).`,
     overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
@@ -1985,8 +1985,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
 }
 const monthName = (month, options = { month: "long", year: "numeric" }) =>
   new Date(month + "-01T12:00").toLocaleDateString("en-GB", options);
-function MonthSummary({ data, month: picked, setMonth }) {
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(picked) ? picked : data.today.slice(0, 7);
+function MonthSummary({ data, month, setMonth }) {
   const currency = data.settings.currency;
   const history = monthHistory(data, month);
   const current = history.at(-1),
@@ -2079,7 +2078,8 @@ function MonthSummary({ data, month: picked, setMonth }) {
   );
 }
 function Income({ data, onView, action }) {
-  const [month, setMonth] = useState(data.today.slice(0, 7));
+  const [picked, setMonth] = useState(data.today.slice(0, 7));
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(picked) ? picked : data.today.slice(0, 7);
   const [expenseForm, setExpenseForm] = useState(null);
   const rows = data.invoices.filter((i) => i.date.startsWith(month));
   const expenses = data.expenses.filter((e) => e.date.startsWith(month));
@@ -2139,7 +2139,7 @@ function Income({ data, onView, action }) {
         <Field
           label="Month"
           type="month"
-          value={month}
+          value={picked}
           required
           onChange={(e) => e.target.value && setMonth(e.target.value)}
         />
