@@ -15,6 +15,7 @@ const timestamp = /^(?:\[(\d{1,4}[./-]\d{1,2}[./-]\d{2,4})[,]?\s+\d{1,2}[:.]\d{2
 const ambiguousDate = (key) => ({ key, check: "Check: confirm the exact date and year" });
 const ambiguousTime = (key) => ({ key, check: "Check: morning or evening?" });
 const ambiguousService = { key: "service", check: "Check: confirm the package and add-ons" };
+const ambiguousAddOns = { key: "add-ons", check: "Check add-ons" };
 
 function isoDate(year, month, day) {
   if (year < 100) year += 2000;
@@ -89,45 +90,28 @@ function variantOptions({ name, category }) {
   return { hair: /(?:hairdo|hijabdo)/i.test(variant), retouch: /\bretouch\b/i.test(variant) };
 }
 
-function declinesOption(text, option) {
-  const no = "(?:tidak|nggak|gak|no)";
-  const before = `\\b(?:tanpa|without|${no})\\s+(?:(?:perlu|usah)\\s+)?(?:${option})\\b`;
-  const after = `\\b(?:${option})\\b(?:[ \\t]*[:=：][ \\t]*|[ \\t]+)(?:${no}\\b(?:[ \\t]+(?:perlu|usah))?|-)(?=[ \\t]*(?:$|[\\n,;.!?]))`;
-  return new RegExp(before + "|" + after, "i").test(text);
-}
-
 function serviceMatches(text, services) {
   const normalized = normalize(text);
-  const negatesRetouch = declinesOption(text, "retouch");
   const exact = services.filter(({ name }) => includesWords(normalized, normalize(name)));
+  let remaining = " " + normalized + " ";
+  for (const name of exact.map((item) => normalize(item.name)).sort((a, b) => b.length - a.length)) {
+    const words = " " + name + " ";
+    while (remaining.includes(words)) remaining = remaining.replace(words, " ");
+  }
+  if (/\b(?:retouch|hairdo|hijabdo)\b/.test(remaining)) return { ids: [], checkAddOns: true };
   if (exact.length) {
     const distinct = exact.filter(({ name }) => !exact.some((other) =>
       other.name !== name && includesWords(normalize(other.name), normalize(name)) &&
       !includesWords(normalized.replaceAll(normalize(other.name), " "), normalize(name))));
-    return distinct.flatMap(({ id, name, category }) => {
-      const base = normalize(name);
-      const requestsRetouch = !negatesRetouch && !/\bretouch\b/i.test(name) &&
-        ["retouch", "with retouch", "dengan retouch", "pakai retouch", "plus retouch", "tambah retouch"]
-          .some((modifier) => includesWords(normalized, base + " " + modifier));
-      if (!requestsRetouch) return [id];
-      const { hair } = variantOptions({ name, category });
-      const upgrades = services.filter((item) => {
-        const options = variantOptions(item);
-        return item.category === category && options.retouch && options.hair === hair;
-      });
-      return upgrades.length === 1 ? [upgrades[0].id] : [];
-    });
+    return { ids: distinct.map(({ id }) => id) };
   }
-  const pool = categoryServices(text, services);
-  const hair = /\b(?:hairdo|hijabdo)\b/i.test(text) && !declinesOption(text, "hairdo|hijabdo");
   const only = /\b(?:makeup only|make up only|makeup saja|make up saja|mua saja)\b/i.test(text);
-  const retouch = /\bretouch\b/i.test(text) && !negatesRetouch;
-  if (!only) return [];
-  const variants = pool.filter((item) => {
+  if (!only) return { ids: [] };
+  const variants = categoryServices(text, services).filter((item) => {
     const options = variantOptions(item);
-    return options.retouch === retouch && options.hair === hair;
+    return !options.retouch && !options.hair;
   });
-  return variants.length === 1 ? [variants[0].id] : [];
+  return { ids: variants.length === 1 ? [variants[0].id] : [] };
 }
 
 function phoneNumbers(text) {
@@ -171,10 +155,10 @@ const templateCount = (text) => {
   return count ? countValue(count[1]) : null;
 };
 
-function addOnRequest(value, party) {
+function addOnRequest(value, party, isHair = false) {
   if (!value) return undefined;
-  if (/^(?:-|tidak|no|nggak|enggak|tanpa|none)$/i.test(value)) return false;
-  if (/^(?:ya|iya|yes|mau|hairdo|hijabdo)$/i.test(value)) return true;
+  if (/^(?:-|tidak|no|nggak|gak|enggak|tanpa|none)$/i.test(value)) return false;
+  if (/^(?:ya|iya|yes|mau)$/i.test(value) || (isHair && /^(?:hairdo|hijabdo)$/i.test(value))) return true;
   const count = templateCount(value);
   if (count === 0) return false;
   if (count !== null && count === party) return true;
@@ -182,12 +166,13 @@ function addOnRequest(value, party) {
 }
 
 function templatePackage({ occasion, hair, retouch, party }, services) {
-  const matchingIds = new Set(occasion ? serviceMatches(occasion, services) : []);
+  const { ids, checkAddOns } = serviceMatches(occasion ?? "", services);
+  const matchingIds = new Set(ids);
   const exact = services.filter(({ id }) => matchingIds.has(id));
   const pool = exact.length ? services.filter(({ category }) => category === exact[0].category) :
     occasion ? services.filter(({ category }) => normalize(category ?? "") === normalize(occasion)) : [];
   const category = new Set(pool.map((item) => item.category));
-  const hairRequest = addOnRequest(hair, party);
+  const hairRequest = addOnRequest(hair, party, true);
   const retouchRequest = addOnRequest(retouch, party);
   const bridalHair = hairRequest === true && category.size === 1 && category.has("The Bride");
   let variants = [];
@@ -210,7 +195,7 @@ function templatePackage({ occasion, hair, retouch, party }, services) {
       return choice.hair === (bridalHair ? false : hairRequest) && choice.retouch === retouchRequest;
     });
   }
-  const id = variants.length === 1 ? String(variants[0].id) :
+  const id = checkAddOns ? ambiguousAddOns : variants.length === 1 ? String(variants[0].id) :
     exact.length > 0 || category.size > 0 ? ambiguousService : "";
   const found = typeof id === "string" && !!id;
   return {
@@ -233,6 +218,7 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
   const messages = splitMessages(chat);
   const active = services.filter(({ active }) => active === undefined || active);
   const matches = new Map();
+  const addOnSources = [];
   const template = { occasion: new Map(), hair: new Map(), retouch: new Map(), party: new Map() };
   const collect = (field, value, sources) => {
     if (!value) return;
@@ -297,6 +283,9 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
       for (const [, patokan] of line.matchAll(/(?:^|;)\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)([^;]+)/gi)) {
         collectHere("patokan", patokan.trim());
       }
+      const { ids, checkAddOns } = serviceMatches(line, active);
+      if (checkAddOns) addOnSources.push(number);
+      for (const id of ids) collectHere("serviceId", String(id));
     }
     for (const phone of phoneNumbers(details)) collectHere("phone", phone);
     for (const value of readyTimes(details)) collectHere("readyBy", value);
@@ -304,7 +293,6 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
       const value = countValue(match[1]);
       if (value > 0) collectHere("partySize", String(value));
     }
-    for (const id of serviceMatches(details, active)) collectHere("serviceId", String(id));
   });
 
   if (template.occasion.size || template.hair.size || template.retouch.size) {
@@ -328,9 +316,19 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
         }
       }
       const { id, notes } = templatePackage(input, active);
-      collect("serviceId", id, sources);
+      if (id === ambiguousAddOns) addOnSources.push(...sources);
+      else collect("serviceId", id, sources);
       collect("notes", notes.join("\n"), sources);
     }
+  }
+
+  if (addOnSources.length) {
+    const serviceMatches = matches.get("serviceId");
+    if (serviceMatches) {
+      for (const [, sources] of serviceMatches.values()) addOnSources.push(...sources);
+      matches.delete("serviceId");
+    }
+    collect("serviceId", ambiguousAddOns, addOnSources);
   }
 
   const provenance = (sources) => {

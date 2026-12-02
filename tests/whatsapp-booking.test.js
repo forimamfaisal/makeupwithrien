@@ -61,29 +61,48 @@ test("matches active exact packages including retouch, not a shorter package pre
   assert.equal(parse("I'd like Demo Custom Package", [custom]).fields.serviceId.value, "custom");
 });
 
-test("a retouch modifier upgrades a named package while preserving its hair option", () => {
-  assert.equal(parse("The Graduate Makeup Only + retouch").fields.serviceId?.value, String(services[7].id));
-  assert.equal(parse("The Graduate Makeup + Hairdo / Hijabdo plus retouch").fields.serviceId?.value, String(services[9].id));
-  assert.equal(parse("The Graduate Makeup Only without retouch").fields.serviceId?.value, String(services[6].id));
-  assert.equal(parse("The Graduate Makeup Only + retouch", services.filter((item) => item.id !== services[7].id)).fields.serviceId, undefined);
+test("free-text modifiers need review even beside a named package", () => {
+  const check = { check: "Check add-ons", message: 1 };
+  assert.deepEqual(parse("The Graduate Makeup Only + retouch").fields.serviceId, check);
+  assert.deepEqual(parse("The Graduate Makeup + Hairdo / Hijabdo plus retouch").fields.serviceId, check);
+  assert.deepEqual(parse("The Graduate Makeup Only without retouch").fields.serviceId, check);
+  assert.deepEqual(parse("The Graduate Makeup Only + retouch", services.filter((item) => item.id !== services[7].id)).fields.serviceId, check);
 });
 
-test("a named WhatsApp package does not upgrade for a negated retouch request", () => {
-  const base = String(services[6].id);
+test("free-text retouch negation does not select a package", () => {
+  const check = { check: "Check add-ons", message: 1 };
   const replies = ["retouch tidak perlu", "retouch nggak usah", "retouch gak perlu", "retouch: no", "retouch: -", "no retouch"];
-  assert.deepEqual(replies.map((reply) => parse("The Graduate — Makeup Only, " + reply).fields.serviceId?.value),
-    replies.map(() => base));
-  assert.equal(parse("The Graduate, makeup saja, retouch tidak perlu").fields.serviceId?.value, base);
+  assert.deepEqual(replies.map((reply) => parse(services[6].name + ", " + reply).fields.serviceId),
+    replies.map(() => check));
+  assert.deepEqual(parse("The Graduate, makeup saja, retouch tidak perlu").fields.serviceId, check);
 });
 
-test("a nearby refusal of hairdo does not negate an explicit retouch request", () => {
+test("free-text add-ons on the same or following line need review", () => {
   for (const text of [
-    "The Graduate — Makeup Only + retouch\nNo hairdo",
-    "The Graduate — Makeup Only + retouch no hairdo",
+    services[6].name + " + retouch\nNo hairdo",
+    services[6].name + " + retouch no hairdo",
     "The Graduate, makeup saja, tambah retouch\nTidak perlu hairdo",
   ]) {
-    assert.equal(parse(text).fields.serviceId?.value, String(services[7].id));
+    assert.deepEqual(parse(text).fields.serviceId, { check: "Check add-ons", message: 1 });
   }
+});
+
+test("free-text retouch refusals do not select an add-on", () => {
+  assert.deepEqual(parse(services[6].name + ", retouch tidak perlu ya kak").fields.serviceId, {
+    check: "Check add-ons", message: 1,
+  });
+});
+
+test("a free-text hairdo request and hijabdo refusal need separate review", () => {
+  assert.deepEqual(parse("The Graduate, makeup saja, mau hairdo tapi tidak hijabdo").fields.serviceId, {
+    check: "Check add-ons", message: 1,
+  });
+  assert.deepEqual(parse(`[02/12/26 14.03] Demo: Makeup untuk: ${services[6].name}
++ Hairdo / Hijabdo: hairdo
++ Retouch: tidak
+[02/12/26 14.05] Demo: Tidak hijabdo.`).fields.serviceId, {
+    check: "Check add-ons", messages: [1, 2],
+  });
 });
 
 test("ready-by times retain punctuation and Indonesian time-of-day qualifiers", () => {
