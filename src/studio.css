@@ -2226,3 +2226,21 @@ td small {
 .month-trend tbody th {
   background: none;
 }
+
+.payment-thanks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--success-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+
+.payment-thanks p {
+  margin: 0;
+}

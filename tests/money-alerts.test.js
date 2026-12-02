@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyAlerts, monthHistory, monthTotals, shiftMonth } from "../src/money-alerts.js";
+import { moneyAlerts, monthHistory, monthTotals, paymentReminderText, paymentThanksText, shiftMonth } from "../src/money-alerts.js";
 
 const today = "2026-12-02";
 const booking = (id, date, status = "confirmed", price = 1000000) => ({
@@ -63,4 +63,12 @@ test("monthly totals compare income with expenses by category", () => {
   });
   assert.equal(shiftMonth("2026-01", -1), "2025-12");
   assert.deepEqual(monthHistory(data, "2026-12", 3).map((m) => [m.month, m.income]), [["2026-10", 0], ["2026-11", 200000], ["2026-12", 500000]]);
+});
+
+test("payment reminder reuses Rien's pelunasan wording", () => {
+  assert.equal(
+    paymentReminderText("Rp 1.100.000", "TEST BANK 000 a.n TEST.\n"),
+    "Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰\n\nAmount Due: Rp 1.100.000\n\nPelunasan transfer ke TEST BANK 000 a.n TEST. Terima kasih dear🤍",
+  );
+  assert.match(paymentThanksText, /^Halo kak, terima kasih ya kak sudah aku terima/);
 });

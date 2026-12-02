@@ -6,7 +6,7 @@ import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studi
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
-import { moneyAlerts, monthHistory } from "./money-alerts.js";
+import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -803,18 +803,9 @@ function alertMeta(item, zone) {
   return `${when} · ${timing}`;
 }
 function alertDraft(item, s) {
-  const amount = (value) => money(value, s.currency);
-  const appointment = item.date ? ` untuk ${item.service} pada ${dateLabel(item.date)}${item.time ? ` pukul ${item.time} ${timezoneLabel(s.timezone)}` : ""}` : "";
-  const ask = {
-    deposit:
-      item.deposit === item.total
-        ? `mohon pelunasan sebesar ${amount(item.balance)}${appointment} agar jadwal bisa dikonfirmasi, karena appointment ${item.days ? `tinggal ${item.days} hari lagi` : "hari ini"}.`
-        : `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
-    due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)}.`,
-    overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
-  }[item.kind];
-  const bank = item.invoice.bank_details || s.bankDetails;
-  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(`Halo ${item.name}, ${ask}\n\n${bank}\n\nReferensi: ${item.invoice.id}. Terima kasih!`)}`;
+  const due = item.kind === "deposit" ? item.deposit - item.paid : item.balance;
+  const text = paymentReminderText(money(due, s.currency), item.invoice.bank_details || s.bankDetails);
+  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(text)}`;
 }
 function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
   const groups = moneyAlerts(data);
@@ -1794,6 +1785,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
+    [thanks, setThanks] = useState(false),
     [busy, setBusy] = useState(false);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
@@ -1862,8 +1854,10 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
         "PATCH",
         "Payment recorded",
       );
-      if (ok) setPayment("");
-      else
+      if (ok) {
+        setPayment("");
+        setThanks(true);
+      } else
         setError(
           "Payment could not be saved. Check the remaining balance and try again.",
         );
@@ -1949,6 +1943,21 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
           links are private. Share them only with the intended client.
         </p>
       </div>
+      {thanks && validWhatsApp(i.phone) && (
+        <div className="payment-thanks" role="status">
+          <p>
+            <strong>Payment recorded.</strong> Let {i.client} know it arrived.
+          </p>
+          <a
+            className="button secondary small"
+            href={`https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(paymentThanksText)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={16} aria-hidden="true" /> Send thank-you
+          </a>
+        </div>
+      )}
       {i.paid < i.amount && (
         <form className="payment-form" onSubmit={pay}>
           <MoneyField

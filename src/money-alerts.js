@@ -91,3 +91,10 @@ export function monthTotals({ payments, expenses }, month) {
 export function monthHistory(data, month, count = 6) {
   return Array.from({ length: count }, (_, index) => monthTotals(data, shiftMonth(month, index - count + 1)));
 }
+
+// Rien's own WhatsApp wording; amounts and bank details are filled in per invoice.
+export const paymentReminderText = (amount, bank) =>
+  `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰\n\nAmount Due: ${amount}\n\nPelunasan transfer ke ${bank.trim().replace(/\.$/, "")}. Terima kasih dear🤍`;
+
+export const paymentThanksText =
+  "Halo kak, terima kasih ya kak sudah aku terima🤍\n\nUntuk persiapan di hari H bisa cek di T&C dan Before & The Day pada katalog profile wa aku ya kak, agar makeup berjalan lancar. Terima kasih😊";
