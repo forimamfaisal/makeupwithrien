@@ -3,7 +3,17 @@ import { addDays } from "../shared/studio-time.js";
 const dayNumber = (date) => Date.parse(date + "T00:00:00Z") / 86400000;
 export const daysBetween = (from, to) => Math.round(dayNumber(to) - dayNumber(from));
 
-const open = (status) => status === "pending" || status === "confirmed";
+export const openBooking = (status) => status === "pending" || status === "confirmed";
+export const balanceDeadline = (date) => addDays(date, -7);
+export const depositMinimum = (total) => Math.ceil(total / 2);
+export const paymentToConfirm = (total, date, today) =>
+  balanceDeadline(date) < today ? total : depositMinimum(total);
+
+export function bookingPayment(booking, invoice) {
+  const total = invoice ? invoice.amount : booking.price;
+  const paid = invoice ? invoice.paid : 0;
+  return { total, paid, balance: total - paid };
+}
 
 // Each unpaid booking or invoice lands in one group: overdue first, then a
 // balance due within `window` days of H-7, then a missing 50% deposit.
@@ -14,14 +24,15 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
   for (const b of bookings) {
     const invoice = invoiceFor.get(b.id);
     if (invoice) counted.add(invoice.id);
-    if (b.status === "cancelled" || (!invoice && (!open(b.status) || b.date < today))) continue;
-    const total = invoice ? invoice.amount : b.price;
-    const paid = invoice ? invoice.paid : 0;
+    if (b.status === "cancelled" || (!invoice && (!openBooking(b.status) || b.date < today))) continue;
+    const { total, paid, balance } = bookingPayment(b, invoice);
     if (paid >= total) continue;
     // Inside H-7 the full amount is due before the date can be secured.
-    const half = Math.ceil(total / 2);
-    const deposit = paid < half && addDays(b.date, -7) <= today ? total : half;
-    const due = invoice ? invoice.due : addDays(b.date, -7) > today ? addDays(b.date, -7) : today;
+    const half = depositMinimum(total);
+    const deadline = balanceDeadline(b.date);
+    const deposit = deadline < today ? paymentToConfirm(total, b.date, today) :
+      paid < half && deadline === today ? total : half;
+    const due = invoice ? invoice.due : deadline > today ? deadline : today;
     const item = {
       id: b.id,
       name: b.name,
@@ -35,11 +46,11 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
       total,
       paid,
       deposit,
-      balance: total - paid,
+      balance,
       due,
     };
     if (due < today) groups.overdue.push({ ...item, kind: "overdue", days: daysBetween(due, today) });
-    else if (open(b.status) && paid < deposit && b.date >= today)
+    else if (openBooking(b.status) && paid < deposit && b.date >= today)
       groups.deposit.push({ ...item, kind: "deposit", days: daysBetween(today, b.date) });
     else if (daysBetween(today, due) <= window)
       groups.due.push({ ...item, kind: "due", days: daysBetween(today, due) });
@@ -57,7 +68,7 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
       booking: null,
       total: i.amount,
       paid: i.paid,
-      deposit: Math.ceil(i.amount / 2),
+      deposit: depositMinimum(i.amount),
       balance: i.amount - i.paid,
       due: i.due,
     };

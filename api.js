@@ -3,6 +3,8 @@ import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { currentBookingNote } from "./shared/catalog.js";
 import { addDays, todayAtStudio } from "./shared/studio-time.js";
+import { allowedPushEndpoint, isPushKey } from "./studio-web-push.js";
+import { reminderSendTime } from "./shared/studio-reminder-schedule.js";
 import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter } from "./shared/booking-calendar.js";
 import { googleCalendar } from "./google-calendar.js";
 import { googleOAuth } from "./google.js";
@@ -29,6 +31,8 @@ export function createApp({
   testerAccess = () => null,
   mountAssets,
   edge,
+  push,
+  previewTesterPush = false,
   google,
 }) {
   const db = {
@@ -598,6 +602,57 @@ export function createApp({
     await db.prepare(`INSERT INTO settings VALUES ('auth_calendar_token', ?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(randomBytes(24).toString("hex"));
     res.json({ ok: true });
+  });
+  const canManagePush = (res) => !res.locals.studioSession.is_tester || previewTesterPush;
+  const pushOwner = (req, res, next) => {
+    if (!canManagePush(res))
+      return next(error(403, "Only the Studio owner can manage reminder notifications."));
+    next();
+  };
+  function pushEndpoint(body) {
+    const endpoint = string(body?.endpoint, "notification endpoint", 2048);
+    const url = URL.parse(endpoint);
+    if (!url || url.protocol !== "https:" || url.username || url.password || url.hash)
+      throw error(400, "Invalid notification endpoint.");
+    return endpoint;
+  }
+  app.get("/api/studio/push", auth, (req, res) => {
+    const allowed = canManagePush(res);
+    res.json({ allowed, publicKey: allowed ? push?.publicKey ?? null : null, sendTime: reminderSendTime });
+  });
+  app.post("/api/studio/push/status", auth, pushOwner, async (req, res) => {
+    const row = await db.prepare("SELECT 1 FROM studio_push_subscriptions WHERE endpoint=?")
+      .get(pushEndpoint(req.body));
+    res.json({ saved: Boolean(row) });
+  });
+  app.put("/api/studio/push", auth, pushOwner, async (req, res) => {
+    if (!push) throw error(503, "Studio notifications aren't configured.");
+    const endpoint = pushEndpoint(req.body);
+    if (!allowedPushEndpoint(endpoint)) throw error(400, "This browser's notification service isn't supported.");
+    const keys = req.body?.keys;
+    if (!isPushKey(keys?.p256dh) || typeof keys.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth))
+      throw error(400, "Invalid notification subscription keys.");
+    await db.prepare(`INSERT INTO studio_push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth`)
+      .run(endpoint, keys.p256dh, keys.auth);
+    res.json({ saved: true });
+  });
+  app.delete("/api/studio/push", auth, pushOwner, async (req, res) => {
+    await db.prepare("DELETE FROM studio_push_subscriptions WHERE endpoint=?").run(pushEndpoint(req.body));
+    res.json({ saved: false });
+  });
+  app.post("/api/studio/push/test", auth, pushOwner, async (req, res) => {
+    if (!push) throw error(503, "Studio notifications aren't configured.");
+    const device = await db.prepare("SELECT * FROM studio_push_subscriptions WHERE endpoint=?").get(pushEndpoint(req.body));
+    if (!device) return res.json({ sent: false });
+    const result = await push.send(database, device, {
+      title: "Studio test notification",
+      body: "Your Studio notifications are working on this device.",
+      tag: "studio-test",
+    }).catch(() => "failed");
+    if (result === "expired") return res.json({ sent: false });
+    if (result !== "accepted") throw error(502, "Couldn't send the test notification. Try again.");
+    res.json({ sent: true });
   });
   const googleOwner = oauth.mount(app, auth, (req) =>
     `${edge ? req.get("x-forwarded-proto") : req.protocol}://${req.get("host")}/api/google/callback`);

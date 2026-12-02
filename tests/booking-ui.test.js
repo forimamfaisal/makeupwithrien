@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createECDH, createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -21,7 +21,7 @@ const chrome = [
 ].find((path) => path && existsSync(path));
 const evidenceDir = process.env.UI_SCREENSHOTS_DIR;
 
-async function startStudio(t) {
+async function startStudio(t, env = {}) {
   const dir = await mkdtemp(join(tmpdir(), "rien-test-ui-"));
   const password = randomUUID();
   const setupKey = randomUUID();
@@ -32,7 +32,7 @@ async function startStudio(t) {
   const { port } = socket.address();
   await new Promise((resolve) => socket.close(resolve));
   const child = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, DATA_DIR: dir, PORT: String(port) },
+    env: { ...process.env, ...env, DATA_DIR: dir, PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   t.after(async () => {
@@ -74,6 +74,157 @@ const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi s
 test("only the legacy default booking note is normalized", () => {
   assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
+});
+
+test("Studio offers installation help and per-device notification controls", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const vapid = createECDH("prime256v1");
+  const publicKey = vapid.generateKeys().toString("base64url");
+  const { base, setupKey, password } = await startStudio(t, {
+    STUDIO_PUSH_PUBLIC_KEY: publicKey,
+    STUDIO_PUSH_PRIVATE_KEY: Buffer.from(vapid.getPrivateKey().toString("hex").padStart(64, "0"), "hex").toString("base64url"),
+    STUDIO_PUSH_SUBJECT: "mailto:preview@example.test",
+  });
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const login = await page.request.post(base + "/api/setup", { data: { password, setupKey } });
+  assert.equal(login.status(), 200);
+  const endpoint = "https://fcm.googleapis.com/fcm/send/browser-test";
+  const keys = {
+    p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+    auth: randomBytes(16).toString("base64url"),
+  };
+  await page.addInitScript(({ endpoint, keys }) => {
+    let subscription = null;
+    PushManager.prototype.getSubscription = async () => subscription;
+    PushManager.prototype.subscribe = async ({ applicationServerKey, userVisibleOnly }) => {
+      if (applicationServerKey.length !== 65 || !userVisibleOnly) throw new Error("Invalid subscription options");
+      subscription = {
+        endpoint,
+        toJSON: () => ({ endpoint, keys }),
+        unsubscribe: async () => { subscription = null; return true; },
+      };
+      return subscription;
+    };
+  }, { endpoint, keys });
+
+  await page.goto(base + "/");
+  await page.evaluate(() => { document.body.dataset.studioNavigation = "spa"; });
+  await page.locator('footer a[href="/studio"]').click();
+  assert.equal(await page.locator("body").getAttribute("data-studio-navigation"), "spa");
+  await page.getByRole("combobox").selectOption("App & reminders");
+  await page.getByText(/Add to Home Screen.*16\.4\+/).waitFor();
+  await page.getByText(/Once a day at 19:00 WIB/).waitFor();
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  assert.equal(href, "/studio.webmanifest");
+  const manifest = await (await page.request.get(base + href)).json();
+  assert.deepEqual([manifest.id, manifest.scope, manifest.start_url, manifest.display], ["/studio", "/studio", "/studio?app=studio", "standalone"]);
+  await page.getByRole("button", { name: "Enable notifications" }).click({ timeout: 5000 });
+  await page.getByRole("button", { name: "Send test notification" }).waitFor();
+  assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: true });
+  assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/studio")).scope), base + "/studio");
+  await page.route(base + "/api/studio/push/test", async (route) => {
+    assert.deepEqual(route.request().postDataJSON(), { endpoint });
+    await route.fulfill({ json: { sent: true } });
+  });
+  const testRequest = page.waitForRequest(base + "/api/studio/push/test");
+  await page.getByRole("button", { name: "Send test notification" }).click();
+  assert.equal((await testRequest).method(), "POST");
+  await page.getByText("Check your device for the test notification.").waitFor();
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await page.getByText("Notifications are off for this device.").waitFor();
+  assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: false });
+  await page.goto(base + "/studio");
+  await page.getByRole("button", { name: "Enable notifications" }).waitFor();
+  await page.goto(base + "/studio?reminder=payments");
+  await page.locator("#money-alerts-title:focus").waitFor();
+  await page.goto(base + "/studio?reminder=jobs");
+  await page.locator("#today-reminders:focus").waitFor();
+  await page.getByRole("combobox").selectOption("Overview");
+  await page.getByRole("button", { name: "New invoice" }).click();
+  const draft = page.getByRole("dialog");
+  const client = draft.getByLabel("Client name");
+  await client.fill("Unsaved TEST draft");
+  const deliver = () => page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", {
+    data: { type: "studio-reminder", section: "jobs" },
+  })));
+  await deliver();
+  assert.equal(await client.inputValue(), "Unsaved TEST draft");
+  await draft.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "Open reminder" }).click();
+  await page.locator("#today-reminders:focus").waitFor();
+  const { today } = await (await page.request.get(base + "/api/studio")).json();
+  await page.goto(base + "/studio?reminder=jobs&date=" + today);
+  const jobsHeading = page.locator("#today-jobs:focus");
+  await jobsHeading.waitFor();
+  assert.equal(await jobsHeading.textContent(), "Today’s jobs");
+  await page.goto(base + "/studio?reminder=jobs&date=" + addDays(today, -1));
+  await jobsHeading.waitFor();
+  assert.match(await jobsHeading.textContent(), /^Jobs for /);
+  await page.getByRole("button", { name: "Back to today’s jobs" }).click();
+  await page.getByRole("heading", { name: "Today’s jobs" }).waitFor();
+  await page.getByRole("combobox").selectOption("Settings");
+  const tagline = page.getByLabel("Tagline", { exact: true });
+  await tagline.fill("Synthetic unsaved tagline");
+  await deliver();
+  const openReminder = page.getByRole("button", { name: "Open reminder" });
+  await openReminder.waitFor();
+  assert.equal(await openReminder.isDisabled(), true);
+  assert.equal(await tagline.inputValue(), "Synthetic unsaved tagline");
+  await page.getByRole("button", { name: "Save studio settings" }).click();
+  await openReminder.click();
+  await page.locator("#today-reminders:focus").waitFor();
+  await page.getByRole("combobox").selectOption("Overview");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const passwordField = page.getByLabel("Studio password", { exact: true });
+  await passwordField.waitFor();
+  await deliver();
+  await page.waitForURL((url) => url.searchParams.get("reminder") === "jobs");
+  await passwordField.fill(password);
+  await page.getByRole("button", { name: "Open my studio" }).click();
+  await page.locator("#today-reminders:focus").waitFor();
+  await page.goto(base + "/");
+  assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
+  assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);
+});
+
+test("only a standalone Studio launch hides Studio installation help", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const login = await page.request.post(base + "/api/setup", { data: { password, setupKey } });
+  assert.equal(login.status(), 200);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+  });
+  const settings = page.getByRole("navigation", { name: "Studio sections" }).getByRole("button", { name: "App & reminders" });
+  const installed = page.getByText("Installed on this device", { exact: true });
+  const help = page.getByText(/Add to Home Screen.*16\.4\+/);
+
+  await page.goto(base + "/");
+  await page.locator('footer a[href="/studio"]').click();
+  await settings.click();
+  await help.waitFor({ timeout: 5000 });
+  assert.equal(await installed.count(), 0);
+
+  await page.goto(base + "/studio?app=studio");
+  await installed.waitFor();
+  assert.equal(await help.count(), 0);
+  await page.goto(base + "/studio");
+  await installed.waitFor();
 });
 
 test("Studio reviews WhatsApp details before saving a pending booking", {

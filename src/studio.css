@@ -620,6 +620,92 @@
   margin-bottom: 20px;
 }
 
+.studio-app-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 16px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.device-panel {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  font-size: 0.875rem;
+}
+
+.device-panel-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.device-panel-heading svg {
+  color: #4a2a20;
+  margin-top: 2px;
+}
+
+.device-panel-heading h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+
+.device-panel p,
+.device-instructions dd {
+  color: #4a2a20;
+}
+
+.panel.device-panel > p {
+  margin: 0;
+}
+
+.device-instructions {
+  margin: 0;
+}
+
+.device-instructions > div {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.device-instructions > div + div {
+  margin-top: 10px;
+}
+
+.device-instructions dt,
+.device-state {
+  font-weight: 700;
+}
+
+.device-instructions dd {
+  margin: 2px 0 0;
+}
+
+.device-preview {
+  background: #f3f1ea;
+  padding: 10px 12px;
+}
+
+.device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.device-panel .button {
+  min-height: 44px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.device-panel .device-error {
+  color: #49252f;
+  font-weight: 700;
+}
+
 .panel-heading {
   display: flex;
   align-items: center;
@@ -2047,6 +2133,10 @@ td small {
 }
 
 @media (max-width: 680px) {
+  .device-panel {
+    gap: 10px;
+  }
+
   .login-page {
     justify-content: flex-start;
     padding: 16px 14px 32px;

@@ -9,6 +9,7 @@ import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createApp } from "./api.js";
+import { studioPush } from "./studio-web-push.js";
 import { sqliteAdapter } from "./sqlite-adapter.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -31,6 +32,8 @@ db.exec(readFileSync(join(root, "migrations/0006_reschedule_invoice_due.sql"), "
 const invoiceDeadlineMigration = readFileSync(join(root, "migrations/0007_reschedule_invoice_h7.sql"), "utf8");
 db.exec(`BEGIN; ${invoiceDeadlineMigration} COMMIT;`);
 db.exec(readFileSync(join(root, "migrations/0009_google_calendar.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0010_studio_push.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0011_studio_reminder_days.sql"), "utf8"));
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")
@@ -229,6 +232,8 @@ createApp({
       return null;
     }
   },
+  push: studioPush(process.env),
+  previewTesterPush: process.env.STUDIO_PREVIEW_TESTER_PUSH === "1",
   mountAssets(app) {
     app.get("/", (req, res) => res.sendFile("home.html", { root: join(root, "dist") }));
     app.use(express.static(join(root, "dist")));

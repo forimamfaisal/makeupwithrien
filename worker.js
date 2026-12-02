@@ -2,9 +2,13 @@ import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
 import { createServer } from "node:http";
 import { createApp } from "./api.js";
+import { studioPush } from "./studio-web-push.js";
+import { sendDailyReminders } from "./studio-reminders.js";
+import { dispatchScheduled } from "./worker-scheduled.js";
 
 const app = createApp({
   database: env.DB,
+  push: studioPush(env),
   google: {
     clientId: env.GOOGLE_CLIENT_ID,
     clientSecret: env.GOOGLE_CLIENT_SECRET,
@@ -19,15 +23,17 @@ const app = createApp({
 const api = httpServerHandler(createServer(app));
 
 export default {
-  scheduled(event, _env, ctx) {
-    switch (event.cron) {
-      case "*/15 * * * *":
-        ctx.waitUntil(Promise.resolve(app.locals.syncGoogle()));
-        break;
-      case "0 19 * * *":
-        ctx.waitUntil(app.locals.copyToGoogleSheets());
-        break;
-    }
+  scheduled(event, env, ctx) {
+    dispatchScheduled(event, ctx, {
+      syncGoogle: app.locals.syncGoogle,
+      copyToGoogleSheets: app.locals.copyToGoogleSheets,
+      async sendReminders(scheduledTime) {
+        const push = studioPush(env);
+        if (push) {
+          await sendDailyReminders(env.DB, (device, message) => push.send(env.DB, device, message), scheduledTime);
+        }
+      },
+    });
   },
   fetch(request, env, ctx) {
     const url = new URL(request.url);

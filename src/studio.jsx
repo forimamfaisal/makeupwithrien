@@ -3,9 +3,11 @@ import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus,
 import { bookingMessage, clientBookingMessage, clientText } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
+import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
@@ -38,15 +40,19 @@ function calendarLink(booking, settings) {
 }
 
 export default function Studio({ publicData, refreshPublic, navigate }) {
+  const params = new URLSearchParams(location.search);
+  const reminder = useRef({ section: params.get("reminder"), targetDate: params.get("date") });
+  const agendaDate = (message) => message?.section === "jobs" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(message.targetDate) ? message.targetDate : null;
   const [googleCallback, setGoogleCallback] = useState(() => {
-    const params = new URLSearchParams(location.search);
     const result = params.get("google");
     return params.get("section") === "settings" && ["connected", "error"].includes(result) ? result : null;
   });
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
-      googleCallback ? "Settings" : getStored("sessionStorage", "rien-studio-page", "Today"),
+      reminder.current.section === "jobs" ? "Today" : reminder.current.section === "payments" ? "Overview" :
+        googleCallback ? "Settings" : getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -54,12 +60,41 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [newBooking, setNewBooking] = useState(false),
     [importBooking, setImportBooking] = useState(false),
     [service, setService] = useState(null),
-    [viewInvoice, setViewInvoice] = useState(null);
+    [viewInvoice, setViewInvoice] = useState(null),
+    [pendingReminder, setPendingReminder] = useState(null),
+    [settingsDirty, setSettingsDirty] = useState(false),
+    [reminderTarget, setReminderTarget] = useState(null),
+    [jobDate, setJobDate] = useState(() => agendaDate(reminder.current));
   const heading = useRef(null);
   const importTrigger = useRef(null);
   const restoreImportFocus = useRef(false);
   const pageFromPicker = useRef(null);
+  const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
+  function openReminder({ section, targetDate }) {
+    setPendingReminder(null);
+    setPage(section === "jobs" ? "Today" : "Overview");
+    setJobDate(agendaDate({ section, targetDate }));
+    setReminderTarget({ section, targetDate });
+  }
+  useEffect(() => {
+    if (!navigator.serviceWorker) return;
+    const receive = ({ data: message }) => {
+      if (message?.type !== "studio-reminder" || !["jobs", "payments"].includes(message.section)) return;
+      if (!ready) {
+        const url = new URL(location.href);
+        url.searchParams.set("reminder", message.section);
+        const date = agendaDate(message);
+        if (date) url.searchParams.set("date", date);
+        else url.searchParams.delete("date");
+        history.replaceState(history.state, "", url);
+        openReminder(message);
+      } else if (importBooking || settingsDirty || document.querySelector("dialog[open]")) setPendingReminder(message);
+      else openReminder(message);
+    };
+    navigator.serviceWorker.addEventListener("message", receive);
+    return () => navigator.serviceWorker.removeEventListener("message", receive);
+  }, [ready, importBooking, settingsDirty]);
   useEffect(() => {
     if (!ready || !googleCallback) return;
     const url = new URL(location.href);
@@ -72,11 +107,25 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }, [ready, page, publicData.settings.businessName]);
   useEffect(() => {
     if (!ready) return;
-    if (pageFromPicker.current !== page) heading.current?.focus();
+    const message = reminderTarget !== lastReminder.current ? reminderTarget : reminder.current;
+    const sectionName = message?.section;
+    if (sectionName === "jobs" || sectionName === "payments") {
+      const section = sectionName === "jobs" ? (agendaDate(message) ? "today-jobs" : "today-reminders") : "money-alerts-title";
+      const target = document.getElementById(section);
+      target?.focus();
+      target?.scrollIntoView();
+      const url = new URL(location.href);
+      url.searchParams.delete("reminder");
+      url.searchParams.delete("date");
+      history.replaceState(history.state, "", url);
+      reminder.current = null;
+      lastReminder.current = reminderTarget;
+    } else if (pageFromPicker.current !== page) heading.current?.focus();
     pageFromPicker.current = null;
-  }, [ready, page]);
+  }, [ready, page, reminderTarget]);
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
+    if (page !== "Today") setJobDate(null);
   }, [page]);
   useLayoutEffect(() => {
     if (importBooking || !restoreImportFocus.current) return;
@@ -189,6 +238,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [Sparkles, "Services"],
     [SlidersHorizontal, "Availability"],
     [Settings2, "Settings"],
+    [BellRing, "App & reminders"],
   ];
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
@@ -305,6 +355,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                     Availability:
                       "Weekly studio hours and blocked dates.",
                     Settings: "Studio profile, timezone, booking buffer, and bank details.",
+                    "App & reminders": "Install Studio and manage your notifications.",
                   }[page]
                 }
               </p>
@@ -363,8 +414,15 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               </button>
             </div>
           )}
+          {pendingReminder && (
+            <section className="panel padded" aria-label="Studio reminder">
+              <p role="status">A Studio reminder is ready. Finish or close your draft before opening it.</p>
+              <Button type="button" secondary disabled={importBooking || settingsDirty} onClick={() => openReminder(pendingReminder)}>Open reminder</Button>
+              <button type="button" className="text-button" onClick={() => setPendingReminder(null)}>Dismiss</button>
+            </section>
+          )}
           {page === "Today" && (
-            <StudioToday data={data} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
+            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
           )}
           {page === "Overview" && (
             <Overview
@@ -471,6 +529,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <>
               <Settings
                 data={data}
+                onDirtyChange={setSettingsDirty}
                 action={async (...args) => {
                   const ok = await action(...args);
                   if (ok) await refreshPublic();
@@ -484,6 +543,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               )}
             </>
           )}
+          {page === "App & reminders" && <StudioAppSettings />}
           <footer className="workspace-footer">
             <span>{s.businessName} · Private Studio</span>
             <span>{timezoneLabel(s.timezone)} · {s.currency}</span>
@@ -802,8 +862,7 @@ function DecisionQueue({ data, setPage }) {
   );
 }
 function tomorrowReminders(data) {
-  const tomorrow = addDays(data.today, 1);
-  return data.bookings.filter((booking) => booking.date === tomorrow && booking.status === "confirmed");
+  return tomorrowJobs(data.bookings, addDays(data.today, 1));
 }
 
 function paymentReminderLink(phone, amount, currency, bankDetails) {
@@ -818,9 +877,11 @@ ${transfer}Terima kasih dear🤍`;
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
-function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
+function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice }) {
   const { bookings, invoices, settings, today } = data;
   const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
+  const datedAgenda = jobDate && jobDate !== today;
+  const agenda = datedAgenda ? bookings.filter((booking) => booking.date === jobDate && booking.status !== "cancelled") : jobs;
   const jobIds = new Set(jobs.map((booking) => booking.id));
   const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
   const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
@@ -855,16 +916,17 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
   return (
     <>
       <nav className="today-jumps" aria-label="On this page">
-        <a href="#today-jobs">Jobs <span>{jobs.length}</span></a>
+        <a href="#today-jobs">Jobs <span>{agenda.length}</span></a>
         <a href="#today-payments">Payments <span>{payments.length}</span></a>
         <a href="#today-reminders">Reminders <span>{reminders.length}</span></a>
       </nav>
       <div className="today-layout">
         <section className="today-section" aria-labelledby="today-jobs">
-          <h2 id="today-jobs" tabIndex={-1}>Today’s jobs</h2>
-          {jobs.length ? (
+          <h2 id="today-jobs" tabIndex={-1}>{datedAgenda ? "Jobs for " + dateLabel(jobDate, { weekday: "long", year: "numeric" }) : "Today’s jobs"}</h2>
+          {datedAgenda && <button className="text-button" type="button" onClick={onToday}>Back to today’s jobs</button>}
+          {agenda.length ? (
             <ol className="today-agenda" role="list">
-              {jobs.map((job) => {
+              {agenda.map((job) => {
                 const mapLink = job.maps_url || (job.address
                   ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`
                   : null);
@@ -892,7 +954,7 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
                 );
               })}
             </ol>
-          ) : <p className="today-empty">No jobs scheduled for today.</p>}
+          ) : <p className="today-empty">{datedAgenda ? "No jobs scheduled for this date." : "No jobs scheduled for today."}</p>}
         </section>
         <div className="today-followups">
           <section className="today-section" aria-labelledby="today-payments">
@@ -1028,7 +1090,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
     <section className="panel money-alerts" aria-labelledby="money-alerts-title">
       <div className="panel-heading">
         <div>
-          <h2 id="money-alerts-title">Money alerts</h2>
+          <h2 id="money-alerts-title" tabIndex={-1}>Money alerts</h2>
           <p className="reminder-date">
             {all.length
               ? `${money(owed, currency)} to chase · ${alertGroups.filter(([key]) => groups[key].length).map(([key, label]) => `${label} ${groups[key].length}`).join(" · ")}`
@@ -2809,9 +2871,17 @@ function Availability({ data, action, onSettings }) {
     </div>
   );
 }
-function Settings({ data, action }) {
+function Settings({ data, action, onDirtyChange }) {
   const [v, setV] = useState(data.settings),
+    [saved, setSaved] = useState(data.settings),
     [busy, setBusy] = useState(false);
+  const dirty = Object.keys(v).some((key) => key === "openDays"
+    ? v.openDays.length !== saved.openDays.length || v.openDays.some((day) => !saved.openDays.includes(day))
+    : v[key] !== saved[key]);
+  useLayoutEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const change = (key, value) => setV((x) => ({ ...x, [key]: value }));
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
@@ -2819,7 +2889,7 @@ function Settings({ data, action }) {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        await action("/settings", v, "PUT", "Studio settings saved");
+        if (await action("/settings", v, "PUT", "Studio settings saved")) setSaved(v);
         setBusy(false);
       }}
     >
