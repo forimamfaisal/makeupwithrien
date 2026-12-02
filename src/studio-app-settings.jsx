@@ -12,6 +12,22 @@ function applicationKey(key) {
   return Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
 }
 
+async function waitForActiveWorker(registration) {
+  const worker = registration.active || registration.installing || registration.waiting;
+  const unavailable = "Couldn't activate Studio notifications. Try again.";
+  if (!worker) throw new Error(unavailable);
+  await new Promise((resolve, reject) => {
+    const onStateChange = () => {
+      if (worker.state !== "activated" && worker.state !== "redundant") return;
+      worker.removeEventListener("statechange", onStateChange);
+      if (worker.state === "activated") resolve();
+      else reject(new Error(unavailable));
+    };
+    worker.addEventListener("statechange", onStateChange);
+    onStateChange();
+  });
+}
+
 export default function StudioAppSettings() {
   const [installed, setInstalled] = useState(isStandalone);
   const [canPrompt, setCanPrompt] = useState(() => Boolean(studioInstallPrompt()));
@@ -47,13 +63,13 @@ export default function StudioAppSettings() {
     if (!canRegister) return;
     let current = true;
     (async () => {
-      await navigator.serviceWorker.register("/studio-sw.js", { scope: "/studio" });
+      const worker = await navigator.serviceWorker.register("/studio-sw.js", { scope: "/studio" });
       if (!supported || !current) return;
       const settings = await api(path);
       if (!current) return;
       setConfig(settings);
       if (!settings.publicKey) return;
-      const worker = await navigator.serviceWorker.ready;
+      await waitForActiveWorker(worker);
       const device = await worker.pushManager.getSubscription();
       const state = device && await api(path + "/status", { endpoint: device.endpoint });
       if (!current) return;
