@@ -1,0 +1,264 @@
+import assert from "node:assert/strict";
+import { createHash, scryptSync } from "node:crypto";
+import { once } from "node:events";
+import { readFileSync, readdirSync } from "node:fs";
+import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { createApp } from "../api.js";
+import { addDays, todayAtStudio } from "../shared/studio-time.js";
+import { sqliteAdapter } from "../sqlite-adapter.js";
+
+const migrations = new URL("../migrations/", import.meta.url);
+const settings = { timezone: "Asia/Jakarta" };
+const date = (days) => addDays(todayAtStudio(settings.timezone), days);
+const instant = (days, time) => new Date(`${date(days)}T${time}:00+07:00`).toISOString();
+const refreshToken = "fake-test-refresh-token";
+
+async function start(t, server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve, reject) => server.close((err) => err ? reject(err) : resolve())));
+  return "http://127.0.0.1:" + server.address().port;
+}
+
+async function fakeGoogle(t) {
+  const calls = [];
+  const events = new Map();
+  const fake = { calls, events, busy: [], fail: "", revoked: false };
+  const base = await start(t, createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const body = raw && (req.headers["content-type"]?.startsWith("application/json")
+      ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw)));
+    const { url, method } = req;
+    calls.push({ method, url, body });
+    const reply = (status, value) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(value === undefined ? undefined : JSON.stringify(value));
+    };
+    if (fake.fail && url.includes(fake.fail)) return reply(503, { error: "fake upstream failure" });
+    if (url === "/token" && method === "POST") {
+      if (body.grant_type === "authorization_code" && body.code === "studio-code")
+        return reply(200, { access_token: "fake-access-token", refresh_token: refreshToken });
+      if (body.grant_type === "refresh_token" && body.refresh_token === refreshToken)
+        return reply(200, { access_token: "fake-access-token" });
+      return reply(400, { error: "invalid_grant" });
+    }
+    if (url === "/revoke" && method === "POST") {
+      fake.revoked = body.token === refreshToken;
+      return reply(200, {});
+    }
+    if (req.headers.authorization !== "Bearer fake-access-token") return reply(401, {});
+    if (url === "/calendars" && method === "POST") return reply(200, { id: "test-calendar" });
+    if (url === "/freeBusy" && method === "POST")
+      return reply(200, { calendars: { primary: { busy: fake.busy }, ignored: { busy: [] } } });
+    const path = "/calendars/test-calendar/events";
+    if (url === path && method === "POST") {
+      if (events.has(body.id)) return reply(409, {});
+      events.set(body.id, body);
+      return reply(200, body);
+    }
+    if (url.startsWith(path + "/")) {
+      const id = url.slice(path.length + 1);
+      if (!events.has(id)) return reply(404, {});
+      if (method === "PATCH") {
+        const event = { ...events.get(id), ...body };
+        events.set(id, event);
+        return reply(200, event);
+      }
+      if (method === "DELETE") {
+        events.delete(id);
+        return reply(204);
+      }
+    }
+    reply(404, {});
+  }));
+  fake.config = {
+    clientId: "fake-client-id", clientSecret: "fake-client-secret",
+    tokenKey: Buffer.alloc(32, 5).toString("base64"), apiBase: base, oauthBase: base,
+  };
+  return fake;
+}
+
+async function studio(t, google) {
+  const db = new DatabaseSync(":memory:");
+  for (const name of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort())
+    db.exec(readFileSync(new URL(name, migrations), "utf8"));
+  const digest = (value) => createHash("sha256").update(value).digest("hex");
+  const salt = "test-studio-salt";
+  const app = createApp({
+    database: sqliteAdapter(db),
+    ownerSetupHash: () => digest("test-setup"),
+    testerAccess: () => ({ salt, hash: scryptSync("synthetic-tester", salt, 64).toString("hex") }),
+    google,
+  });
+  const base = await start(t, createServer(app));
+  t.after(() => db.close());
+  const request = (path, { method = "GET", body, cookie } = {}) => fetch(base + "/api" + path, {
+    method, redirect: "manual", headers: {
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const setup = await request("/setup", { method: "POST", body: { setupKey: "test-setup", password: "test-studio-owner" } });
+  assert.equal(setup.status, 200);
+  const cookie = setup.headers.get("set-cookie").split(";")[0];
+  return { app, base, db, request, owner: (path, options) => request(path, { ...options, cookie }) };
+}
+
+async function connect(fake, { owner, base }) {
+  const start = await owner("/google/connect");
+  assert.equal(start.status, 302);
+  const redirect = new URL(start.headers.get("location"));
+  const params = redirect.searchParams;
+  assert.equal(params.get("redirect_uri"), base + "/api/google/callback");
+  assert.equal(params.get("access_type"), "offline");
+  assert.equal(params.get("prompt"), "consent");
+  assert.equal(params.get("include_granted_scopes"), "true");
+  assert.deepEqual(params.get("scope").split(" "), [
+    "https://www.googleapis.com/auth/calendar.app.created",
+    "https://www.googleapis.com/auth/calendar.freebusy",
+  ]);
+  const before = fake.calls.length;
+  const bad = await owner("/google/callback?state=bad&code=studio-code");
+  assert.equal(bad.headers.get("location"), "/studio?section=settings&google=error");
+  assert.equal(fake.calls.length, before);
+  const callback = "/google/callback?code=studio-code&state=" + params.get("state");
+  assert.equal((await owner(callback)).headers.get("location"), "/studio?section=settings&google=connected");
+  assert.equal((await owner(callback)).headers.get("location"), "/studio?section=settings&google=error");
+  assert.equal(fake.calls.filter((call) => call.url === "/calendars").length, 1);
+  assert.deepEqual(fake.calls.find((call) => call.url === "/calendars").body, {
+    summary: "byriendiaa bookings", timeZone: settings.timezone,
+  });
+}
+
+test("Google sync is disabled without the complete configuration and remains owner-only", async (t) => {
+  const instance = await studio(t, { clientId: "test-client" });
+  const data = await (await instance.owner("/studio")).json();
+  assert.deepEqual(data.google, { configured: false, connected: false, lastSyncedAt: null, lastError: null });
+  assert.deepEqual(data.googleBusy, []);
+  assert.equal((await instance.owner("/google/connect")).status, 503);
+  assert.equal((await instance.owner("/google/sync", { method: "POST" })).status, 503);
+  assert.equal((await instance.request("/google/connect")).status, 401);
+});
+
+test("Google Calendar sync reconciles bookings and privately enforces personal busy times", async (t) => {
+  const fake = await fakeGoogle(t);
+  const instance = await studio(t, fake.config);
+  const { request, owner, db } = instance;
+  const service = db.prepare("SELECT * FROM services WHERE id=1").get();
+  const book = (days, time) => request("/bookings", { method: "POST", body: {
+    service_id: service.id, quoted_price: service.price, date: date(days), time,
+    name: "TEST Calendar", phone: "+620000000000", address: "TEST Studio", patokan: "Blue gate", notes: "TEST note",
+  } });
+  const status = (booking, value) => owner("/bookings/" + booking.id, { method: "PATCH", body: { status: value } });
+  const availability = async (days) =>
+    (await (await request(`/availability?service=${service.id}&date=${date(days)}`)).json()).slots;
+  const login = await request("/tester-login", { method: "POST", body: { password: "synthetic-tester" } });
+  assert.equal(login.status, 200);
+  const tester = (path, method) => request(path, { method, cookie: login.headers.get("set-cookie").split(";")[0] });
+  for (const [endpoint, method] of [["connect", "GET"], ["callback", "GET"], ["sync", "POST"], ["disconnect", "POST"]])
+    assert.equal((await tester("/google/" + endpoint, method)).status, 403);
+
+  assert.equal((await owner("/google/sync", { method: "POST" })).status, 409);
+  const pending = await book(3, "10:00");
+  assert.equal(pending.status, 201);
+  const collision = await pending.json();
+  fake.busy = [
+    { start: instant(3, "10:00"), end: instant(3, "12:00"), summary: "PRIVATE TEST TITLE" },
+    { start: instant(4, "00:00"), end: instant(5, "00:00") },
+  ];
+  await connect(fake, instance);
+  const freeBusy = fake.calls.find((call) => call.url === "/freeBusy").body;
+  assert.deepEqual(freeBusy.items, [{ id: "primary" }]);
+  assert.equal(freeBusy.timeMin, instant(0, "00:00"));
+  assert.equal(freeBusy.timeMax, instant(91, "00:00"));
+  assert.equal(fake.events.size, 0);
+  assert.ok(!(await availability(3)).includes("08:00"));
+  assert.ok((await availability(3)).includes("07:30"));
+  assert.ok(!(await availability(3)).includes("12:00"));
+  assert.ok((await availability(3)).includes("12:30"));
+  assert.deepEqual(await availability(4), []);
+  assert.equal((await book(3, "10:00")).status, 409);
+  assert.equal((await book(4, "10:00")).status, 409);
+  const blocked = await status(collision, "confirmed");
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /Google Calendar shows her busy/);
+
+  const data = await (await owner("/studio")).json();
+  assert.equal(data.google.connected, true);
+  assert.ok(Date.parse(data.google.lastSyncedAt));
+  assert.deepEqual(data.googleBusy, [
+    { date: date(3), start: "10:00", end: "12:00" },
+    { date: date(4), start: "00:00", end: "24:00" },
+  ]);
+  const sample = await (await tester("/studio")).json();
+  assert.deepEqual(sample.google, { configured: true, connected: true });
+  assert.equal(Object.hasOwn(sample, "googleBusy"), false);
+  const stored = db.prepare("SELECT value FROM settings WHERE key='auth_google_connection'").get().value;
+  assert.ok(!stored.includes(refreshToken));
+  assert.ok(!JSON.stringify(db.prepare("SELECT * FROM google_calendar_busy").all()).includes("PRIVATE TEST TITLE"));
+  assert.ok(!JSON.stringify(data).includes("auth_google"));
+  assert.ok(!JSON.stringify(data).includes("PRIVATE TEST TITLE"));
+
+  const created = await book(5, "10:00");
+  assert.equal(created.status, 201);
+  const booking = await created.json();
+  assert.equal((await status(booking, "confirmed")).status, 200);
+  assert.equal(fake.events.size, 1);
+  const [eventId] = fake.events.keys();
+  const event = fake.events.get(eventId);
+  assert.equal(event.summary, service.name + " — TEST Calendar");
+  assert.equal(event.description, "TEST note\nBlue gate");
+  assert.equal(event.location, "TEST Studio");
+  assert.deepEqual(event.start, { dateTime: instant(5, "10:00"), timeZone: settings.timezone });
+  assert.equal(event.end.dateTime, instant(5, "12:00"));
+  const changes = "/booking/" + booking.token + "/change-requests";
+  const propose = (days, time) => request(changes, { method: "POST", body: { kind: "reschedule", date: date(days), time } });
+  assert.equal((await propose(4, "10:00")).status, 409);
+  const accepted = await propose(6, "11:00");
+  assert.equal(accepted.status, 201);
+  const { id: requestId } = await accepted.json();
+  assert.equal((await owner(`/bookings/${booking.id}/change-requests/${requestId}`, {
+    method: "PATCH", body: { status: "approved" },
+  })).status, 200);
+  assert.equal(fake.events.get(eventId).start.dateTime, instant(6, "11:00"));
+  assert.ok(fake.calls.some((call) => call.method === "PATCH" && call.url.endsWith(eventId)));
+  assert.equal((await owner("/bookings/" + booking.id + "/address", {
+    method: "PATCH", body: { address: "TEST New address" },
+  })).status, 200);
+  assert.equal(fake.events.get(eventId).location, "TEST New address");
+  assert.equal((await status(booking, "cancelled")).status, 200);
+  assert.equal(fake.events.size, 0);
+
+  const other = await (await book(7, "09:00")).json();
+  fake.fail = "/events";
+  assert.equal((await status(other, "confirmed")).status, 200);
+  assert.match((await (await owner("/studio")).json()).google.lastError, /could not sync the booking/);
+  assert.equal(fake.events.size, 0);
+  assert.equal((await owner("/google/sync", { method: "POST" })).status, 502);
+  fake.fail = "";
+  assert.equal((await owner("/google/sync", { method: "POST" })).status, 200);
+  assert.equal(fake.events.size, 1);
+  assert.equal((await status(other, "completed")).status, 200);
+  assert.equal(fake.events.size, 1);
+  assert.equal((await (await owner("/studio")).json()).google.lastError, null);
+
+  db.prepare("UPDATE settings SET value='0' WHERE key='auth_google_busy_updated'").run();
+  fake.fail = "/freeBusy";
+  assert.deepEqual(await availability(4), []);
+  fake.fail = "";
+  fake.busy = [];
+  assert.ok((await availability(4)).includes("10:00"));
+  assert.equal((await owner("/google/disconnect", { method: "POST" })).status, 200);
+  assert.equal(fake.revoked, true);
+  assert.equal(fake.events.size, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM google_calendar_busy").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM google_calendar_events").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM settings WHERE key LIKE 'auth_google%'").get().n, 0);
+  assert.deepEqual((await (await owner("/studio")).json()).google, {
+    configured: true, connected: false, lastSyncedAt: null, lastError: null,
+  });
+});
