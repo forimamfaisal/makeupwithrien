@@ -1,6 +1,8 @@
 import { addDays, todayAtStudio } from "./studio-time.js";
 
-export const reminderSendTime = "19:00 WIB";
+export const reminderCron = "0 12 * * *";
+const hourWib = (Number(reminderCron.split(" ")[1]) + 7) % 24;
+export const reminderSendTime = String(hourWib).padStart(2, "0") + ":00 WIB";
 
 export function reminderDates(scheduledTime) {
   const today = todayAtStudio(undefined, new Date(scheduledTime));

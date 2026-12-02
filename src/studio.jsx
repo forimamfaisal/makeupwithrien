@@ -9,6 +9,7 @@ import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
+import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
@@ -43,11 +44,15 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const reminder = useRef({ section: params.get("reminder"), targetDate: params.get("date") });
   const agendaDate = (message) => message?.section === "jobs" &&
     /^\d{4}-\d{2}-\d{2}$/.test(message.targetDate) ? message.targetDate : null;
+  const [googleCallback, setGoogleCallback] = useState(() => {
+    const result = params.get("google");
+    return params.get("section") === "settings" && ["connected", "error"].includes(result) ? result : null;
+  });
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
       reminder.current.section === "jobs" ? "Today" : reminder.current.section === "payments" ? "Overview" :
-        getStored("sessionStorage", "rien-studio-page", "Today"),
+        googleCallback ? "Settings" : getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -90,6 +95,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     navigator.serviceWorker.addEventListener("message", receive);
     return () => navigator.serviceWorker.removeEventListener("message", receive);
   }, [ready, importBooking, settingsDirty]);
+  useEffect(() => {
+    if (!ready || !googleCallback) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("section");
+    url.searchParams.delete("google");
+    history.replaceState(history.state, "", url);
+  }, [ready, googleCallback]);
   useEffect(() => {
     document.title = `${ready ? page : "Studio"} | ${publicData.settings.businessName}`;
   }, [ready, page, publicData.settings.businessName]);
@@ -514,15 +526,22 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           {page === "Settings" && (
-            <Settings
-              data={data}
-              onDirtyChange={setSettingsDirty}
-              action={async (...args) => {
-                const ok = await action(...args);
-                if (ok) await refreshPublic();
-                return ok;
-              }}
-            />
+            <>
+              <Settings
+                data={data}
+                onDirtyChange={setSettingsDirty}
+                action={async (...args) => {
+                  const ok = await action(...args);
+                  if (ok) await refreshPublic();
+                  return ok;
+                }}
+              />
+              <GoogleCalendarSync data={data} action={action} callback={googleCallback}
+                clearCallback={() => setGoogleCallback(null)} />
+              {data.googleSheets && (
+                <GoogleSheetsCopy sheets={data.googleSheets} timezone={data.settings.timezone} action={action} />
+              )}
+            </>
           )}
           {page === "App & reminders" && <StudioAppSettings />}
           <footer className="workspace-footer">
@@ -3052,7 +3071,6 @@ function Settings({ data, action, onDirtyChange }) {
           <Check size={17} aria-hidden="true" />
         </Button>
       </div>
-      <GoogleCalendarSync />
     </form>
   );
 }

@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { reminderSendTime, reminderDates } from "../shared/studio-reminder-schedule.js";
+import { reminderCron, reminderSendTime, reminderDates } from "../shared/studio-reminder-schedule.js";
 import { sqliteAdapter } from "../sqlite-adapter.js";
 import { reminderMessage, selectReminders, sendDailyReminders } from "../studio-reminders.js";
 import { encryptPush, studioPush, vapidToken } from "../studio-web-push.js";
+import { dispatchScheduled } from "../worker-scheduled.js";
 
 const serverKey = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 const privateKey = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw";
@@ -22,6 +23,30 @@ const pushVars = {
 };
 const scheduledTime = Date.parse("2026-10-31T12:00:00Z");
 const next = 86_400_000;
+
+test("the Worker dispatcher routes each cron only to its own job and drops the old 07:00 cron", async () => {
+  const calls = [];
+  const wait = [];
+  const ctx = { waitUntil: (job) => wait.push(job) };
+  const jobs = {
+    syncGoogle: () => calls.push("calendar"),
+    copyToGoogleSheets: async () => calls.push("sheets"),
+    sendReminders: async (time) => calls.push(["reminders", time]),
+  };
+  for (const [cron, expected] of [
+    ["*/15 * * * *", "calendar"],
+    ["0 19 * * *", "sheets"],
+    ["0 12 * * *", ["reminders", scheduledTime]],
+  ]) {
+    dispatchScheduled({ cron, scheduledTime }, ctx, jobs);
+    assert.deepEqual(calls.splice(0), [expected]);
+    assert.equal(wait.length, 1);
+    await wait.pop();
+  }
+  dispatchScheduled({ cron: "0 0 * * *", scheduledTime }, ctx, jobs);
+  assert.equal(wait.length, 0);
+  assert.equal(calls.length, 0);
+});
 
 test("RFC 8291 Appendix A reproduces the exact encrypted record", async () => {
   const algorithm = { name: "ECDH", namedCurve: "P-256" };
@@ -61,7 +86,10 @@ const booking = (id, date, status = "confirmed") => ({
 
 test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send date", () => {
   const utcHour = (Number(reminderSendTime.slice(0, 2)) + 17) % 24;
-  assert.ok(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").includes(`"crons": ["0 ${utcHour} * * *"]`));
+  const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  const crons = JSON.parse(config.match(/"crons":\s*(\[[^\]]*\])/)[1]);
+  assert.deepEqual(crons, ["*/15 * * * *", "0 19 * * *", reminderCron]);
+  assert.equal(reminderCron, `0 ${utcHour} * * *`);
   assert.equal(reminderSendTime, "19:00 WIB");
   assert.deepEqual(reminderDates(scheduledTime), { today: "2026-10-31", tomorrow: "2026-11-01" });
   assert.equal(reminderDates(Date.parse("2026-10-31T16:59:59Z")).today, "2026-10-31");
@@ -92,7 +120,7 @@ test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send d
 test("daily delivery captures one encrypted POST per device, deduplicates overlap, and removes a 410 subscription", async () => {
   const sqlite = new DatabaseSync(":memory:");
   try {
-    for (const name of ["0001_studio", "0002_booking_location", "0009_studio_push", "0010_studio_reminder_days"]) {
+    for (const name of ["0001_studio", "0002_booking_location", "0010_studio_push", "0011_studio_reminder_days"]) {
       sqlite.exec(readFileSync(new URL("../migrations/" + name + ".sql", import.meta.url), "utf8"));
     }
     const db = sqliteAdapter(sqlite);

@@ -1,0 +1,236 @@
+import { createHash, randomUUID } from "node:crypto";
+import { addDays, todayAtStudio } from "./shared/studio-time.js";
+import { calendarEvent, studioInstant, studioOffsetFormatter } from "./shared/booking-calendar.js";
+import { googleScopes, googleConnectionMatches as connectionMatches } from "./google.js";
+
+const freshness = 15 * 60 * 1000;
+googleScopes.push(...["calendar.app.created", "calendar.freebusy"].map(
+  (name) => "https://www.googleapis.com/auth/" + name,
+));
+const calendarKey = "auth_google_calendar_id";
+const setupKey = "auth_google_calendar_setup";
+const statusKey = "auth_google_status";
+const busyKey = "auth_google_busy_updated";
+const message = (action) => `Google Calendar could not ${action}. Try syncing again.`;
+
+export function googleCalendar(db, settings, oauth) {
+  const { apiBase, configured, connection, get, googleAccessToken, googleRequest, serialized } = oauth;
+  const call = (access, path, method, body, action, signal, accept) => googleRequest(apiBase + path, {
+    method,
+    headers: { Authorization: "Bearer " + access, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  }, message(action), signal, accept);
+
+  async function record(raw, lastError, synced = false) {
+    await db.prepare(`INSERT INTO settings
+      SELECT ?, json_object('lastError', ?, 'lastSyncedAt',
+        COALESCE(?, (SELECT json_extract(value, '$.lastSyncedAt') FROM settings WHERE key=?)))
+      WHERE ${connectionMatches}
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`)
+      .run(statusKey, lastError, synced ? new Date().toISOString() : null, statusKey, raw);
+  }
+  async function refreshBusy(raw, access, s, signal) {
+    const today = todayAtStudio(s.timezone);
+    const formatter = studioOffsetFormatter(s.timezone);
+    const response = await call(access, "/freeBusy", "POST", {
+      timeMin: new Date(studioInstant(today, 0, formatter)).toISOString(),
+      timeMax: new Date(studioInstant(addDays(today, 91), 0, formatter)).toISOString(),
+      timeZone: s.timezone,
+      items: [{ id: "primary" }],
+    }, "read busy times", signal);
+    const primary = response.calendars?.primary;
+    if (primary?.errors?.length || !Array.isArray(primary?.busy))
+      throw new Error(message("read busy times"));
+    const intervals = primary.busy.map(({ start, end }) => [Date.parse(start), Date.parse(end)]);
+    if (intervals.some(([start, end]) => !Number.isFinite(start) || !Number.isFinite(end) || end <= start))
+      throw new Error(message("read busy times"));
+    await db.batch([
+      db.prepare(`DELETE FROM google_calendar_busy WHERE ${connectionMatches}`).bind(raw),
+      db.prepare(`INSERT OR IGNORE INTO google_calendar_busy
+        SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]') FROM json_each(?)
+        WHERE ${connectionMatches}`).bind(JSON.stringify(intervals), raw),
+      db.prepare(`INSERT INTO settings SELECT ?,? WHERE ${connectionMatches}
+        ON CONFLICT(key) DO UPDATE SET value=excluded.value`).bind(busyKey, String(Date.now()), raw),
+    ]);
+  }
+  async function ensureCalendar(raw, access, timezone) {
+    const existing = await get(calendarKey);
+    if (existing) return existing;
+    const lease = JSON.stringify({ id: randomUUID(), expires: Date.now() + 30000 });
+    const acquired = await db.prepare(`INSERT INTO settings SELECT ?,? WHERE ${connectionMatches}
+      AND NOT EXISTS (SELECT 1 FROM settings WHERE key=?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE json_extract(settings.value, '$.expires') <= ?`)
+      .run(setupKey, lease, raw, calendarKey, Date.now());
+    if (!acquired.meta.changes) return get(calendarKey);
+    try {
+      const created = await call(access, "/calendars", "POST", {
+        summary: "byriendiaa bookings", timeZone: timezone,
+      }, "create the bookings calendar");
+      if (!created.id) throw new Error(message("create the bookings calendar"));
+      await db.prepare(`INSERT INTO settings SELECT ?,? WHERE ${connectionMatches}
+        ON CONFLICT(key) DO NOTHING`).run(calendarKey, created.id, raw);
+      return get(calendarKey);
+    } finally {
+      await db.prepare("DELETE FROM settings WHERE key=? AND value=?").run(setupKey, lease);
+    }
+  }
+  function eventId(id) {
+    return createHash("sha256").update(id).digest("hex");
+  }
+  async function reconcile(raw, calendarId, access, booking, formatter, timezone, knownMapping) {
+    const id = booking.id;
+    const mapping = knownMapping === undefined
+      ? await db.prepare("SELECT * FROM google_calendar_events WHERE booking_id=?").get(id)
+      : knownMapping;
+    const path = "/calendars/" + encodeURIComponent(calendarId) + "/events";
+    if (!["confirmed", "completed"].includes(booking.status)) {
+      if (!mapping) return;
+      await call(access, path + "/" + mapping.google_event_id, "DELETE", null,
+        "delete a booking", undefined, [404, 410]);
+      await db.prepare(`DELETE FROM google_calendar_events WHERE booking_id=? AND ${connectionMatches}`).run(id, raw);
+      return;
+    }
+    if (mapping?.calendar_sequence === booking.calendar_sequence) return;
+    const { start, end, summary, description, location } = calendarEvent(booking, formatter);
+    const event = {
+      summary, description, location,
+      start: { dateTime: new Date(start).toISOString(), timeZone: timezone },
+      end: { dateTime: new Date(end).toISOString(), timeZone: timezone },
+    };
+    const googleId = mapping?.google_event_id || eventId(id);
+    const eventPath = path + "/" + googleId;
+    if (!mapping) {
+      const started = await db.prepare(`INSERT INTO google_calendar_events SELECT ?,?,-1 WHERE ${connectionMatches}
+        ON CONFLICT(booking_id) DO NOTHING`).run(id, googleId, raw);
+      if (!started.meta.changes) return;
+    }
+    const updated = mapping && await call(access, eventPath, "PATCH", event,
+      "update a booking", undefined, [404, 410]);
+    if (!updated || updated.status === 404 || updated.status === 410) {
+      const created = await call(access, path, "POST", { ...event, id: googleId },
+        "create a booking", undefined, [409]);
+      if (created.status === 409)
+        await call(access, eventPath, "PATCH", event, "update a booking");
+    }
+    await db.prepare(`INSERT INTO google_calendar_events SELECT ?,?,? WHERE ${connectionMatches}
+      ON CONFLICT(booking_id) DO UPDATE SET google_event_id=excluded.google_event_id,
+      calendar_sequence=excluded.calendar_sequence`).run(id, googleId, booking.calendar_sequence, raw);
+  }
+  async function fullSync(raw, initialAccess) {
+    if (!raw) return false;
+    let lastError = null;
+    try {
+      const s = await settings();
+      const access = initialAccess ?? await googleAccessToken(raw);
+      const calendarId = await ensureCalendar(raw, access, s.timezone);
+      if (!calendarId) return false;
+      try {
+        await refreshBusy(raw, access, s);
+      } catch {
+        lastError = message("read busy times");
+      }
+      const bookings = await db.prepare(`SELECT bookings.*, google_event_id, google_calendar_events.calendar_sequence AS synced_sequence
+        FROM bookings
+        LEFT JOIN google_calendar_events ON booking_id=id
+        WHERE ((date>=? OR booking_id IS NOT NULL) AND status IN ('confirmed','completed')
+          AND (synced_sequence IS NULL OR synced_sequence != bookings.calendar_sequence))
+          OR (booking_id IS NOT NULL AND status NOT IN ('confirmed','completed'))
+        ORDER BY date,time,id`).all(todayAtStudio(s.timezone));
+      const formatter = studioOffsetFormatter(s.timezone);
+      for (const booking of bookings) {
+        try {
+          await reconcile(raw, calendarId, access, booking, formatter, s.timezone, booking.google_event_id
+            ? { google_event_id: booking.google_event_id, calendar_sequence: booking.synced_sequence } : null);
+        } catch {
+          lastError ??= message("sync bookings");
+        }
+      }
+    } catch {
+      lastError ??= message("sync");
+    }
+    await record(raw, lastError, !lastError);
+    return !lastError;
+  }
+  async function syncBooking(id) {
+    if (!configured) return;
+    await serialized(async () => {
+      const raw = await connection();
+      if (!raw) return;
+      try {
+        const calendarId = await get(calendarKey);
+        if (!calendarId) return;
+        const booking = await db.prepare("SELECT * FROM bookings WHERE id=?").get(id);
+        if (!booking || (booking.status === "pending" && !await db.prepare(
+          "SELECT booking_id FROM google_calendar_events WHERE booking_id=?",
+        ).get(id))) return;
+        const s = await settings();
+        await reconcile(raw, calendarId, await googleAccessToken(raw), booking, studioOffsetFormatter(s.timezone), s.timezone);
+      } catch {
+        await record(raw, message("sync the booking"));
+      }
+    }).catch(() => {});
+  }
+  let refreshInFlight;
+  async function refreshIfStale(s) {
+    if (!configured) return;
+    async function refresh() {
+      const raw = await connection();
+      if (!raw || Date.now() - Number(await get(busyKey)) < freshness) return;
+      const signal = AbortSignal.timeout(2900);
+      try {
+        await refreshBusy(raw, await googleAccessToken(raw, signal), s, signal);
+      } catch {
+        await record(raw, message("read busy times"));
+      }
+    }
+    if (oauth.isolateRequests) return refresh().catch(() => {});
+    refreshInFlight ??= refresh().finally(() => { refreshInFlight = undefined; });
+    await refreshInFlight.catch(() => {});
+  }
+  oauth.register({
+    onConnect: fullSync,
+    disconnectStatements: () => [
+      db.prepare("DELETE FROM settings WHERE key IN (?,?,?,?)").bind(calendarKey, setupKey, statusKey, busyKey),
+      db.prepare("DELETE FROM google_calendar_busy").bind(),
+      db.prepare("DELETE FROM google_calendar_events").bind(),
+    ],
+  });
+  async function status(isOwner) {
+    const connected = Boolean(await connection());
+    const details = isOwner && connected ? JSON.parse(await get(statusKey) || "{}") : {};
+    return {
+      configured, connected,
+      ...(isOwner ? { lastSyncedAt: details.lastSyncedAt ?? null, lastError: details.lastError ?? null } : {}),
+    };
+  }
+  async function busyBetween(start, end) {
+    if (!configured) return [];
+    return db.prepare("SELECT start_ms, end_ms FROM google_calendar_busy WHERE start_ms < ? AND end_ms > ? ORDER BY start_ms")
+      .all(end, start);
+  }
+  async function localBusy(s) {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: s.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    const parts = (instant) => {
+      const p = Object.fromEntries(formatter.formatToParts(instant).map(({ type, value }) => [type, value]));
+      return [p.year + "-" + p.month + "-" + p.day, p.hour + ":" + p.minute];
+    };
+    const intervals = await busyBetween(Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER);
+    return intervals.flatMap(({ start_ms, end_ms }) => {
+      const [first, start] = parts(start_ms);
+      const [last, end] = parts(end_ms);
+      const days = [];
+      for (let date = first; date <= last; date = addDays(date, 1)) {
+        if (date === last && end === "00:00" && date !== first) break;
+        days.push({ date, start: date === first ? start : "00:00", end: date === last ? end : "24:00" });
+      }
+      return days;
+    });
+  }
+  return {
+    configured, status, localBusy, busyBetween, refreshIfStale, syncBooking,
+    sync: () => configured ? serialized(async () => fullSync(await connection())) : false,
+  };
+}

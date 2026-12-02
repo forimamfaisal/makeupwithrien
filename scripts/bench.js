@@ -95,6 +95,10 @@ function scenarios(db, f) {
   row("POST", pushPath + "/test", pushPath + "/test", 0, { ...auth, body: { endpoint } });
   row("PUT", pushPath, pushPath, 0, { ...auth, body: subscription });
   row("DELETE", pushPath, pushPath, 0, { ...auth, body: { endpoint } });
+  for (const [method, path] of [
+    ["GET", "/google/connect"], ["GET", "/google/callback"],
+    ["POST", "/google/disconnect"], ["POST", "/google/sync"], ["POST", "/google/sheets/copy"],
+  ]) row(method, path, path, 0, { ...auth, status: 503 });
   row("GET", "/studio", "/studio", 54, auth);
   row("PATCH", "/bookings/:id/change-requests/:requestId", "/bookings/BK-2001/change-requests/change-future", 2, {
     ...auth, body: { status: "declined" },

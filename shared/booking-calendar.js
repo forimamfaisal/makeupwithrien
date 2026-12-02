@@ -39,11 +39,36 @@ function wallTimeToInstant(wallTime, formatter) {
   return candidates.length ? Math.min(...candidates) : wallTime - before;
 }
 
-export function bookingCalendar(bookings, settings) {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: settings.timezone || DEFAULT_STUDIO_TIMEZONE,
+export function studioOffsetFormatter(timezone) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone || DEFAULT_STUDIO_TIMEZONE,
     timeZoneName: "longOffset",
   });
+}
+
+export function studioInstant(date, minutes, formatter) {
+  return wallTimeToInstant(Date.parse(date + "T00:00:00Z") + minutes * 60000, formatter);
+}
+
+export function studioInterval(date, startMinute, duration, formatter) {
+  const start = studioInstant(date, startMinute, formatter);
+  const end = studioInstant(date, startMinute + duration, formatter);
+  return [start, end > start ? end : start + duration * 60000];
+}
+
+export function calendarEvent(booking, formatter) {
+  const startMinute = Number(booking.time.slice(0, 2)) * 60 + Number(booking.time.slice(3));
+  const [start, end] = studioInterval(booking.date, startMinute, booking.duration, formatter);
+  return {
+    start, end,
+    summary: booking.service_name + " — " + booking.name,
+    description: [booking.notes, booking.patokan, booking.maps_url].filter(Boolean).join("\n"),
+    location: booking.address || booking.maps_url,
+  };
+}
+
+export function bookingCalendar(bookings, settings) {
+  const formatter = studioOffsetFormatter(settings.timezone);
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -54,15 +79,8 @@ export function bookingCalendar(bookings, settings) {
     "X-PUBLISHED-TTL:PT1H",
   ];
   for (const booking of bookings) {
-    const wallStart = Date.parse(`${booking.date}T${booking.time}:00Z`);
-    const duration = booking.duration * 60000;
-    const start = wallTimeToInstant(wallStart, formatter);
-    const end = wallTimeToInstant(wallStart + duration, formatter);
-    // A start inside a spring-forward gap can resolve after the scheduled end.
-    const validEnd = end > start ? end : start + duration;
+    const { start, end, summary, description, location } = calendarEvent(booking, formatter);
     const modified = timestamp(new Date((booking.calendar_modified_at || booking.created_at).replace(" ", "T") + "Z"));
-    const description = [booking.notes, booking.patokan, booking.maps_url].filter(Boolean).join("\n");
-    const location = booking.address || booking.maps_url;
     lines.push(
       "BEGIN:VEVENT",
       "UID:" + text(booking.id) + "@makeupwithrien",
@@ -70,8 +88,8 @@ export function bookingCalendar(bookings, settings) {
       "LAST-MODIFIED:" + modified,
       "SEQUENCE:" + booking.calendar_sequence,
       "DTSTART:" + timestamp(new Date(start)),
-      "DTEND:" + timestamp(new Date(validEnd)),
-      "SUMMARY:" + text(booking.service_name + " — " + booking.name),
+      "DTEND:" + timestamp(new Date(end)),
+      "SUMMARY:" + text(summary),
       "STATUS:" + (booking.status === "cancelled" ? "CANCELLED" : booking.status === "pending" ? "TENTATIVE" : "CONFIRMED"),
     );
     if (booking.status === "pending") lines.push("TRANSP:TRANSPARENT");
