@@ -1063,7 +1063,7 @@ export function createApp({
       .filter(([key]) => !patch || Object.hasOwn(req.body, key))
       .map(([key, value]) => [key, JSON.stringify(value)]));
     if (!Object.keys(encoded).length) return res.json({ ok: true });
-    const updated = await db.prepare(`
+    const { results: updated } = await db.prepare(`
       UPDATE settings SET value=changes.value
       FROM json_each(?) AS changes WHERE settings.key=changes.key
       AND (
