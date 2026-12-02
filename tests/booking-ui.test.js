@@ -172,6 +172,105 @@ test("only a standalone Studio launch hides Studio installation help", {
   await installed.waitFor();
 });
 
+test("Studio reviews WhatsApp details before saving a pending booking", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  assert.ok(chrome, "Chrome is required in CI");
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const date = addDays(publicData.today, 10);
+  const service = publicData.services.find(({ name }) => name.startsWith("The Graduate") && name.endsWith("Makeup Only"));
+  const name = "Nara Demo";
+  const chat = `[${publicData.today} 14.03] Nara Demo: Baik kak, ini detailnya:
+Nama : Nara Demo
+Tanggal: ${date}
+Selesai Makeup Jam: 11:00
+Alamat lokasi: Jalan Uji Coba 12, patokan: Gedung Contoh
+Makeup untuk: wisuda
+Pax: 2
++ Hairdo/ Hijabdo: tidak
++ Retouch: tidak
+[${publicData.today} 14.05] Nara Demo: No. WA: +62 800-0000-0001`;
+
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({
+      viewport: { width, height: width === 390 ? 844 : 1000 },
+      isMobile: width === 390,
+      hasTouch: width === 390,
+      reducedMotion: "reduce",
+    });
+    try {
+      await context.route("**/*", (route) =>
+        route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+      );
+      const page = await context.newPage();
+      const signIn = width === 390
+        ? await page.request.post(base + "/api/setup", { data: { setupKey, password } })
+        : await page.request.post(base + "/api/login", { data: { password } });
+      assert.ok(signIn.ok());
+      const posts = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST" && request.url() === base + "/api/bookings") posts.push(request.postDataJSON());
+      });
+      await page.goto(base + "/studio");
+      if (width === 390) await page.getByRole("combobox", { name: "Studio section" }).selectOption("Bookings");
+      else await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.getByRole("button", { name: "Paste from WhatsApp" }).click();
+      const textarea = page.getByLabel("WhatsApp messages");
+      await textarea.fill(chat);
+      await saveShot(page, `whatsapp-paste-${width}`, { fullPage: true });
+      await page.getByRole("button", { name: "Review draft" }).click();
+      const heading = page.getByRole("heading", { name: "Review booking draft" });
+      assert.ok(await heading.evaluate((node) => node === document.activeElement));
+      assert.equal(await page.getByLabel("Client name").inputValue(), name);
+      assert.equal(await page.getByLabel("WhatsApp number").inputValue(), "+6280000000001");
+      assert.equal(await page.getByLabel("Service package").inputValue(), "");
+      assert.equal(await page.getByLabel("Date", { exact: false }).inputValue(), date);
+      assert.equal(await page.getByLabel("People").inputValue(), "2");
+      assert.equal(await page.getByLabel("Ready by").inputValue(), "");
+      assert.equal(await page.getByLabel("Makeup address").inputValue(), "Jalan Uji Coba 12");
+      assert.equal(await page.getByLabel("Patokan / landmark").inputValue(), "Gedung Contoh");
+      assert.equal(await page.getByLabel("Notes", { exact: true }).inputValue(), "Makeup untuk: wisuda");
+      assert.ok(await page.getByText("Not found · Fill in", { exact: true }).isVisible());
+      assert.ok(await page.getByText(/Check: morning or evening\?/).isVisible());
+      const time = page.getByLabel("Start time");
+      assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.equal(posts.length, 0);
+      await saveShot(page, `whatsapp-review-${width}`, { fullPage: true });
+      if (width === 390) {
+        await page.getByRole("button", { name: "Edit pasted chat" }).click();
+        assert.equal(await textarea.inputValue(), chat);
+        await page.getByRole("button", { name: "Back to bookings" }).click();
+        assert.ok(await page.getByRole("button", { name: "Paste from WhatsApp" }).evaluate((node) => node === document.activeElement));
+        assert.equal(posts.length, 0);
+      } else {
+        await page.getByLabel("Service package").selectOption(String(service.id));
+        await page.getByLabel("Ready by").fill("11:00");
+        await time.locator("option").nth(1).waitFor({ state: "attached" });
+        const phone = page.getByLabel("WhatsApp number");
+        await phone.clear();
+        await page.getByLabel("Notes", { exact: true }).fill("Synthetic booking note");
+        await time.selectOption({ index: 1 });
+        assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
+        await phone.fill("+6280000000001");
+        await page.getByRole("button", { name: "Save pending booking" }).click();
+        await page.getByText("Pending booking saved", { exact: true }).waitFor();
+        const booking = (await (await page.request.get(base + "/api/studio")).json()).bookings.find((item) => item.name === name);
+        assert.equal(booking.status, "pending");
+        assert.equal(booking.notes, "Synthetic booking note");
+        assert.equal(booking.ready_by, "11:00");
+        assert.equal(posts.length, 1);
+        assert.ok(!JSON.stringify(posts[0]).includes("Transport Rp"));
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 120000,
@@ -1833,7 +1932,7 @@ test("browser booking and Studio regressions", {
       await page.getByLabel("Studio password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Open my studio" }).click();
       const main = page.getByRole("main");
-      await page.waitForFunction(() => document.activeElement?.textContent === "Welcome to your studio.");
+      await page.waitForFunction(() => document.activeElement?.textContent === "Today");
       const sidebar = page.locator(".sidebar");
       const signOut = page.getByRole("button", { name: "Sign out" });
       await sidebar.hover();
@@ -2122,6 +2221,77 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Studio opens on Today with mobile job, payment, and reminder actions", async () => {
+    const page = await newPage(360, { timezoneId: "America/Los_Angeles" });
+    try {
+      const login = await page.request.post(base + "/api/login", { data: { password } });
+      assert.ok(login.ok());
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const job = {
+          id: "test-today", name: "TEST Today", date: data.today, time: "09:30", ready_by: "11:00",
+          duration: service.duration, service_name: service.name, price: service.price, status: "confirmed",
+          address: "TEST Maple Lane", patokan: "Blue gate", phone: "0812-0000-0000", party_size: 1,
+        };
+        data.bookings = [
+          job,
+          { ...job, id: "test-deposit", name: "TEST Deposit", time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
+          { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
+          { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
+        ];
+        data.invoices = [
+          { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today, bank_details: "TEST Bank A\nReference: 00000001" },
+          { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
+          { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
+        ];
+        data.settings.bankDetails = "TEST current studio account, not the issued invoice snapshot";
+        await route.fulfill({ response, json: data });
+      });
+      await page.goto(base + "/studio");
+      await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
+      const picker = page.getByRole("combobox", { name: "Studio section" });
+      assert.ok((await picker.boundingBox()).height >= 44);
+      assert.equal(await picker.evaluate((element) => getComputedStyle(element).fontSize), "16px");
+      const jobs = page.getByRole("region", { name: "Today’s jobs" });
+      assert.ok(await jobs.getByText("09:30").isVisible());
+      assert.ok(await jobs.getByText("Ready by 11:00").isVisible());
+      assert.ok(await jobs.getByText("Patokan: Blue gate").isVisible());
+      assert.equal(await jobs.getByText("TEST Cancelled").count(), 0);
+      const maps = jobs.getByRole("link", { name: "Open Maps for TEST Today" });
+      assert.equal(new URL(await maps.getAttribute("href")).searchParams.get("query"), "TEST Maple Lane");
+      assert.ok((await maps.boundingBox()).height >= 44);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+      const draft = page.getByRole("link", { name: "WhatsApp reminder for TEST Tomorrow" });
+      const destination = new URL(await draft.getAttribute("href"));
+      assert.equal(destination.host, "wa.me");
+      assert.match(destination.searchParams.get("text"), /Halo TEST Tomorrow/);
+      for (const [name, recipient, amount, transfer] of [
+        ["TEST Balance", "6281300000000", "Rp500.000", "Pelunasan transfer ke TEST Bank A\nReference: 00000001. "],
+        ["TEST Deposit", "6281200000000", "Rp400.000", "Pelunasan transfer ke TEST Bank B\nReference: 00000002. "],
+        ["TEST Overdue", "6281200000000", "Rp900.000", ""],
+      ]) {
+        const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
+        const url = new URL(await link.getAttribute("href"));
+        assert.equal(url.origin + url.pathname, `https://wa.me/${recipient}`);
+        assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
+
+Amount Due: ${amount}
+
+${transfer}Terima kasih dear🤍`);
+        assert.ok((await link.boundingBox()).height >= 44);
+      }
+      const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });
+      assert.match(await overdue.locator("p").innerText(), /Balance due · Rp\s?900\.000 outstanding/);
+      assert.ok(await page.getByRole("button", { name: "View invoice for TEST Balance" }).isVisible());
+      await page.getByRole("button", { name: "Record DP for TEST Today" }).click();
+      await page.getByRole("dialog", { name: "Create a booking invoice." }).getByText(`TEST Today · ${service.name}`, { exact: true }).waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("Overview queues tomorrow’s confirmed appointments in Studio time", async () => {
     const page = await newPage(390, { timezoneId: "America/Los_Angeles" });
     try {
@@ -2145,6 +2315,7 @@ test("browser booking and Studio regressions", {
       const tomorrow = addDays(today, 1);
       await page.clock.setFixedTime(new Date(`${today}T00:00:00Z`));
       await page.goto(base + "/studio?lang=en");
+      await page.getByRole("combobox", { name: "Studio section" }).selectOption("Overview");
       assert.equal(await page.evaluate(() => new Date().getDate()), Number(addDays(today, -1).slice(-2)));
       const queue = page.getByRole("region", { name: "Tomorrow’s WhatsApp reminders" });
       await queue.getByText("No confirmed appointments tomorrow.").waitFor();

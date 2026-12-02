@@ -316,6 +316,216 @@
   flex-shrink: 0;
 }
 
+.booking-entry-actions,
+.wa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.booking-entry-actions {
+  justify-content: flex-end;
+}
+
+.wa-booking {
+  max-width: 1080px;
+  padding-bottom: 24px;
+}
+
+.wa-booking .wa-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+
+.wa-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.wa-stage [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+
+.wa-booking h1 {
+  margin: 12px 0 4px;
+  font-size: clamp(1.625rem, 4vw, 2rem);
+}
+
+.wa-intro {
+  max-width: 64ch;
+  margin: 0 0 20px;
+  color: var(--text-muted);
+}
+
+.wa-pane {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.wa-paste {
+  max-width: 760px;
+}
+
+.wa-paste .wa-field textarea {
+  background: var(--bg);
+  line-height: 1.55;
+}
+
+.wa-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.wa-pane fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 20px;
+  border: 0;
+}
+
+.wa-pane legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.wa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.wa-field {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa-field-wide {
+  grid-column: 1 / -1;
+}
+
+.wa-field > label {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.wa-field :is(input, select, textarea) {
+  font-size: 1rem;
+}
+
+.wa-field small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.wa-field small svg {
+  vertical-align: -0.12em;
+}
+
+.wa-field small.wa-found {
+  color: var(--success);
+}
+
+.wa-field small.wa-check {
+  color: var(--warning);
+}
+
+.wa-save {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.wa-save p {
+  margin: 6px 0 12px;
+  color: var(--text-muted);
+}
+
+.wa-save p.error {
+  color: var(--error);
+}
+
+.wa-paste .wa-actions {
+  margin-top: 16px;
+}
+
+.wa-actions .button {
+  min-height: 44px;
+}
+
+.wa-source {
+  background: var(--bg);
+}
+
+.wa-source summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.wa-source summary > span {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.wa-source ol {
+  max-height: 540px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-source li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.wa-source li strong {
+  font-size: 0.8125rem;
+}
+
+.wa-source li p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+  .wa-review {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .booking-entry-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .wa-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Overview operational queues, metrics & panels */
 .overview-action-grid {
   display: grid;
@@ -1658,6 +1868,7 @@ td small {
   }
 
   .studio-section-picker {
+    position: relative;
     display: grid;
     gap: 4px;
     font-size: 12px;
@@ -1665,15 +1876,30 @@ td small {
   }
 
   .studio-section-picker select {
+    appearance: none;
     min-height: 44px;
     width: 100%;
     font: inherit;
     font-size: 16px;
     padding: 6px 10px;
+    padding-inline-end: 34px;
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--control-border);
     border-radius: var(--radius-control);
+  }
+
+  .studio-section-picker::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 20px;
+    inset-inline-end: 14px;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(45deg);
+    pointer-events: none;
   }
 
   .sidebar-bottom {
@@ -2045,7 +2271,246 @@ td small {
   }
 }
 
+.studio-app-today {
+  --today-paper: #f3f1ea;
+  --today-ink: #28281e;
+  --today-muted: #5d584b;
+  --today-action-ink: #4a2a20;
+  --today-line: #d8d4cc;
+  background: var(--today-paper);
+  color: var(--today-ink);
+}
+
+.studio-app-today .workspace-title {
+  margin-bottom: 18px;
+}
+
+.studio-app-today .workspace-title h1 {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+}
+
+.studio-app-today .workspace-title p {
+  color: var(--today-muted);
+  font-size: 15px;
+}
+
+.studio-app-today .workspace-date {
+  display: none;
+}
+
+.today-jumps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 420px;
+  gap: 6px;
+  margin-bottom: 24px;
+}
+
+.today-jumps a,
+.today-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--today-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--today-action-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.today-jumps a {
+  flex-wrap: wrap;
+  padding: 5px;
+  line-height: 1.2;
+}
+
+.today-jumps span {
+  color: var(--today-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.today-action {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 10px;
+}
+
+.today-action svg {
+  flex: none;
+}
+
+.today-layout,
+.today-followups {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  min-width: 0;
+}
+
+.today-section {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--today-line);
+  border-radius: var(--radius);
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.today-section h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  scroll-margin-top: max(16px, env(safe-area-inset-top, 0px));
+}
+
+.today-section h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.today-section p {
+  margin: 0;
+  color: var(--today-muted);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.today-section :is(.today-empty, .today-section-note) {
+  margin-top: 6px;
+}
+
+.today-agenda,
+.today-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.today-agenda > li,
+.today-list > li {
+  border-top: 1px solid var(--today-line);
+  padding-block: 14px;
+}
+
+.today-section li:last-child {
+  padding-bottom: 0;
+}
+
+.today-job {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+.today-job-time {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--today-action-ink);
+}
+
+.today-job-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.today-job-detail > p {
+  margin-top: 3px;
+}
+
+.today-status {
+  color: var(--today-muted);
+  font-size: 0.8125rem;
+  text-transform: capitalize;
+}
+
+.today-status[data-status="confirmed"] {
+  color: #1f5e3b;
+}
+
+.today-status[data-status="pending"] {
+  color: var(--today-action-ink);
+}
+
+.today-location {
+  margin-top: 9px;
+}
+
+.today-location .today-action {
+  margin-top: 7px;
+}
+
+.today-list > li {
+  display: grid;
+  align-items: center;
+  gap: 7px 12px;
+}
+
+.today-payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.today-list strong,
+.today-job-detail strong {
+  color: var(--today-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 400px) {
+  .today-list:not(.today-payments-list) > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (min-width: 1050px) {
+  .today-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+
+  .today-section {
+    padding: 22px;
+  }
+
+  .today-job {
+    gap: 22px;
+  }
+}
+
+@media (max-width: 680px) {
+  .studio-app-today .sidebar {
+    inset: auto;
+  }
+
+  .studio-app-today .workspace-header {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.today-jumps a, .today-action):hover {
+    border-color: var(--today-action-ink);
+  }
+}
+
 @media screen and (pointer: coarse) {
+  .studio-app-today :is(a, button, select):active {
+    outline: 2px solid var(--today-action-ink);
+    outline-offset: -2px;
+  }
+
+  .studio-app-today :is(input, textarea, select) {
+    font-size: max(16px, 1em);
+  }
+
   .login-form .field input,
   .income-toolbar .field input,
   .settings-grid .field select,
@@ -2315,4 +2780,22 @@ td small {
 
 .month-trend tbody th {
   background: none;
+}
+
+.payment-thanks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--success-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+
+.payment-thanks p {
+  margin: 0;
 }

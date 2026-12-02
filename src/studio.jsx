@@ -7,7 +7,8 @@ import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWha
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
-import { moneyAlerts, monthHistory } from "./money-alerts.js";
+import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
+import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -39,15 +40,18 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
-      getStored("sessionStorage", "rien-studio-page", "Overview"),
+      getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
     [invoice, setInvoice] = useState(null),
     [newBooking, setNewBooking] = useState(false),
+    [importBooking, setImportBooking] = useState(false),
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null);
   const heading = useRef(null);
+  const importTrigger = useRef(null);
+  const restoreImportFocus = useRef(false);
   const pageFromPicker = useRef(null);
   const ready = !!data && !!auth?.authenticated;
   useEffect(() => {
@@ -61,6 +65,11 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
   }, [page]);
+  useLayoutEffect(() => {
+    if (importBooking || !restoreImportFocus.current) return;
+    restoreImportFocus.current = false;
+    importTrigger.current?.focus();
+  }, [importBooking]);
   async function load() {
     try {
       const a = await api("/auth");
@@ -116,6 +125,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }
   async function logout() {
     await api("/logout", {});
+    setImportBooking(false);
     setData(null);
     setAuth({ ...auth, authenticated: false });
   }
@@ -158,6 +168,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const s = data.settings,
     today = data.today;
   const nav = [
+    [CalendarDays, "Today"],
     [LayoutDashboard, "Overview"],
     [CalendarDays, "Bookings"],
     [ReceiptText, "Invoices"],
@@ -172,8 +183,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
   function changePage(title, fromPicker = false) {
     if (fromPicker && title !== page) pageFromPicker.current = title;
+    if (title !== page) setImportBooking(false);
     setPage(title);
     setError("");
+  }
+  function closeImport() {
+    restoreImportFocus.current = true;
+    setImportBooking(false);
   }
   function invoiceFromBooking(b) {
     const existing = data.invoices.find((i) => i.booking_id === b.id);
@@ -194,7 +210,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     });
   }
   return (
-    <div className="studio-app">
+    <div className={page === "Today" ? "studio-app studio-app-today" : "studio-app"}>
       <aside className="sidebar" aria-label="Studio workspace">
         <a
           href="/"
@@ -260,12 +276,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </div>
         </header>
         <div className="workspace-content">
-          <div className="workspace-title">
+          <div className="workspace-title" hidden={page === "Bookings" && importBooking}>
             <div>
               <h1 ref={heading} tabIndex={-1}>{page === "Overview" ? "Welcome to your studio." : page}</h1>
               <p>
                 {
                   {
+                    Today: `${dateLabel(today, { weekday: "long", year: "numeric" })} · ${timezoneLabel(s.timezone)}`,
                     Overview:
                       "Pending requests, upcoming appointments, and unpaid balances in one view.",
                     Bookings:
@@ -287,13 +304,22 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               </Button>
             )}
             {page === "Bookings" && (
-              <Button
-                type="button"
-                disabled={!data.services.some((item) => item.active)}
-                onClick={fromTrigger(() => setNewBooking(true))}
-              >
-                <Plus size={17} aria-hidden="true" /> Add booking
-              </Button>
+              <div className="booking-entry-actions">
+                <Button
+                  ref={importTrigger}
+                  secondary
+                  disabled={!data.services.some((item) => item.active)}
+                  onClick={() => setImportBooking(true)}
+                >
+                  <MessageCircle size={17} aria-hidden="true" /> Paste from WhatsApp
+                </Button>
+                <Button
+                  disabled={!data.services.some((item) => item.active)}
+                  onClick={fromTrigger(() => setNewBooking(true))}
+                >
+                  <Plus size={17} aria-hidden="true" /> Add booking
+                </Button>
+              </div>
             )}
             {page === "Services" && (
               <Button
@@ -326,6 +352,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               </button>
             </div>
           )}
+          {page === "Today" && (
+            <StudioToday data={data} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
+          )}
           {page === "Overview" && (
             <Overview
               data={data}
@@ -335,7 +364,21 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               onViewInvoice={setViewInvoice}
             />
           )}
-          {page === "Bookings" && (
+          {page === "Bookings" && (importBooking ? (
+            <WhatsAppBooking
+              services={data.services}
+              settings={s}
+              today={today}
+              onClose={closeImport}
+              onSave={async (values, onError) => {
+                if (await action("/bookings", values, "POST", "Pending booking saved", onError)) {
+                  closeImport();
+                  return true;
+                }
+                return false;
+              }}
+            />
+          ) : (
             <>
               <Bookings
                 data={data}
@@ -346,7 +389,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 <BookingCalendar path={data.calendarPath} action={action} />
               )}
             </>
-          )}
+          ))}
           {page === "Invoices" && (
             <Invoices
               data={data}
@@ -741,11 +784,158 @@ function DecisionQueue({ data, setPage }) {
     </section>
   );
 }
+function tomorrowReminders(data) {
+  const tomorrow = addDays(data.today, 1);
+  return data.bookings.filter((booking) => booking.date === tomorrow && booking.status === "confirmed");
+}
+
+function paymentReminderLink(phone, amount, currency, bankDetails) {
+  if (currency !== "IDR" || !validWhatsApp(phone)) return null;
+  const due = money(amount, currency).replace(/\s/g, "");
+  const transfer = bankDetails?.trim() ? `Pelunasan transfer ke ${bankDetails}. ` : "";
+  const text = `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
+
+Amount Due: ${due}
+
+${transfer}Terima kasih dear🤍`;
+  return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
+}
+
+function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
+  const { bookings, invoices, settings, today } = data;
+  const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
+  const jobIds = new Set(jobs.map((booking) => booking.id));
+  const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
+  const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
+  const payments = invoices.filter((invoice) =>
+    invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
+    (jobIds.has(invoice.booking_id) || invoice.due <= today),
+  ).map((invoice) => {
+    const unpaidDeposit = invoice.booking_id && !invoice.paid && invoice.due >= today;
+    const amount = unpaidDeposit ? Math.ceil(invoice.amount / 2) : invoice.amount - invoice.paid;
+    const phone = validWhatsApp(invoice.phone) ? invoice.phone : bookingsById.get(invoice.booking_id)?.phone;
+    return {
+      id: invoice.id,
+      name: invoice.client,
+      amount,
+      label: unpaidDeposit ? "DP not paid" : "Balance due",
+      action: "View invoice",
+      open: () => onViewInvoice(invoice.id),
+      reminder: paymentReminderLink(phone, amount, settings.currency, invoice.bank_details),
+    };
+  });
+  for (const job of jobs) {
+    if (job.price > 0 && !invoicedBookings.has(job.id)) payments.push({
+      id: job.id,
+      name: job.name,
+      label: "No DP recorded",
+      action: "Record DP",
+      open: () => invoiceFromBooking({ ...job, quick: true }),
+    });
+  }
+  const reminders = tomorrowReminders(data);
+
+  return (
+    <>
+      <nav className="today-jumps" aria-label="On this page">
+        <a href="#today-jobs">Jobs <span>{jobs.length}</span></a>
+        <a href="#today-payments">Payments <span>{payments.length}</span></a>
+        <a href="#today-reminders">Reminders <span>{reminders.length}</span></a>
+      </nav>
+      <div className="today-layout">
+        <section className="today-section" aria-labelledby="today-jobs">
+          <h2 id="today-jobs" tabIndex={-1}>Today’s jobs</h2>
+          {jobs.length ? (
+            <ol className="today-agenda" role="list">
+              {jobs.map((job) => {
+                const mapLink = job.maps_url || (job.address
+                  ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`
+                  : null);
+                return (
+                  <li key={job.id} className="today-job">
+                    <time dateTime={`${job.date}T${job.time}`} className="today-job-time">{job.time}</time>
+                    <div className="today-job-detail">
+                      <div className="today-job-heading">
+                        <h3>{job.name}</h3>
+                        <span className="today-status" data-status={job.status}>{job.status === "pending" ? "Pending request" : job.status}</span>
+                      </div>
+                      <p>{job.service_name}{job.party_size > 1 && ` · ${job.party_size} people`}</p>
+                      {job.ready_by && <p>Ready by <strong>{job.ready_by}</strong></p>}
+                      <div className="today-location">
+                        <p>{job.address || (mapLink ? "Location shared as a Maps link" : "No address provided")}</p>
+                        {job.patokan && <p>Patokan: {job.patokan}</p>}
+                        {mapLink && (
+                          <a className="today-action" href={mapLink} target="_blank" rel="noreferrer" aria-label={`Open Maps for ${job.name}`}>
+                            <MapPin size={16} aria-hidden="true" /> Open Maps
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : <p className="today-empty">No jobs scheduled for today.</p>}
+        </section>
+        <div className="today-followups">
+          <section className="today-section" aria-labelledby="today-payments">
+            <h2 id="today-payments" tabIndex={-1}>Payments to follow up</h2>
+            {payments.length ? (
+              <ul className="today-list today-payments-list" role="list">
+                {payments.map((payment) => (
+                  <li key={payment.id}>
+                    <div>
+                      <h3>{payment.name}</h3>
+                      <p>{payment.label}{payment.amount != null && <> · <strong>{money(payment.amount, settings.currency)} outstanding</strong></>}</p>
+                    </div>
+                    <div className="today-payment-actions">
+                      <button type="button" className="today-action" onClick={fromTrigger(payment.open)} aria-label={`${payment.action} for ${payment.name}`}>
+                        <ReceiptText size={16} aria-hidden="true" /> {payment.action}
+                      </button>
+                      {payment.reminder && (
+                        <a className="today-action" href={payment.reminder} target="_blank" rel="noreferrer" aria-label={`WhatsApp draft for ${payment.name}`}>
+                          <MessageCircle size={16} aria-hidden="true" /> WhatsApp draft
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="today-empty">No outstanding payments to follow up today.</p>}
+          </section>
+          <section className="today-section" aria-labelledby="today-reminders">
+            <h2 id="today-reminders" tabIndex={-1}>Reminders to send</h2>
+            {reminders.length ? (
+              <>
+                <p className="today-section-note">Tomorrow’s appointments · Opens a WhatsApp draft</p>
+                <ul className="today-list" role="list">
+                  {reminders.map((booking) => (
+                    <li key={booking.id}>
+                      <div>
+                        <h3>{booking.name}</h3>
+                        <p>{booking.time} · {booking.service_name}</p>
+                        {!validWhatsApp(booking.phone) && <p>No valid WhatsApp number</p>}
+                      </div>
+                      {validWhatsApp(booking.phone) && (
+                        <a className="today-action" href={reminderLink(booking, settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder for ${booking.name}`}>
+                          <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : <p className="today-empty">No confirmed appointments tomorrow.</p>}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function ReminderQueue({ data }) {
   const tomorrow = addDays(data.today, 1);
-  const bookings = data.bookings.filter(
-    (booking) => booking.date === tomorrow && booking.status === "confirmed",
-  );
+  const bookings = tomorrowReminders(data);
   const zone = timezoneLabel(data.settings.timezone);
   return (
     <section className="panel reminder-queue" aria-labelledby="reminder-queue-title">
@@ -807,15 +997,9 @@ function alertMeta(item, zone) {
   return `${when} · ${timing}`;
 }
 function alertDraft(item, s) {
-  const amount = (value) => money(value, s.currency);
-  const appointment = item.date ? ` untuk ${item.service} pada ${dateLabel(item.date)}${item.time ? ` pukul ${item.time} ${timezoneLabel(s.timezone)}` : ""}` : "";
-  const ask = {
-    deposit: `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
-    due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)} (H-7).`,
-    overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
-  }[item.kind];
-  const ref = item.invoice ? item.invoice.id : item.id;
-  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(`Halo ${item.name}, ${ask}\n\n${s.bankDetails}\n\nReferensi: ${ref}. Terima kasih!`)}`;
+  const due = item.kind === "deposit" ? item.deposit - item.paid : item.balance;
+  const text = paymentReminderText(money(due, s.currency), item.invoice.bank_details || s.bankDetails);
+  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(text)}`;
 }
 function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
   const groups = moneyAlerts(data);
@@ -854,10 +1038,10 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
                       </div>
                       <span className="money-alert-amount">
                         {money(amount, currency)}
-                        <small>{key === "deposit" ? "DP needed" : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
+                        <small>{key === "deposit" ? (item.deposit === item.total ? "full payment due" : "DP needed") : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
                       </span>
                       <div className="money-alert-actions">
-                        {validWhatsApp(item.phone) && (
+                        {item.invoice && validWhatsApp(item.phone) && (
                           <a className="button secondary small" href={alertDraft(item, data.settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
                             <MessageCircle size={16} aria-hidden="true" /> Draft
                           </a>
@@ -1795,6 +1979,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
+    [thanks, setThanks] = useState(false),
     [busy, setBusy] = useState(false);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
@@ -1863,8 +2048,10 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
         "PATCH",
         "Payment recorded",
       );
-      if (ok) setPayment("");
-      else
+      if (ok) {
+        setPayment("");
+        setThanks(true);
+      } else
         setError(
           "Payment could not be saved. Check the remaining balance and try again.",
         );
@@ -1889,13 +2076,15 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             confirm(
               `Remove ${money(p.amount, s.currency)} from received income and reopen the invoice balance? This does NOT refund money.`,
             )
-          )
+          ) {
+            setThanks(false);
             action(
               "/payments/" + p.id + "/void",
               { reason },
               "POST",
               "Payment entry corrected. Record the correct amount/date below.",
             );
+          }
         }}
       />
       <div className="invoice-share">
@@ -1950,6 +2139,21 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
           links are private. Share them only with the intended client.
         </p>
       </div>
+      {thanks && validWhatsApp(i.phone) && (
+        <div className="payment-thanks" role="status">
+          <p>
+            <strong>Payment recorded.</strong> Let {i.client} know it arrived.
+          </p>
+          <a
+            className="button secondary small"
+            href={`https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(paymentThanksText)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={16} aria-hidden="true" /> Send thank-you
+          </a>
+        </div>
+      )}
       {i.paid < i.amount && (
         <form className="payment-form" onSubmit={pay}>
           <MoneyField
@@ -2079,7 +2283,8 @@ function MonthSummary({ data, month, setMonth }) {
   );
 }
 function Income({ data, onView, action }) {
-  const [month, setMonth] = useState(data.today.slice(0, 7));
+  const [picked, setMonth] = useState(data.today.slice(0, 7));
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(picked) ? picked : data.today.slice(0, 7);
   const [expenseForm, setExpenseForm] = useState(null);
   const rows = data.invoices.filter((i) => i.date.startsWith(month));
   const expenses = data.expenses.filter((e) => e.date.startsWith(month));
@@ -2139,7 +2344,7 @@ function Income({ data, onView, action }) {
         <Field
           label="Month"
           type="month"
-          value={month}
+          value={picked}
           required
           onChange={(e) => e.target.value && setMonth(e.target.value)}
         />
