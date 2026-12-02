@@ -582,7 +582,6 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {page === "Settings" && (
             <>
               <Settings
-                data={data}
                 values={{ ...s, ...settingsDraft, currency: currencyLocked ? s.currency : settingsDraft.currency ?? s.currency }}
                 currencyLocked={currencyLocked}
                 dirty={settingsDirty}
