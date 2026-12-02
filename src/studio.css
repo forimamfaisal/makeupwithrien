@@ -2153,6 +2153,12 @@ td small {
   gap: 7px 12px;
 }
 
+.today-payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .today-list strong,
 .today-job-detail strong {
   color: var(--today-ink);
@@ -2160,7 +2166,7 @@ td small {
 }
 
 @media (min-width: 400px) {
-  .today-list > li {
+  .today-list:not(.today-payments-list) > li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }

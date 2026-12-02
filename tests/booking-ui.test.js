@@ -2041,12 +2041,14 @@ test("browser booking and Studio regressions", {
         };
         data.bookings = [
           job,
+          { ...job, id: "test-deposit", name: "TEST Deposit", time: "12:00", ready_by: "", patokan: "" },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
           { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
         ];
-        data.invoices = [{
-          id: "test-balance", client: "TEST Balance", amount: 750000, paid: 250000, due: data.today,
-        }];
+        data.invoices = [
+          { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today },
+          { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today },
+        ];
         await route.fulfill({ response, json: data });
       });
       await page.goto(base + "/studio");
@@ -2067,6 +2069,20 @@ test("browser booking and Studio regressions", {
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");
       assert.match(destination.searchParams.get("text"), /Halo TEST Tomorrow/);
+      for (const [name, recipient, amount] of [
+        ["TEST Balance", "6281300000000", "Rp500.000"],
+        ["TEST Deposit", "6281200000000", "Rp400.000"],
+      ]) {
+        const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
+        const url = new URL(await link.getAttribute("href"));
+        assert.equal(url.origin + url.pathname, `https://wa.me/${recipient}`);
+        assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
+
+Amount Due: ${amount}
+
+Pelunasan transfer ke BCA 7330456846 a.n Riendia Salma. Terima kasih dear🤍`);
+        assert.ok((await link.boundingBox()).height >= 44);
+      }
       assert.ok(await page.getByRole("button", { name: "View invoice for TEST Balance" }).isVisible());
       await page.getByRole("button", { name: "Record DP for TEST Today" }).click();
       await page.getByRole("dialog", { name: "Create a booking invoice." }).getByText(`TEST Today · ${service.name}`, { exact: true }).waitFor();

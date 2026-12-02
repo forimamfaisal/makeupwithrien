@@ -761,22 +761,40 @@ function tomorrowReminders(data) {
   return data.bookings.filter((booking) => booking.date === tomorrow && booking.status === "confirmed");
 }
 
+function paymentReminderLink(phone, amount, currency) {
+  if (currency !== "IDR" || !validWhatsApp(phone)) return null;
+  const due = money(amount, currency).replace(/\s/g, "");
+  const text = `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
+
+Amount Due: ${due}
+
+Pelunasan transfer ke BCA 7330456846 a.n Riendia Salma. Terima kasih dear🤍`;
+  return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
+}
+
 function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
   const { bookings, invoices, settings, today } = data;
   const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
   const jobIds = new Set(jobs.map((booking) => booking.id));
+  const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
   const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
   const payments = invoices.filter((invoice) =>
     invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
     (jobIds.has(invoice.booking_id) || invoice.due <= today),
-  ).map((invoice) => ({
-    id: invoice.id,
-    name: invoice.client,
-    amount: invoice.amount - invoice.paid,
-    label: invoice.booking_id && !invoice.paid ? "DP not paid" : "Balance due",
-    action: "View invoice",
-    open: () => onViewInvoice(invoice.id),
-  }));
+  ).map((invoice) => {
+    const unpaidDeposit = invoice.booking_id && !invoice.paid;
+    const amount = unpaidDeposit ? Math.ceil(invoice.amount / 2) : invoice.amount - invoice.paid;
+    const phone = validWhatsApp(invoice.phone) ? invoice.phone : bookingsById.get(invoice.booking_id)?.phone;
+    return {
+      id: invoice.id,
+      name: invoice.client,
+      amount,
+      label: unpaidDeposit ? "DP not paid" : "Balance due",
+      action: "View invoice",
+      open: () => onViewInvoice(invoice.id),
+      reminder: paymentReminderLink(phone, amount, settings.currency),
+    };
+  });
   for (const job of jobs) {
     if (job.price > 0 && !invoicedBookings.has(job.id)) payments.push({
       id: job.id,
@@ -834,16 +852,23 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
           <section className="today-section" aria-labelledby="today-payments">
             <h2 id="today-payments" tabIndex={-1}>Payments to follow up</h2>
             {payments.length ? (
-              <ul className="today-list" role="list">
+              <ul className="today-list today-payments-list" role="list">
                 {payments.map((payment) => (
                   <li key={payment.id}>
                     <div>
                       <h3>{payment.name}</h3>
                       <p>{payment.label}{payment.amount != null && <> · <strong>{money(payment.amount, settings.currency)} outstanding</strong></>}</p>
                     </div>
-                    <button type="button" className="today-action" onClick={fromTrigger(payment.open)} aria-label={`${payment.action} for ${payment.name}`}>
-                      <ReceiptText size={16} aria-hidden="true" /> {payment.action}
-                    </button>
+                    <div className="today-payment-actions">
+                      <button type="button" className="today-action" onClick={fromTrigger(payment.open)} aria-label={`${payment.action} for ${payment.name}`}>
+                        <ReceiptText size={16} aria-hidden="true" /> {payment.action}
+                      </button>
+                      {payment.reminder && (
+                        <a className="today-action" href={payment.reminder} target="_blank" rel="noreferrer" aria-label={`WhatsApp draft for ${payment.name}`}>
+                          <MessageCircle size={16} aria-hidden="true" /> WhatsApp draft
+                        </a>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
