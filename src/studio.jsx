@@ -1882,13 +1882,15 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             confirm(
               `Remove ${money(p.amount, s.currency)} from received income and reopen the invoice balance? This does NOT refund money.`,
             )
-          )
+          ) {
+            setThanks(false);
             action(
               "/payments/" + p.id + "/void",
               { reason },
               "POST",
               "Payment entry corrected. Record the correct amount/date below.",
             );
+          }
         }}
       />
       <div className="invoice-share">
