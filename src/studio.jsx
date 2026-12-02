@@ -1437,13 +1437,11 @@ function bookingContactLink(b, timezone) {
 }
 function BookingChangeReview({ booking, action, paid, settings }) {
   const [busy, setBusy] = useState(false),
+    [confirmCancel, setConfirmCancel] = useState(false),
     [error, setError] = useState("");
   const request = booking.changeRequest;
   const cancel = request.kind === "cancel";
   async function review(status) {
-    if (cancel && status === "approved" && !confirm(
-      `Approve cancellation for ${booking.name}? The time becomes available again. ${paid ? money(paid, settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-    )) return;
     setBusy(true);
     setError("");
     await action(
@@ -1462,12 +1460,31 @@ function BookingChangeReview({ booking, action, paid, settings }) {
         <p>Proposed: {dateLabel(request.proposed_date, { year: "numeric" })} · {request.proposed_time} {timezoneLabel(settings.timezone)}</p>
       )}
       {request.note && <p>{cancel ? "Reason: " : "Note: "}{request.note}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && !confirmCancel && <p role="alert">{error}</p>}
       <div className="booking-change-actions">
-        <button type="button" className="text-button" disabled={busy} onClick={() => review("approved")}>Approve</button>
+        <button type="button" className="text-button" disabled={busy}
+          onClick={fromTrigger(() => cancel ? setConfirmCancel(true) : review("approved"))}>Approve</button>
         <button type="button" className="text-button" disabled={busy} onClick={() => review("declined")}>Decline</button>
       </div>
+      {confirmCancel && <CancelBookingDialog booking={booking} settings={settings} paid={paid}
+        busy={busy} error={error} onClose={() => setConfirmCancel(false)} onConfirm={() => review("approved")} />}
     </div>
+  );
+}
+function CancelBookingDialog({ booking, settings, paid, busy, error, onClose, onConfirm }) {
+  return (
+    <Modal title="Cancel booking" onClose={busy ? () => {} : onClose} pending={busy}>
+      <div className="status-dialog-body">
+        <p className="status-dialog-summary">{booking.name} · {dateLabel(booking.date)} at {booking.time} {timezoneLabel(settings.timezone)}</p>
+        <p>This permanently cancels the booking and frees the time slot. It cannot be reopened; a new request will be needed.</p>
+        <p>Existing invoices and payments remain unchanged. {paid > 0 && <>{money(paid, settings.currency)} has been paid. Any refund must be handled separately.</>}</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="button-row">
+          <Button secondary disabled={busy} onClick={onClose}>Keep booking</Button>
+          <Button disabled={busy} onClick={onConfirm}>Cancel booking</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
@@ -1498,6 +1515,7 @@ function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
 }
 function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved }) {
   const [statusDialog, setStatusDialog] = useState(false);
+  const [cancelDialog, setCancelDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
   const inFlight = useRef(false);
@@ -1522,13 +1540,10 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
       setBusy(false);
       setStatusDialog(false);
     }
-    if (saved) onStatusSaved(b.id);
-  }
-  function cancelBooking() {
-    if (inFlight.current) return;
-    if (confirm(
-      `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, data.settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-    )) updateStatus("cancelled");
+    if (saved) {
+      setCancelDialog(false);
+      onStatusSaved(b.id);
+    }
   }
   const tomorrow = b.date === addDays(data.today, 1);
   const reminderNext = confirmed && tomorrow && validWhatsApp(b.phone);
@@ -1631,13 +1646,18 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
           </BookingUtilityGroup>
           {active && (
             <div className="booking-cancel">
-              <BookingUtilityAction icon={X} {...statusControls} onClick={cancelBooking}>Cancel</BookingUtilityAction>
+              <BookingUtilityAction icon={X} {...statusControls} onClick={fromTrigger(() => {
+                setStatusError("");
+                setCancelDialog(true);
+              })}>Cancel</BookingUtilityAction>
             </div>
           )}
         </div>
-        {statusError && <p className="error booking-action-error" role="alert">{statusError}</p>}
+        {statusError && !cancelDialog && <p className="error booking-action-error" role="alert">{statusError}</p>}
         <small className="booking-reference">{b.id}</small>
       </div>
+      {active && cancelDialog && <CancelBookingDialog booking={b} settings={data.settings} paid={paid}
+        busy={busy} error={statusError} onClose={() => setCancelDialog(false)} onConfirm={() => updateStatus("cancelled")} />}
       {active && statusDialog && (
         <Modal title={primary + " appointment"} onClose={() => setStatusDialog(false)}>
           <div className="status-dialog-body">
@@ -2168,7 +2188,8 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     [copied, setCopied] = useState(false),
     [thanks, setThanks] = useState(false),
     [busy, setBusy] = useState(false),
-    [preview, setPreview] = useState(false);
+    [preview, setPreview] = useState(false),
+    [correction, setCorrection] = useState(null);
   const heading = useRef(null);
   useLayoutEffect(() => {
     heading.current?.focus();
@@ -2293,26 +2314,17 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
       <InvoicePaymentHistory
         currency={s.currency}
         payments={payments}
-        onVoid={(p) => {
-          const reason = prompt(
-            "Correct this payment entry (not a refund). Explain what was wrong; the original entry remains in the audit history. After correction, record the correct payment below.",
-          );
-          if (
-            reason &&
-            confirm(
-              `Remove ${money(p.amount, s.currency)} from received income and reopen the invoice balance? This does NOT refund money.`,
-            )
-          ) {
-            setThanks(false);
-            action(
-              "/payments/" + p.id + "/void",
-              { reason },
-              "POST",
-              "Payment entry corrected. Record the correct amount/date below.",
-            );
-          }
+        onVoid={(p, opener) => {
+          opener.focus({ preventScroll: true });
+          setCorrection(p);
         }}
       />
+      {correction && <CorrectPaymentDialog payment={correction} currency={s.currency} action={action}
+        onClose={() => setCorrection(null)}
+        onSaved={() => {
+          setThanks(false);
+          setCorrection(null);
+        }} />}
       <div className="invoice-share">
         <h3>Send it with a personal touch.</h3>
         <p>
@@ -2373,6 +2385,42 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         </div>
       )}
     </section>
+  );
+}
+function CorrectPaymentDialog({ payment, currency, action, onClose, onSaved }) {
+  const [reason, setReason] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  return (
+    <Modal title="Correct payment" onClose={busy ? () => {} : onClose} pending={busy}>
+      <form className="status-dialog-body" onSubmit={async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        if (reason.trim().length < 4) {
+          setError("Please explain the correction.");
+          return;
+        }
+        setBusy(true);
+        setError("");
+        try {
+          if (await action("/payments/" + payment.id + "/void", { reason: reason.trim() }, "POST",
+            "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
+        <p>The original entry stays in the audit history. After correcting it, record the right payment if needed.</p>
+        <Field label="Correction reason">
+          <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={200} disabled={busy} />
+        </Field>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="button-row">
+          <Button secondary disabled={busy} onClick={onClose}>Keep payment</Button>
+          <Button type="submit" disabled={busy}>Correct payment</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 const monthName = (month, options = { month: "long", year: "numeric" }) =>

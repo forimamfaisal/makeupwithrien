@@ -1935,13 +1935,13 @@ test("browser booking and Studio regressions", {
       const button = (name, title) => actions(name).getByRole("button", { name: title, exact: true });
       const status = (name, label) => row(name).locator(".status").getByText(label, { exact: true });
       async function answerDialog(control, accept) {
-        const opened = page.waitForEvent("dialog");
-        const clicked = control.tap();
-        const dialog = await opened;
-        if (accept) await dialog.accept();
-        else await dialog.dismiss();
-        await clicked;
-        return dialog.message();
+        await control.tap();
+        const dialog = page.getByRole("dialog", { name: "Cancel booking" });
+        const text = await dialog.innerText();
+        await dialog.getByRole("button", { name: accept ? "Cancel booking" : "Keep booking", exact: true }).click();
+        await dialog.waitFor({ state: "hidden" });
+        if (!accept) assert.ok(await control.evaluate((node) => node === document.activeElement));
+        return text;
       }
 
       await search.fill(completedName);
@@ -2906,6 +2906,23 @@ ${transfer}Terima kasih dear🤍`);
       assert.doesNotMatch(text, /^Due |Balance due|Payment details/im);
       assert.match(text, /Payment history[\s\S]+Rp\s*100[.,]000/);
       await saveShot(page, "studio-expired-invoice", { fullPage: true });
+      await main.getByRole("button", { name: "Back to invoice details" }).click();
+      const correct = main.getByRole("button", { name: "Correct entry" });
+      await correct.click();
+      const dialog = page.getByRole("dialog", { name: "Correct payment" });
+      assert.match(await dialog.innerText(), /not a refund/);
+      await dialog.getByRole("button", { name: "Keep payment" }).click();
+      assert.ok(await correct.evaluate((node) => node === document.activeElement));
+      await correct.click();
+      const reason = dialog.getByLabel("Correction reason");
+      await reason.fill("x");
+      const submit = dialog.getByRole("button", { name: "Correct payment" });
+      await submit.click();
+      await dialog.getByRole("alert").getByText("Please explain the correction.").waitFor();
+      await reason.fill("Synthetic duplicate");
+      await submit.click();
+      await dialog.waitFor({ state: "hidden" });
+      await main.getByText("Corrected / voided", { exact: false }).waitFor();
     } finally {
       await page.context().close();
     }
