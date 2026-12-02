@@ -2044,10 +2044,12 @@ test("browser booking and Studio regressions", {
           { ...job, id: "test-deposit", name: "TEST Deposit", time: "12:00", ready_by: "", patokan: "" },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
           { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
+          { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
         ];
         data.invoices = [
           { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today },
           { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today },
+          { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
         ];
         await route.fulfill({ response, json: data });
       });
@@ -2072,6 +2074,7 @@ test("browser booking and Studio regressions", {
       for (const [name, recipient, amount] of [
         ["TEST Balance", "6281300000000", "Rp500.000"],
         ["TEST Deposit", "6281200000000", "Rp400.000"],
+        ["TEST Overdue", "6281200000000", "Rp900.000"],
       ]) {
         const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
         const url = new URL(await link.getAttribute("href"));
@@ -2083,6 +2086,8 @@ Amount Due: ${amount}
 Pelunasan transfer ke BCA 7330456846 a.n Riendia Salma. Terima kasih dear🤍`);
         assert.ok((await link.boundingBox()).height >= 44);
       }
+      const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });
+      assert.match(await overdue.locator("p").innerText(), /Balance due · Rp\s?900\.000 outstanding/);
       assert.ok(await page.getByRole("button", { name: "View invoice for TEST Balance" }).isVisible());
       await page.getByRole("button", { name: "Record DP for TEST Today" }).click();
       await page.getByRole("dialog", { name: "Create a booking invoice." }).getByText(`TEST Today · ${service.name}`, { exact: true }).waitFor();

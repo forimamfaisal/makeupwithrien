@@ -782,7 +782,7 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
     invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
     (jobIds.has(invoice.booking_id) || invoice.due <= today),
   ).map((invoice) => {
-    const unpaidDeposit = invoice.booking_id && !invoice.paid;
+    const unpaidDeposit = invoice.booking_id && !invoice.paid && invoice.due >= today;
     const amount = unpaidDeposit ? Math.ceil(invoice.amount / 2) : invoice.amount - invoice.paid;
     const phone = validWhatsApp(invoice.phone) ? invoice.phone : bookingsById.get(invoice.booking_id)?.phone;
     return {
