@@ -6,6 +6,7 @@ import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studi
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
@@ -1539,6 +1540,7 @@ function BookingCalendar({ path, action }) {
 }
 
 function Bookings({ data, action, invoiceFromBooking }) {
+  const [view, setView] = useState("List");
   const [filter, setFilter] = useState("All"),
     [search, setSearch] = useState("");
   const all = useRef(null);
@@ -1552,68 +1554,86 @@ function Bookings({ data, action, invoiceFromBooking }) {
   const hasFilter = filter !== "All" || search.trim() !== "";
   return (
     <section className="panel">
-      <div className="list-toolbar">
-        <div className="filter-row compact" role="group" aria-label="Booking status">
-          {["All", "Change requests", "Pending", "Confirmed", "Completed", "Cancelled"].map(
-            (x) => (
-              <button
-                type="button"
-                className={"filter " + (filter === x ? "active" : "")}
-                aria-pressed={filter === x}
-                ref={x === "All" ? all : undefined}
-                onClick={() => setFilter(x)}
-                key={x}
-              >
-                {x}
-              </button>
-            ),
-          )}
+      <div className="calendar-view-bar">
+        <div className="filter-row compact" role="group" aria-label="Bookings view">
+          {["List", "Month"].map((option) => (
+            <button key={option} type="button" className={"filter " + (view === option ? "active" : "")}
+              aria-pressed={view === option} onClick={() => setView(option)}>
+              {option}
+            </button>
+          ))}
         </div>
-        <label className="search">
-          <span>Search bookings</span>
-          <Search size={17} aria-hidden="true" />
-          <input
-            placeholder="Search clients…"
-            inputMode="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
       </div>
-      <p className="sr-only" role="status">{rows.length} {rows.length === 1 ? "booking" : "bookings"} found</p>
-      <BookingList
-        rows={rows}
-        data={data}
-        action={action}
-        invoiceFromBooking={invoiceFromBooking}
-        empty={
-          <Empty
-            title="No appointments here just yet."
-            description={
-              hasFilter
-                ? `No bookings match ${filter !== "All" ? `status “${filter}”` : "your search"}${search.trim() ? ` for “${search.trim()}”` : ""}.`
-                : "Bookings from your client page appear here, ready for you to confirm."
-            }
-            action={
-              hasFilter ? (
-                <Button
-                  type="button"
-                  secondary
-                  onClick={() => {
-                    setFilter("All");
-                    setSearch("");
-                    all.current?.focus();
-                  }}
-                >
-                  Clear filters and search
-                </Button>
-              ) : undefined
+      {view === "Month" ? (
+        <StudioMonthCalendar data={data} renderBooking={(booking) => (
+          <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
+        )} />
+      ) : (
+        <>
+          <div className="list-toolbar">
+            <div className="filter-row compact" role="group" aria-label="Booking status">
+              {["All", "Change requests", "Pending", "Confirmed", "Completed", "Cancelled"].map(
+                (x) => (
+                  <button
+                    type="button"
+                    className={"filter " + (filter === x ? "active" : "")}
+                    aria-pressed={filter === x}
+                    ref={x === "All" ? all : undefined}
+                    onClick={() => setFilter(x)}
+                    key={x}
+                  >
+                    {x}
+                  </button>
+                ),
+              )}
+            </div>
+            <label className="search">
+              <span>Search bookings</span>
+              <Search size={17} aria-hidden="true" />
+              <input
+                placeholder="Search clients…"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          </div>
+          <p className="sr-only" role="status">{rows.length} {rows.length === 1 ? "booking" : "bookings"} found</p>
+          <BookingList
+            rows={rows}
+            data={data}
+            action={action}
+            invoiceFromBooking={invoiceFromBooking}
+            empty={
+              <Empty
+                title="No appointments here just yet."
+                description={
+                  hasFilter
+                    ? `No bookings match ${filter !== "All" ? `status “${filter}”` : "your search"}${search.trim() ? ` for “${search.trim()}”` : ""}.`
+                    : "Bookings from your client page appear here, ready for you to confirm."
+                }
+                action={
+                  hasFilter ? (
+                    <Button
+                      type="button"
+                      secondary
+                      onClick={() => {
+                        setFilter("All");
+                        setSearch("");
+                        all.current?.focus();
+                      }}
+                    >
+                      Clear filters and search
+                    </Button>
+                  ) : undefined
+                }
+              />
             }
           />
-        }
-      />
+        </>
+      )}
     </section>
   );
 }
@@ -2961,6 +2981,7 @@ function Settings({ data, action }) {
           <Check size={17} aria-hidden="true" />
         </Button>
       </div>
+      <GoogleCalendarSync />
     </form>
   );
 }

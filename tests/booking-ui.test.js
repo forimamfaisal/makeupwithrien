@@ -2125,6 +2125,92 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Studio month shows local bookings, availability, and opt-in sample Google busy times", async () => {
+    const page = await newPage(390);
+    try {
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      const today = "2026-12-07";
+      const template = {
+        date: today, duration: 120, service_name: service.name, price: service.price,
+        phone: "+620000000000", email: "", address: "TEST Studio",
+      };
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.today = today;
+        data.settings.openDays = [1, 2, 3, 4, 5, 6];
+        data.blockedDates = ["2026-12-08"];
+        data.bookings = [
+          { ...template, id: "TEST-MONTH-A", date: today, time: "09:00", duration: 120, name: "TEST Calendar", status: "confirmed" },
+          { ...template, id: "TEST-MONTH-B", date: today, time: "13:00", name: "TEST Cancelled", status: "cancelled" },
+        ];
+        data.invoices = [{
+          id: "TEST-CALENDAR-INVOICE", booking_id: "TEST-MONTH-A", client: "TEST Calendar",
+          date: today, due: today, amount: 2200000, paid: 500000,
+        }];
+        await route.fulfill({ response, json: data });
+      });
+
+      await page.goto(base + "/studio");
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await page.getByRole("button", { name: "Month", exact: true }).click();
+      const grid = page.getByRole("table", { name: "December 2026" });
+      const agenda = page.getByRole("region", { name: "Day agenda" });
+      const selected = grid.getByRole("button", { name: "Monday, December 7, 1 confirmed", exact: true });
+      assert.equal(await selected.getAttribute("aria-current"), "date");
+      assert.equal(await grid.getByRole("columnheader").first().innerText(), "Mon");
+      await agenda.getByText("09:00–11:00").waitFor();
+      assert.equal(await agenda.getByText("TEST Cancelled").count(), 0);
+      await agenda.getByText("TEST Calendar", { exact: true }).click();
+      await agenda.getByRole("heading", { name: "TEST Calendar" }).waitFor();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const card = agenda.locator(".booking-row");
+      assert.equal(await card.evaluate((row) => {
+        const info = row.querySelector(".booking-info").getBoundingClientRect();
+        const actions = row.querySelector(".booking-actions").getBoundingClientRect();
+        const balance = row.querySelector(".booking-payment > :last-child").getBoundingClientRect();
+        const edge = row.getBoundingClientRect().right;
+        return info.width > 150 && actions.top >= info.bottom && actions.right <= edge && balance.right <= edge;
+      }), true);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const keyWasHandled = (day, key) => day.evaluate((button, pressed) => {
+        const event = new KeyboardEvent("keydown", { key: pressed, bubbles: true, cancelable: true });
+        return !button.dispatchEvent(event) && button === document.activeElement && button.getAttribute("aria-pressed") === "true";
+      }, key);
+      await selected.focus();
+      assert.equal(await keyWasHandled(selected, "Home"), true);
+      await selected.press("ArrowRight");
+      const blocked = grid.getByRole("button", { name: "Tuesday, December 8, Blocked date" });
+      assert.equal(await blocked.getAttribute("aria-pressed"), "true");
+      assert.equal(await blocked.evaluate((node) => node === document.activeElement), true);
+      await agenda.getByText("Blocked date", { exact: true }).waitFor();
+      await agenda.getByText("Nothing scheduled for this day.").waitFor();
+      const sunday = grid.getByRole("button", { name: "Sunday, December 13, Studio closed" });
+      await sunday.click();
+      await sunday.focus();
+      assert.equal(await keyWasHandled(sunday, "End"), true);
+      await agenda.getByText("Studio closed", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Next month" }).click();
+      await page.getByRole("table", { name: "January 2027" }).waitFor();
+      await page.getByRole("button", { name: "Today", exact: true }).click();
+      await grid.getByRole("button", { name: "Wednesday, December 9", exact: true }).click();
+      assert.equal(await agenda.getByText("Busy · Google", { exact: true }).count(), 0);
+
+      await page.goto(base + "/studio?calendarPreview=1");
+      await page.getByRole("button", { name: "Month", exact: true }).click();
+      await grid.getByRole("button", { name: "Wednesday, December 9, Busy · Google" }).click();
+      await agenda.getByText("Busy · Google", { exact: true }).waitFor();
+      await agenda.getByText("11:30–13:00").waitFor();
+
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Settings");
+      const connect = page.getByRole("button", { name: "Connect Google Calendar" });
+      assert.equal(await connect.isDisabled(), true);
+      await page.getByText("Sample only. No account is connected.").waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("Studio opens on Today with mobile job, payment, and reminder actions", async () => {
     const page = await newPage(360, { timezoneId: "America/Los_Angeles" });
     try {
