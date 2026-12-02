@@ -2053,3 +2053,266 @@ td small {
     font-size: 16px;
   }
 }
+
+.money-alerts,
+.month-summary {
+  margin-bottom: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-alert-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.money-alert-group {
+  min-width: 0;
+  padding: 16px clamp(16px, 2.5vw, 24px) 4px;
+  border-top: 1px solid var(--border);
+}
+
+.money-alert-group + .money-alert-group {
+  border-left: 1px solid var(--border);
+}
+
+.money-alert-group-head {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.money-alert-group-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.money-alert-group-head h3::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.money-alert-group.overdue h3::before {
+  background: var(--error);
+}
+
+.money-alerts .money-alert-list {
+  padding-inline: 0;
+}
+
+.money-alert-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.money-alert-amount {
+  text-align: right;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.money-alert-amount small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.money-alert-group.overdue .money-alert-amount {
+  color: var(--error);
+}
+
+.money-alert-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.money-alerts > .reminder-queue-note,
+.money-alert-group .reminder-queue-note {
+  padding-inline: clamp(16px, 2.5vw, 24px);
+}
+
+.money-alert-group .reminder-queue-note {
+  padding: 0 0 12px;
+}
+
+.month-summary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+
+.month-summary-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-right: 1px solid var(--border);
+}
+
+.month-summary-totals > div {
+  padding: 20px clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.month-summary-totals > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.month-summary-totals dt,
+.month-summary h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.month-summary-totals dd {
+  margin: 10px 0 4px;
+  font-size: min(24px, 13cqi);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.month-summary-totals small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-summary .negative dd,
+.month-summary td.negative {
+  color: var(--error);
+}
+
+.month-summary-categories {
+  padding: 20px clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+}
+
+.month-summary-categories ul {
+  list-style: none;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.month-summary-categories li {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.8fr) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.month-summary-categories li strong {
+  font-weight: 600;
+}
+
+.month-bar {
+  display: block;
+  height: 6px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.month-bar i {
+  display: block;
+  height: 100%;
+  background: var(--text-muted);
+}
+
+.month-bar.in i,
+.month-key.in {
+  background: var(--success);
+}
+
+.month-bar.out i,
+.month-key.out {
+  background: var(--control-border);
+}
+
+.month-key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.month-trend {
+  border-top: 1px solid var(--border);
+  padding: 16px clamp(16px, 2.5vw, 24px) 8px;
+}
+
+.month-trend table {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.month-trend td,
+.month-trend th {
+  padding-block: 8px;
+  vertical-align: middle;
+}
+
+.month-trend td .month-bar {
+  margin-bottom: 4px;
+}
+
+.month-value {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-trend tr.selected th button {
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .month-summary-body {
+    grid-template-columns: 1fr;
+  }
+
+  .month-summary-totals {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .money-alert-group + .money-alert-group {
+    border-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .month-summary-totals {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .month-summary-totals > div:last-child {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .month-trend thead th:nth-child(4),
+  .month-trend td:nth-child(4) {
+    display: none;
+  }
+}
+
+.month-summary-categories ul {
+  padding: 0;
+}
+
+.month-trend tbody th {
+  background: none;
+}

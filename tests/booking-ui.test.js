@@ -2266,6 +2266,9 @@ test("browser booking and Studio regressions", {
         await client.getByRole("heading", { level: 1, name: new RegExp(invoiceId) }).waitFor();
         const publicInvoice = await client.locator(".invoice-paper").innerText();
         assert.ok(publicInvoice.includes(appointmentTime));
+        const items = client.getByRole("table");
+        assert.deepEqual(await items.getByRole("columnheader").allTextContents(), ["Description", "Amount"]);
+        assert.equal(await items.getByRole("cell", { name: service.name, exact: true }).count(), 1);
         assert.equal(publicInvoice.includes(policy), showPolicy, status);
         const cancelled = status === "cancelled";
         assert.equal(publicInvoice.includes("Please do not make a payment for this invoice."), cancelled, status);
@@ -2277,6 +2280,7 @@ test("browser booking and Studio regressions", {
         assert.match(publicInvoice, /Payment history[\s\S]+Rp\s*100[.,]000/);
         if (status === "pending") {
           await client.emulateMedia({ media: "print" });
+          assert.equal(await client.locator("main").evaluate((node) => getComputedStyle(node).page), "invoice-sheet");
           assert.equal(await client.locator(".print-toolbar").isVisible(), false);
           assert.equal(await client.locator(".no-print").first().isVisible(), false);
           assert.deepEqual(await client.locator(".invoice-paper").evaluate((node) => {
