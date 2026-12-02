@@ -144,6 +144,7 @@ function scenarios(db, f) {
   row("PATCH", "/expenses/:id", "/expenses/EXP-0", 0.5, { ...auth, body: expense });
   row("PUT", "/services/:id", "/services/" + service.id, 0.3, { ...auth, body: service });
   row("PUT", "/settings", "/settings", 0.3, { ...auth, body: f.settings });
+  row("PATCH", "/settings", "/settings", 0.3, { ...auth, body: { tagline: f.settings.tagline } });
   row("POST", "/blocked-dates", "/blocked-dates", 0.5, {
     ...auth, body: { date: f.day(8) }, after: () => run("DELETE FROM blocked_dates WHERE date=?", f.day(8)),
   });

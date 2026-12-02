@@ -5,7 +5,7 @@ import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, 
 
 export const invoiceCancellationNotice = "This booking is cancelled or expired. Please do not make a payment for this invoice.";
 
-export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, standalone = false }) {
+export function InvoicePaper({ invoice: i, settings: s, payments = [], standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
   const [copyStatus, setCopyStatus] = useState("");
   const cancelled = i.booking_status === "cancelled";
@@ -111,7 +111,18 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
           )}
         </div>
       )}
-      {!!payments.length && (
+      <InvoicePaymentHistory payments={payments} currency={s.currency} heading={SectionHeading} />
+      <div className="invoice-thanks">
+        Thank you for choosing {s.businessName}.<br />
+        <small>{s.email || s.phone || s.location}</small>
+      </div>
+    </article>,
+  );
+}
+
+export function InvoicePaymentHistory({ payments, currency, onVoid, heading: SectionHeading = "h2" }) {
+  if (!payments.length) return null;
+  return localize(
         <div className="payment-history">
           <SectionHeading className="invoice-history-title">Payment history</SectionHeading>
           {payments.map((p, index) => (
@@ -121,12 +132,12 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
                   {dateLabel(p.date, { year: "numeric" })}
                   {p.voided_at ? " · Corrected / voided" : ""}
                 </span>
-                <strong>{money(p.amount, s.currency)}</strong>
+                <strong>{money(p.amount, currency)}</strong>
                 {onVoid && !p.voided_at && (
                   <button
                     type="button"
                     className="text-button no-print"
-                    onClick={() => onVoid(p)}
+                    onClick={(event) => onVoid(p, event.currentTarget)}
                   >
                     Correct entry
                   </button>
@@ -137,12 +148,6 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
               )}
             </div>
           ))}
-        </div>
-      )}
-      <div className="invoice-thanks">
-        Thank you for choosing {s.businessName}.<br />
-        <small>{s.email || s.phone || s.location}</small>
-      </div>
-    </article>,
+        </div>,
   );
 }

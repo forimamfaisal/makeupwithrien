@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail } from "lucide-react";
+import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail, Ellipsis } from "lucide-react";
 import { bookingMessage, clientBookingMessage, clientText } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
 import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
-import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
@@ -14,6 +14,20 @@ import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const sections = [
+  [CalendarDays, "Today", "today"],
+  [LayoutDashboard, "Overview", "overview"],
+  [CalendarDays, "Bookings", "bookings"],
+  [ReceiptText, "Invoices", "invoices"],
+  [CircleDollarSign, "Income", "income"],
+  [Sparkles, "Services", "services"],
+  [SlidersHorizontal, "Availability", "availability"],
+  [Settings2, "Settings", "settings"],
+  [BellRing, "App & reminders", "app-reminders"],
+];
+const sectionFromURL = (url) => sections.find(([, , slug]) => slug === url.searchParams.get("section"))?.[1];
+const sectionSlug = (title) => sections.find(([, name]) => name === title)?.[2];
+const primarySections = ["Today", "Bookings", "Invoices", "Income"];
 const emptyInvoice = (today) => ({
   client: "",
   phone: "",
@@ -52,7 +66,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
       reminder.current.section === "jobs" ? "Today" : reminder.current.section === "payments" ? "Overview" :
-        googleCallback ? "Settings" : getStored("sessionStorage", "rien-studio-page", "Today"),
+        sectionFromURL(new URL(location.href)) ?? getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -62,18 +76,69 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null),
     [pendingReminder, setPendingReminder] = useState(null),
-    [settingsDirty, setSettingsDirty] = useState(false),
+    [settingsDraft, setSettingsDraft] = useState({}),
+    [settingsSaving, setSettingsSaving] = useState(false),
+    [showMore, setShowMore] = useState(false),
     [reminderTarget, setReminderTarget] = useState(null),
     [jobDate, setJobDate] = useState(() => agendaDate(reminder.current));
   const heading = useRef(null);
   const importTrigger = useRef(null);
   const restoreImportFocus = useRef(false);
-  const pageFromPicker = useRef(null);
+  const pageFromTabBar = useRef(null);
+  const invoiceOpener = useRef(null);
   const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
+  const settingsDirty = Object.keys(settingsDraft).length > 0;
+  function changePage(title, fromTabBar = false) {
+    setViewInvoice(null);
+    const url = new URL(location.href);
+    const current = sectionFromURL(url) ?? page;
+    if (title !== current) {
+      if (!sectionFromURL(url)) {
+        url.searchParams.set("section", sectionSlug(current));
+        history.replaceState(history.state, "", url);
+      }
+      url.searchParams.set("section", sectionSlug(title));
+      history.pushState({}, "", url);
+      if (fromTabBar) pageFromTabBar.current = title;
+      setImportBooking(false);
+    }
+    setPage(title);
+    setError("");
+  }
+  function openInvoice(id) {
+    invoiceOpener.current = document.activeElement;
+    setViewInvoice(id);
+  }
+  function closeInvoice() {
+    setViewInvoice(null);
+    requestAnimationFrame(() => {
+      if (invoiceOpener.current?.isConnected) invoiceOpener.current.focus();
+      else heading.current?.focus();
+    });
+  }
+  useEffect(() => {
+    const restoreSection = () => {
+      if (!["/studio", "/studio/"].includes(location.pathname)) return;
+      const title = sectionFromURL(new URL(location.href));
+      if (!title || title === page) return;
+      setImportBooking(false);
+      setNewBooking(false);
+      setInvoice(null);
+      setService(null);
+      setViewInvoice(null);
+      setShowMore(false);
+      setError("");
+      setPage(title);
+    };
+    window.addEventListener("popstate", restoreSection);
+    return () => window.removeEventListener("popstate", restoreSection);
+  }, [page]);
   function openReminder({ section, targetDate }) {
     setPendingReminder(null);
-    setPage(section === "jobs" ? "Today" : "Overview");
+    const title = section === "jobs" ? "Today" : "Overview";
+    if (ready) changePage(title);
+    else setPage(title);
     setJobDate(agendaDate({ section, targetDate }));
     setReminderTarget({ section, targetDate });
   }
@@ -89,12 +154,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         else url.searchParams.delete("date");
         history.replaceState(history.state, "", url);
         openReminder(message);
-      } else if (importBooking || settingsDirty || document.querySelector("dialog[open]")) setPendingReminder(message);
+      } else if (importBooking || settingsDirty || viewInvoice || document.querySelector("dialog[open]")) setPendingReminder(message);
       else openReminder(message);
     };
     navigator.serviceWorker.addEventListener("message", receive);
     return () => navigator.serviceWorker.removeEventListener("message", receive);
-  }, [ready, importBooking, settingsDirty]);
+  }, [ready, importBooking, settingsDirty, viewInvoice, page]);
   useEffect(() => {
     if (!ready || !googleCallback) return;
     const url = new URL(location.href);
@@ -117,11 +182,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       const url = new URL(location.href);
       url.searchParams.delete("reminder");
       url.searchParams.delete("date");
+      url.searchParams.set("section", sectionSlug(sectionName === "jobs" ? "Today" : "Overview"));
       history.replaceState(history.state, "", url);
       reminder.current = null;
       lastReminder.current = reminderTarget;
-    } else if (pageFromPicker.current !== page) heading.current?.focus();
-    pageFromPicker.current = null;
+    } else if (pageFromTabBar.current !== page) heading.current?.focus();
+    else window.scrollTo(0, 0);
+    pageFromTabBar.current = null;
   }, [ready, page, reminderTarget]);
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
@@ -188,6 +255,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   async function logout() {
     await api("/logout", {});
     setImportBooking(false);
+    setSettingsDraft({});
     setData(null);
     setAuth({ ...auth, authenticated: false });
   }
@@ -229,26 +297,10 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     );
   const s = data.settings,
     today = data.today;
-  const nav = [
-    [CalendarDays, "Today"],
-    [LayoutDashboard, "Overview"],
-    [CalendarDays, "Bookings"],
-    [ReceiptText, "Invoices"],
-    [CircleDollarSign, "Income"],
-    [Sparkles, "Services"],
-    [SlidersHorizontal, "Availability"],
-    [Settings2, "Settings"],
-    [BellRing, "App & reminders"],
-  ];
+  const currencyLocked = data.bookings.length > 0 || data.invoices.length > 0 || data.expenses.length > 0;
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
   const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
-  function changePage(title, fromPicker = false) {
-    if (fromPicker && title !== page) pageFromPicker.current = title;
-    if (title !== page) setImportBooking(false);
-    setPage(title);
-    setError("");
-  }
   function closeImport() {
     restoreImportFocus.current = true;
     setImportBooking(false);
@@ -256,7 +308,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   function invoiceFromBooking(b) {
     const existing = data.invoices.find((i) => i.booking_id === b.id);
     if (existing) {
-      setViewInvoice(existing.id);
+      openInvoice(existing.id);
       return;
     }
     setInvoice({
@@ -285,17 +337,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         </a>
         <span className="sidebar-caption">Studio menu</span>
         <nav aria-label="Studio sections">
-          <label className="studio-section-picker">
-            Studio section
-            <select value={page} onChange={(e) => changePage(e.target.value, true)}>
-              {nav.map(([, title]) => (
-                <option key={title} value={title}>
-                  {title === "Bookings" && bookingAlerts ? `Bookings (${bookingAlerts})` : title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {nav.map(([Icon, title]) => (
+          {sections.map(([Icon, title]) => (
             <button
               type="button"
               key={title}
@@ -338,6 +380,18 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </div>
         </header>
         <div className="workspace-content">
+          {viewInvoice && (
+            <InvoiceDetail
+              key={viewInvoice}
+              invoice={data.invoices.find((i) => i.id === viewInvoice)}
+              settings={s}
+              payments={(data.paymentHistory || data.payments).filter((p) => p.invoice_id === viewInvoice)}
+              onClose={closeInvoice}
+              origin={page}
+              action={action}
+            />
+          )}
+          <div hidden={!!viewInvoice}>
           <div className="workspace-title" hidden={page === "Bookings" && importBooking}>
             <div>
               <h1 ref={heading} tabIndex={-1}>{page === "Overview" ? "Welcome to your studio." : page}</h1>
@@ -422,15 +476,15 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             </section>
           )}
           {page === "Today" && (
-            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
+            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={openInvoice} />
           )}
           {page === "Overview" && (
             <Overview
               data={data}
-              setPage={setPage}
+              setPage={changePage}
               action={action}
               invoiceFromBooking={invoiceFromBooking}
-              onViewInvoice={setViewInvoice}
+              onViewInvoice={openInvoice}
             />
           )}
           {page === "Bookings" && (importBooking ? (
@@ -462,12 +516,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {page === "Invoices" && (
             <Invoices
               data={data}
-              onView={setViewInvoice}
+              onView={openInvoice}
               onNew={fromTrigger(() => setInvoice(emptyInvoice(today)))}
             />
           )}
           {page === "Income" && (
-            <Income data={data} onView={setViewInvoice} action={action} />
+            <Income data={data} onView={openInvoice} action={action} />
           )}
           {page === "Services" && (
             data.services.length ? (
@@ -522,18 +576,45 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <Availability
               data={data}
               action={action}
-              onSettings={() => setPage("Settings")}
+              onSettings={() => changePage("Settings")}
             />
           )}
           {page === "Settings" && (
             <>
               <Settings
-                data={data}
-                onDirtyChange={setSettingsDirty}
-                action={async (...args) => {
-                  const ok = await action(...args);
-                  if (ok) await refreshPublic();
-                  return ok;
+                values={{ ...s, ...settingsDraft, currency: currencyLocked ? s.currency : settingsDraft.currency ?? s.currency }}
+                currencyLocked={currencyLocked}
+                dirty={settingsDirty}
+                busy={settingsSaving}
+                onChange={(key, value) => setSettingsDraft((current) => {
+                  const next = { ...current };
+                  const unchanged = key === "openDays"
+                    ? value.length === s.openDays.length && value.every((day) => s.openDays.includes(day))
+                    : value === s[key];
+                  if (unchanged) delete next[key];
+                  else next[key] = value;
+                  return next;
+                })}
+                onSave={async () => {
+                  const patch = { ...settingsDraft };
+                  const lockedDraft = currencyLocked && Object.hasOwn(patch, "currency");
+                  if (lockedDraft) delete patch.currency;
+                  const showToast = toastAfterAction();
+                  setSettingsSaving(true);
+                  setError("");
+                  try {
+                    const saved = await api("/settings", patch, "PATCH");
+                    await load();
+                    setSettingsDraft({});
+                    await refreshPublic();
+                    showToast(lockedDraft || saved.currencyLocked
+                      ? "Currency was not changed because the studio now has a booking or financial record."
+                      : "Studio settings saved");
+                  } catch (e) {
+                    setError(e.message);
+                  } finally {
+                    setSettingsSaving(false);
+                  }
                 }}
               />
               <GoogleCalendarSync data={data} action={action} callback={googleCallback}
@@ -544,12 +625,47 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             </>
           )}
           {page === "App & reminders" && <StudioAppSettings />}
+          </div>
           <footer className="workspace-footer">
             <span>{s.businessName} · Private Studio</span>
             <span>{timezoneLabel(s.timezone)} · {s.currency}</span>
           </footer>
         </div>
       </main>
+      <nav className="studio-tab-bar" aria-label="Studio sections">
+        {primarySections.map((title) => {
+          const [Icon] = sections.find(([, name]) => name === title);
+          return (
+            <button type="button" key={title} onClick={() => changePage(title, true)}
+              aria-current={page === title ? "page" : undefined}>
+              <Icon size={20} aria-hidden="true" />
+              <span>{title}</span>
+              {title === "Bookings" && bookingAlerts && <small aria-label={bookingAlerts}>{pending + changeCount}</small>}
+            </button>
+          );
+        })}
+        <button type="button" aria-haspopup="dialog" aria-expanded={showMore}
+          aria-current={!primarySections.includes(page) ? "page" : undefined}
+          onClick={fromTrigger(() => setShowMore(true))}>
+          <Ellipsis size={20} aria-hidden="true" />
+          <span>More</span>
+        </button>
+      </nav>
+      {showMore && (
+        <Modal title="More Studio sections" onClose={() => setShowMore(false)}>
+          <div className="studio-more-links">
+            {sections.filter(([, title]) => !primarySections.includes(title)).map(([Icon, title]) => (
+              <Button key={title} secondary aria-current={page === title ? "page" : undefined}
+                onClick={() => {
+                  setShowMore(false);
+                  changePage(title);
+                }}>
+                <Icon size={18} aria-hidden="true" /> {title}
+              </Button>
+            ))}
+          </div>
+        </Modal>
+      )}
       {toast && (
         <div className="toast" role="status" data-animate={toast.animate ? "" : undefined}>
           <CheckCircle2 size={18} aria-hidden="true" />
@@ -580,7 +696,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             const d = await api("/invoices", values);
             setInvoice(null);
             await load();
-            setPage("Invoices");
+            changePage("Invoices");
+            invoiceOpener.current = null;
             setViewInvoice(d.id);
             showToast("Invoice created");
           }}
@@ -599,17 +716,6 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             await refreshPublic();
             showToast("Service saved");
           }}
-        />
-      )}
-      {viewInvoice && (
-        <InvoiceDetail
-          invoice={data.invoices.find((i) => i.id === viewInvoice)}
-          settings={s}
-          payments={(data.paymentHistory || data.payments).filter(
-            (p) => p.invoice_id === viewInvoice,
-          )}
-          onClose={() => setViewInvoice(null)}
-          action={action}
         />
       )}
     </div>
@@ -1348,13 +1454,11 @@ function bookingContactLink(b, timezone) {
 }
 function BookingChangeReview({ booking, action, paid, settings }) {
   const [busy, setBusy] = useState(false),
+    [confirmCancel, setConfirmCancel] = useState(false),
     [error, setError] = useState("");
   const request = booking.changeRequest;
   const cancel = request.kind === "cancel";
   async function review(status) {
-    if (cancel && status === "approved" && !confirm(
-      `Approve cancellation for ${booking.name}? The time becomes available again. ${paid ? money(paid, settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-    )) return;
     setBusy(true);
     setError("");
     await action(
@@ -1373,12 +1477,31 @@ function BookingChangeReview({ booking, action, paid, settings }) {
         <p>Proposed: {dateLabel(request.proposed_date, { year: "numeric" })} · {request.proposed_time} {timezoneLabel(settings.timezone)}</p>
       )}
       {request.note && <p>{cancel ? "Reason: " : "Note: "}{request.note}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && !confirmCancel && <p role="alert">{error}</p>}
       <div className="booking-change-actions">
-        <button type="button" className="text-button" disabled={busy} onClick={() => review("approved")}>Approve</button>
+        <button type="button" className="text-button" disabled={busy}
+          onClick={fromTrigger(() => cancel ? setConfirmCancel(true) : review("approved"))}>Approve</button>
         <button type="button" className="text-button" disabled={busy} onClick={() => review("declined")}>Decline</button>
       </div>
+      {confirmCancel && <CancelBookingDialog booking={booking} settings={settings} paid={paid}
+        busy={busy} error={error} onClose={() => setConfirmCancel(false)} onConfirm={() => review("approved")} />}
     </div>
+  );
+}
+function CancelBookingDialog({ booking, settings, paid, busy, error, onClose, onConfirm }) {
+  return (
+    <Modal title="Cancel booking" onClose={busy ? () => {} : onClose} pending={busy}>
+      <div className="status-dialog-body">
+        <p className="status-dialog-summary">{booking.name} · {dateLabel(booking.date)} at {booking.time} {timezoneLabel(settings.timezone)}</p>
+        <p>This permanently cancels the booking and frees the time slot. It cannot be reopened; a new request will be needed.</p>
+        <p>Existing invoices and payments remain unchanged. {paid > 0 && <>{money(paid, settings.currency)} has been paid. Any refund must be handled separately.</>}</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="button-row">
+          <Button secondary disabled={busy} onClick={onClose}>Keep booking</Button>
+          <Button disabled={busy} onClick={onConfirm}>Cancel booking</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
@@ -1409,6 +1532,7 @@ function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
 }
 function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved }) {
   const [statusDialog, setStatusDialog] = useState(false);
+  const [cancelDialog, setCancelDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
   const inFlight = useRef(false);
@@ -1433,13 +1557,10 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
       setBusy(false);
       setStatusDialog(false);
     }
-    if (saved) onStatusSaved(b.id);
-  }
-  function cancelBooking() {
-    if (inFlight.current) return;
-    if (confirm(
-      `Cancel ${b.name}'s appointment permanently? It cannot be reopened; a new request will be needed. The time becomes available again. ${paid ? money(paid, data.settings.currency) + " has been paid. Any refund must be handled separately. " : ""}Existing invoices and payments remain unchanged.`,
-    )) updateStatus("cancelled");
+    if (saved) {
+      setCancelDialog(false);
+      onStatusSaved(b.id);
+    }
   }
   const tomorrow = b.date === addDays(data.today, 1);
   const reminderNext = confirmed && tomorrow && validWhatsApp(b.phone);
@@ -1542,13 +1663,18 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
           </BookingUtilityGroup>
           {active && (
             <div className="booking-cancel">
-              <BookingUtilityAction icon={X} {...statusControls} onClick={cancelBooking}>Cancel</BookingUtilityAction>
+              <BookingUtilityAction icon={X} {...statusControls} onClick={fromTrigger(() => {
+                setStatusError("");
+                setCancelDialog(true);
+              })}>Cancel</BookingUtilityAction>
             </div>
           )}
         </div>
-        {statusError && <p className="error booking-action-error" role="alert">{statusError}</p>}
+        {statusError && !cancelDialog && <p className="error booking-action-error" role="alert">{statusError}</p>}
         <small className="booking-reference">{b.id}</small>
       </div>
+      {active && cancelDialog && <CancelBookingDialog booking={b} settings={data.settings} paid={paid}
+        busy={busy} error={statusError} onClose={() => setCancelDialog(false)} onConfirm={() => updateStatus("cancelled")} />}
       {active && statusDialog && (
         <Modal title={primary + " appointment"} onClose={() => setStatusDialog(false)}>
           <div className="status-dialog-body">
@@ -2072,13 +2198,20 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
     </Modal>
   );
 }
-function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
+function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments }) {
   const [payment, setPayment] = useState(""),
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
     [thanks, setThanks] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [preview, setPreview] = useState(false),
+    [correction, setCorrection] = useState(null);
+  const heading = useRef(null);
+  useLayoutEffect(() => {
+    heading.current?.focus();
+    window.scrollTo(0, 0);
+  }, [preview]);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
   const cancelled = i.booking_status === "cancelled";
@@ -2159,32 +2292,56 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
       setBusy(false);
     }
   }
+  if (preview) return (
+    <section className="owner-invoice">
+      <Button secondary onClick={() => setPreview(false)}><ArrowLeft size={16} aria-hidden="true" /> Back to invoice details</Button>
+      <h1 ref={heading} tabIndex={-1}>Client invoice preview</h1>
+      <InvoicePaper invoice={i} settings={s} payments={payments.filter((p) => !p.voided_at)} />
+      <a className="button secondary" href={url} target="_blank" rel="noreferrer">
+        <Download size={16} aria-hidden="true" /> View / save PDF
+      </a>
+      <p className="small-copy muted">This link is private. Share it only with the intended client.</p>
+    </section>
+  );
   return (
-    <Modal title="Invoice details." onClose={onClose} wide>
-      <InvoicePaper
-        invoice={i}
-        settings={s}
+    <section className="owner-invoice">
+      <Button secondary onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to {origin}</Button>
+      <div>
+        <h1 ref={heading} tabIndex={-1}>Invoice details.</h1>
+        <p>{i.client} · {i.id}</p>
+      </div>
+      <section className="panel padded owner-invoice-summary" aria-label="Invoice summary">
+        <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
+        {cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
+        {i.paid < i.amount && (
+          <form className="payment-form" onSubmit={pay}>
+            <MoneyField label={`Record payment (${s.currency})`} currency={s.currency}
+              min="1" step="1" max={i.amount - i.paid} value={payment}
+              onChange={(e) => setPayment(e.target.value)} placeholder="Amount received" required />
+            <Field label="Payment date" type="date" value={paymentDate}
+              onChange={(e) => setPaymentDate(e.target.value)} required />
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Record payment"} <Check size={16} aria-hidden="true" />
+            </Button>
+          </form>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+      <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>
+      <InvoicePaymentHistory
+        currency={s.currency}
         payments={payments}
-        onVoid={(p) => {
-          const reason = prompt(
-            "Correct this payment entry (not a refund). Explain what was wrong; the original entry remains in the audit history. After correction, record the correct payment below.",
-          );
-          if (
-            reason &&
-            confirm(
-              `Remove ${money(p.amount, s.currency)} from received income and reopen the invoice balance? This does NOT refund money.`,
-            )
-          ) {
-            setThanks(false);
-            action(
-              "/payments/" + p.id + "/void",
-              { reason },
-              "POST",
-              "Payment entry corrected. Record the correct amount/date below.",
-            );
-          }
+        onVoid={(p, opener) => {
+          opener.focus({ preventScroll: true });
+          setCorrection(p);
         }}
       />
+      {correction && <CorrectPaymentDialog payment={correction} currency={s.currency} action={action}
+        onClose={() => setCorrection(null)}
+        onSaved={() => {
+          setThanks(false);
+          setCorrection(null);
+        }} />}
       <div className="invoice-share">
         <h3>Send it with a personal touch.</h3>
         <p>
@@ -2212,14 +2369,6 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             <Copy size={16} aria-hidden="true" />
             {copied ? "Link copied" : "Copy link"}
           </Button>
-          <a
-            className="button secondary"
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Download size={16} aria-hidden="true" /> View / save PDF
-          </a>
         </div>
         {!i.phone && (
           <p className="small-copy muted">
@@ -2252,37 +2401,42 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
           </a>
         </div>
       )}
-      {i.paid < i.amount && (
-        <form className="payment-form" onSubmit={pay}>
-          <MoneyField
-            label={`Record payment (${s.currency})`}
-            currency={s.currency}
-            type="number"
-            min="1"
-            step="1"
-            max={i.amount - i.paid}
-            value={payment}
-            onChange={(e) => setPayment(e.target.value)}
-            placeholder="Amount received"
-            required
-          />
-          <Field
-            label="Payment date"
-            type="date"
-            value={paymentDate}
-            onChange={(e) => setPaymentDate(e.target.value)}
-            required
-          />
-          <Button secondary type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Record payment"} <Check size={16} aria-hidden="true" />
-          </Button>
-        </form>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+    </section>
+  );
+}
+function CorrectPaymentDialog({ payment, currency, action, onClose, onSaved }) {
+  const [reason, setReason] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  return (
+    <Modal title="Correct payment" onClose={busy ? () => {} : onClose} pending={busy}>
+      <form className="status-dialog-body" onSubmit={async (event) => {
+        event.preventDefault();
+        if (busy) return;
+        if (reason.trim().length < 4) {
+          setError("Please explain the correction.");
+          return;
+        }
+        setBusy(true);
+        setError("");
+        try {
+          if (await action("/payments/" + payment.id + "/void", { reason: reason.trim() }, "POST",
+            "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
+        <p>The original entry stays in the audit history. After correcting it, record the right payment if needed.</p>
+        <Field label="Correction reason">
+          <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={200} disabled={busy} />
+        </Field>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="button-row">
+          <Button secondary disabled={busy} onClick={onClose}>Keep payment</Button>
+          <Button type="submit" disabled={busy}>Correct payment</Button>
+        </div>
+      </form>
     </Modal>
   );
 }
@@ -2871,28 +3025,16 @@ function Availability({ data, action, onSettings }) {
     </div>
   );
 }
-function Settings({ data, action, onDirtyChange }) {
-  const [v, setV] = useState(data.settings),
-    [saved, setSaved] = useState(data.settings),
-    [busy, setBusy] = useState(false);
-  const dirty = Object.keys(v).some((key) => key === "openDays"
-    ? v.openDays.length !== saved.openDays.length || v.openDays.some((day) => !saved.openDays.includes(day))
-    : v[key] !== saved[key]);
-  useLayoutEffect(() => {
-    onDirtyChange(dirty);
-    return () => onDirtyChange(false);
-  }, [dirty, onDirtyChange]);
-  const change = (key, value) => setV((x) => ({ ...x, [key]: value }));
+function Settings({ values: v, currencyLocked, dirty, busy, onChange: change, onSave }) {
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
     <form
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        setBusy(true);
-        if (await action("/settings", v, "PUT", "Studio settings saved")) setSaved(v);
-        setBusy(false);
+        if (!busy) onSave();
       }}
     >
+      <fieldset disabled={busy} className="settings-fields">
       <div className="settings-grid">
         <section className="panel padded">
           <h2>Your studio details</h2>
@@ -2950,11 +3092,7 @@ function Settings({ data, action, onDirtyChange }) {
                 <select
                   value={v.currency}
                   onChange={(e) => change("currency", e.target.value)}
-                  disabled={
-                    data.invoices.length > 0 ||
-                    data.bookings.length > 0 ||
-                    data.expenses.length > 0
-                  }
+                  disabled={currencyLocked}
                 >
                   {["IDR", "USD", "SGD", "MYR", "AUD", "GBP", "EUR"].map(
                     (c) => (
@@ -3064,8 +3202,12 @@ function Settings({ data, action, onDirtyChange }) {
           </section>
         </div>
       </div>
+      </fieldset>
       <div className="settings-save">
-        <p>Changes update your booking page immediately.</p>
+        <div>
+          <p role="status">{dirty ? "Unsaved changes" : ""}</p>
+          <p>Saving updates your booking page immediately.</p>
+        </div>
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save studio settings"}
           <Check size={17} aria-hidden="true" />

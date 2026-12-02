@@ -85,6 +85,7 @@
 
 /* Studio workspace shell (Operate mode) */
 .studio-app {
+  --studio-booking-text: 1.0625rem;
   display: flex;
   min-height: 100dvh;
   background: var(--bg);
@@ -158,7 +159,7 @@
   gap: 4px;
 }
 
-.studio-section-picker {
+.studio-tab-bar {
   display: none;
 }
 
@@ -833,14 +834,14 @@
 }
 
 .booking-date strong {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-family: var(--font);
   font-weight: 600;
   line-height: 1.2;
 }
 
 .booking-date span {
-  font-size: 11px;
+  font-size: var(--studio-booking-text);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -854,7 +855,7 @@
 
 .booking-info h3 {
   font-weight: 600;
-  font-size: 17px;
+  font-size: var(--studio-booking-text);
   margin: 0 0 4px;
   overflow-wrap: anywhere;
 }
@@ -862,7 +863,7 @@
 .booking-info > span {
   display: block;
   color: var(--booking-muted);
-  font-size: 14px;
+  font-size: var(--studio-booking-text);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -984,17 +985,20 @@
 .booking-action-groups > .button,
 .booking-action-groups .booking-utility-button {
   width: 100%;
-  height: 44px;
   min-height: 44px;
   justify-content: flex-start;
   gap: 8px;
-  padding: 0 10px;
+  padding: 7px 10px;
   text-align: left;
   font-size: 14px;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.booking-action-groups > .button,
+.booking-action-groups .booking-next-step {
+  font-size: var(--studio-booking-text);
 }
 
 .booking-action-groups > .button {
@@ -1051,11 +1055,15 @@
 }
 
 .booking-payment strong {
-  font-size: clamp(14px, 5cqi, 16px);
+  font-size: var(--studio-booking-text);
   font-weight: 600;
   color: var(--text);
   display: block;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.booking-payment > span {
+  min-width: 0;
 }
 
 .status-dialog-body {
@@ -1830,6 +1838,13 @@ td small {
   border-color: var(--control-border);
 }
 
+.settings-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
 .settings-save {
   display: flex;
   justify-content: space-between;
@@ -2193,48 +2208,61 @@ td small {
   }
 
   .sidebar nav {
-    grid-column: 1 / -1;
-    margin: 0;
-    padding-bottom: 14px;
-  }
-
-  .sidebar nav > button {
     display: none;
   }
 
-  .studio-section-picker {
-    position: relative;
+  .studio-tab-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
     display: grid;
-    gap: 4px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .studio-section-picker select {
-    appearance: none;
-    min-height: 44px;
-    width: 100%;
-    font: inherit;
-    font-size: 16px;
-    padding: 6px 10px;
-    padding-inline-end: 34px;
-    color: var(--text);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
     background: var(--surface);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-control);
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }
 
-  .studio-section-picker::after {
-    content: "";
+  .studio-tab-bar button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 4px 1px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-tab-bar button[aria-current] {
+    color: var(--primary-action-fg);
+    background: var(--primary-action);
+  }
+
+  .studio-tab-bar small {
     position: absolute;
-    inset-block-end: 20px;
-    inset-inline-end: 14px;
-    width: 7px;
-    height: 7px;
-    border-right: 1.5px solid;
-    border-bottom: 1.5px solid;
-    transform: rotate(45deg);
-    pointer-events: none;
+    top: 2px;
+    left: calc(50% + 7px);
+    padding: 0 4px;
+    border-radius: var(--radius-control);
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .studio-more-links {
+    display: grid;
+    gap: 8px;
+  }
+
+  .studio-app .toast {
+    bottom: calc(65px + env(safe-area-inset-bottom));
   }
 
   .sidebar-bottom {
@@ -2386,7 +2414,7 @@ td small {
   }
 
   .booking-date {
-    width: 44px;
+    width: auto;
     min-width: 44px;
   }
 
@@ -2674,6 +2702,8 @@ td small {
   width: fit-content;
   max-width: 100%;
   padding: 7px 10px;
+  font-size: var(--studio-booking-text);
+  white-space: normal;
 }
 
 .today-action svg {
@@ -2743,7 +2773,7 @@ td small {
 }
 
 .today-job-time {
-  font-size: 1rem;
+  font-size: var(--studio-booking-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--today-action-ink);
@@ -2758,6 +2788,11 @@ td small {
 
 .today-job-detail > p {
   margin-top: 3px;
+}
+
+.today-job-detail > p,
+.today-list li p {
+  font-size: var(--studio-booking-text);
 }
 
 .today-status {
@@ -3115,6 +3150,34 @@ td small {
 
 .month-trend tbody th {
   background: none;
+  padding: 0;
+  min-width: 44px;
+  position: relative;
+}
+
+.month-trend tbody th button {
+  width: 100%;
+  padding-inline: 8px;
+}
+
+.month-trend tbody th button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.studio-app .field select {
+  appearance: none;
+  block-size: 44px;
+  padding-inline-end: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23544B44' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+}
+
+.studio-app .checkbox-field {
+  min-height: 44px;
 }
 
 .payment-thanks {
@@ -3129,6 +3192,44 @@ td small {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   font-size: 14px;
+}
+
+.owner-invoice {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.owner-invoice :is(h1, p) {
+  margin: 0;
+}
+
+.owner-invoice > :is(.panel, .invoice-paper, .invoice-share, .payment-history, .payment-thanks) {
+  width: 100%;
+  min-width: 0;
+}
+
+.owner-invoice-summary > p {
+  margin-top: 8px;
+}
+
+.owner-invoice .payment-form {
+  margin-top: 12px;
+}
+
+.owner-invoice .invoice-kind strong {
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .owner-invoice .invoice-paper-top {
+    flex-direction: column;
+  }
+
+  .owner-invoice .invoice-identity {
+    text-align: left;
+  }
 }
 
 .payment-thanks p {
