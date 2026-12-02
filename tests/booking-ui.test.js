@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createECDH, createHash, randomBytes, randomUUID } from "node:crypto";
+import { createECDH, createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -74,6 +74,47 @@ const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi s
 test("only the legacy default booking note is normalized", () => {
   assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
+});
+
+test("Studio section links persist through sign-in, Back, Forward and reload", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, dir, password } = await startStudio(t);
+  const salt = randomBytes(16).toString("hex");
+  await writeFile(join(dir, "tester-access.json"), JSON.stringify({
+    salt, hash: scryptSync(password, salt, 64).toString("hex"), expires: Date.now() + 60000,
+  }), { mode: 0o600 });
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const root = base + "/studio?tester=1&app=studio";
+  const heading = (name) => page.getByRole("heading", { name, exact: true, level: 1 });
+  await page.goto(base + "/");
+  await page.goto(root);
+  await heading("Temporary tester access.").waitFor();
+  await page.getByLabel("Studio password").fill(password);
+  await page.getByRole("button", { name: "Open my studio" }).click();
+  await heading("Today").waitFor();
+  const picker = page.getByRole("combobox", { name: "Studio section" });
+  await picker.selectOption("Bookings");
+  await page.waitForURL(root + "&section=bookings");
+  await picker.selectOption("Invoices");
+  await page.waitForURL(root + "&section=invoices");
+  await page.goBack();
+  await heading("Bookings").waitFor();
+  await page.goBack();
+  await page.waitForURL(root + "&section=today");
+  await heading("Today").waitFor();
+  await page.goForward();
+  await heading("Bookings").waitFor();
+  await page.reload();
+  await heading("Bookings").waitFor();
+  await page.goto(root + "&section=income");
+  await heading("Income").waitFor();
 });
 
 test("Studio offers installation help and per-device notification controls", {

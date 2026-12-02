@@ -14,6 +14,19 @@ import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const sections = [
+  [CalendarDays, "Today", "today"],
+  [LayoutDashboard, "Overview", "overview"],
+  [CalendarDays, "Bookings", "bookings"],
+  [ReceiptText, "Invoices", "invoices"],
+  [CircleDollarSign, "Income", "income"],
+  [Sparkles, "Services", "services"],
+  [SlidersHorizontal, "Availability", "availability"],
+  [Settings2, "Settings", "settings"],
+  [BellRing, "App & reminders", "app-reminders"],
+];
+const sectionFromURL = (url) => sections.find(([, , slug]) => slug === url.searchParams.get("section"))?.[1];
+const sectionSlug = (title) => sections.find(([, name]) => name === title)?.[2];
 const emptyInvoice = (today) => ({
   client: "",
   phone: "",
@@ -52,7 +65,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
       reminder.current.section === "jobs" ? "Today" : reminder.current.section === "payments" ? "Overview" :
-        googleCallback ? "Settings" : getStored("sessionStorage", "rien-studio-page", "Today"),
+        sectionFromURL(new URL(location.href)) ?? getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -71,9 +84,43 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const pageFromPicker = useRef(null);
   const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
+  function changePage(title, fromPicker = false) {
+    const url = new URL(location.href);
+    const current = sectionFromURL(url) ?? page;
+    if (title !== current) {
+      if (!sectionFromURL(url)) {
+        url.searchParams.set("section", sectionSlug(current));
+        history.replaceState(history.state, "", url);
+      }
+      url.searchParams.set("section", sectionSlug(title));
+      history.pushState({}, "", url);
+      if (fromPicker) pageFromPicker.current = title;
+      setImportBooking(false);
+    }
+    setPage(title);
+    setError("");
+  }
+  useEffect(() => {
+    const restoreSection = () => {
+      if (!["/studio", "/studio/"].includes(location.pathname)) return;
+      const title = sectionFromURL(new URL(location.href));
+      if (!title || title === page) return;
+      setImportBooking(false);
+      setNewBooking(false);
+      setInvoice(null);
+      setService(null);
+      setViewInvoice(null);
+      setError("");
+      setPage(title);
+    };
+    window.addEventListener("popstate", restoreSection);
+    return () => window.removeEventListener("popstate", restoreSection);
+  }, [page]);
   function openReminder({ section, targetDate }) {
     setPendingReminder(null);
-    setPage(section === "jobs" ? "Today" : "Overview");
+    const title = section === "jobs" ? "Today" : "Overview";
+    if (ready) changePage(title);
+    else setPage(title);
     setJobDate(agendaDate({ section, targetDate }));
     setReminderTarget({ section, targetDate });
   }
@@ -94,7 +141,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     };
     navigator.serviceWorker.addEventListener("message", receive);
     return () => navigator.serviceWorker.removeEventListener("message", receive);
-  }, [ready, importBooking, settingsDirty]);
+  }, [ready, importBooking, settingsDirty, page]);
   useEffect(() => {
     if (!ready || !googleCallback) return;
     const url = new URL(location.href);
@@ -117,6 +164,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       const url = new URL(location.href);
       url.searchParams.delete("reminder");
       url.searchParams.delete("date");
+      url.searchParams.set("section", sectionSlug(sectionName === "jobs" ? "Today" : "Overview"));
       history.replaceState(history.state, "", url);
       reminder.current = null;
       lastReminder.current = reminderTarget;
@@ -229,26 +277,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     );
   const s = data.settings,
     today = data.today;
-  const nav = [
-    [CalendarDays, "Today"],
-    [LayoutDashboard, "Overview"],
-    [CalendarDays, "Bookings"],
-    [ReceiptText, "Invoices"],
-    [CircleDollarSign, "Income"],
-    [Sparkles, "Services"],
-    [SlidersHorizontal, "Availability"],
-    [Settings2, "Settings"],
-    [BellRing, "App & reminders"],
-  ];
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
   const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
-  function changePage(title, fromPicker = false) {
-    if (fromPicker && title !== page) pageFromPicker.current = title;
-    if (title !== page) setImportBooking(false);
-    setPage(title);
-    setError("");
-  }
   function closeImport() {
     restoreImportFocus.current = true;
     setImportBooking(false);
@@ -288,14 +319,14 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           <label className="studio-section-picker">
             Studio section
             <select value={page} onChange={(e) => changePage(e.target.value, true)}>
-              {nav.map(([, title]) => (
+              {sections.map(([, title]) => (
                 <option key={title} value={title}>
                   {title === "Bookings" && bookingAlerts ? `Bookings (${bookingAlerts})` : title}
                 </option>
               ))}
             </select>
           </label>
-          {nav.map(([Icon, title]) => (
+          {sections.map(([Icon, title]) => (
             <button
               type="button"
               key={title}
@@ -427,7 +458,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {page === "Overview" && (
             <Overview
               data={data}
-              setPage={setPage}
+              setPage={changePage}
               action={action}
               invoiceFromBooking={invoiceFromBooking}
               onViewInvoice={setViewInvoice}
@@ -522,7 +553,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <Availability
               data={data}
               action={action}
-              onSettings={() => setPage("Settings")}
+              onSettings={() => changePage("Settings")}
             />
           )}
           {page === "Settings" && (
@@ -580,7 +611,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             const d = await api("/invoices", values);
             setInvoice(null);
             await load();
-            setPage("Invoices");
+            changePage("Invoices");
             setViewInvoice(d.id);
             showToast("Invoice created");
           }}
