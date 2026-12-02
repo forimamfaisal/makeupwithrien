@@ -222,7 +222,7 @@ test("Studio offers installation help and per-device notification controls", {
   await payment.fill("50000");
   await paymentDate.fill(draftDate);
   await deliver();
-  assert.equal(await payment.inputValue(), "50000");
+  assert.equal(await payment.inputValue(), "50.000");
   assert.equal(await paymentDate.inputValue(), draftDate);
   await page.getByRole("button", { name: "Back to Invoices" }).click();
   await page.getByRole("button", { name: "Open reminder" }).click();
