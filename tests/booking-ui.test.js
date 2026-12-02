@@ -76,6 +76,105 @@ test("only the legacy default booking note is normalized", () => {
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
 });
 
+test("Studio reviews WhatsApp details before saving a pending booking", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  assert.ok(chrome, "Chrome is required in CI");
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const date = addDays(publicData.today, 10);
+  const service = publicData.services.find(({ name }) => name.startsWith("The Graduate") && name.endsWith("Makeup Only"));
+  const name = "Nara Demo";
+  const chat = `[${publicData.today} 14.03] Nara Demo: Baik kak, ini detailnya:
+Nama : Nara Demo
+Tanggal: ${date}
+Selesai Makeup Jam: 11:00
+Alamat lokasi: Jalan Uji Coba 12, patokan: Gedung Contoh
+Makeup untuk: wisuda
+Pax: 2
++ Hairdo/ Hijabdo: tidak
++ Retouch: tidak
+[${publicData.today} 14.05] Nara Demo: No. WA: +62 800-0000-0001`;
+
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({
+      viewport: { width, height: width === 390 ? 844 : 1000 },
+      isMobile: width === 390,
+      hasTouch: width === 390,
+      reducedMotion: "reduce",
+    });
+    try {
+      await context.route("**/*", (route) =>
+        route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+      );
+      const page = await context.newPage();
+      const signIn = width === 390
+        ? await page.request.post(base + "/api/setup", { data: { setupKey, password } })
+        : await page.request.post(base + "/api/login", { data: { password } });
+      assert.ok(signIn.ok());
+      const posts = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST" && request.url() === base + "/api/bookings") posts.push(request.postDataJSON());
+      });
+      await page.goto(base + "/studio");
+      if (width === 390) await page.getByRole("combobox", { name: "Studio section" }).selectOption("Bookings");
+      else await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.getByRole("button", { name: "Paste from WhatsApp" }).click();
+      const textarea = page.getByLabel("WhatsApp messages");
+      await textarea.fill(chat);
+      await saveShot(page, `whatsapp-paste-${width}`, { fullPage: true });
+      await page.getByRole("button", { name: "Review draft" }).click();
+      const heading = page.getByRole("heading", { name: "Review booking draft" });
+      assert.ok(await heading.evaluate((node) => node === document.activeElement));
+      assert.equal(await page.getByLabel("Client name").inputValue(), name);
+      assert.equal(await page.getByLabel("WhatsApp number").inputValue(), "+6280000000001");
+      assert.equal(await page.getByLabel("Service package").inputValue(), "");
+      assert.equal(await page.getByLabel("Date", { exact: false }).inputValue(), date);
+      assert.equal(await page.getByLabel("People").inputValue(), "2");
+      assert.equal(await page.getByLabel("Ready by").inputValue(), "");
+      assert.equal(await page.getByLabel("Makeup address").inputValue(), "Jalan Uji Coba 12");
+      assert.equal(await page.getByLabel("Patokan / landmark").inputValue(), "Gedung Contoh");
+      assert.equal(await page.getByLabel("Notes", { exact: true }).inputValue(), "Makeup untuk: wisuda");
+      assert.ok(await page.getByText("Not found · Fill in", { exact: true }).isVisible());
+      assert.ok(await page.getByText(/Check: morning or evening\?/).isVisible());
+      const time = page.getByLabel("Start time");
+      assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.equal(posts.length, 0);
+      await saveShot(page, `whatsapp-review-${width}`, { fullPage: true });
+      if (width === 390) {
+        await page.getByRole("button", { name: "Edit pasted chat" }).click();
+        assert.equal(await textarea.inputValue(), chat);
+        await page.getByRole("button", { name: "Back to bookings" }).click();
+        assert.ok(await page.getByRole("button", { name: "Paste from WhatsApp" }).evaluate((node) => node === document.activeElement));
+        assert.equal(posts.length, 0);
+      } else {
+        await page.getByLabel("Service package").selectOption(String(service.id));
+        await page.getByLabel("Ready by").fill("11:00");
+        await time.locator("option").nth(1).waitFor({ state: "attached" });
+        const phone = page.getByLabel("WhatsApp number");
+        await phone.clear();
+        await page.getByLabel("Notes", { exact: true }).fill("Synthetic booking note");
+        await time.selectOption({ index: 1 });
+        assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
+        await phone.fill("+6280000000001");
+        await page.getByRole("button", { name: "Save pending booking" }).click();
+        await page.getByText("Pending booking saved", { exact: true }).waitFor();
+        const booking = (await (await page.request.get(base + "/api/studio")).json()).bookings.find((item) => item.name === name);
+        assert.equal(booking.status, "pending");
+        assert.equal(booking.notes, "Synthetic booking note");
+        assert.equal(booking.ready_by, "11:00");
+        assert.equal(posts.length, 1);
+        assert.ok(!JSON.stringify(posts[0]).includes("Transport Rp"));
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 120000,
@@ -2294,6 +2393,9 @@ test("browser booking and Studio regressions", {
         await client.getByRole("heading", { level: 1, name: new RegExp(invoiceId) }).waitFor();
         const publicInvoice = await client.locator(".invoice-paper").innerText();
         assert.ok(publicInvoice.includes(appointmentTime));
+        const items = client.getByRole("table");
+        assert.deepEqual(await items.getByRole("columnheader").allTextContents(), ["Description", "Amount"]);
+        assert.equal(await items.getByRole("cell", { name: service.name, exact: true }).count(), 1);
         assert.equal(publicInvoice.includes(policy), showPolicy, status);
         const cancelled = status === "cancelled";
         assert.equal(publicInvoice.includes("Please do not make a payment for this invoice."), cancelled, status);
@@ -2305,6 +2407,7 @@ test("browser booking and Studio regressions", {
         assert.match(publicInvoice, /Payment history[\s\S]+Rp\s*100[.,]000/);
         if (status === "pending") {
           await client.emulateMedia({ media: "print" });
+          assert.equal(await client.locator("main").evaluate((node) => getComputedStyle(node).page), "invoice-sheet");
           assert.equal(await client.locator(".print-toolbar").isVisible(), false);
           assert.equal(await client.locator(".no-print").first().isVisible(), false);
           assert.deepEqual(await client.locator(".invoice-paper").evaluate((node) => {

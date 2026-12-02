@@ -316,6 +316,216 @@
   flex-shrink: 0;
 }
 
+.booking-entry-actions,
+.wa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.booking-entry-actions {
+  justify-content: flex-end;
+}
+
+.wa-booking {
+  max-width: 1080px;
+  padding-bottom: 24px;
+}
+
+.wa-booking .wa-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+
+.wa-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.wa-stage [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+
+.wa-booking h1 {
+  margin: 12px 0 4px;
+  font-size: clamp(1.625rem, 4vw, 2rem);
+}
+
+.wa-intro {
+  max-width: 64ch;
+  margin: 0 0 20px;
+  color: var(--text-muted);
+}
+
+.wa-pane {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.wa-paste {
+  max-width: 760px;
+}
+
+.wa-paste .wa-field textarea {
+  background: var(--bg);
+  line-height: 1.55;
+}
+
+.wa-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.wa-pane fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 20px;
+  border: 0;
+}
+
+.wa-pane legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.wa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.wa-field {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wa-field-wide {
+  grid-column: 1 / -1;
+}
+
+.wa-field > label {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.wa-field :is(input, select, textarea) {
+  font-size: 1rem;
+}
+
+.wa-field small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.wa-field small svg {
+  vertical-align: -0.12em;
+}
+
+.wa-field small.wa-found {
+  color: var(--success);
+}
+
+.wa-field small.wa-check {
+  color: var(--warning);
+}
+
+.wa-save {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.wa-save p {
+  margin: 6px 0 12px;
+  color: var(--text-muted);
+}
+
+.wa-save p.error {
+  color: var(--error);
+}
+
+.wa-paste .wa-actions {
+  margin-top: 16px;
+}
+
+.wa-actions .button {
+  min-height: 44px;
+}
+
+.wa-source {
+  background: var(--bg);
+}
+
+.wa-source summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.wa-source summary > span {
+  margin-inline-start: 8px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.wa-source ol {
+  max-height: 540px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wa-source li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.wa-source li strong {
+  font-size: 0.8125rem;
+}
+
+.wa-source li p {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+  .wa-review {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .booking-entry-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .wa-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Overview operational queues, metrics & panels */
 .overview-action-grid {
   display: grid;
@@ -2300,4 +2510,267 @@ td small {
   .settings-grid .field input[type="time"] {
     font-size: 16px;
   }
+}
+
+.money-alerts,
+.month-summary {
+  margin-bottom: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-alert-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.money-alert-group {
+  min-width: 0;
+  padding: 16px clamp(16px, 2.5vw, 24px) 4px;
+  border-top: 1px solid var(--border);
+}
+
+.money-alert-group + .money-alert-group {
+  border-left: 1px solid var(--border);
+}
+
+.money-alert-group-head {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.money-alert-group-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.money-alert-group-head h3::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.money-alert-group.overdue h3::before {
+  background: var(--error);
+}
+
+.money-alerts .money-alert-list {
+  padding-inline: 0;
+}
+
+.money-alert-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.money-alert-amount {
+  text-align: right;
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.money-alert-amount small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.money-alert-group.overdue .money-alert-amount {
+  color: var(--error);
+}
+
+.money-alert-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.money-alerts > .reminder-queue-note,
+.money-alert-group .reminder-queue-note {
+  padding-inline: clamp(16px, 2.5vw, 24px);
+}
+
+.money-alert-group .reminder-queue-note {
+  padding: 0 0 12px;
+}
+
+.month-summary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+
+.month-summary-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-right: 1px solid var(--border);
+}
+
+.month-summary-totals > div {
+  padding: 20px clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.month-summary-totals > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.month-summary-totals dt,
+.month-summary h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.month-summary-totals dd {
+  margin: 10px 0 4px;
+  font-size: min(24px, 13cqi);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.month-summary-totals small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-summary .negative dd,
+.month-summary td.negative {
+  color: var(--error);
+}
+
+.month-summary-categories {
+  padding: 20px clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+}
+
+.month-summary-categories ul {
+  list-style: none;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.month-summary-categories li {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.8fr) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.month-summary-categories li strong {
+  font-weight: 600;
+}
+
+.month-bar {
+  display: block;
+  height: 6px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.month-bar i {
+  display: block;
+  height: 100%;
+  background: var(--text-muted);
+}
+
+.month-bar.in i,
+.month-key.in {
+  background: var(--success);
+}
+
+.month-bar.out i,
+.month-key.out {
+  background: var(--control-border);
+}
+
+.month-key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.month-trend {
+  border-top: 1px solid var(--border);
+  padding: 16px clamp(16px, 2.5vw, 24px) 8px;
+}
+
+.month-trend table {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.month-trend td,
+.month-trend th {
+  padding-block: 8px;
+  vertical-align: middle;
+}
+
+.month-trend td .month-bar {
+  margin-bottom: 4px;
+}
+
+.month-value {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.month-trend tr.selected th button {
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .month-summary-body {
+    grid-template-columns: 1fr;
+  }
+
+  .month-summary-totals {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .money-alert-group + .money-alert-group {
+    border-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .month-summary-totals {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .month-summary-totals > div:last-child {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .month-trend thead th:nth-child(4),
+  .month-trend td:nth-child(4) {
+    display: none;
+  }
+}
+
+.month-summary-categories ul {
+  padding: 0;
+}
+
+.month-trend tbody th {
+  background: none;
 }
