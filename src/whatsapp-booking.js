@@ -89,9 +89,16 @@ function variantOptions({ name, category }) {
   return { hair: /(?:hairdo|hijabdo)/i.test(variant), retouch: /\bretouch\b/i.test(variant) };
 }
 
+function declinesOption(text, option) {
+  const no = "(?:tidak|nggak|gak|no)";
+  const before = `\\b(?:tanpa|without|${no})\\s+(?:(?:perlu|usah)\\s+)?(?:${option})\\b`;
+  const after = `\\b(?:${option})\\b(?:[ \\t]*[:=：][ \\t]*|[ \\t]+)(?:${no}\\b(?:[ \\t]+(?:perlu|usah))?|-)(?=[ \\t]*(?:$|[\\n,;.!?]))`;
+  return new RegExp(before + "|" + after, "i").test(text);
+}
+
 function serviceMatches(text, services) {
   const normalized = normalize(text);
-  const negatesRetouch = /\b(?:(?:tanpa|tidak|nggak|gak|no|without)\s+(?:perlu\s+)?retouch\b|retouch\b\s*[:=]?\s*(?:(?:tidak|nggak|gak|no)\b|-(?!\S)))/i.test(text);
+  const negatesRetouch = declinesOption(text, "retouch");
   const exact = services.filter(({ name }) => includesWords(normalized, normalize(name)));
   if (exact.length) {
     const distinct = exact.filter(({ name }) => !exact.some((other) =>
@@ -112,7 +119,7 @@ function serviceMatches(text, services) {
     });
   }
   const pool = categoryServices(text, services);
-  const hair = /\b(?:hairdo|hijabdo)\b/i.test(text);
+  const hair = /\b(?:hairdo|hijabdo)\b/i.test(text) && !declinesOption(text, "hairdo|hijabdo");
   const only = /\b(?:makeup only|make up only|makeup saja|make up saja|mua saja)\b/i.test(text);
   const retouch = /\bretouch\b/i.test(text) && !negatesRetouch;
   if (!only) return [];

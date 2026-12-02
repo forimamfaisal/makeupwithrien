@@ -76,6 +76,16 @@ test("a named WhatsApp package does not upgrade for a negated retouch request", 
   assert.equal(parse("The Graduate, makeup saja, retouch tidak perlu").fields.serviceId?.value, base);
 });
 
+test("a nearby refusal of hairdo does not negate an explicit retouch request", () => {
+  for (const text of [
+    "The Graduate — Makeup Only + retouch\nNo hairdo",
+    "The Graduate — Makeup Only + retouch no hairdo",
+    "The Graduate, makeup saja, tambah retouch\nTidak perlu hairdo",
+  ]) {
+    assert.equal(parse(text).fields.serviceId?.value, String(services[7].id));
+  }
+});
+
 test("ready-by times retain punctuation and Indonesian time-of-day qualifiers", () => {
   const phrases = [
     "Siap jam 8 malam.", "Siap jam 14:00.", "Siap pukul 8.30 pagi.",
