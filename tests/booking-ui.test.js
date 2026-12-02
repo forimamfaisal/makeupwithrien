@@ -2047,10 +2047,11 @@ test("browser booking and Studio regressions", {
           { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
         ];
         data.invoices = [
-          { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today },
-          { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today },
+          { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today, bank_details: "TEST Bank A\nReference: 00000001" },
+          { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
           { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
         ];
+        data.settings.bankDetails = "TEST current studio account, not the issued invoice snapshot";
         await route.fulfill({ response, json: data });
       });
       await page.goto(base + "/studio");
@@ -2071,10 +2072,10 @@ test("browser booking and Studio regressions", {
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");
       assert.match(destination.searchParams.get("text"), /Halo TEST Tomorrow/);
-      for (const [name, recipient, amount] of [
-        ["TEST Balance", "6281300000000", "Rp500.000"],
-        ["TEST Deposit", "6281200000000", "Rp400.000"],
-        ["TEST Overdue", "6281200000000", "Rp900.000"],
+      for (const [name, recipient, amount, transfer] of [
+        ["TEST Balance", "6281300000000", "Rp500.000", "Pelunasan transfer ke TEST Bank A\nReference: 00000001. "],
+        ["TEST Deposit", "6281200000000", "Rp400.000", "Pelunasan transfer ke TEST Bank B\nReference: 00000002. "],
+        ["TEST Overdue", "6281200000000", "Rp900.000", ""],
       ]) {
         const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
         const url = new URL(await link.getAttribute("href"));
@@ -2083,7 +2084,7 @@ test("browser booking and Studio regressions", {
 
 Amount Due: ${amount}
 
-Pelunasan transfer ke BCA 7330456846 a.n Riendia Salma. Terima kasih dear🤍`);
+${transfer}Terima kasih dear🤍`);
         assert.ok((await link.boundingBox()).height >= 44);
       }
       const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });

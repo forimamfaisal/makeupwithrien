@@ -761,14 +761,15 @@ function tomorrowReminders(data) {
   return data.bookings.filter((booking) => booking.date === tomorrow && booking.status === "confirmed");
 }
 
-function paymentReminderLink(phone, amount, currency) {
+function paymentReminderLink(phone, amount, currency, bankDetails) {
   if (currency !== "IDR" || !validWhatsApp(phone)) return null;
   const due = money(amount, currency).replace(/\s/g, "");
+  const transfer = bankDetails?.trim() ? `Pelunasan transfer ke ${bankDetails}. ` : "";
   const text = `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
 
 Amount Due: ${due}
 
-Pelunasan transfer ke BCA 7330456846 a.n Riendia Salma. Terima kasih dear🤍`;
+${transfer}Terima kasih dear🤍`;
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
@@ -792,7 +793,7 @@ function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
       label: unpaidDeposit ? "DP not paid" : "Balance due",
       action: "View invoice",
       open: () => onViewInvoice(invoice.id),
-      reminder: paymentReminderLink(phone, amount, settings.currency),
+      reminder: paymentReminderLink(phone, amount, settings.currency, invoice.bank_details),
     };
   });
   for (const job of jobs) {
