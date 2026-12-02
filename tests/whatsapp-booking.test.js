@@ -78,3 +78,10 @@ test("ready-by times retain punctuation and Indonesian time-of-day qualifiers", 
     "20:00", "11:00", "08:30", "13:00", "16:00", "00:00", "12:00", "11:00", undefined,
   ]);
 });
+
+test("mixed relative and absolute date alternatives are not silently resolved", () => {
+  const alternatives = ["Besok atau tanggal 12 Des?", "12 Dec or tomorrow?", "Besok atau Sabtu, 12 Des?"];
+  assert.deepEqual(alternatives.map((text) => parse(text).fields.date), alternatives.map(() => ({ conflict: true })));
+  assert.deepEqual(parse("Besok atau 3 Des?").fields.date, { value: "2026-12-03", message: 1 });
+  assert.deepEqual(parse("Sabtu, 12 Des").fields.date, { value: "2026-12-12", message: 1 });
+});

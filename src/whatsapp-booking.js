@@ -50,6 +50,8 @@ function nextDate(month, day, year, anchor) {
 }
 
 function dates(text, anchor) {
+  const options = text.split(/\b(?:atau|or)\b/i);
+  if (options.length > 1) return options.flatMap((option) => dates(option, anchor));
   const explicit = [];
   for (const match of text.matchAll(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g)) {
     const [day, month, year] = match[0].split("/");
