@@ -225,7 +225,7 @@ function templatePackage({ occasion, hair, retouch, party }, services) {
 }
 
 function splitAddress(value) {
-  return value.split(/\s*,\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)/i, 2);
+  return value.split(/(?:\s*,\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)|\s+(?:patokan(?:nya)?|landmark)\s*[:=：]\s*)/i, 2);
 }
 
 export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) {

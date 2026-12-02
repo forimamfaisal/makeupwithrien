@@ -239,3 +239,15 @@ test("landmark words within street names are not parsed as label boundaries", ()
     patokan: { value: "Pintu Contoh", message: 1 },
   });
 });
+
+test("an explicit inline patokan or landmark label does not need a comma", () => {
+  for (const text of [
+    "Alamat lokasi: Jalan Uji 12 patokan: Masjid Contoh",
+    "Jalan Uji 12 landmark : Masjid Contoh",
+  ]) {
+    assert.deepEqual(parse(text).fields, {
+      address: { value: "Jalan Uji 12", message: 1 },
+      patokan: { value: "Masjid Contoh", message: 1 },
+    });
+  }
+});
