@@ -3044,3 +3044,17 @@ td small {
 .payment-thanks p {
   margin: 0;
 }
+
+.sheets-copy-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 32px;
+  margin-block: 16px;
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+}
+
+.sheets-copy-error {
+  margin: 0 0 12px;
+  color: var(--error);
+}

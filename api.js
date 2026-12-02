@@ -6,6 +6,7 @@ import { addDays, todayAtStudio } from "./shared/studio-time.js";
 import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter } from "./shared/booking-calendar.js";
 import { googleCalendar } from "./google-calendar.js";
 import { googleOAuth } from "./google.js";
+import { googleSheets } from "./google-sheets.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -57,6 +58,8 @@ export function createApp({
   const oauth = googleOAuth(db, google, { isolateRequests: Boolean(edge) });
   const googleSync = googleCalendar(db, settings, oauth);
   app.locals.syncGoogle = googleSync.sync;
+  const sheets = googleSheets(database, oauth);
+  app.locals.copyToGoogleSheets = sheets.copy;
   const getPassword = async () =>
     (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
   const calendarTokenQuery = () => db.prepare("SELECT value FROM settings WHERE key='auth_calendar_token'");
@@ -603,6 +606,11 @@ export function createApp({
     if (!(await googleSync.sync())) throw error(502, "Google Calendar could not sync. Try again.");
     res.json({ ok: true });
   });
+  app.post("/api/google/sheets/copy", auth, googleOwner, async (req, res) => {
+    if (!(await sheets.status()).connected) throw error(409, "Connect Google to allow the Sheets copy first.");
+    if (!(await sheets.copy())) throw error(502, "Google Sheets didn’t accept the copy. Try again in a few minutes.");
+    res.json({ ok: true });
+  });
   app.get("/api/studio", auth, async (req, res) => {
     const isOwner = !res.locals.studioSession.is_tester;
     const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, changeRequests, calendar] =
@@ -631,7 +639,7 @@ export function createApp({
       blockedDates: blockedDates.map((x) => x.date),
       settings: s,
       google: await googleSync.status(isOwner),
-      ...(isOwner ? { googleBusy: await googleSync.localBusy(s) } : {}),
+      ...(isOwner ? { googleBusy: await googleSync.localBusy(s), googleSheets: await sheets.status() } : {}),
       ...(isOwner ? { calendarPath: calendar[0] ? `/api/calendar/${calendar[0].value}.ics` : null } : {}),
       today: todayAtStudio(s.timezone),
       now: nowAtStudio(s.timezone),

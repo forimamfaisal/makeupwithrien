@@ -7,6 +7,7 @@ import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWha
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
+import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
@@ -478,6 +479,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               />
               <GoogleCalendarSync data={data} action={action} callback={googleCallback}
                 clearCallback={() => setGoogleCallback(null)} />
+              {data.googleSheets && (
+                <GoogleSheetsCopy sheets={data.googleSheets} timezone={data.settings.timezone} action={action} />
+              )}
             </>
           )}
           <footer className="workspace-footer">
