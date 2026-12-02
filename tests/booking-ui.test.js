@@ -2045,6 +2045,10 @@ test("browser booking and Studio regressions", {
           { ...template, id: "TEST-MONTH-A", date: today, time: "09:00", duration: 120, name: "TEST Calendar", status: "confirmed" },
           { ...template, id: "TEST-MONTH-B", date: today, time: "13:00", name: "TEST Cancelled", status: "cancelled" },
         ];
+        data.invoices = [{
+          id: "TEST-CALENDAR-INVOICE", booking_id: "TEST-MONTH-A", client: "TEST Calendar",
+          date: today, due: today, amount: 2200000, paid: 500000,
+        }];
         await route.fulfill({ response, json: data });
       });
 
@@ -2060,6 +2064,16 @@ test("browser booking and Studio regressions", {
       assert.equal(await agenda.getByText("TEST Cancelled").count(), 0);
       await agenda.getByText("TEST Calendar", { exact: true }).click();
       await agenda.getByRole("heading", { name: "TEST Calendar" }).waitFor();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const card = agenda.locator(".booking-row");
+      assert.equal(await card.evaluate((row) => {
+        const info = row.querySelector(".booking-info").getBoundingClientRect();
+        const actions = row.querySelector(".booking-actions").getBoundingClientRect();
+        const balance = row.querySelector(".booking-payment > :last-child").getBoundingClientRect();
+        const edge = row.getBoundingClientRect().right;
+        return info.width > 150 && actions.top >= info.bottom && actions.right <= edge && balance.right <= edge;
+      }), true);
+      await page.setViewportSize({ width: 390, height: 844 });
       await selected.focus();
       await selected.press("ArrowRight");
       const blocked = grid.getByRole("button", { name: "Tuesday, December 8, Blocked date" });

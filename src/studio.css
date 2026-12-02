@@ -1025,11 +1025,19 @@
 .calendar-agenda-busy > svg { flex: none; margin-top: 2px; }
 
 .calendar-agenda-booking .booking-row {
-  grid-template-columns: minmax(0, 1fr);
   padding: 12px 0;
 }
 
 .calendar-agenda-booking .booking-date { display: none; }
+
+@media (width > 1000px) {
+  .calendar-agenda-booking .booking-list { padding-inline: 0; }
+
+  .calendar-agenda-booking .booking-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 .calendar-sync { margin-top: 24px; }
 
