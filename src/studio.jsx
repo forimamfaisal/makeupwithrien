@@ -37,7 +37,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
-      getStored("sessionStorage", "rien-studio-page", "Overview"),
+      getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -156,6 +156,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const s = data.settings,
     today = data.today;
   const nav = [
+    [CalendarDays, "Today"],
     [LayoutDashboard, "Overview"],
     [CalendarDays, "Bookings"],
     [ReceiptText, "Invoices"],
@@ -191,7 +192,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     });
   }
   return (
-    <div className="studio-app">
+    <div className={page === "Today" ? "studio-app studio-app-today" : "studio-app"}>
       <aside className="sidebar" aria-label="Studio workspace">
         <a
           href="/"
@@ -263,6 +264,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               <p>
                 {
                   {
+                    Today: `${dateLabel(today, { weekday: "long", year: "numeric" })} · ${timezoneLabel(s.timezone)}`,
                     Overview:
                       "Pending requests, upcoming appointments, and unpaid balances in one view.",
                     Bookings:
@@ -321,6 +323,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+          )}
+          {page === "Today" && (
+            <StudioToday data={data} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
           )}
           {page === "Overview" && (
             <Overview
@@ -751,11 +756,132 @@ function DecisionQueue({ data, setPage }) {
     </section>
   );
 }
+function tomorrowReminders(data) {
+  const tomorrow = addDays(data.today, 1);
+  return data.bookings.filter((booking) => booking.date === tomorrow && booking.status === "confirmed");
+}
+
+function StudioToday({ data, invoiceFromBooking, onViewInvoice }) {
+  const { bookings, invoices, settings, today } = data;
+  const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
+  const jobIds = new Set(jobs.map((booking) => booking.id));
+  const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
+  const payments = invoices.filter((invoice) =>
+    invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
+    (jobIds.has(invoice.booking_id) || invoice.due <= today),
+  ).map((invoice) => ({
+    id: invoice.id,
+    name: invoice.client,
+    amount: invoice.amount - invoice.paid,
+    label: invoice.booking_id && !invoice.paid ? "DP not paid" : "Balance due",
+    action: "View invoice",
+    open: () => onViewInvoice(invoice.id),
+  }));
+  for (const job of jobs) {
+    if (job.price > 0 && !invoicedBookings.has(job.id)) payments.push({
+      id: job.id,
+      name: job.name,
+      label: "No DP recorded",
+      action: "Record DP",
+      open: () => invoiceFromBooking({ ...job, quick: true }),
+    });
+  }
+  const reminders = tomorrowReminders(data);
+
+  return (
+    <>
+      <nav className="today-jumps" aria-label="On this page">
+        <a href="#today-jobs">Jobs <span>{jobs.length}</span></a>
+        <a href="#today-payments">Payments <span>{payments.length}</span></a>
+        <a href="#today-reminders">Reminders <span>{reminders.length}</span></a>
+      </nav>
+      <div className="today-layout">
+        <section className="today-section" aria-labelledby="today-jobs">
+          <h2 id="today-jobs" tabIndex={-1}>Today’s jobs</h2>
+          {jobs.length ? (
+            <ol className="today-agenda" role="list">
+              {jobs.map((job) => {
+                const mapLink = job.maps_url || (job.address
+                  ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`
+                  : null);
+                return (
+                  <li key={job.id} className="today-job">
+                    <time dateTime={`${job.date}T${job.time}`} className="today-job-time">{job.time}</time>
+                    <div className="today-job-detail">
+                      <div className="today-job-heading">
+                        <h3>{job.name}</h3>
+                        <span className="today-status" data-status={job.status}>{job.status === "pending" ? "Pending request" : job.status}</span>
+                      </div>
+                      <p>{job.service_name}{job.party_size > 1 && ` · ${job.party_size} people`}</p>
+                      {job.ready_by && <p>Ready by <strong>{job.ready_by}</strong></p>}
+                      <div className="today-location">
+                        <p>{job.address || (mapLink ? "Location shared as a Maps link" : "No address provided")}</p>
+                        {job.patokan && <p>Patokan: {job.patokan}</p>}
+                        {mapLink && (
+                          <a className="today-action" href={mapLink} target="_blank" rel="noreferrer" aria-label={`Open Maps for ${job.name}`}>
+                            <MapPin size={16} aria-hidden="true" /> Open Maps
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : <p className="today-empty">No jobs scheduled for today.</p>}
+        </section>
+        <div className="today-followups">
+          <section className="today-section" aria-labelledby="today-payments">
+            <h2 id="today-payments" tabIndex={-1}>Payments to follow up</h2>
+            {payments.length ? (
+              <ul className="today-list" role="list">
+                {payments.map((payment) => (
+                  <li key={payment.id}>
+                    <div>
+                      <h3>{payment.name}</h3>
+                      <p>{payment.label}{payment.amount != null && <> · <strong>{money(payment.amount, settings.currency)} outstanding</strong></>}</p>
+                    </div>
+                    <button type="button" className="today-action" onClick={fromTrigger(payment.open)} aria-label={`${payment.action} for ${payment.name}`}>
+                      <ReceiptText size={16} aria-hidden="true" /> {payment.action}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="today-empty">No outstanding payments to follow up today.</p>}
+          </section>
+          <section className="today-section" aria-labelledby="today-reminders">
+            <h2 id="today-reminders" tabIndex={-1}>Reminders to send</h2>
+            {reminders.length ? (
+              <>
+                <p className="today-section-note">Tomorrow’s appointments · Opens a WhatsApp draft</p>
+                <ul className="today-list" role="list">
+                  {reminders.map((booking) => (
+                    <li key={booking.id}>
+                      <div>
+                        <h3>{booking.name}</h3>
+                        <p>{booking.time} · {booking.service_name}</p>
+                        {!validWhatsApp(booking.phone) && <p>No valid WhatsApp number</p>}
+                      </div>
+                      {validWhatsApp(booking.phone) && (
+                        <a className="today-action" href={reminderLink(booking, settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder for ${booking.name}`}>
+                          <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : <p className="today-empty">No confirmed appointments tomorrow.</p>}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function ReminderQueue({ data }) {
   const tomorrow = addDays(data.today, 1);
-  const bookings = data.bookings.filter(
-    (booking) => booking.date === tomorrow && booking.status === "confirmed",
-  );
+  const bookings = tomorrowReminders(data);
   const zone = timezoneLabel(data.settings.timezone);
   return (
     <section className="panel reminder-queue" aria-labelledby="reminder-queue-title">
