@@ -3135,6 +3135,29 @@ td small {
 
 .month-trend tbody th {
   background: none;
+  padding: 0;
+  min-width: 44px;
+  position: relative;
+}
+
+.month-trend tbody th button {
+  width: 100%;
+  padding-inline: 8px;
+}
+
+.month-trend tbody th button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.studio-app .field select {
+  height: auto;
+  block-size: 44px;
+}
+
+.studio-app .checkbox-field {
+  min-height: 44px;
 }
 
 .payment-thanks {

@@ -2084,7 +2084,11 @@ test("browser booking and Studio regressions", {
         const rect = node.getBoundingClientRect();
         return rect.width > 0 && rect.right <= innerWidth;
       }));
+      const monthCell = main.getByRole("rowheader").first();
+      await monthCell.click({ position: { x: 2, y: 2 } });
+      assert.equal(await monthCell.getByRole("button").getAttribute("aria-current"), "true");
       await tapSection(page, "Settings");
+      assert.ok((await main.getByLabel("Timezone", { exact: true }).boundingBox()).height >= 44);
       const sunday = main.getByRole("group", { name: "Working days" }).getByRole("button", { name: "Sun" });
       const { width, height } = await sunday.boundingBox();
       assert.ok(width >= 44 && height >= 44);
