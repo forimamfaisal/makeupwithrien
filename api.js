@@ -1051,8 +1051,10 @@ export function createApp({
     } catch {
       throw error(400, "Choose a valid timezone.");
     }
-    if (minutes(next.hoursEnd) <= minutes(next.hoursStart))
-      throw error(400, "Closing time must be after opening time.");
+    const start = !patch || Object.hasOwn(req.body, "hoursStart") ? minutes(next.hoursStart) : null;
+    const end = !patch || Object.hasOwn(req.body, "hoursEnd") ? minutes(next.hoursEnd) : null;
+    const invalidHours = () => error(400, "Closing time must be after opening time.");
+    if (start !== null && end !== null && end <= start) throw invalidHours();
     if (
       !Array.isArray(next.openDays) ||
       !next.openDays.length ||
@@ -1063,6 +1065,7 @@ export function createApp({
       .filter(([key]) => !patch || Object.hasOwn(req.body, key))
       .map(([key, value]) => [key, JSON.stringify(value)]));
     if (!Object.keys(encoded).length) return res.json({ ok: true });
+    const compareStoredHours = (start === null) !== (end === null);
     const { results: updated } = await db.prepare(`
       UPDATE settings SET value=changes.value
       FROM json_each(?) AS changes WHERE settings.key=changes.key
@@ -1074,8 +1077,17 @@ export function createApp({
           AND NOT EXISTS (SELECT 1 FROM expenses)
         )
       )
+      ${compareStoredHours ? `AND COALESCE(?, (
+        SELECT json_extract(value, '$') FROM settings WHERE key='hoursStart'
+      )) < COALESCE(?, (
+        SELECT json_extract(value, '$') FROM settings WHERE key='hoursEnd'
+      ))` : ""}
       RETURNING key
-    `).bind(JSON.stringify(encoded), encoded.currency ?? null, Number(patch), encoded.currency ?? null).all();
+    `).bind(
+      JSON.stringify(encoded), encoded.currency ?? null, Number(patch), encoded.currency ?? null,
+      ...(compareStoredHours ? [start === null ? null : next.hoursStart, end === null ? null : next.hoursEnd] : []),
+    ).all();
+    if (compareStoredHours && !updated.length) throw invalidHours();
     if (!patch && !updated.length)
       throw error(
         400,

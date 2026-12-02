@@ -579,6 +579,10 @@ test("settings patches preserve untouched values and skip a locked currency", as
   assert.deepEqual(patched.data, { ok: true, currencyLocked: true });
   assert.deepEqual((await request("/studio")).data.settings, { ...settings, tagline });
   assert.equal((await request("/settings", { tagline: settings.tagline }, "PATCH")).res.status, 200);
+  assert.equal((await request("/settings", { hoursStart: settings.hoursEnd }, "PATCH")).res.status, 400);
+  assert.equal((await request("/settings", { hoursEnd: settings.hoursStart }, "PATCH")).res.status, 400);
+  assert.equal((await request("/settings", { hoursStart: settings.hoursStart }, "PATCH")).res.status, 200);
+  assert.deepEqual((await request("/studio")).data.settings, settings);
 });
 
 test("blocked dates, closed weekdays, duration and price validation", async () => {
