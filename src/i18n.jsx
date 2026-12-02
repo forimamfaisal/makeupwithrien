@@ -270,10 +270,10 @@ const id = {
     "Hubungi studio untuk penawaran grup sebelum mengajukan.",
   "By sending this request, you agree to be contacted by the studio about your booking. No payment is taken here.":
     "Dengan mengirim pengajuan, Anda setuju dihubungi studio mengenai pemesanan ini. Tidak ada pembayaran di halaman ini.",
-  "Your invoice, all in one place.": "Rincian tagihan Anda.",
   "Print / save as PDF": "Cetak / simpan PDF",
   "Book again / browse services": "Pesan lagi / lihat layanan",
   "Billed to": "Ditagihkan kepada",
+  Appointment: "Jadwal",
   Invoice: "Tagihan",
   Description: "Keterangan",
   Amount: "Jumlah",

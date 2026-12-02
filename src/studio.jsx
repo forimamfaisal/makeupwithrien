@@ -7,6 +7,7 @@ import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWha
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
+import { moneyAlerts, monthHistory } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -716,8 +717,6 @@ function DecisionQueue({ data, setPage }) {
   const zone = timezoneLabel(data.settings.timezone);
   const changeRequests = data.bookings.filter((b) => b.changeRequest);
   const pendingRequests = data.bookings.filter((b) => b.status === "pending" && !b.changeRequest);
-  const unpaidInvoices = data.invoices.filter((i) => i.paid < i.amount);
-  const unpaidTotal = unpaidInvoices.reduce((n, i) => n + i.amount - i.paid, 0);
   const items = [
     ...changeRequests.slice(0, 3).map((b) => ({
       id: `change-${b.id}`,
@@ -742,14 +741,14 @@ function DecisionQueue({ data, setPage }) {
       };
     }),
   ];
-  const hasDecisions = items.length > 0 || unpaidInvoices.length > 0;
+  const hasDecisions = items.length > 0;
   return (
     <section className="panel decision-queue" aria-labelledby="decision-queue-title">
       <div className="panel-heading">
         <div>
           <h2 id="decision-queue-title">Needs your decision</h2>
           <p className="reminder-date">
-            {changeRequests.length + pendingRequests.length} booking {changeRequests.length + pendingRequests.length === 1 ? "action" : "actions"} · {unpaidInvoices.length} unpaid {unpaidInvoices.length === 1 ? "invoice" : "invoices"}
+            {plural(changeRequests.length + pendingRequests.length, "booking action")}
           </p>
         </div>
         <button type="button" className="text-button" onClick={() => setPage("Bookings")}>
@@ -769,22 +768,9 @@ function DecisionQueue({ data, setPage }) {
               </button>
             </li>
           ))}
-          {unpaidInvoices.length > 0 && (
-            <li className="decision-balance-row">
-              <div>
-                <strong>Unpaid invoice balances</strong>
-                <span className="small-copy muted">
-                  {plural(unpaidInvoices.length, "invoice")} · {money(unpaidTotal, data.settings.currency)} remaining
-                </span>
-              </div>
-              <button type="button" className="button secondary small" onClick={() => setPage("Invoices")}>
-                Open invoices
-              </button>
-            </li>
-          )}
         </ul>
       ) : (
-        <p className="reminder-queue-note">All caught up. No pending requests, schedule changes, or unpaid balances.</p>
+        <p className="reminder-queue-note">All caught up. No pending requests or schedule changes.</p>
       )}
     </section>
   );
@@ -840,6 +826,102 @@ function ReminderQueue({ data }) {
     </section>
   );
 }
+const alertGroups = [
+  ["overdue", "Overdue", "Past the due date and still unpaid."],
+  ["due", "Balance due by H-7", "Full payment is due seven days before the appointment."],
+  ["deposit", "DP not paid", "The 50% deposit secures the date."],
+];
+function alertMeta(item, zone) {
+  const when = item.date ? `${dateLabel(item.date, { weekday: "short" })}${item.time ? ` · ${item.time} ${zone}` : ""}` : "No appointment linked";
+  const timing = {
+    overdue: `Due ${dateLabel(item.due)} · ${plural(item.days, "day")} late`,
+    due: item.days === 0 ? "Due today" : `Due ${dateLabel(item.due)} · in ${plural(item.days, "day")}`,
+    deposit: item.status === "pending" ? "Awaiting DP to confirm" : "Confirmed without a DP",
+  }[item.kind];
+  return `${when} · ${timing}`;
+}
+function alertDraft(item, s) {
+  const amount = (value) => money(value, s.currency);
+  const appointment = item.date ? ` untuk ${item.service} pada ${dateLabel(item.date)}${item.time ? ` pukul ${item.time} ${timezoneLabel(s.timezone)}` : ""}` : "";
+  const ask = {
+    deposit: `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
+    due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)} (H-7).`,
+    overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
+  }[item.kind];
+  const ref = item.invoice ? item.invoice.id : item.id;
+  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(`Halo ${item.name}, ${ask}\n\n${s.bankDetails}\n\nReferensi: ${ref}. Terima kasih!`)}`;
+}
+function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
+  const groups = moneyAlerts(data);
+  const zone = timezoneLabel(data.settings.timezone);
+  const currency = data.settings.currency;
+  const all = alertGroups.flatMap(([key]) => groups[key]);
+  const owed = all.reduce((n, item) => n + (item.kind === "deposit" ? item.deposit - item.paid : item.balance), 0);
+  return (
+    <section className="panel money-alerts" aria-labelledby="money-alerts-title">
+      <div className="panel-heading">
+        <div>
+          <h2 id="money-alerts-title">Money alerts</h2>
+          <p className="reminder-date">
+            {all.length
+              ? `${money(owed, currency)} to chase · ${alertGroups.filter(([key]) => groups[key].length).map(([key, label]) => `${label} ${groups[key].length}`).join(" · ")}`
+              : "Deposits and balances are on time"}
+          </p>
+        </div>
+      </div>
+      {all.length ? (
+        <div className="money-alert-groups">
+          {alertGroups.filter(([key]) => groups[key].length).map(([key, label, hint]) => (
+            <div className={"money-alert-group " + key} key={key}>
+              <div className="money-alert-group-head">
+                <h3>{label}</h3>
+                <span className="small-copy muted">{hint}</span>
+              </div>
+              <ul className="decision-list money-alert-list" role="list">
+                {groups[key].slice(0, limit).map((item) => {
+                  const amount = key === "deposit" ? item.deposit - item.paid : item.balance;
+                  return (
+                    <li key={item.kind + item.id}>
+                      <div>
+                        <strong>{item.name}</strong>
+                        <span className="small-copy muted">{alertMeta(item, zone)}</span>
+                      </div>
+                      <span className="money-alert-amount">
+                        {money(amount, currency)}
+                        <small>{key === "deposit" ? "DP needed" : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
+                      </span>
+                      <div className="money-alert-actions">
+                        {validWhatsApp(item.phone) && (
+                          <a className="button secondary small" href={alertDraft(item, data.settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
+                            <MessageCircle size={16} aria-hidden="true" /> Draft
+                          </a>
+                        )}
+                        {item.invoice ? (
+                          <button type="button" className="button secondary small" onClick={fromTrigger(() => onViewInvoice(item.invoice.id))}>
+                            {key === "deposit" ? "Record DP" : "Record payment"}
+                          </button>
+                        ) : (
+                          <button type="button" className="button secondary small" onClick={fromTrigger(() => invoiceFromBooking(item.booking))}>
+                            Create invoice
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {groups[key].length > limit && (
+                <p className="reminder-queue-note">{groups[key].length - limit} more in Invoices.</p>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="reminder-queue-note">No deposits missing, no balances due in the next seven days, and nothing overdue.</p>
+      )}
+    </section>
+  );
+}
 function Overview({
   data,
   setPage,
@@ -862,6 +944,7 @@ function Overview({
         <DecisionQueue data={data} setPage={setPage} />
         <ReminderQueue data={data} />
       </div>
+      <MoneyAlerts data={data} onViewInvoice={onViewInvoice} invoiceFromBooking={invoiceFromBooking} />
       <Stats data={data} />
       <section className="panel overview-appointments">
         <div className="panel-heading">
@@ -1935,15 +2018,107 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
     </Modal>
   );
 }
+const monthName = (month, options = { month: "long", year: "numeric" }) =>
+  new Date(month + "-01T12:00").toLocaleDateString("en-GB", options);
+function MonthSummary({ data, month, setMonth }) {
+  const currency = data.settings.currency;
+  const history = monthHistory(data, month);
+  const current = history.at(-1),
+    previous = history.at(-2);
+  const scale = Math.max(1, ...history.flatMap((m) => [m.income, m.expenses]));
+  const change = current.net - previous.net;
+  const pct = (value) => `${Math.round((value / scale) * 100)}%`;
+  return (
+    <section className="panel month-summary" aria-labelledby="month-summary-title">
+      <div className="panel-heading">
+        <div>
+          <h2 id="month-summary-title">{monthName(month)} summary</h2>
+          <p className="reminder-date">Money in by payment date, money out by expense date</p>
+        </div>
+      </div>
+      <div className="month-summary-body">
+        <dl className="month-summary-totals">
+          <div>
+            <dt>Money in</dt>
+            <dd>{money(current.income, currency)}</dd>
+          </div>
+          <div>
+            <dt>Money out</dt>
+            <dd>{money(current.expenses, currency)}</dd>
+          </div>
+          <div className={current.net < 0 ? "negative" : ""}>
+            <dt>Kept</dt>
+            <dd>{money(current.net, currency)}</dd>
+            <small>
+              {change === 0
+                ? `Same as ${monthName(previous.month, { month: "long" })}`
+                : `${money(Math.abs(change), currency)} ${change > 0 ? "more" : "less"} than ${monthName(previous.month, { month: "long" })}`}
+            </small>
+          </div>
+        </dl>
+        <div className="month-summary-categories">
+          <h3>Where the money went</h3>
+          {current.categories.length ? (
+            <ul role="list">
+              {current.categories.map((c) => (
+                <li key={c.category}>
+                  <span>{c.category}</span>
+                  <span className="month-bar" aria-hidden="true">
+                    <i style={{ width: `${Math.round((c.amount / current.expenses) * 100)}%` }} />
+                  </span>
+                  <strong>{money(c.amount, currency)}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="small-copy muted">No expenses recorded this month.</p>
+          )}
+        </div>
+      </div>
+      <div className="month-trend">
+        <h3>Last six months</h3>
+        <table>
+          <caption className="sr-only">Money in and money out for the last six months</caption>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              <th scope="col"><span className="month-key in" aria-hidden="true" />In</th>
+              <th scope="col"><span className="month-key out" aria-hidden="true" />Out</th>
+              <th scope="col" className="number">Kept</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map((m) => (
+              <tr key={m.month} className={m.month === month ? "selected" : ""}>
+                <th scope="row">
+                  <button type="button" className="table-link" aria-current={m.month === month ? "true" : undefined} onClick={() => setMonth(m.month)}>
+                    {monthName(m.month, { month: "short" })}
+                  </button>
+                </th>
+                <td>
+                  <span className="month-bar in" aria-hidden="true"><i style={{ width: pct(m.income) }} /></span>
+                  <span className="month-value">{money(m.income, currency)}</span>
+                </td>
+                <td>
+                  <span className="month-bar out" aria-hidden="true"><i style={{ width: pct(m.expenses) }} /></span>
+                  <span className="month-value">{money(m.expenses, currency)}</span>
+                </td>
+                <td className={"number" + (m.net < 0 ? " negative" : "")}>{money(m.net, currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 function Income({ data, onView, action }) {
   const [month, setMonth] = useState(data.today.slice(0, 7));
   const [expenseForm, setExpenseForm] = useState(null);
   const rows = data.invoices.filter((i) => i.date.startsWith(month));
   const expenses = data.expenses.filter((e) => e.date.startsWith(month));
   const payments = data.payments.filter((p) => p.date.startsWith(month));
-  const total = rows.reduce((n, i) => n + i.amount, 0),
-    paid = payments.reduce((n, i) => n + i.amount, 0),
-    spent = expenses.reduce((n, e) => n + e.amount, 0);
+  const total = rows.reduce((n, i) => n + i.amount, 0);
   function exportCSV() {
     const escape = (v) =>
       '"' +
@@ -2011,25 +2186,7 @@ function Income({ data, onView, action }) {
           </Button>
         </div>
       </div>
-      <div className="stats-grid three">
-        {[
-          ["Income received", paid],
-          ["Expenses", spent],
-          ["Estimated profit", paid - spent],
-        ].map(([label, value]) => (
-          <div className="stat-card stat-card-money" key={label}>
-            <span>{label}</span>
-            <strong>{money(value, data.settings.currency)}</strong>
-            <small>
-              {new Date(month + "-01T12:00").toLocaleDateString("en-GB", {
-                month: "long",
-                year: "numeric",
-              })}{" "}
-              · by payment / expense date
-            </small>
-          </div>
-        ))}
-      </div>
+      <MonthSummary data={data} month={month} setMonth={setMonth} />
       <section className="panel">
         <div className="panel-heading">
           <h2>Expenses</h2>
