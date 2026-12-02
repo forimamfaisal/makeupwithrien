@@ -1949,7 +1949,7 @@ test("browser booking and Studio regressions", {
         const column = await group.boundingBox();
         for (const control of await controls.all()) {
           const target = await control.boundingBox();
-          assert.ok(target && target.height === 44 && target.width === column.width && target.x === column.x,
+          assert.ok(target && target.height >= 44 && target.width === column.width && target.x === column.x,
             `Booking actions should be full-width 44px rows at ${width}px`);
         }
         for (const link of await row(completedName).locator(".booking-card-contact a").all()) {
@@ -2563,6 +2563,12 @@ test("browser booking and Studio regressions", {
       assert.equal(new URL(await maps.getAttribute("href")).searchParams.get("query"), "TEST Maple Lane");
       assert.ok((await maps.boundingBox()).height >= 44);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+      const mainTextSize = () => jobs.locator(".today-job-detail > p").first().evaluate((node) => getComputedStyle(node).fontSize);
+      assert.equal(await mainTextSize(), "17px");
+      await page.locator("html").evaluate((node) => { node.style.fontSize = "200%"; });
+      assert.equal(await mainTextSize(), "34px");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+      await page.locator("html").evaluate((node) => { node.style.fontSize = ""; });
       const draft = page.getByRole("link", { name: "WhatsApp reminder for TEST Tomorrow" });
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");

@@ -85,6 +85,7 @@
 
 /* Studio workspace shell (Operate mode) */
 .studio-app {
+  --studio-booking-text: 1.0625rem;
   display: flex;
   min-height: 100dvh;
   background: var(--bg);
@@ -833,14 +834,14 @@
 }
 
 .booking-date strong {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-family: var(--font);
   font-weight: 600;
   line-height: 1.2;
 }
 
 .booking-date span {
-  font-size: 11px;
+  font-size: var(--studio-booking-text);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -854,7 +855,7 @@
 
 .booking-info h3 {
   font-weight: 600;
-  font-size: 17px;
+  font-size: var(--studio-booking-text);
   margin: 0 0 4px;
   overflow-wrap: anywhere;
 }
@@ -862,7 +863,7 @@
 .booking-info > span {
   display: block;
   color: var(--booking-muted);
-  font-size: 14px;
+  font-size: var(--studio-booking-text);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -984,17 +985,20 @@
 .booking-action-groups > .button,
 .booking-action-groups .booking-utility-button {
   width: 100%;
-  height: 44px;
   min-height: 44px;
   justify-content: flex-start;
   gap: 8px;
-  padding: 0 10px;
+  padding: 7px 10px;
   text-align: left;
   font-size: 14px;
   line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.booking-action-groups > .button,
+.booking-action-groups .booking-next-step {
+  font-size: var(--studio-booking-text);
 }
 
 .booking-action-groups > .button {
@@ -1051,11 +1055,15 @@
 }
 
 .booking-payment strong {
-  font-size: clamp(14px, 5cqi, 16px);
+  font-size: var(--studio-booking-text);
   font-weight: 600;
   color: var(--text);
   display: block;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.booking-payment > span {
+  min-width: 0;
 }
 
 .status-dialog-body {
@@ -2406,7 +2414,7 @@ td small {
   }
 
   .booking-date {
-    width: 44px;
+    width: auto;
     min-width: 44px;
   }
 
@@ -2694,6 +2702,8 @@ td small {
   width: fit-content;
   max-width: 100%;
   padding: 7px 10px;
+  font-size: var(--studio-booking-text);
+  white-space: normal;
 }
 
 .today-action svg {
@@ -2763,7 +2773,7 @@ td small {
 }
 
 .today-job-time {
-  font-size: 1rem;
+  font-size: var(--studio-booking-text);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--today-action-ink);
@@ -2778,6 +2788,11 @@ td small {
 
 .today-job-detail > p {
   margin-top: 3px;
+}
+
+.today-job-detail > p,
+.today-list li p {
+  font-size: var(--studio-booking-text);
 }
 
 .today-status {
