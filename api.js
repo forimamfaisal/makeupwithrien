@@ -1020,8 +1020,9 @@ export function createApp({
     }
     res.json({ ok: true });
   });
-  app.put("/api/settings", auth, async (req, res) => {
-    const b = req.body;
+  async function saveSettings(req, res) {
+    const patch = req.method === "PATCH";
+    const b = patch ? { ...await settings(), ...req.body } : req.body;
     const next = {
       businessName: string(b.businessName, "business name", 80),
       tagline: string(b.tagline, "tagline", 150),
@@ -1058,25 +1059,30 @@ export function createApp({
       !next.openDays.every((n) => Number.isInteger(n) && n >= 0 && n <= 6)
     )
       throw error(400, "Choose at least one working day.");
-    const encoded = Object.fromEntries(Object.entries(next).map(([key, value]) => [key, JSON.stringify(value)]));
+    const encoded = Object.fromEntries(Object.entries(next)
+      .filter(([key]) => !patch || Object.hasOwn(req.body, key))
+      .map(([key, value]) => [key, JSON.stringify(value)]));
+    if (!Object.keys(encoded).length) return res.json({ ok: true });
     const result = await db.prepare(`
       UPDATE settings SET value=changes.value
       FROM json_each(?) AS changes WHERE settings.key=changes.key
       AND (
-        (SELECT value FROM settings WHERE key='currency') = ?
+        ? IS NULL OR (SELECT value FROM settings WHERE key='currency') = ?
         OR (
           NOT EXISTS (SELECT 1 FROM bookings) AND NOT EXISTS (SELECT 1 FROM invoices)
           AND NOT EXISTS (SELECT 1 FROM expenses)
         )
       )
-    `).run(JSON.stringify(encoded), encoded.currency);
+    `).run(JSON.stringify(encoded), encoded.currency ?? null, encoded.currency ?? null);
     if (!result.meta.changes)
       throw error(
         400,
         "Currency cannot change once bookings or financial records exist. This keeps your income records consistent.",
       );
     res.json({ ok: true });
-  });
+  }
+  app.put("/api/settings", auth, saveSettings);
+  app.patch("/api/settings", auth, saveSettings);
   app.post("/api/blocked-dates", auth, async (req, res) => {
     if (!validDate(req.body.date) || req.body.date < todayAtStudio((await settings()).timezone))
       throw error(400, "Choose today or a future date.");

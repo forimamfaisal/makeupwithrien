@@ -234,9 +234,18 @@ test("Studio offers installation help and per-device notification controls", {
   await openReminder.waitFor();
   assert.equal(await openReminder.isDisabled(), true);
   assert.equal(await tagline.inputValue(), "Synthetic unsaved tagline");
+  const settingsBeforeSave = (await (await page.request.get(base + "/api/studio")).json()).settings;
+  const otherDevice = await browser.newContext();
+  assert.ok((await otherDevice.request.post(base + "/api/login", { data: { password } })).ok());
+  assert.ok((await otherDevice.request.put(base + "/api/settings", {
+    data: { ...settingsBeforeSave, bankDetails: "Synthetic bank details from another device" },
+  })).ok());
+  await otherDevice.close();
   await page.getByRole("button", { name: "Save studio settings" }).click();
   await page.getByText("Unsaved changes", { exact: true }).waitFor({ state: "hidden" });
-  assert.equal((await (await page.request.get(base + "/api/studio")).json()).settings.tagline, "Synthetic unsaved tagline");
+  const savedSettings = (await (await page.request.get(base + "/api/studio")).json()).settings;
+  assert.equal(savedSettings.tagline, "Synthetic unsaved tagline");
+  assert.equal(savedSettings.bankDetails, "Synthetic bank details from another device");
   await openReminder.click();
   await page.locator("#today-reminders:focus").waitFor();
   await tapSection(page, "Overview");

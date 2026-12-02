@@ -76,7 +76,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null),
     [pendingReminder, setPendingReminder] = useState(null),
-    [settingsDraft, setSettingsDraft] = useState(null),
+    [settingsDraft, setSettingsDraft] = useState({}),
     [settingsSaving, setSettingsSaving] = useState(false),
     [showMore, setShowMore] = useState(false),
     [reminderTarget, setReminderTarget] = useState(null),
@@ -88,7 +88,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const invoiceOpener = useRef(null);
   const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
-  const settingsDirty = settingsDraft !== null;
+  const settingsDirty = Object.keys(settingsDraft).length > 0;
   function changePage(title, fromTabBar = false) {
     setViewInvoice(null);
     const url = new URL(location.href);
@@ -255,7 +255,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   async function logout() {
     await api("/logout", {});
     setImportBooking(false);
-    setSettingsDraft(null);
+    setSettingsDraft({});
     setData(null);
     setAuth({ ...auth, authenticated: false });
   }
@@ -582,17 +582,23 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <>
               <Settings
                 data={data}
-                values={settingsDraft ?? data.settings}
+                values={{ ...s, ...settingsDraft }}
                 dirty={settingsDirty}
                 busy={settingsSaving}
-                onChange={(values) => setSettingsDraft(Object.keys(values).some((key) => key === "openDays"
-                  ? values.openDays.length !== data.settings.openDays.length || values.openDays.some((day) => !data.settings.openDays.includes(day))
-                  : values[key] !== data.settings[key]) ? values : null)}
+                onChange={(key, value) => setSettingsDraft((current) => {
+                  const next = { ...current };
+                  const unchanged = key === "openDays"
+                    ? value.length === s.openDays.length && value.every((day) => s.openDays.includes(day))
+                    : value === s[key];
+                  if (unchanged) delete next[key];
+                  else next[key] = value;
+                  return next;
+                })}
                 onSave={async () => {
                   setSettingsSaving(true);
                   try {
-                    if (await action("/settings", settingsDraft ?? data.settings, "PUT", "Studio settings saved")) {
-                      setSettingsDraft(null);
+                    if (await action("/settings", settingsDraft, "PATCH", "Studio settings saved")) {
+                      setSettingsDraft({});
                       await refreshPublic();
                     }
                   } finally {
@@ -3009,7 +3015,7 @@ function Availability({ data, action, onSettings }) {
   );
 }
 function Settings({ data, values: v, dirty, busy, onChange, onSave }) {
-  const change = (key, value) => onChange({ ...v, [key]: value });
+  const change = onChange;
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
     <form
