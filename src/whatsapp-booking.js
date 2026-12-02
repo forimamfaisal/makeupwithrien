@@ -124,7 +124,7 @@ function serviceMatches(text, services) {
 }
 
 function phoneNumbers(text) {
-  return Array.from(text.matchAll(/(?:^|[^\w+])((?:\+?62[ .-]*8|08)(?:[ .()-]*\d){7,11}?)(?=[ .()-]+(?:\+?62[ .-]*8|08)|(?![ .()-]*\d))/g), ([, number]) => {
+  return Array.from(text.matchAll(/(?:^|[^\w+])((?:\+?62[ .-]*8|08)(?:[ .()-]*\d){7,11})(?=[ \t]+(?:\+?62[ .-]*8|08)|(?![ .()-]*\d))/g), ([, number]) => {
     const digits = number.replace(/\D/g, "");
     return digits.startsWith("62") ? "+" + digits : "+62" + digits.slice(1);
   });

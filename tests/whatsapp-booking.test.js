@@ -111,6 +111,12 @@ test("distinct WhatsApp numbers in one message require manual review", () => {
   });
 });
 
+test("a grouped phone number is not split at an internal 08 prefix", () => {
+  for (const number of ["0812-34567-0890", "0812 34567 0890", "0812.34567.0890"]) {
+    assert.deepEqual(parse("Phone: " + number).fields.phone, { value: "+62812345670890", message: 1 });
+  }
+});
+
 const bookingPrompt = `Baik kak, untuk booking boleh dibantu infokan:
 
 Nama :
