@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail } from "lucide-react";
+import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail, Ellipsis } from "lucide-react";
 import { bookingMessage, clientBookingMessage, clientText } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
@@ -27,6 +27,7 @@ const sections = [
 ];
 const sectionFromURL = (url) => sections.find(([, , slug]) => slug === url.searchParams.get("section"))?.[1];
 const sectionSlug = (title) => sections.find(([, name]) => name === title)?.[2];
+const primarySections = ["Today", "Bookings", "Invoices", "Income"];
 const emptyInvoice = (today) => ({
   client: "",
   phone: "",
@@ -77,16 +78,17 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [pendingReminder, setPendingReminder] = useState(null),
     [settingsDraft, setSettingsDraft] = useState(null),
     [settingsSaving, setSettingsSaving] = useState(false),
+    [showMore, setShowMore] = useState(false),
     [reminderTarget, setReminderTarget] = useState(null),
     [jobDate, setJobDate] = useState(() => agendaDate(reminder.current));
   const heading = useRef(null);
   const importTrigger = useRef(null);
   const restoreImportFocus = useRef(false);
-  const pageFromPicker = useRef(null);
+  const pageFromTabBar = useRef(null);
   const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
   const settingsDirty = settingsDraft !== null;
-  function changePage(title, fromPicker = false) {
+  function changePage(title, fromTabBar = false) {
     const url = new URL(location.href);
     const current = sectionFromURL(url) ?? page;
     if (title !== current) {
@@ -96,7 +98,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       }
       url.searchParams.set("section", sectionSlug(title));
       history.pushState({}, "", url);
-      if (fromPicker) pageFromPicker.current = title;
+      if (fromTabBar) pageFromTabBar.current = title;
       setImportBooking(false);
     }
     setPage(title);
@@ -112,6 +114,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       setInvoice(null);
       setService(null);
       setViewInvoice(null);
+      setShowMore(false);
       setError("");
       setPage(title);
     };
@@ -170,8 +173,9 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       history.replaceState(history.state, "", url);
       reminder.current = null;
       lastReminder.current = reminderTarget;
-    } else if (pageFromPicker.current !== page) heading.current?.focus();
-    pageFromPicker.current = null;
+    } else if (pageFromTabBar.current !== page) heading.current?.focus();
+    else window.scrollTo(0, 0);
+    pageFromTabBar.current = null;
   }, [ready, page, reminderTarget]);
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
@@ -319,16 +323,6 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         </a>
         <span className="sidebar-caption">Studio menu</span>
         <nav aria-label="Studio sections">
-          <label className="studio-section-picker">
-            Studio section
-            <select value={page} onChange={(e) => changePage(e.target.value, true)}>
-              {sections.map(([, title]) => (
-                <option key={title} value={title}>
-                  {title === "Bookings" && bookingAlerts ? `Bookings (${bookingAlerts})` : title}
-                </option>
-              ))}
-            </select>
-          </label>
           {sections.map(([Icon, title]) => (
             <button
               type="button"
@@ -595,6 +589,40 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </footer>
         </div>
       </main>
+      <nav className="studio-tab-bar" aria-label="Studio sections">
+        {primarySections.map((title) => {
+          const [Icon] = sections.find(([, name]) => name === title);
+          return (
+            <button type="button" key={title} onClick={() => changePage(title, true)}
+              aria-current={page === title ? "page" : undefined}>
+              <Icon size={20} aria-hidden="true" />
+              <span>{title}</span>
+              {title === "Bookings" && bookingAlerts && <small aria-label={bookingAlerts}>{pending + changeCount}</small>}
+            </button>
+          );
+        })}
+        <button type="button" aria-haspopup="dialog" aria-expanded={showMore}
+          aria-current={!primarySections.includes(page) ? "page" : undefined}
+          onClick={fromTrigger(() => setShowMore(true))}>
+          <Ellipsis size={20} aria-hidden="true" />
+          <span>More</span>
+        </button>
+      </nav>
+      {showMore && (
+        <Modal title="More Studio sections" onClose={() => setShowMore(false)}>
+          <div className="studio-more-links">
+            {sections.filter(([, title]) => !primarySections.includes(title)).map(([Icon, title]) => (
+              <Button key={title} secondary aria-current={page === title ? "page" : undefined}
+                onClick={() => {
+                  setShowMore(false);
+                  changePage(title);
+                }}>
+                <Icon size={18} aria-hidden="true" /> {title}
+              </Button>
+            ))}
+          </div>
+        </Modal>
+      )}
       {toast && (
         <div className="toast" role="status" data-animate={toast.animate ? "" : undefined}>
           <CheckCircle2 size={18} aria-hidden="true" />

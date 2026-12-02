@@ -158,7 +158,7 @@
   gap: 4px;
 }
 
-.studio-section-picker {
+.studio-tab-bar {
   display: none;
 }
 
@@ -2200,48 +2200,61 @@ td small {
   }
 
   .sidebar nav {
-    grid-column: 1 / -1;
-    margin: 0;
-    padding-bottom: 14px;
-  }
-
-  .sidebar nav > button {
     display: none;
   }
 
-  .studio-section-picker {
-    position: relative;
+  .studio-tab-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
     display: grid;
-    gap: 4px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .studio-section-picker select {
-    appearance: none;
-    min-height: 44px;
-    width: 100%;
-    font: inherit;
-    font-size: 16px;
-    padding: 6px 10px;
-    padding-inline-end: 34px;
-    color: var(--text);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
     background: var(--surface);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-control);
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    padding-block: 4px calc(4px + env(safe-area-inset-bottom));
   }
 
-  .studio-section-picker::after {
-    content: "";
+  .studio-tab-bar button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 4px 1px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-tab-bar button[aria-current] {
+    color: var(--primary-action-fg);
+    background: var(--primary-action);
+  }
+
+  .studio-tab-bar small {
     position: absolute;
-    inset-block-end: 20px;
-    inset-inline-end: 14px;
-    width: 7px;
-    height: 7px;
-    border-right: 1.5px solid;
-    border-bottom: 1.5px solid;
-    transform: rotate(45deg);
-    pointer-events: none;
+    top: 2px;
+    left: calc(50% + 7px);
+    padding: 0 4px;
+    border-radius: var(--radius-control);
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .studio-more-links {
+    display: grid;
+    gap: 8px;
+  }
+
+  .studio-app .toast {
+    bottom: calc(65px + env(safe-area-inset-bottom));
   }
 
   .sidebar-bottom {

@@ -20,6 +20,16 @@ const chrome = [
   chromium.executablePath(),
 ].find((path) => path && existsSync(path));
 const evidenceDir = process.env.UI_SCREENSHOTS_DIR;
+const studioNav = (page) => page.getByRole("navigation", { name: "Studio sections" });
+async function tapSection(page, title) {
+  const name = title === "Bookings" ? /^Bookings/ : title;
+  if (["Today", "Bookings", "Invoices", "Income"].includes(title)) {
+    await studioNav(page).getByRole("button", { name }).click();
+  } else {
+    await studioNav(page).getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("dialog", { name: "More Studio sections" }).getByRole("button", { name, exact: true }).click();
+  }
+}
 
 async function startStudio(t, env = {}) {
   const dir = await mkdtemp(join(tmpdir(), "rien-test-ui-"));
@@ -99,10 +109,9 @@ test("Studio section links persist through sign-in, Back, Forward and reload", {
   await page.getByLabel("Studio password").fill(password);
   await page.getByRole("button", { name: "Open my studio" }).click();
   await heading("Today").waitFor();
-  const picker = page.getByRole("combobox", { name: "Studio section" });
-  await picker.selectOption("Bookings");
+  await tapSection(page, "Bookings");
   await page.waitForURL(root + "&section=bookings");
-  await picker.selectOption("Invoices");
+  await tapSection(page, "Invoices");
   await page.waitForURL(root + "&section=invoices");
   await page.goBack();
   await heading("Bookings").waitFor();
@@ -159,7 +168,7 @@ test("Studio offers installation help and per-device notification controls", {
   await page.evaluate(() => { document.body.dataset.studioNavigation = "spa"; });
   await page.locator('footer a[href="/studio"]').click();
   assert.equal(await page.locator("body").getAttribute("data-studio-navigation"), "spa");
-  await page.getByRole("combobox").selectOption("App & reminders");
+  await tapSection(page, "App & reminders");
   await page.getByText(/Add to Home Screen.*16\.4\+/).waitFor();
   await page.getByText(/Once a day at 19:00 WIB/).waitFor();
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
@@ -187,7 +196,7 @@ test("Studio offers installation help and per-device notification controls", {
   await page.locator("#money-alerts-title:focus").waitFor();
   await page.goto(base + "/studio?reminder=jobs");
   await page.locator("#today-reminders:focus").waitFor();
-  await page.getByRole("combobox").selectOption("Overview");
+  await tapSection(page, "Overview");
   await page.getByRole("button", { name: "New invoice" }).click();
   const draft = page.getByRole("dialog");
   const client = draft.getByLabel("Client name");
@@ -210,13 +219,13 @@ test("Studio offers installation help and per-device notification controls", {
   assert.match(await jobsHeading.textContent(), /^Jobs for /);
   await page.getByRole("button", { name: "Back to today’s jobs" }).click();
   await page.getByRole("heading", { name: "Today’s jobs" }).waitFor();
-  await page.getByRole("combobox").selectOption("Settings");
+  await tapSection(page, "Settings");
   const tagline = page.getByLabel("Tagline", { exact: true });
   const savedTagline = (await (await page.request.get(base + "/api/studio")).json()).settings.tagline;
   await tagline.fill("Synthetic unsaved tagline");
   await page.getByText("Unsaved changes", { exact: true }).waitFor();
-  await page.getByRole("combobox").selectOption("Overview");
-  await page.getByRole("combobox").selectOption("Settings");
+  await tapSection(page, "Overview");
+  await tapSection(page, "Settings");
   assert.equal(await tagline.inputValue(), "Synthetic unsaved tagline");
   await page.getByText("Unsaved changes", { exact: true }).waitFor();
   assert.equal((await (await page.request.get(base + "/api/studio")).json()).settings.tagline, savedTagline);
@@ -230,7 +239,7 @@ test("Studio offers installation help and per-device notification controls", {
   assert.equal((await (await page.request.get(base + "/api/studio")).json()).settings.tagline, "Synthetic unsaved tagline");
   await openReminder.click();
   await page.locator("#today-reminders:focus").waitFor();
-  await page.getByRole("combobox").selectOption("Overview");
+  await tapSection(page, "Overview");
   await page.getByRole("button", { name: "Sign out" }).click();
   const passwordField = page.getByLabel("Studio password", { exact: true });
   await passwordField.waitFor();
@@ -320,7 +329,7 @@ Pax: 2
         if (request.method() === "POST" && request.url() === base + "/api/bookings") posts.push(request.postDataJSON());
       });
       await page.goto(base + "/studio");
-      if (width === 390) await page.getByRole("combobox", { name: "Studio section" }).selectOption("Bookings");
+      if (width === 390) await tapSection(page, "Bookings");
       else await page.getByRole("button", { name: /^Bookings/ }).click();
       await page.getByRole("button", { name: "Paste from WhatsApp" }).click();
       const textarea = page.getByLabel("WhatsApp messages");
@@ -1767,13 +1776,13 @@ test("browser booking and Studio regressions", {
         await dialog.waitFor({ state: "hidden" });
         assert.ok(await control.evaluate((node) => node === document.activeElement));
       }
-      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Invoices");
+      await tapSection(page, "Invoices");
       const invoice = page.locator(".invoice-mobile > li");
       assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await saveShot(page, "studio-390-invoices");
 
-      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await tapSection(page, "Bookings");
       await record.click();
       const bookingInvoice = page.getByRole("dialog", { name: "Create a booking invoice." });
       await bookingInvoice.getByRole("textbox", { name: /Down payment/ }).fill("");
@@ -1785,7 +1794,7 @@ test("browser booking and Studio regressions", {
       assert.equal(linked.amount, service.price);
 
       await page.getByRole("dialog", { name: "Invoice details." }).getByRole("button", { name: "Close dialog" }).click();
-      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await tapSection(page, "Bookings");
       await page.route(base + "/api/studio", async (route) => {
         const response = await route.fetch();
         const data = await response.json();
@@ -1829,7 +1838,7 @@ test("browser booking and Studio regressions", {
         assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
         await page.goto(base + "/studio");
         if (width === 390) {
-          await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Services");
+          await tapSection(page, "Services");
         } else {
           await page.getByRole("button", { name: "Services", exact: true }).click();
         }
@@ -1901,7 +1910,7 @@ test("browser booking and Studio regressions", {
         if (name === completedName) completeId = (await response.json()).id;
       }
       await page.goto(base + "/studio");
-      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await tapSection(page, "Bookings");
       const search = page.getByRole("textbox", { name: "Search bookings" });
       const row = (name) => page.locator(".booking-row").filter({ hasText: name });
       const actions = (name) => row(name).getByRole("group", { name: "Booking actions" });
@@ -2049,21 +2058,23 @@ test("browser booking and Studio regressions", {
       await saveShot(page, "studio-1024x500-account");
 
       await page.setViewportSize({ width: 390, height: 844 });
-      const picker = page.getByRole("combobox", { name: "Studio section" });
-      await picker.focus();
-      await picker.selectOption("Bookings");
+      const bookingsTab = studioNav(page).getByRole("button", { name: /^Bookings/ });
+      await bookingsTab.focus();
+      await bookingsTab.press("Enter");
       await main.getByRole("heading", { name: "Bookings", level: 1 }).waitFor();
-      assert.ok(await picker.evaluate((node) => node === document.activeElement));
-      await picker.selectOption("Invoices");
+      assert.ok(await bookingsTab.evaluate((node) => node === document.activeElement));
+      const invoicesTab = studioNav(page).getByRole("button", { name: "Invoices" });
+      await invoicesTab.focus();
+      await invoicesTab.press("Enter");
       await main.getByRole("heading", { name: "Invoices", level: 1 }).waitFor();
-      assert.ok(await picker.evaluate((node) => node === document.activeElement));
-      await picker.selectOption("Income");
+      assert.ok(await invoicesTab.evaluate((node) => node === document.activeElement));
+      await tapSection(page, "Income");
       const month = main.getByLabel("Month", { exact: true });
       assert.ok(await month.evaluate((node) => {
         const rect = node.getBoundingClientRect();
         return rect.width > 0 && rect.right <= innerWidth;
       }));
-      await picker.selectOption("Settings");
+      await tapSection(page, "Settings");
       const sunday = main.getByRole("group", { name: "Working days" }).getByRole("button", { name: "Sun" });
       const { width, height } = await sunday.boundingBox();
       assert.ok(width >= 44 && height >= 44);
@@ -2355,7 +2366,7 @@ test("browser booking and Studio regressions", {
       });
 
       await page.goto(base + "/studio");
-      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await tapSection(page, "Bookings");
       await page.getByRole("button", { name: "Month", exact: true }).click();
       const grid = page.getByRole("table", { name: "December 2026" });
       const agenda = page.getByRole("region", { name: "Day agenda" });
@@ -2412,7 +2423,7 @@ test("browser booking and Studio regressions", {
       await grid.getByRole("button", { name: "Thursday, December 10, Busy · Google" }).click();
       await agenda.getByText("All day", { exact: true }).waitFor();
 
-      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Settings");
+      await tapSection(page, "Settings");
       const connect = page.getByRole("button", { name: "Connect Google Calendar" });
       assert.equal(await connect.isDisabled(), true);
       await page.getByText("Google sync isn't set up yet.").waitFor();
@@ -2452,7 +2463,7 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/studio?section=settings&google=connected");
       const panel = page.getByRole("heading", { name: "Google Calendar sync" }).locator("xpath=ancestor::section");
       await panel.getByRole("status").getByText("Google Calendar connected.").waitFor();
-      assert.equal(await page.getByRole("combobox", { name: /^Studio section/ }).inputValue(), "Settings");
+      assert.equal(await studioNav(page).getByRole("button", { name: "More" }).getAttribute("aria-current"), "page");
       await page.waitForURL(base + "/studio");
       assert.equal(await panel.locator("time").getAttribute("datetime"), syncedAt);
       await panel.getByRole("alert").getByText("Previous Google sync failed.").waitFor();
@@ -2521,9 +2532,14 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/studio");
       await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
-      const picker = page.getByRole("combobox", { name: "Studio section" });
-      assert.ok((await picker.boundingBox()).height >= 44);
-      assert.equal(await picker.evaluate((element) => getComputedStyle(element).fontSize), "16px");
+      const nav = studioNav(page);
+      assert.deepEqual(await nav.getByRole("button").allTextContents(), ["Today", "Bookings", "Invoices", "Income", "More"]);
+      for (const button of await nav.getByRole("button").all()) {
+        const { width, height } = await button.boundingBox();
+        assert.ok(width >= 44 && height >= 44);
+      }
+      await page.evaluate(() => window.scrollTo(0, 400));
+      assert.ok(await nav.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight));
       const jobs = page.getByRole("region", { name: "Today’s jobs" });
       assert.ok(await jobs.getByText("09:30").isVisible());
       assert.ok(await jobs.getByText("Ready by 11:00").isVisible());
@@ -2585,7 +2601,7 @@ ${transfer}Terima kasih dear🤍`);
       const tomorrow = addDays(today, 1);
       await page.clock.setFixedTime(new Date(`${today}T00:00:00Z`));
       await page.goto(base + "/studio?lang=en");
-      await page.getByRole("combobox", { name: "Studio section" }).selectOption("Overview");
+      await tapSection(page, "Overview");
       assert.equal(await page.evaluate(() => new Date().getDate()), Number(addDays(today, -1).slice(-2)));
       const queue = page.getByRole("region", { name: "Tomorrow’s WhatsApp reminders" });
       await queue.getByText("No confirmed appointments tomorrow.").waitFor();
