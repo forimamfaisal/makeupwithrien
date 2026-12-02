@@ -10,13 +10,20 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { rienCatalog, bookingPolicy } from "../shared/catalog.js";
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
+import { reminderSendTime } from "../shared/studio-reminder-schedule.js";
 
 let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
 const testWorker = process.env.TEST_WORKER === "1";
 const port = 3189;
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
-const pushPublicKey = createECDH("prime256v1").generateKeys().toString("base64url");
+const pushKeys = createECDH("prime256v1");
+const pushPublicKey = pushKeys.generateKeys().toString("base64url");
+const pushVars = {
+  STUDIO_PUSH_PUBLIC_KEY: pushPublicKey,
+  STUDIO_PUSH_PRIVATE_KEY: Buffer.from(pushKeys.getPrivateKey().toString("hex").padStart(64, "0"), "hex").toString("base64url"),
+  STUDIO_PUSH_SUBJECT: "mailto:preview@example.test",
+};
 async function request(path, body, method = "POST", owner = true, clientIp) {
   const headers = { "Content-Type": "application/json" };
   if (owner && cookie) headers.Cookie = cookie;
@@ -37,7 +44,7 @@ async function startServer() {
       port: 0,
       local: true,
       persistTo: dir,
-      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper, STUDIO_PUSH_PREVIEW_PUBLIC_KEY: pushPublicKey },
+      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper, ...pushVars },
       logLevel: "error",
       experimental: { watch: false, disableExperimentalWarning: true, disableDevRegistry: true },
     });
@@ -46,7 +53,7 @@ async function startServer() {
   }
   base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dir, STUDIO_PUSH_PREVIEW_PUBLIC_KEY: pushPublicKey },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dir, ...pushVars },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -245,15 +252,18 @@ test("private workspace requires authentication and setup cannot be overwritten"
 
 test("only the owner can register and remove a valid Studio push subscription", async () => {
   const path = "/studio/push";
-  const endpoint = "https://push.example.test/subscription";
+  const endpoint = "https://fcm.googleapis.com/fcm/send/synthetic";
   const keys = {
     p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
     auth: randomBytes(16).toString("base64url"),
   };
-  assert.deepEqual((await request(path)).data, { owner: true, publicKey: pushPublicKey });
+  assert.deepEqual((await request(path)).data, { allowed: true, publicKey: pushPublicKey, sendTime: reminderSendTime });
   assert.equal((await request(path, undefined, undefined, false)).res.status, 401);
   assert.equal((await request(path, { endpoint, keys }, "PUT", false)).res.status, 401);
+  assert.equal((await request(path + "/test", { endpoint }, "POST", false)).res.status, 401);
+  assert.deepEqual((await request(path + "/test", { endpoint })).data, { sent: false });
   assert.equal((await request(path, { endpoint: "http://push.example.test", keys }, "PUT")).res.status, 400);
+  assert.equal((await request(path, { endpoint: "https://fcm.googleapis.com.example.test/fcm/send/example", keys }, "PUT")).res.status, 400);
   assert.equal((await request(path, { endpoint, keys: { ...keys, auth: "" } }, "PUT")).res.status, 400);
   assert.deepEqual((await request(path + "/status", { endpoint })).data, { saved: false });
   for (let i = 0; i < 2; i++) {
@@ -273,10 +283,11 @@ test("tester sessions cannot manage push subscriptions", { skip: testWorker }, a
     const login = await request("/tester-login", { password }, "POST", false);
     const headers = { Cookie: login.res.headers.get("set-cookie").split(";")[0] };
     const pushPath = base + "/api/studio/push";
-    assert.deepEqual(await (await fetch(pushPath, { headers })).json(), { owner: false, publicKey: null });
+    assert.deepEqual(await (await fetch(pushPath, { headers })).json(), { allowed: false, publicKey: null, sendTime: reminderSendTime });
     for (const method of ["PUT", "DELETE"])
       assert.equal((await fetch(pushPath, { method, headers })).status, 403);
     assert.equal((await fetch(pushPath + "/status", { method: "POST", headers })).status, 403);
+    assert.equal((await fetch(pushPath + "/test", { method: "POST", headers })).status, 403);
   } finally {
     await rm(path);
   }

@@ -88,10 +88,11 @@ function scenarios(db, f) {
   row("GET", "/calendar/:token.ics", `/calendar/${f.calendar}.ics`, 0.5);
   row("POST", "/studio/calendar", "/studio/calendar", 0.1, { ...auth, body: {}, after: calendar });
   const pushPath = "/studio/push";
-  const endpoint = "https://push.example.test/benchmark";
+  const endpoint = "https://fcm.googleapis.com/fcm/send/benchmark";
   const subscription = { endpoint, keys: { p256dh: pushKey, auth: "AAAAAAAAAAAAAAAAAAAAAA" } };
   row("GET", pushPath, pushPath, 0, auth);
   row("POST", pushPath + "/status", pushPath + "/status", 0, { ...auth, body: { endpoint } });
+  row("POST", pushPath + "/test", pushPath + "/test", 0, { ...auth, body: { endpoint } });
   row("PUT", pushPath, pushPath, 0, { ...auth, body: subscription });
   row("DELETE", pushPath, pushPath, 0, { ...auth, body: { endpoint } });
   row("GET", "/studio", "/studio", 54, auth);
@@ -226,7 +227,7 @@ try {
       database: probe.database,
       ownerSetupHash: () => hash(f.setupKey),
       testerAccess: () => f.testerAccess,
-      pushPreviewPublicKey: pushKey,
+      push: { publicKey: pushKey, send: async () => "accepted" },
     });
   }
   app = freshApp();

@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus,
 import { bookingMessage, clientBookingMessage, clientText } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
+import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
@@ -37,10 +38,12 @@ function calendarLink(booking, settings) {
 }
 
 export default function Studio({ publicData, refreshPublic, navigate }) {
+  const reminder = useRef(new URLSearchParams(location.search).get("reminder"));
   const [auth, setAuth] = useState(null),
     [data, setData] = useState(null),
     [page, setPage] = useState(() =>
-      getStored("sessionStorage", "rien-studio-page", "Today"),
+      reminder.current === "jobs" ? "Today" : reminder.current === "payments" ? "Overview" :
+        getStored("sessionStorage", "rien-studio-page", "Today"),
     ),
     [error, setError] = useState(""),
     [toast, setToast] = useState(null),
@@ -59,7 +62,16 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }, [ready, page, publicData.settings.businessName]);
   useEffect(() => {
     if (!ready) return;
-    if (pageFromPicker.current !== page) heading.current?.focus();
+    if (reminder.current === "jobs" || reminder.current === "payments") {
+      const section = reminder.current === "jobs" ? "today-reminders" : "money-alerts-title";
+      const target = document.getElementById(section);
+      target?.focus();
+      target?.scrollIntoView();
+      const url = new URL(location.href);
+      url.searchParams.delete("reminder");
+      history.replaceState(history.state, "", url);
+      reminder.current = null;
+    } else if (pageFromPicker.current !== page) heading.current?.focus();
     pageFromPicker.current = null;
   }, [ready, page]);
   useEffect(() => {
@@ -785,8 +797,7 @@ function DecisionQueue({ data, setPage }) {
   );
 }
 function tomorrowReminders(data) {
-  const tomorrow = addDays(data.today, 1);
-  return data.bookings.filter((booking) => booking.date === tomorrow && booking.status === "confirmed");
+  return tomorrowJobs(data.bookings, addDays(data.today, 1));
 }
 
 function paymentReminderLink(phone, amount, currency, bankDetails) {
@@ -1011,7 +1022,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
     <section className="panel money-alerts" aria-labelledby="money-alerts-title">
       <div className="panel-heading">
         <div>
-          <h2 id="money-alerts-title">Money alerts</h2>
+          <h2 id="money-alerts-title" tabIndex={-1}>Money alerts</h2>
           <p className="reminder-date">
             {all.length
               ? `${money(owed, currency)} to chase · ${alertGroups.filter(([key]) => groups[key].length).map(([key, label]) => `${label} ${groups[key].length}`).join(" · ")}`

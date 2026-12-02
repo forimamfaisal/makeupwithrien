@@ -80,8 +80,13 @@ test("Studio offers installation help and per-device notification controls", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
 }, async (t) => {
-  const publicKey = createECDH("prime256v1").generateKeys().toString("base64url");
-  const { base, setupKey, password } = await startStudio(t, { STUDIO_PUSH_PREVIEW_PUBLIC_KEY: publicKey });
+  const vapid = createECDH("prime256v1");
+  const publicKey = vapid.generateKeys().toString("base64url");
+  const { base, setupKey, password } = await startStudio(t, {
+    STUDIO_PUSH_PUBLIC_KEY: publicKey,
+    STUDIO_PUSH_PRIVATE_KEY: Buffer.from(vapid.getPrivateKey().toString("hex").padStart(64, "0"), "hex").toString("base64url"),
+    STUDIO_PUSH_SUBJECT: "mailto:preview@example.test",
+  });
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -90,7 +95,7 @@ test("Studio offers installation help and per-device notification controls", {
   );
   const login = await page.request.post(base + "/api/setup", { data: { password, setupKey } });
   assert.equal(login.status(), 200);
-  const endpoint = "https://push.example.test/browser";
+  const endpoint = "https://fcm.googleapis.com/fcm/send/browser-test";
   const keys = {
     p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
     auth: randomBytes(16).toString("base64url"),
@@ -107,9 +112,6 @@ test("Studio offers installation help and per-device notification controls", {
       };
       return subscription;
     };
-    ServiceWorkerRegistration.prototype.showNotification = async (title, options) => {
-      document.body.dataset.notification = title + ": " + options.tag;
-    };
   }, { endpoint, keys });
 
   await page.goto(base + "/");
@@ -118,6 +120,7 @@ test("Studio offers installation help and per-device notification controls", {
   assert.equal(await page.locator("body").getAttribute("data-studio-navigation"), "spa");
   await page.getByRole("combobox").selectOption("App & reminders");
   await page.getByText(/Add to Home Screen.*16\.4\+/).waitFor();
+  await page.getByText(/Once a day at 19:00 WIB/).waitFor();
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   assert.equal(href, "/studio.webmanifest");
   const manifest = await (await page.request.get(base + href)).json();
@@ -126,14 +129,23 @@ test("Studio offers installation help and per-device notification controls", {
   await page.getByRole("button", { name: "Send test notification" }).waitFor();
   assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: true });
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/studio")).scope), base + "/studio");
+  await page.route(base + "/api/studio/push/test", async (route) => {
+    assert.deepEqual(route.request().postDataJSON(), { endpoint });
+    await route.fulfill({ json: { sent: true } });
+  });
+  const testRequest = page.waitForRequest(base + "/api/studio/push/test");
   await page.getByRole("button", { name: "Send test notification" }).click();
+  assert.equal((await testRequest).method(), "POST");
   await page.getByText("Check your device for the test notification.").waitFor();
-  assert.equal(await page.locator("body").getAttribute("data-notification"), "Studio test notification: studio-test");
   await page.getByRole("button", { name: "Turn off" }).click();
   await page.getByText("Notifications are off for this device.").waitFor();
   assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: false });
   await page.goto(base + "/studio");
   await page.getByRole("button", { name: "Enable notifications" }).waitFor();
+  await page.goto(base + "/studio?reminder=payments");
+  await page.locator("#money-alerts-title:focus").waitFor();
+  await page.goto(base + "/studio?reminder=jobs");
+  await page.locator("#today-reminders:focus").waitFor();
   await page.goto(base + "/");
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);

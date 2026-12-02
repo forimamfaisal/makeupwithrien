@@ -4,6 +4,8 @@ import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from
 import { currentBookingNote } from "./shared/catalog.js";
 import { addDays, todayAtStudio } from "./shared/studio-time.js";
 import { bookingCalendar } from "./shared/booking-calendar.js";
+import { allowedPushEndpoint, isPushKey } from "./studio-web-push.js";
+import { reminderSendTime } from "./shared/studio-reminder-schedule.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -26,7 +28,8 @@ export function createApp({
   testerAccess = () => null,
   mountAssets,
   edge,
-  pushPreviewPublicKey,
+  push,
+  previewTesterPush = false,
 }) {
   const db = {
     prepare(sql) {
@@ -42,9 +45,6 @@ export function createApp({
     batch: (queries) => database.batch(queries),
   };
   const app = express();
-  const p256Key = (value) => typeof value === "string" &&
-    /^B[A-Za-z0-9_-]{86}$/.test(value) && Buffer.from(value, "base64url")[0] === 4;
-  const pushKey = p256Key(pushPreviewPublicKey) ? pushPreviewPublicKey : null;
   if (!edge) app.set("trust proxy", 1);
   const settingsQuery = () => db.prepare("SELECT * FROM settings WHERE key NOT LIKE 'auth_%'");
   const parseSettings = (rows) =>
@@ -573,8 +573,9 @@ export function createApp({
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(randomBytes(24).toString("hex"));
     res.json({ ok: true });
   });
+  const canManagePush = (res) => !res.locals.studioSession.is_tester || previewTesterPush;
   const pushOwner = (req, res, next) => {
-    if (res.locals.studioSession.is_tester)
+    if (!canManagePush(res))
       return next(error(403, "Only the Studio owner can manage reminder notifications."));
     next();
   };
@@ -586,8 +587,8 @@ export function createApp({
     return endpoint;
   }
   app.get("/api/studio/push", auth, (req, res) => {
-    const owner = !res.locals.studioSession.is_tester;
-    res.json({ owner, publicKey: owner ? pushKey : null });
+    const allowed = canManagePush(res);
+    res.json({ allowed, publicKey: allowed ? push?.publicKey ?? null : null, sendTime: reminderSendTime });
   });
   app.post("/api/studio/push/status", auth, pushOwner, async (req, res) => {
     const row = await db.prepare("SELECT 1 FROM studio_push_subscriptions WHERE endpoint=?")
@@ -595,10 +596,11 @@ export function createApp({
     res.json({ saved: Boolean(row) });
   });
   app.put("/api/studio/push", auth, pushOwner, async (req, res) => {
-    if (!pushKey) throw error(503, "Notifications aren't configured on this preview.");
+    if (!push) throw error(503, "Studio notifications aren't configured.");
     const endpoint = pushEndpoint(req.body);
+    if (!allowedPushEndpoint(endpoint)) throw error(400, "This browser's notification service isn't supported.");
     const keys = req.body?.keys;
-    if (!p256Key(keys?.p256dh) || typeof keys.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth))
+    if (!isPushKey(keys?.p256dh) || typeof keys.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth))
       throw error(400, "Invalid notification subscription keys.");
     await db.prepare(`INSERT INTO studio_push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)
       ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth`)
@@ -608,6 +610,19 @@ export function createApp({
   app.delete("/api/studio/push", auth, pushOwner, async (req, res) => {
     await db.prepare("DELETE FROM studio_push_subscriptions WHERE endpoint=?").run(pushEndpoint(req.body));
     res.json({ saved: false });
+  });
+  app.post("/api/studio/push/test", auth, pushOwner, async (req, res) => {
+    if (!push) throw error(503, "Studio notifications aren't configured.");
+    const device = await db.prepare("SELECT * FROM studio_push_subscriptions WHERE endpoint=?").get(pushEndpoint(req.body));
+    if (!device) return res.json({ sent: false });
+    const result = await push.send(database, device, {
+      title: "Studio test notification",
+      body: "Your Studio notifications are working on this device.",
+      tag: "studio-test",
+    }).catch(() => "failed");
+    if (result === "expired") return res.json({ sent: false });
+    if (result !== "accepted") throw error(502, "Couldn't send the test notification. Try again.");
+    res.json({ sent: true });
   });
   app.get("/api/studio", auth, async (req, res) => {
     const isOwner = !res.locals.studioSession.is_tester;

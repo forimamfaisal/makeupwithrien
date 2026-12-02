@@ -2,10 +2,12 @@ import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
 import { createServer } from "node:http";
 import { createApp } from "./api.js";
+import { studioPush } from "./studio-web-push.js";
+import { sendDailyReminders } from "./studio-reminders.js";
 
 const api = httpServerHandler(createServer(createApp({
   database: env.DB,
-  pushPreviewPublicKey: env.STUDIO_PUSH_PREVIEW_PUBLIC_KEY,
+  push: studioPush(env),
   edge: {
     setupKey: env.RIEN_OWNER_SETUP_KEY,
     passwordPepper: env.STUDIO_PASSWORD_PEPPER,
@@ -20,5 +22,10 @@ export default {
     headers.set("Host", url.host);
     headers.set("X-Forwarded-Proto", url.protocol.slice(0, -1));
     return api.fetch(new Request(request, { headers }), env, ctx);
+  },
+  async scheduled(controller, env) {
+    const push = studioPush(env);
+    if (!push) return;
+    await sendDailyReminders(env.DB, (device, message) => push.send(env.DB, device, message), controller.scheduledTime);
   },
 };

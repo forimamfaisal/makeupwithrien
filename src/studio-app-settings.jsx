@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BellRing, Smartphone } from "lucide-react";
 import { api, Button } from "./ui-shared.jsx";
 import { clearStudioInstallPrompt, isStudioStandalone, standaloneDisplay, studioInstallPrompt } from "./studio-install.js";
+import { reminderSendTime } from "../shared/studio-reminder-schedule.js";
 
 const path = "/studio/push";
 const nativeInstall = typeof navigator.install === "function";
@@ -101,9 +102,13 @@ export default function StudioAppSettings() {
     setError("");
     setStatus("");
     try {
-      const device = subscription || await registration.pushManager.subscribe({
+      const key = applicationKey(config.publicKey);
+      const currentKey = subscription?.options?.applicationServerKey;
+      const matches = !currentKey || new Uint8Array(currentKey).every((byte, index) => byte === key[index]);
+      if (subscription && !matches) await subscription.unsubscribe();
+      const device = (matches && subscription) || await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: applicationKey(config.publicKey),
+        applicationServerKey: key,
       });
       setSubscription(device);
       await api(path, device.toJSON(), "PUT");
@@ -140,14 +145,17 @@ export default function StudioAppSettings() {
     setError("");
     setStatus("");
     try {
-      await registration.showNotification("Studio test notification", {
-        body: "Your Studio notifications are working on this device.",
-        icon: "/icon-192.png",
-        tag: "studio-test",
-      });
+      const result = await api(path + "/test", { endpoint: subscription.endpoint });
+      if (!result.sent) {
+        setSaved(false);
+        await subscription.unsubscribe();
+        setSubscription(null);
+        setStatus("This device's subscription expired. Turn on notifications again.");
+        return;
+      }
       setStatus("Check your device for the test notification.");
-    } catch {
-      setError("Couldn't show the test notification. Check your device's notification settings.");
+    } catch (cause) {
+      setError(cause.message || "Couldn't send the test notification. Try again.");
     } finally {
       setBusy("");
     }
@@ -184,11 +192,11 @@ export default function StudioAppSettings() {
             <p>Just for you, on this device. Nothing is sent to clients.</p>
           </div>
         </div>
-        <p className="device-preview"><strong>Preview:</strong> Test a notification on this device. Scheduled reminders for appointments, deposits and balances aren’t active yet.</p>
+        <p className="device-preview">Once a day at <strong>{reminderSendTime}</strong>, Studio sends one reminder if there are jobs tomorrow, unpaid deposits, or balances due at H-7.</p>
         {!supported ? (
           <p>{installed ? "This device doesn't support Studio notifications." : "Notifications aren't available in this browser window. On iPhone or iPad, open the installed app first."}</p>
         ) : config && !config.publicKey ? (
-          <p>{config.owner ? "Notifications aren't configured on this preview." : "Only the Studio owner can turn on reminder notifications."}</p>
+          <p>{config.allowed ? "Studio notifications aren't configured." : "Only the Studio owner can turn on reminder notifications."}</p>
         ) : registration ? (
           <>
             <p className="device-state">Notifications {saved ? "on" : "off"} for this device</p>
