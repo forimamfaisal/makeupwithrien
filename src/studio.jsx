@@ -7,7 +7,7 @@ import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWha
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
-import { moneyAlerts, monthHistory } from "./money-alerts.js";
+import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const emptyInvoice = (today) => ({
@@ -993,15 +993,9 @@ function alertMeta(item, zone) {
   return `${when} · ${timing}`;
 }
 function alertDraft(item, s) {
-  const amount = (value) => money(value, s.currency);
-  const appointment = item.date ? ` untuk ${item.service} pada ${dateLabel(item.date)}${item.time ? ` pukul ${item.time} ${timezoneLabel(s.timezone)}` : ""}` : "";
-  const ask = {
-    deposit: `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
-    due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)} (H-7).`,
-    overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
-  }[item.kind];
-  const ref = item.invoice ? item.invoice.id : item.id;
-  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(`Halo ${item.name}, ${ask}\n\n${s.bankDetails}\n\nReferensi: ${ref}. Terima kasih!`)}`;
+  const due = item.kind === "deposit" ? item.deposit - item.paid : item.balance;
+  const text = paymentReminderText(money(due, s.currency), item.invoice.bank_details || s.bankDetails);
+  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(text)}`;
 }
 function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
   const groups = moneyAlerts(data);
@@ -1040,10 +1034,10 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
                       </div>
                       <span className="money-alert-amount">
                         {money(amount, currency)}
-                        <small>{key === "deposit" ? "DP needed" : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
+                        <small>{key === "deposit" ? (item.deposit === item.total ? "full payment due" : "DP needed") : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
                       </span>
                       <div className="money-alert-actions">
-                        {validWhatsApp(item.phone) && (
+                        {item.invoice && validWhatsApp(item.phone) && (
                           <a className="button secondary small" href={alertDraft(item, data.settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
                             <MessageCircle size={16} aria-hidden="true" /> Draft
                           </a>
@@ -1981,6 +1975,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
+    [thanks, setThanks] = useState(false),
     [busy, setBusy] = useState(false);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
@@ -2049,8 +2044,10 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
         "PATCH",
         "Payment recorded",
       );
-      if (ok) setPayment("");
-      else
+      if (ok) {
+        setPayment("");
+        setThanks(true);
+      } else
         setError(
           "Payment could not be saved. Check the remaining balance and try again.",
         );
@@ -2075,13 +2072,15 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             confirm(
               `Remove ${money(p.amount, s.currency)} from received income and reopen the invoice balance? This does NOT refund money.`,
             )
-          )
+          ) {
+            setThanks(false);
             action(
               "/payments/" + p.id + "/void",
               { reason },
               "POST",
               "Payment entry corrected. Record the correct amount/date below.",
             );
+          }
         }}
       />
       <div className="invoice-share">
@@ -2136,6 +2135,21 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
           links are private. Share them only with the intended client.
         </p>
       </div>
+      {thanks && validWhatsApp(i.phone) && (
+        <div className="payment-thanks" role="status">
+          <p>
+            <strong>Payment recorded.</strong> Let {i.client} know it arrived.
+          </p>
+          <a
+            className="button secondary small"
+            href={`https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(paymentThanksText)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={16} aria-hidden="true" /> Send thank-you
+          </a>
+        </div>
+      )}
       {i.paid < i.amount && (
         <form className="payment-form" onSubmit={pay}>
           <MoneyField
@@ -2265,7 +2279,8 @@ function MonthSummary({ data, month, setMonth }) {
   );
 }
 function Income({ data, onView, action }) {
-  const [month, setMonth] = useState(data.today.slice(0, 7));
+  const [picked, setMonth] = useState(data.today.slice(0, 7));
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(picked) ? picked : data.today.slice(0, 7);
   const [expenseForm, setExpenseForm] = useState(null);
   const rows = data.invoices.filter((i) => i.date.startsWith(month));
   const expenses = data.expenses.filter((e) => e.date.startsWith(month));
@@ -2325,7 +2340,7 @@ function Income({ data, onView, action }) {
         <Field
           label="Month"
           type="month"
-          value={month}
+          value={picked}
           required
           onChange={(e) => e.target.value && setMonth(e.target.value)}
         />
