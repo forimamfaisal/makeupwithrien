@@ -111,10 +111,12 @@ export function StudioMonthCalendar({ data, renderBooking }) {
   function handleDayKeys(event, day) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const shifts = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -weekdayIndex(day), End: 6 - weekdayIndex(day) };
-    if (!Object.hasOwn(shifts, event.key) || !shifts[event.key]) return;
+    if (!Object.hasOwn(shifts, event.key)) return;
     event.preventDefault();
+    const shift = shifts[event.key];
+    if (!shift) return;
     focusDay.current = true;
-    setSelected(addDays(day, shifts[event.key]));
+    setSelected(addDays(day, shift));
   }
 
   return (

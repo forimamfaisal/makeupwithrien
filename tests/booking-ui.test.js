@@ -2074,14 +2074,22 @@ test("browser booking and Studio regressions", {
         return info.width > 150 && actions.top >= info.bottom && actions.right <= edge && balance.right <= edge;
       }), true);
       await page.setViewportSize({ width: 390, height: 844 });
+      const keyWasHandled = (day, key) => day.evaluate((button, pressed) => {
+        const event = new KeyboardEvent("keydown", { key: pressed, bubbles: true, cancelable: true });
+        return !button.dispatchEvent(event) && button === document.activeElement && button.getAttribute("aria-pressed") === "true";
+      }, key);
       await selected.focus();
+      assert.equal(await keyWasHandled(selected, "Home"), true);
       await selected.press("ArrowRight");
       const blocked = grid.getByRole("button", { name: "Tuesday, December 8, Blocked date" });
       assert.equal(await blocked.getAttribute("aria-pressed"), "true");
       assert.equal(await blocked.evaluate((node) => node === document.activeElement), true);
       await agenda.getByText("Blocked date", { exact: true }).waitFor();
       await agenda.getByText("Nothing scheduled for this day.").waitFor();
-      await grid.getByRole("button", { name: "Sunday, December 13, Studio closed" }).click();
+      const sunday = grid.getByRole("button", { name: "Sunday, December 13, Studio closed" });
+      await sunday.click();
+      await sunday.focus();
+      assert.equal(await keyWasHandled(sunday, "End"), true);
       await agenda.getByText("Studio closed", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Next month" }).click();
       await page.getByRole("table", { name: "January 2027" }).waitFor();
