@@ -18,7 +18,8 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
     const total = invoice ? invoice.amount : b.price;
     const paid = invoice ? invoice.paid : 0;
     if (paid >= total) continue;
-    const deposit = Math.ceil(total / 2);
+    // Inside H-7 the full amount is due before the date can be secured.
+    const deposit = addDays(b.date, -7) <= today ? total : Math.ceil(total / 2);
     const due = invoice ? invoice.due : addDays(b.date, -7) > today ? addDays(b.date, -7) : today;
     const item = {
       id: b.id,

@@ -806,12 +806,15 @@ function alertDraft(item, s) {
   const amount = (value) => money(value, s.currency);
   const appointment = item.date ? ` untuk ${item.service} pada ${dateLabel(item.date)}${item.time ? ` pukul ${item.time} ${timezoneLabel(s.timezone)}` : ""}` : "";
   const ask = {
-    deposit: `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
+    deposit:
+      item.deposit === item.total
+        ? `mohon pelunasan sebesar ${amount(item.balance)}${appointment} agar jadwal bisa dikonfirmasi, karena appointment kurang dari 7 hari lagi.`
+        : `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
     due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)} (H-7).`,
     overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
   }[item.kind];
-  const ref = item.invoice ? item.invoice.id : item.id;
-  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(`Halo ${item.name}, ${ask}\n\n${s.bankDetails}\n\nReferensi: ${ref}. Terima kasih!`)}`;
+  const bank = item.invoice.bank_details || s.bankDetails;
+  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(`Halo ${item.name}, ${ask}\n\n${bank}\n\nReferensi: ${item.invoice.id}. Terima kasih!`)}`;
 }
 function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
   const groups = moneyAlerts(data);
@@ -850,10 +853,10 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
                       </div>
                       <span className="money-alert-amount">
                         {money(amount, currency)}
-                        <small>{key === "deposit" ? "DP needed" : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
+                        <small>{key === "deposit" ? (item.deposit === item.total ? "full payment due" : "DP needed") : item.paid ? `of ${money(item.total, currency)}` : "unpaid"}</small>
                       </span>
                       <div className="money-alert-actions">
-                        {validWhatsApp(item.phone) && (
+                        {item.invoice && validWhatsApp(item.phone) && (
                           <a className="button secondary small" href={alertDraft(item, data.settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
                             <MessageCircle size={16} aria-hidden="true" /> Draft
                           </a>
@@ -1982,7 +1985,8 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
 }
 const monthName = (month, options = { month: "long", year: "numeric" }) =>
   new Date(month + "-01T12:00").toLocaleDateString("en-GB", options);
-function MonthSummary({ data, month, setMonth }) {
+function MonthSummary({ data, month: picked, setMonth }) {
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(picked) ? picked : data.today.slice(0, 7);
   const currency = data.settings.currency;
   const history = monthHistory(data, month);
   const current = history.at(-1),

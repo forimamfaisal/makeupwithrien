@@ -38,7 +38,7 @@ test("money alerts place each unpaid job in one group", () => {
 
 test("a confirmed booking without an invoice is due at H-7 or today", () => {
   const { due, deposit } = moneyAlerts({ today, bookings: [booking("close", "2026-12-04"), booking("far", "2026-12-20")], invoices: [] });
-  assert.deepEqual(deposit.map((x) => [x.id, x.due]), [["close", today], ["far", "2026-12-13"]]);
+  assert.deepEqual(deposit.map((x) => [x.id, x.due, x.deposit]), [["close", today, 1000000], ["far", "2026-12-13", 500000]]);
   assert.equal(due.length, 0);
 });
 
