@@ -55,7 +55,6 @@ export default function PublicInvoice({ token }) {
         <>
           <div className="print-toolbar">
             <LanguagePicker />
-            <span>Your invoice, all in one place.</span>
             <Button type="button" onClick={() => window.print()}>
               <Download size={17} aria-hidden="true" /> Print / save as PDF
             </Button>

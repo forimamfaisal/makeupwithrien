@@ -15,40 +15,47 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
     <article className="invoice-paper">
       <div className="invoice-paper-top">
         <Logo name={s.businessName} />
-        <Title className="invoice-kind">
-          Invoice<strong>{i.id}</strong>
-        </Title>
-      </div>
-      <div className="invoice-address">
-        <div>
-          <span className="invoice-meta-label">Billed to</span>
-          <SectionHeading className="invoice-client">{i.client}</SectionHeading>
+        <div className="invoice-identity">
+          <Title className="invoice-kind">Invoice <strong>{i.id}</strong></Title>
           <Badge
             status={
               cancelled ? "cancelled" : i.paid === i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"
             }
           />
-          {i.appointment_date && (
-            <p>
-              Appointment: {dateLabel(i.appointment_date, { year: "numeric" })}{" "}
-              · {i.appointment_time}{" "}
-              {timezoneLabel(s.timezone)}
-            </p>
-          )}
         </div>
+      </div>
+      <div className="invoice-address">
         <div>
+          <SectionHeading className="invoice-meta-label">Billed to</SectionHeading>
+          <p className="invoice-client">{i.client}</p>
+        </div>
+        {i.appointment_date && (
+          <div>
+            <SectionHeading className="invoice-meta-label">Appointment</SectionHeading>
+            <p>{dateLabel(i.appointment_date, { year: "numeric" })}</p>
+            <p>{i.appointment_time} {timezoneLabel(s.timezone)}</p>
+          </div>
+        )}
+        <div className="invoice-dates">
           <p>Issued {dateLabel(i.date, { year: "numeric" })}</p>
           {!cancelled && <p>Due {dateLabel(i.due, { year: "numeric" })}</p>}
         </div>
       </div>
-      <div className="invoice-item-head">
-        <span>Description</span>
-        <span>Amount</span>
-      </div>
-      <div className="invoice-item">
-        <p>{i.description}</p>
-        <strong>{money(i.amount, s.currency)}</strong>
-      </div>
+      {cancelled && <p className="small-copy invoice-cancelled-notice">{invoiceCancellationNotice}</p>}
+      <table className="invoice-items">
+        <thead>
+          <tr>
+            <th scope="col">Description</th>
+            <th scope="col">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="invoice-item">
+            <td>{i.description}</td>
+            <td><strong>{money(i.amount, s.currency)}</strong></td>
+          </tr>
+        </tbody>
+      </table>
       <div className="invoice-calculation">
         <p>
           <span>Total</span>
@@ -65,12 +72,11 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], onVoid, s
           </p>
         )}
       </div>
-      {cancelled && <p className="small-copy invoice-cancelled-notice">{invoiceCancellationNotice}</p>}
       {i.booking_status === "pending" && <p className="small-copy invoice-pending-notice">{bookingMessage("bookingConfirmation")}</p>}
       {!cancelled && i.bank_details && (
         <div className="bank-details">
-          <span className="invoice-meta-label">Payment details</span>
-          <p>{i.bank_details}</p>
+          <SectionHeading className="invoice-history-title">Payment details</SectionHeading>
+          <p className="invoice-bank-account">{i.bank_details}</p>
           <button
             className="text-button no-print"
             type="button"
