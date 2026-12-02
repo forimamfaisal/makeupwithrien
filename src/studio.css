@@ -2116,6 +2116,7 @@ td small {
   }
 
   .studio-section-picker {
+    position: relative;
     display: grid;
     gap: 4px;
     font-size: 12px;
@@ -2123,15 +2124,30 @@ td small {
   }
 
   .studio-section-picker select {
+    appearance: none;
     min-height: 44px;
     width: 100%;
     font: inherit;
     font-size: 16px;
     padding: 6px 10px;
+    padding-inline-end: 34px;
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--control-border);
     border-radius: var(--radius-control);
+  }
+
+  .studio-section-picker::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 20px;
+    inset-inline-end: 14px;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(45deg);
+    pointer-events: none;
   }
 
   .sidebar-bottom {
@@ -2503,7 +2519,246 @@ td small {
   }
 }
 
+.studio-app-today {
+  --today-paper: #f3f1ea;
+  --today-ink: #28281e;
+  --today-muted: #5d584b;
+  --today-action-ink: #4a2a20;
+  --today-line: #d8d4cc;
+  background: var(--today-paper);
+  color: var(--today-ink);
+}
+
+.studio-app-today .workspace-title {
+  margin-bottom: 18px;
+}
+
+.studio-app-today .workspace-title h1 {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+}
+
+.studio-app-today .workspace-title p {
+  color: var(--today-muted);
+  font-size: 15px;
+}
+
+.studio-app-today .workspace-date {
+  display: none;
+}
+
+.today-jumps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 420px;
+  gap: 6px;
+  margin-bottom: 24px;
+}
+
+.today-jumps a,
+.today-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--today-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--today-action-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.today-jumps a {
+  flex-wrap: wrap;
+  padding: 5px;
+  line-height: 1.2;
+}
+
+.today-jumps span {
+  color: var(--today-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.today-action {
+  width: fit-content;
+  max-width: 100%;
+  padding: 7px 10px;
+}
+
+.today-action svg {
+  flex: none;
+}
+
+.today-layout,
+.today-followups {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  min-width: 0;
+}
+
+.today-section {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--today-line);
+  border-radius: var(--radius);
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.today-section h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  scroll-margin-top: max(16px, env(safe-area-inset-top, 0px));
+}
+
+.today-section h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.today-section p {
+  margin: 0;
+  color: var(--today-muted);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.today-section :is(.today-empty, .today-section-note) {
+  margin-top: 6px;
+}
+
+.today-agenda,
+.today-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.today-agenda > li,
+.today-list > li {
+  border-top: 1px solid var(--today-line);
+  padding-block: 14px;
+}
+
+.today-section li:last-child {
+  padding-bottom: 0;
+}
+
+.today-job {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+.today-job-time {
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--today-action-ink);
+}
+
+.today-job-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.today-job-detail > p {
+  margin-top: 3px;
+}
+
+.today-status {
+  color: var(--today-muted);
+  font-size: 0.8125rem;
+  text-transform: capitalize;
+}
+
+.today-status[data-status="confirmed"] {
+  color: #1f5e3b;
+}
+
+.today-status[data-status="pending"] {
+  color: var(--today-action-ink);
+}
+
+.today-location {
+  margin-top: 9px;
+}
+
+.today-location .today-action {
+  margin-top: 7px;
+}
+
+.today-list > li {
+  display: grid;
+  align-items: center;
+  gap: 7px 12px;
+}
+
+.today-payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.today-list strong,
+.today-job-detail strong {
+  color: var(--today-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 400px) {
+  .today-list:not(.today-payments-list) > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (min-width: 1050px) {
+  .today-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+
+  .today-section {
+    padding: 22px;
+  }
+
+  .today-job {
+    gap: 22px;
+  }
+}
+
+@media (max-width: 680px) {
+  .studio-app-today .sidebar {
+    inset: auto;
+  }
+
+  .studio-app-today .workspace-header {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.today-jumps a, .today-action):hover {
+    border-color: var(--today-action-ink);
+  }
+}
+
 @media screen and (pointer: coarse) {
+  .studio-app-today :is(a, button, select):active {
+    outline: 2px solid var(--today-action-ink);
+    outline-offset: -2px;
+  }
+
+  .studio-app-today :is(input, textarea, select) {
+    font-size: max(16px, 1em);
+  }
+
   .login-form .field input,
   .income-toolbar .field input,
   .settings-grid .field select,
@@ -2773,4 +3028,22 @@ td small {
 
 .month-trend tbody th {
   background: none;
+}
+
+.payment-thanks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--success-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+
+.payment-thanks p {
+  margin: 0;
 }

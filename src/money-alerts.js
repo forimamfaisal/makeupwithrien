@@ -18,7 +18,9 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
     const total = invoice ? invoice.amount : b.price;
     const paid = invoice ? invoice.paid : 0;
     if (paid >= total) continue;
-    const deposit = Math.ceil(total / 2);
+    // Inside H-7 the full amount is due before the date can be secured.
+    const half = Math.ceil(total / 2);
+    const deposit = paid < half && addDays(b.date, -7) <= today ? total : half;
     const due = invoice ? invoice.due : addDays(b.date, -7) > today ? addDays(b.date, -7) : today;
     const item = {
       id: b.id,
@@ -89,3 +91,10 @@ export function monthTotals({ payments, expenses }, month) {
 export function monthHistory(data, month, count = 6) {
   return Array.from({ length: count }, (_, index) => monthTotals(data, shiftMonth(month, index - count + 1)));
 }
+
+// Rien's own WhatsApp wording; amounts and bank details are filled in per invoice.
+export const paymentReminderText = (amount, bank) =>
+  `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰\n\nAmount Due: ${amount}\n\nPelunasan transfer ke ${bank.trim().replace(/\.$/, "")}. Terima kasih dear🤍`;
+
+export const paymentThanksText =
+  "Halo kak, terima kasih ya kak sudah aku terima🤍\n\nUntuk persiapan di hari H bisa cek di T&C dan Before & The Day pada katalog profile wa aku ya kak, agar makeup berjalan lancar. Terima kasih😊";
