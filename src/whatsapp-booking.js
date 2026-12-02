@@ -91,6 +91,7 @@ function variantOptions({ name, category }) {
 
 function serviceMatches(text, services) {
   const normalized = normalize(text);
+  const negatesRetouch = /\b(?:(?:tanpa|tidak|nggak|gak|no|without)\s+(?:perlu\s+)?retouch\b|retouch\b\s*[:=]?\s*(?:(?:tidak|nggak|gak|no)\b|-(?!\S)))/i.test(text);
   const exact = services.filter(({ name }) => includesWords(normalized, normalize(name)));
   if (exact.length) {
     const distinct = exact.filter(({ name }) => !exact.some((other) =>
@@ -98,7 +99,7 @@ function serviceMatches(text, services) {
       !includesWords(normalized.replaceAll(normalize(other.name), " "), normalize(name))));
     return distinct.flatMap(({ id, name, category }) => {
       const base = normalize(name);
-      const requestsRetouch = !/\bretouch\b/i.test(name) &&
+      const requestsRetouch = !negatesRetouch && !/\bretouch\b/i.test(name) &&
         ["retouch", "with retouch", "dengan retouch", "pakai retouch", "plus retouch", "tambah retouch"]
           .some((modifier) => includesWords(normalized, base + " " + modifier));
       if (!requestsRetouch) return [id];
@@ -113,7 +114,7 @@ function serviceMatches(text, services) {
   const pool = categoryServices(text, services);
   const hair = /\b(?:hairdo|hijabdo)\b/i.test(text);
   const only = /\b(?:makeup only|make up only|makeup saja|make up saja|mua saja)\b/i.test(text);
-  const retouch = /\bretouch\b/i.test(text) && !/\b(?:tanpa|no|without)\s+retouch\b/i.test(text);
+  const retouch = /\bretouch\b/i.test(text) && !negatesRetouch;
   if (!only) return [];
   const variants = pool.filter((item) => {
     const options = variantOptions(item);

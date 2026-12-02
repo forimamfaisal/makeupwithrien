@@ -68,6 +68,14 @@ test("a retouch modifier upgrades a named package while preserving its hair opti
   assert.equal(parse("The Graduate Makeup Only + retouch", services.filter((item) => item.id !== services[7].id)).fields.serviceId, undefined);
 });
 
+test("a named WhatsApp package does not upgrade for a negated retouch request", () => {
+  const base = String(services[6].id);
+  const replies = ["retouch tidak perlu", "retouch nggak usah", "retouch gak perlu", "retouch: no", "retouch: -", "no retouch"];
+  assert.deepEqual(replies.map((reply) => parse("The Graduate — Makeup Only, " + reply).fields.serviceId?.value),
+    replies.map(() => base));
+  assert.equal(parse("The Graduate, makeup saja, retouch tidak perlu").fields.serviceId?.value, base);
+});
+
 test("ready-by times retain punctuation and Indonesian time-of-day qualifiers", () => {
   const phrases = [
     "Siap jam 8 malam.", "Siap jam 14:00.", "Siap pukul 8.30 pagi.",
