@@ -85,3 +85,16 @@ test("mixed relative and absolute date alternatives are not silently resolved", 
   assert.deepEqual(parse("Besok atau 3 Des?").fields.date, { value: "2026-12-03", message: 1 });
   assert.deepEqual(parse("Sabtu, 12 Des").fields.date, { value: "2026-12-12", message: 1 });
 });
+
+test("distinct WhatsApp numbers in one message require manual review", () => {
+  const messages = [
+    "WA saya +62 800-0000-0001 atau 0800-0000-0002.",
+    "Phone: +62 800-0000-0001 / 0800-0000-0002",
+    "WhatsApp: 0800 0000 0001 0800 0000 0002",
+    "[02/12/26 14.03] Demo: Phone: +62 800-0000-0001\nBisa juga hubungi 0800-0000-0002",
+  ];
+  assert.deepEqual(messages.map((text) => parse(text).fields.phone), messages.map(() => ({ conflict: true })));
+  assert.deepEqual(parse("WA saya +62 800-0000-0001 atau 0800-0000-0001.").fields.phone, {
+    value: "+6280000000001", message: 1,
+  });
+});

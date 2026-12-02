@@ -124,11 +124,11 @@ function serviceMatches(text, services) {
   return variants.length === 1 ? [variants[0].id] : [];
 }
 
-function phoneNumber(text) {
-  const match = text.match(/(?:^|[^\w+])((?:\+?62[\s.-]*8|08)(?:[\d .()-]{6,19})\d)(?!\d)/);
-  const digits = match?.[1].replace(/\D/g, "") || "";
-  if (!/^(?:08\d{7,11}|628\d{7,11})$/.test(digits)) return "";
-  return digits.startsWith("62") ? "+" + digits : "+62" + digits.slice(1);
+function phoneNumbers(text) {
+  return Array.from(text.matchAll(/(?:^|[^\w+])((?:\+?62[ .-]*8|08)(?:[ .()-]*\d){7,11}?)(?=[ .()-]+(?:\+?62[ .-]*8|08)|(?![ .()-]*\d))/g), ([, number]) => {
+    const digits = number.replace(/\D/g, "");
+    return digits.startsWith("62") ? "+" + digits : "+62" + digits.slice(1);
+  });
 }
 
 function readyTimes(text) {
@@ -170,10 +170,11 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
   messages.forEach(({ date, text }, index) => {
     const number = index + 1;
     const collectHere = (field, value, priority) => collect(field, value, number, priority);
+    const labeledPhones = [];
     const details = text.replace(labels, (_, label, raw) => {
       const value = raw.trim();
       if (/^(?:nama|.*name)/i.test(label) && value.length <= 100) collectHere("name", value, 1);
-      if (/^(?:no|phone|whatsapp)/i.test(label)) collectHere("phone", phoneNumber(value), 1);
+      if (/^(?:no|phone|whatsapp)/i.test(label)) labeledPhones.push(...phoneNumbers(value));
       if (/^(?:alamat|address)/i.test(label)) collectHere("address", value, 1);
       if (/^(?:patokan|landmark)/i.test(label)) collectHere("patokan", value, 1);
       if (/^(?:catatan|notes?)/i.test(label)) collectHere("notes", value, 1);
@@ -181,7 +182,9 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
     });
     const name = details.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^\n,.;!?]+)/i)?.[1]?.trim();
     if (name && name.length <= 100) collectHere("name", name, 1);
-    collectHere("phone", phoneNumber(details));
+    for (const phone of [...labeledPhones, ...phoneNumbers(details)]) {
+      collectHere("phone", phone, labeledPhones.length ? 1 : 0);
+    }
     const address = details.match(/\b((?:jl\.?|jalan)\s+[^\n;]+)/i)?.[1];
     if (address) collectHere("address", address.split(/[,\s]+(?:patokan|landmark)\b/i)[0].trim());
     collectHere("patokan", details.match(/\b(?:patokan(?:nya)?|landmark)\s*[:=]?\s+([^\n;]+)/i)?.[1]?.trim());
