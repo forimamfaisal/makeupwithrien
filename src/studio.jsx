@@ -810,7 +810,7 @@ function alertDraft(item, s) {
       item.deposit === item.total
         ? `mohon pelunasan sebesar ${amount(item.balance)}${appointment} agar jadwal bisa dikonfirmasi, karena appointment ${item.days ? `tinggal ${item.days} hari lagi` : "hari ini"}.`
         : `mohon transfer DP 50% sebesar ${amount(item.deposit - item.paid)}${appointment} agar jadwal bisa dikonfirmasi.`,
-    due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)} (H-7).`,
+    due: `pengingat pelunasan${appointment}: sisa ${amount(item.balance)}, jatuh tempo ${dateLabel(item.due)}.`,
     overdue: `pelunasan${appointment} sebesar ${amount(item.balance)} sudah lewat jatuh tempo ${dateLabel(item.due)}. Mohon segera ditransfer.`,
   }[item.kind];
   const bank = item.invoice.bank_details || s.bankDetails;
