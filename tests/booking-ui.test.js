@@ -2093,10 +2093,11 @@ test("browser booking and Studio regressions", {
         return rect.width > 0 && rect.right <= innerWidth;
       }));
       const monthCell = main.getByRole("rowheader").first();
+      const selectedMonth = await monthCell.innerText();
       await monthCell.click({ position: { x: 2, y: 2 } });
-      assert.equal(await monthCell.getByRole("button").getAttribute("aria-current"), "true");
+      assert.equal(await main.getByRole("button", { name: selectedMonth, exact: true }).getAttribute("aria-current"), "true");
       await tapSection(page, "Settings");
-      assert.ok((await main.getByLabel("Timezone", { exact: true }).boundingBox()).height >= 44);
+      assert.ok((await main.locator(".field").filter({ hasText: "Timezone" }).locator("select").boundingBox()).height >= 44);
       const sunday = main.getByRole("group", { name: "Working days" }).getByRole("button", { name: "Sun" });
       const { width, height } = await sunday.boundingBox();
       assert.ok(width >= 44 && height >= 44);
@@ -2428,7 +2429,7 @@ test("browser booking and Studio regressions", {
       await agenda.getByText("Studio closed", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Next month" }).click();
       await page.getByRole("table", { name: "January 2027" }).waitFor();
-      await page.getByRole("button", { name: "Today", exact: true }).click();
+      await page.locator(".calendar-month-controls").getByRole("button", { name: "Today", exact: true }).click();
       await grid.getByRole("button", { name: "Wednesday, December 9", exact: true }).click();
       assert.equal(await agenda.getByText("Busy · Google", { exact: true }).count(), 0);
 
