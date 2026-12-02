@@ -1830,6 +1830,13 @@ td small {
   border-color: var(--control-border);
 }
 
+.settings-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
 .settings-save {
   display: flex;
   justify-content: space-between;

@@ -75,7 +75,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null),
     [pendingReminder, setPendingReminder] = useState(null),
-    [settingsDirty, setSettingsDirty] = useState(false),
+    [settingsDraft, setSettingsDraft] = useState(null),
+    [settingsSaving, setSettingsSaving] = useState(false),
     [reminderTarget, setReminderTarget] = useState(null),
     [jobDate, setJobDate] = useState(() => agendaDate(reminder.current));
   const heading = useRef(null);
@@ -84,6 +85,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const pageFromPicker = useRef(null);
   const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
+  const settingsDirty = settingsDraft !== null;
   function changePage(title, fromPicker = false) {
     const url = new URL(location.href);
     const current = sectionFromURL(url) ?? page;
@@ -236,6 +238,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   async function logout() {
     await api("/logout", {});
     setImportBooking(false);
+    setSettingsDraft(null);
     setData(null);
     setAuth({ ...auth, authenticated: false });
   }
@@ -560,11 +563,22 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <>
               <Settings
                 data={data}
-                onDirtyChange={setSettingsDirty}
-                action={async (...args) => {
-                  const ok = await action(...args);
-                  if (ok) await refreshPublic();
-                  return ok;
+                values={settingsDraft ?? data.settings}
+                dirty={settingsDirty}
+                busy={settingsSaving}
+                onChange={(values) => setSettingsDraft(Object.keys(values).some((key) => key === "openDays"
+                  ? values.openDays.length !== data.settings.openDays.length || values.openDays.some((day) => !data.settings.openDays.includes(day))
+                  : values[key] !== data.settings[key]) ? values : null)}
+                onSave={async () => {
+                  setSettingsSaving(true);
+                  try {
+                    if (await action("/settings", settingsDraft ?? data.settings, "PUT", "Studio settings saved")) {
+                      setSettingsDraft(null);
+                      await refreshPublic();
+                    }
+                  } finally {
+                    setSettingsSaving(false);
+                  }
                 }}
               />
               <GoogleCalendarSync data={data} action={action} callback={googleCallback}
@@ -2902,28 +2916,17 @@ function Availability({ data, action, onSettings }) {
     </div>
   );
 }
-function Settings({ data, action, onDirtyChange }) {
-  const [v, setV] = useState(data.settings),
-    [saved, setSaved] = useState(data.settings),
-    [busy, setBusy] = useState(false);
-  const dirty = Object.keys(v).some((key) => key === "openDays"
-    ? v.openDays.length !== saved.openDays.length || v.openDays.some((day) => !saved.openDays.includes(day))
-    : v[key] !== saved[key]);
-  useLayoutEffect(() => {
-    onDirtyChange(dirty);
-    return () => onDirtyChange(false);
-  }, [dirty, onDirtyChange]);
-  const change = (key, value) => setV((x) => ({ ...x, [key]: value }));
+function Settings({ data, values: v, dirty, busy, onChange, onSave }) {
+  const change = (key, value) => onChange({ ...v, [key]: value });
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
     <form
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        setBusy(true);
-        if (await action("/settings", v, "PUT", "Studio settings saved")) setSaved(v);
-        setBusy(false);
+        if (!busy) onSave();
       }}
     >
+      <fieldset disabled={busy} className="settings-fields">
       <div className="settings-grid">
         <section className="panel padded">
           <h2>Your studio details</h2>
@@ -3095,8 +3098,12 @@ function Settings({ data, action, onDirtyChange }) {
           </section>
         </div>
       </div>
+      </fieldset>
       <div className="settings-save">
-        <p>Changes update your booking page immediately.</p>
+        <div>
+          <p role="status">{dirty ? "Unsaved changes" : ""}</p>
+          <p>Saving updates your booking page immediately.</p>
+        </div>
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save studio settings"}
           <Check size={17} aria-hidden="true" />
