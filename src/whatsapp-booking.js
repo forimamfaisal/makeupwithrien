@@ -219,18 +219,21 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
   const messages = splitMessages(chat);
   const active = services.filter(({ active }) => active === undefined || active);
   const matches = new Map();
-  const collect = (field, value, message) => {
+  const template = { occasion: new Map(), hair: new Map(), retouch: new Map(), party: new Map() };
+  const collect = (field, value, sources) => {
     if (!value) return;
     const key = typeof value === "object" ? value.check + ":" + value.key : value;
     if (!matches.has(field)) matches.set(field, new Map());
     const values = matches.get(field);
-    if (!values.has(key)) values.set(key, [value, message]);
+    if (!values.has(key)) values.set(key, [value, sources]);
   };
   messages.forEach(({ date, text }, index) => {
     const number = index + 1;
-    const collectHere = (field, value) => collect(field, value, number);
+    const collectHere = (field, value) => collect(field, value, [number]);
+    const recordTemplate = (field, value) => {
+      if (!template[field].has(value)) template[field].set(value, number);
+    };
     const notes = [];
-    const template = { occasion: new Set(), hair: new Set(), retouch: new Set(), party: new Set() };
     const details = text.replace(labels, (_, label, raw) => {
       const key = normalize(label);
       const value = raw.trim();
@@ -257,29 +260,15 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
       if (key === "pax") {
         const count = templateCount(value);
         if (count > 0) {
-          template.party.add(count);
+          recordTemplate("party", count);
           collectHere("partySize", String(count));
         }
       }
-      if (key === "makeup untuk" && value && value !== "-") template.occasion.add(value);
-      if (key === "hairdo hijabdo" && value) template.hair.add(value);
-      if (key === "retouch" && value) template.retouch.add(value);
+      if (key === "makeup untuk" && value && value !== "-") recordTemplate("occasion", value);
+      if (key === "hairdo hijabdo" && value) recordTemplate("hair", value);
+      if (key === "retouch" && value) recordTemplate("retouch", value);
       return "\n";
     });
-    if (template.occasion.size || template.hair.size || template.retouch.size) {
-      const entries = Object.entries(template);
-      if (entries.some(([, values]) => values.size > 1)) {
-        collectHere("serviceId", ambiguousService);
-        for (const [label, values] of [["Makeup untuk", template.occasion], ["Hairdo / Hijabdo", template.hair], ["Retouch", template.retouch]]) {
-          if (values.size) notes.push(label + ": " + [...values].join(" / "));
-        }
-      } else {
-        const input = Object.fromEntries(entries.map(([key, values]) => [key, values.values().next().value]));
-        const { id, notes: requests } = templatePackage(input, active);
-        collectHere("serviceId", id);
-        notes.push(...requests);
-      }
-    }
     collectHere("notes", notes.join("\n"));
     const name = details.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^\n,.;!?]+)/i)?.[1]?.trim();
     if (name && name.length <= 100) collectHere("name", name);
@@ -296,14 +285,44 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
     for (const id of serviceMatches(details, active)) collectHere("serviceId", String(id));
   });
 
+  if (template.occasion.size || template.hair.size || template.retouch.size) {
+    const entries = Object.entries(template);
+    const sources = [...new Set(entries.flatMap(([, values]) => [...values.values()]))].sort((a, b) => a - b);
+    if (entries.some(([, values]) => values.size > 1)) {
+      collect("serviceId", ambiguousService, sources);
+      const options = [["Makeup untuk", template.occasion], ["Hairdo / Hijabdo", template.hair], ["Retouch", template.retouch]];
+      collect("notes", options.filter(([, values]) => values.size)
+        .map(([label, values]) => label + ": " + [...values.keys()].join(" / ")).join("\n"), sources);
+    } else {
+      const input = Object.fromEntries(entries.map(([key, values]) => [key, values.keys().next().value]));
+      const matchesFromChat = matches.get("serviceId");
+      if (!input.occasion && matchesFromChat?.size === 1) {
+        const [[id, chatSources]] = matchesFromChat.values();
+        const service = active.find((item) => String(item.id) === id);
+        if (service) {
+          input.occasion = service.name;
+          sources.push(...chatSources);
+          matches.delete("serviceId");
+        }
+      }
+      const { id, notes } = templatePackage(input, active);
+      collect("serviceId", id, sources);
+      collect("notes", notes.join("\n"), sources);
+    }
+  }
+
+  const provenance = (sources) => {
+    const unique = [...new Set(sources)].sort((a, b) => a - b);
+    return unique.length === 1 ? { message: unique[0] } : { messages: unique };
+  };
   const fields = {};
   for (const [field, values] of matches) {
     if (values.size === 1) {
-      const [[value, message]] = values.values();
-      fields[field] = typeof value === "object" ? { check: value.check, message } : { value, message };
+      const [[value, sources]] = values.values();
+      fields[field] = { ...(typeof value === "object" ? { check: value.check } : { value }), ...provenance(sources) };
     } else if (field === "notes") {
-      const notes = [...values.values()];
-      fields[field] = { value: notes.map(([note]) => note).join("\n"), messages: notes.map(([, message]) => message) };
+      const notes = [...values.values()].sort(([, a], [, b]) => Math.min(...a) - Math.min(...b));
+      fields[field] = { value: notes.map(([note]) => note).join("\n"), ...provenance(notes.flatMap(([, sources]) => sources)) };
     } else {
       fields[field] = { conflict: true };
     }

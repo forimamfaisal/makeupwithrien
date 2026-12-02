@@ -184,3 +184,17 @@ Catatan: Tolong bawa cermin.`);
   assert.deepEqual(fields.date, { conflict: true });
   assert.deepEqual(fields.notes, { value: "Makeup untuk: wisuda\nTolong bawa cermin.", messages: [1, 2] });
 });
+
+test("an explicit add-on follow-up updates the requested package or exposes a conflict", () => {
+  const base = "[02/12/26 14.03] Demo: Makeup untuk: " + services[6].name;
+  const followUp = "\n[02/12/26 14.05] Demo: + Retouch: ya";
+  assert.deepEqual(parse(base + followUp).fields.serviceId, {
+    value: String(services[7].id), messages: [1, 2],
+  });
+  assert.deepEqual(parse(base + "\n+ Retouch: tidak" + followUp).fields.serviceId, {
+    check: "Check: confirm the package and add-ons", messages: [1, 2],
+  });
+  assert.deepEqual(parse("[02/12/26 14.03] Demo: " + services[6].name + followUp).fields.serviceId, {
+    value: String(services[7].id), messages: [1, 2],
+  });
+});
