@@ -21,9 +21,9 @@ self.addEventListener("notificationclick", (event) => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const studio = windows.find((client) => ["/studio", "/studio/"].includes(new URL(client.url).pathname));
     if (studio) {
-      if (!section) return studio.focus();
-      const target = await studio.navigate(href);
-      if (target) return target.focus();
+      await studio.focus();
+      if (section) studio.postMessage({ type: "studio-reminder", section: data });
+      return;
     }
     return self.clients.openWindow(href);
   })());

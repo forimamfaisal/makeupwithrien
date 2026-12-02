@@ -52,19 +52,37 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [newBooking, setNewBooking] = useState(false),
     [importBooking, setImportBooking] = useState(false),
     [service, setService] = useState(null),
-    [viewInvoice, setViewInvoice] = useState(null);
+    [viewInvoice, setViewInvoice] = useState(null),
+    [pendingReminder, setPendingReminder] = useState(null),
+    [reminderTarget, setReminderTarget] = useState(null);
   const heading = useRef(null);
   const importTrigger = useRef(null);
   const restoreImportFocus = useRef(false);
   const pageFromPicker = useRef(null);
   const ready = !!data && !!auth?.authenticated;
+  function openReminder(section) {
+    setPendingReminder(null);
+    setPage(section === "jobs" ? "Today" : "Overview");
+    setReminderTarget({ section });
+  }
+  useEffect(() => {
+    if (!ready || !navigator.serviceWorker) return;
+    const receive = ({ data: message }) => {
+      if (message?.type !== "studio-reminder" || !["jobs", "payments"].includes(message.section)) return;
+      if (importBooking || document.querySelector("dialog[open]")) setPendingReminder(message.section);
+      else openReminder(message.section);
+    };
+    navigator.serviceWorker.addEventListener("message", receive);
+    return () => navigator.serviceWorker.removeEventListener("message", receive);
+  }, [ready, importBooking]);
   useEffect(() => {
     document.title = `${ready ? page : "Studio"} | ${publicData.settings.businessName}`;
   }, [ready, page, publicData.settings.businessName]);
   useEffect(() => {
     if (!ready) return;
-    if (reminder.current === "jobs" || reminder.current === "payments") {
-      const section = reminder.current === "jobs" ? "today-reminders" : "money-alerts-title";
+    const sectionName = reminderTarget?.section || reminder.current;
+    if (sectionName === "jobs" || sectionName === "payments") {
+      const section = sectionName === "jobs" ? "today-reminders" : "money-alerts-title";
       const target = document.getElementById(section);
       target?.focus();
       target?.scrollIntoView();
@@ -72,9 +90,10 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       url.searchParams.delete("reminder");
       history.replaceState(history.state, "", url);
       reminder.current = null;
+      if (reminderTarget) setReminderTarget(null);
     } else if (pageFromPicker.current !== page) heading.current?.focus();
     pageFromPicker.current = null;
-  }, [ready, page]);
+  }, [ready, page, reminderTarget]);
   useEffect(() => {
     setStored("sessionStorage", "rien-studio-page", page);
   }, [page]);
@@ -364,6 +383,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+          )}
+          {pendingReminder && (
+            <section className="panel padded" aria-label="Studio reminder">
+              <p role="status">A Studio reminder is ready. Finish or close your draft before opening it.</p>
+              <Button type="button" secondary disabled={importBooking} onClick={() => openReminder(pendingReminder)}>Open reminder</Button>
+              <button type="button" className="text-button" onClick={() => setPendingReminder(null)}>Dismiss</button>
+            </section>
           )}
           {page === "Today" && (
             <StudioToday data={data} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />

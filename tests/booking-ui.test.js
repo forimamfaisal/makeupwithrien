@@ -146,6 +146,19 @@ test("Studio offers installation help and per-device notification controls", {
   await page.locator("#money-alerts-title:focus").waitFor();
   await page.goto(base + "/studio?reminder=jobs");
   await page.locator("#today-reminders:focus").waitFor();
+  await page.getByRole("combobox").selectOption("Overview");
+  await page.getByRole("button", { name: "New invoice" }).click();
+  const draft = page.getByRole("dialog");
+  const client = draft.getByLabel("Client name");
+  await client.fill("Unsaved TEST draft");
+  const deliver = () => page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", {
+    data: { type: "studio-reminder", section: "jobs" },
+  })));
+  await deliver();
+  assert.equal(await client.inputValue(), "Unsaved TEST draft");
+  await draft.getByRole("button", { name: "Close dialog" }).click();
+  await page.getByRole("button", { name: "Open reminder" }).click();
+  await page.locator("#today-reminders:focus").waitFor();
   await page.goto(base + "/");
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);
