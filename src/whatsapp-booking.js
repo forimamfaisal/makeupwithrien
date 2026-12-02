@@ -85,9 +85,25 @@ const categoryAliases = {
 function serviceMatches(text, services) {
   const normalized = normalize(text);
   const exact = services.filter(({ name }) => includesWords(normalized, normalize(name)));
-  if (exact.length) return exact.filter(({ name }) => !exact.some((other) =>
-    other.name !== name && includesWords(normalize(other.name), normalize(name)) &&
-    !includesWords(normalized.replaceAll(normalize(other.name), " "), normalize(name)))).map(({ id }) => id);
+  if (exact.length) {
+    const distinct = exact.filter(({ name }) => !exact.some((other) =>
+      other.name !== name && includesWords(normalize(other.name), normalize(name)) &&
+      !includesWords(normalized.replaceAll(normalize(other.name), " "), normalize(name))));
+    return distinct.flatMap(({ id, name, category }) => {
+      const base = normalize(name);
+      const requestsRetouch = !/\bretouch\b/i.test(name) &&
+        ["retouch", "with retouch", "dengan retouch", "pakai retouch", "plus retouch", "tambah retouch"]
+          .some((modifier) => includesWords(normalized, base + " " + modifier));
+      if (!requestsRetouch) return [id];
+      const hair = /(?:hairdo|hijabdo)/i.test(name.slice(category?.length ?? 0));
+      const upgrades = services.filter((item) => {
+        const variant = item.name.slice(category?.length ?? 0);
+        return item.category === category && /\bretouch\b/i.test(variant) &&
+          /(?:hairdo|hijabdo)/i.test(variant) === hair;
+      });
+      return upgrades.length === 1 ? [upgrades[0].id] : [];
+    });
+  }
   const named = services.filter(({ category }) => category &&
     category.split("/").some((part) => includesWords(normalized, normalize(part))));
   const pool = named.length ? named : services.filter(({ category }) =>

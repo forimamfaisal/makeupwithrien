@@ -60,3 +60,10 @@ test("matches active exact packages including retouch, not a shorter package pre
   const custom = { name: "Demo Custom Package", id: "custom", category: "Custom", active: true };
   assert.equal(parse("I'd like Demo Custom Package", [custom]).fields.serviceId.value, "custom");
 });
+
+test("a retouch modifier upgrades a named package while preserving its hair option", () => {
+  assert.equal(parse("The Graduate Makeup Only + retouch").fields.serviceId?.value, String(services[7].id));
+  assert.equal(parse("The Graduate Makeup + Hairdo / Hijabdo plus retouch").fields.serviceId?.value, String(services[9].id));
+  assert.equal(parse("The Graduate Makeup Only without retouch").fields.serviceId?.value, String(services[6].id));
+  assert.equal(parse("The Graduate Makeup Only + retouch", services.filter((item) => item.id !== services[7].id)).fields.serviceId, undefined);
+});
