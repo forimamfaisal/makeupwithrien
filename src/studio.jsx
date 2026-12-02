@@ -57,6 +57,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null),
     [pendingReminder, setPendingReminder] = useState(null),
+    [settingsDirty, setSettingsDirty] = useState(false),
     [reminderTarget, setReminderTarget] = useState(null),
     [jobDate, setJobDate] = useState(() => agendaDate(reminder.current));
   const heading = useRef(null);
@@ -75,12 +76,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     if (!ready || !navigator.serviceWorker) return;
     const receive = ({ data: message }) => {
       if (message?.type !== "studio-reminder" || !["jobs", "payments"].includes(message.section)) return;
-      if (importBooking || document.querySelector("dialog[open]")) setPendingReminder(message);
+      if (importBooking || settingsDirty || document.querySelector("dialog[open]")) setPendingReminder(message);
       else openReminder(message);
     };
     navigator.serviceWorker.addEventListener("message", receive);
     return () => navigator.serviceWorker.removeEventListener("message", receive);
-  }, [ready, importBooking]);
+  }, [ready, importBooking, settingsDirty]);
   useEffect(() => {
     document.title = `${ready ? page : "Studio"} | ${publicData.settings.businessName}`;
   }, [ready, page, publicData.settings.businessName]);
@@ -396,7 +397,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {pendingReminder && (
             <section className="panel padded" aria-label="Studio reminder">
               <p role="status">A Studio reminder is ready. Finish or close your draft before opening it.</p>
-              <Button type="button" secondary disabled={importBooking} onClick={() => openReminder(pendingReminder)}>Open reminder</Button>
+              <Button type="button" secondary disabled={importBooking || settingsDirty} onClick={() => openReminder(pendingReminder)}>Open reminder</Button>
               <button type="button" className="text-button" onClick={() => setPendingReminder(null)}>Dismiss</button>
             </section>
           )}
@@ -507,6 +508,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {page === "Settings" && (
             <Settings
               data={data}
+              onDirtyChange={setSettingsDirty}
               action={async (...args) => {
                 const ok = await action(...args);
                 if (ok) await refreshPublic();
@@ -2842,9 +2844,17 @@ function Availability({ data, action, onSettings }) {
     </div>
   );
 }
-function Settings({ data, action }) {
+function Settings({ data, action, onDirtyChange }) {
   const [v, setV] = useState(data.settings),
+    [saved, setSaved] = useState(data.settings),
     [busy, setBusy] = useState(false);
+  const dirty = Object.keys(v).some((key) => key === "openDays"
+    ? v.openDays.length !== saved.openDays.length || v.openDays.some((day) => !saved.openDays.includes(day))
+    : v[key] !== saved[key]);
+  useLayoutEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const change = (key, value) => setV((x) => ({ ...x, [key]: value }));
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return (
@@ -2852,7 +2862,7 @@ function Settings({ data, action }) {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        await action("/settings", v, "PUT", "Studio settings saved");
+        if (await action("/settings", v, "PUT", "Studio settings saved")) setSaved(v);
         setBusy(false);
       }}
     >

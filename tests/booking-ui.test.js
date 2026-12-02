@@ -169,6 +169,17 @@ test("Studio offers installation help and per-device notification controls", {
   assert.match(await jobsHeading.textContent(), /^Jobs for /);
   await page.getByRole("button", { name: "Back to today’s jobs" }).click();
   await page.getByRole("heading", { name: "Today’s jobs" }).waitFor();
+  await page.getByRole("combobox").selectOption("Settings");
+  const tagline = page.getByLabel("Tagline", { exact: true });
+  await tagline.fill("Synthetic unsaved tagline");
+  await deliver();
+  const openReminder = page.getByRole("button", { name: "Open reminder" });
+  await openReminder.waitFor();
+  assert.equal(await openReminder.isDisabled(), true);
+  assert.equal(await tagline.inputValue(), "Synthetic unsaved tagline");
+  await page.getByRole("button", { name: "Save studio settings" }).click();
+  await openReminder.click();
+  await page.locator("#today-reminders:focus").waitFor();
   await page.goto(base + "/");
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);
