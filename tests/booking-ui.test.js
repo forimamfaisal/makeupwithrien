@@ -2026,6 +2026,70 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("Studio month shows local bookings, availability, and opt-in sample Google busy times", async () => {
+    const page = await newPage(390);
+    try {
+      assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
+      const today = "2026-12-07";
+      const template = {
+        date: today, duration: 120, service_name: service.name, price: service.price,
+        phone: "+620000000000", email: "", address: "TEST Studio",
+      };
+      await page.route(base + "/api/studio", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.today = today;
+        data.settings.openDays = [1, 2, 3, 4, 5, 6];
+        data.blockedDates = ["2026-12-08"];
+        data.bookings = [
+          { ...template, id: "TEST-MONTH-A", date: today, time: "09:00", duration: 120, name: "TEST Calendar", status: "confirmed" },
+          { ...template, id: "TEST-MONTH-B", date: today, time: "13:00", name: "TEST Cancelled", status: "cancelled" },
+        ];
+        await route.fulfill({ response, json: data });
+      });
+
+      await page.goto(base + "/studio");
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Bookings");
+      await page.getByRole("button", { name: "Month", exact: true }).click();
+      const grid = page.getByRole("table", { name: "December 2026" });
+      const agenda = page.getByRole("region", { name: "Day agenda" });
+      const selected = grid.getByRole("button", { name: "Monday, December 7, 1 confirmed", exact: true });
+      assert.equal(await selected.getAttribute("aria-current"), "date");
+      assert.equal(await grid.getByRole("columnheader").first().innerText(), "Mon");
+      await agenda.getByText("09:00–11:00").waitFor();
+      assert.equal(await agenda.getByText("TEST Cancelled").count(), 0);
+      await agenda.getByText("TEST Calendar", { exact: true }).click();
+      await agenda.getByRole("heading", { name: "TEST Calendar" }).waitFor();
+      await selected.focus();
+      await selected.press("ArrowRight");
+      const blocked = grid.getByRole("button", { name: "Tuesday, December 8, Blocked date" });
+      assert.equal(await blocked.getAttribute("aria-pressed"), "true");
+      assert.equal(await blocked.evaluate((node) => node === document.activeElement), true);
+      await agenda.getByText("Blocked date", { exact: true }).waitFor();
+      await agenda.getByText("Nothing scheduled for this day.").waitFor();
+      await grid.getByRole("button", { name: "Sunday, December 13, Studio closed" }).click();
+      await agenda.getByText("Studio closed", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Next month" }).click();
+      await page.getByRole("table", { name: "January 2027" }).waitFor();
+      await page.getByRole("button", { name: "Today", exact: true }).click();
+      await grid.getByRole("button", { name: "Wednesday, December 9", exact: true }).click();
+      assert.equal(await agenda.getByText("Busy · Google", { exact: true }).count(), 0);
+
+      await page.goto(base + "/studio?calendarPreview=1");
+      await page.getByRole("button", { name: "Month", exact: true }).click();
+      await grid.getByRole("button", { name: "Wednesday, December 9, Busy · Google" }).click();
+      await agenda.getByText("Busy · Google", { exact: true }).waitFor();
+      await agenda.getByText("11:30–13:00").waitFor();
+
+      await page.getByRole("combobox", { name: /^Studio section/ }).selectOption("Settings");
+      const connect = page.getByRole("button", { name: "Connect Google Calendar" });
+      assert.equal(await connect.isDisabled(), true);
+      await page.getByText("Sample only. No account is connected.").waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("Overview queues tomorrow’s confirmed appointments in Studio time", async () => {
     const page = await newPage(390, { timezoneId: "America/Los_Angeles" });
     try {
