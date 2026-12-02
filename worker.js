@@ -24,6 +24,9 @@ export default {
       case "*/15 * * * *":
         ctx.waitUntil(Promise.resolve(app.locals.syncGoogle()));
         break;
+      case "0 19 * * *":
+        ctx.waitUntil(app.locals.copyToGoogleSheets());
+        break;
     }
   },
   fetch(request, env, ctx) {

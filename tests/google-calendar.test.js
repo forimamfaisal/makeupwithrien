@@ -120,6 +120,7 @@ async function connect(fake, { owner, base }) {
   assert.deepEqual(params.get("scope").split(" "), [
     "https://www.googleapis.com/auth/calendar.app.created",
     "https://www.googleapis.com/auth/calendar.freebusy",
+    "https://www.googleapis.com/auth/drive.file",
   ]);
   const before = fake.calls.length;
   const bad = await owner("/google/callback?state=bad&code=studio-code");
