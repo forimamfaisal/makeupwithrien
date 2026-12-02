@@ -6,7 +6,7 @@ import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studi
 import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
-import { InvoicePaper, invoiceCancellationNotice } from "./invoice-paper.jsx";
+import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
@@ -85,10 +85,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const importTrigger = useRef(null);
   const restoreImportFocus = useRef(false);
   const pageFromTabBar = useRef(null);
+  const invoiceOpener = useRef(null);
   const lastReminder = useRef(null);
   const ready = !!data && !!auth?.authenticated;
   const settingsDirty = settingsDraft !== null;
   function changePage(title, fromTabBar = false) {
+    setViewInvoice(null);
     const url = new URL(location.href);
     const current = sectionFromURL(url) ?? page;
     if (title !== current) {
@@ -103,6 +105,17 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     }
     setPage(title);
     setError("");
+  }
+  function openInvoice(id) {
+    invoiceOpener.current = document.activeElement;
+    setViewInvoice(id);
+  }
+  function closeInvoice() {
+    setViewInvoice(null);
+    requestAnimationFrame(() => {
+      if (invoiceOpener.current?.isConnected) invoiceOpener.current.focus();
+      else heading.current?.focus();
+    });
   }
   useEffect(() => {
     const restoreSection = () => {
@@ -294,7 +307,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   function invoiceFromBooking(b) {
     const existing = data.invoices.find((i) => i.booking_id === b.id);
     if (existing) {
-      setViewInvoice(existing.id);
+      openInvoice(existing.id);
       return;
     }
     setInvoice({
@@ -366,6 +379,18 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           </div>
         </header>
         <div className="workspace-content">
+          {viewInvoice && (
+            <InvoiceDetail
+              key={viewInvoice}
+              invoice={data.invoices.find((i) => i.id === viewInvoice)}
+              settings={s}
+              payments={(data.paymentHistory || data.payments).filter((p) => p.invoice_id === viewInvoice)}
+              onClose={closeInvoice}
+              origin={page}
+              action={action}
+            />
+          )}
+          <div hidden={!!viewInvoice}>
           <div className="workspace-title" hidden={page === "Bookings" && importBooking}>
             <div>
               <h1 ref={heading} tabIndex={-1}>{page === "Overview" ? "Welcome to your studio." : page}</h1>
@@ -450,7 +475,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             </section>
           )}
           {page === "Today" && (
-            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={setViewInvoice} />
+            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={openInvoice} />
           )}
           {page === "Overview" && (
             <Overview
@@ -458,7 +483,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               setPage={changePage}
               action={action}
               invoiceFromBooking={invoiceFromBooking}
-              onViewInvoice={setViewInvoice}
+              onViewInvoice={openInvoice}
             />
           )}
           {page === "Bookings" && (importBooking ? (
@@ -490,12 +515,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {page === "Invoices" && (
             <Invoices
               data={data}
-              onView={setViewInvoice}
+              onView={openInvoice}
               onNew={fromTrigger(() => setInvoice(emptyInvoice(today)))}
             />
           )}
           {page === "Income" && (
-            <Income data={data} onView={setViewInvoice} action={action} />
+            <Income data={data} onView={openInvoice} action={action} />
           )}
           {page === "Services" && (
             data.services.length ? (
@@ -583,6 +608,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             </>
           )}
           {page === "App & reminders" && <StudioAppSettings />}
+          </div>
           <footer className="workspace-footer">
             <span>{s.businessName} · Private Studio</span>
             <span>{timezoneLabel(s.timezone)} · {s.currency}</span>
@@ -654,6 +680,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             setInvoice(null);
             await load();
             changePage("Invoices");
+            invoiceOpener.current = null;
             setViewInvoice(d.id);
             showToast("Invoice created");
           }}
@@ -672,17 +699,6 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             await refreshPublic();
             showToast("Service saved");
           }}
-        />
-      )}
-      {viewInvoice && (
-        <InvoiceDetail
-          invoice={data.invoices.find((i) => i.id === viewInvoice)}
-          settings={s}
-          payments={(data.paymentHistory || data.payments).filter(
-            (p) => p.invoice_id === viewInvoice,
-          )}
-          onClose={() => setViewInvoice(null)}
-          action={action}
         />
       )}
     </div>
@@ -2145,13 +2161,19 @@ function InvoiceForm({ initial, appointmentDate, currency, onClose, onSave }) {
     </Modal>
   );
 }
-function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
+function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments }) {
   const [payment, setPayment] = useState(""),
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
     [thanks, setThanks] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [preview, setPreview] = useState(false);
+  const heading = useRef(null);
+  useLayoutEffect(() => {
+    heading.current?.focus();
+    window.scrollTo(0, 0);
+  }, [preview]);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
   const cancelled = i.booking_status === "cancelled";
@@ -2232,11 +2254,44 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
       setBusy(false);
     }
   }
+  if (preview) return (
+    <section className="owner-invoice">
+      <Button secondary onClick={() => setPreview(false)}><ArrowLeft size={16} aria-hidden="true" /> Back to invoice details</Button>
+      <h1 ref={heading} tabIndex={-1}>Client invoice preview</h1>
+      <InvoicePaper invoice={i} settings={s} payments={payments.filter((p) => !p.voided_at)} />
+      <a className="button secondary" href={url} target="_blank" rel="noreferrer">
+        <Download size={16} aria-hidden="true" /> View / save PDF
+      </a>
+      <p className="small-copy muted">This link is private. Share it only with the intended client.</p>
+    </section>
+  );
   return (
-    <Modal title="Invoice details." onClose={onClose} wide>
-      <InvoicePaper
-        invoice={i}
-        settings={s}
+    <section className="owner-invoice">
+      <Button secondary onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /> Back to {origin}</Button>
+      <div>
+        <h1 ref={heading} tabIndex={-1}>Invoice details.</h1>
+        <p>{i.client} · {i.id}</p>
+      </div>
+      <section className="panel padded owner-invoice-summary" aria-label="Invoice summary">
+        <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
+        {cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
+        {i.paid < i.amount && (
+          <form className="payment-form" onSubmit={pay}>
+            <MoneyField label={`Record payment (${s.currency})`} currency={s.currency}
+              min="1" step="1" max={i.amount - i.paid} value={payment}
+              onChange={(e) => setPayment(e.target.value)} placeholder="Amount received" required />
+            <Field label="Payment date" type="date" value={paymentDate}
+              onChange={(e) => setPaymentDate(e.target.value)} required />
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Record payment"} <Check size={16} aria-hidden="true" />
+            </Button>
+          </form>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+      <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>
+      <InvoicePaymentHistory
+        currency={s.currency}
         payments={payments}
         onVoid={(p) => {
           const reason = prompt(
@@ -2285,14 +2340,6 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
             <Copy size={16} aria-hidden="true" />
             {copied ? "Link copied" : "Copy link"}
           </Button>
-          <a
-            className="button secondary"
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Download size={16} aria-hidden="true" /> View / save PDF
-          </a>
         </div>
         {!i.phone && (
           <p className="small-copy muted">
@@ -2325,38 +2372,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, action, payments }) {
           </a>
         </div>
       )}
-      {i.paid < i.amount && (
-        <form className="payment-form" onSubmit={pay}>
-          <MoneyField
-            label={`Record payment (${s.currency})`}
-            currency={s.currency}
-            type="number"
-            min="1"
-            step="1"
-            max={i.amount - i.paid}
-            value={payment}
-            onChange={(e) => setPayment(e.target.value)}
-            placeholder="Amount received"
-            required
-          />
-          <Field
-            label="Payment date"
-            type="date"
-            value={paymentDate}
-            onChange={(e) => setPaymentDate(e.target.value)}
-            required
-          />
-          <Button secondary type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Record payment"} <Check size={16} aria-hidden="true" />
-          </Button>
-        </form>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </Modal>
+    </section>
   );
 }
 const monthName = (month, options = { month: "long", year: "numeric" }) =>

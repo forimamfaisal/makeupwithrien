@@ -3189,6 +3189,30 @@ td small {
   font-size: 14px;
 }
 
+.owner-invoice {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.owner-invoice :is(h1, p) {
+  margin: 0;
+}
+
+.owner-invoice > :is(.panel, .invoice-paper, .invoice-share, .payment-history, .payment-thanks) {
+  width: 100%;
+  min-width: 0;
+}
+
+.owner-invoice-summary > p {
+  margin-top: 8px;
+}
+
+.owner-invoice .payment-form {
+  margin-top: 12px;
+}
+
 .payment-thanks p {
   margin: 0;
 }

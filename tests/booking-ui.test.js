@@ -1763,9 +1763,13 @@ test("browser booking and Studio regressions", {
         [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit location" }), "Makeup location"],
       ]) {
         await control.click();
-        const dialog = page.getByRole("dialog", { name: title });
+        const dialog = title === "Invoice details." ? page.getByRole("main") : page.getByRole("dialog", { name: title });
         await dialog.waitFor();
         if (title === "Invoice details.") {
+          const summary = dialog.getByRole("region", { name: "Invoice summary" });
+          await summary.getByText("Balance due", { exact: false }).waitFor();
+          assert.ok(await summary.getByRole("button", { name: "Record payment" }).isVisible());
+          await dialog.getByRole("button", { name: "Preview client invoice" }).click();
           await page.setViewportSize({ width: 320, height: 844 });
           const amounts = dialog.locator(".invoice-item strong, .invoice-calculation p > :last-child, .payment-history strong");
           assert.ok(await amounts.count() >= 4);
@@ -1781,9 +1785,13 @@ test("browser booking and Studio regressions", {
           assert.equal(await invoiceNumber.evaluate((node) => getComputedStyle(node).whiteSpace), "nowrap");
           assert.equal(await dialog.locator(".invoice-paper-top").evaluate((node) => getComputedStyle(node).flexDirection), "column");
           await page.setViewportSize({ width: 390, height: 844 });
+          await dialog.getByRole("button", { name: "Back to invoice details" }).click();
+          await dialog.getByRole("button", { name: "Back to Bookings" }).click();
+        } else {
+          await dialog.getByRole("button", { name: "Close dialog" }).click();
+          await dialog.waitFor({ state: "hidden" });
         }
-        await dialog.getByRole("button", { name: "Close dialog" }).click();
-        await dialog.waitFor({ state: "hidden" });
+        await control.evaluate((node) => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         assert.ok(await control.evaluate((node) => node === document.activeElement));
       }
       await tapSection(page, "Invoices");
@@ -1797,13 +1805,13 @@ test("browser booking and Studio regressions", {
       const bookingInvoice = page.getByRole("dialog", { name: "Create a booking invoice." });
       await bookingInvoice.getByRole("textbox", { name: /Down payment/ }).fill("");
       await bookingInvoice.getByRole("button", { name: "Create unpaid invoice" }).click();
-      await page.getByRole("dialog", { name: "Invoice details." }).getByText("Unpaid", { exact: true }).waitFor();
+      await page.getByRole("region", { name: "Invoice summary" }).getByText("Unpaid", { exact: true }).waitFor();
       const { invoices } = await (await page.request.get(base + "/api/studio")).json();
       const linked = invoices.find((entry) => entry.booking_id === draft);
       assert.equal(linked.paid, 0);
       assert.equal(linked.amount, service.price);
 
-      await page.getByRole("dialog", { name: "Invoice details." }).getByRole("button", { name: "Close dialog" }).click();
+      await page.getByRole("button", { name: "Back to Invoices" }).click();
       await tapSection(page, "Bookings");
       await page.route(base + "/api/studio", async (route) => {
         const response = await route.fetch();
@@ -2821,7 +2829,8 @@ ${transfer}Terima kasih dear🤍`);
         }
         await studio.getByRole("button", { name: "Invoices", exact: true }).click();
         await studio.getByRole("button", { name, exact: true }).click();
-        const dialog = studio.getByRole("dialog");
+        const dialog = studio.getByRole("main");
+        await dialog.getByRole("button", { name: "Preview client invoice" }).click();
         assert.equal((await dialog.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
         const studioInvoice = await dialog.locator(".invoice-paper").innerText();
         assert.equal(studioInvoice.includes("Please do not make a payment for this invoice."), cancelled, status);
@@ -2830,6 +2839,7 @@ ${transfer}Terima kasih dear🤍`);
         assert.equal(/^Due /m.test(studioInvoice), !cancelled, status);
         assert.match(studioInvoice, /Payment received\s+Rp\s*100[.,]000/);
         assert.match(studioInvoice, /Payment history[\s\S]+Rp\s*100[.,]000/);
+        await dialog.getByRole("button", { name: "Back to invoice details" }).click();
         await dialog.getByRole("button", { name: "Open in WhatsApp" }).click();
         const draftUrl = new URL(await studio.evaluate(() => window.invoiceDraftUrl));
         const draft = draftUrl.searchParams.get("text");
@@ -2885,14 +2895,16 @@ ${transfer}Terima kasih dear🤍`);
       const row = page.locator(".booking-row").filter({ hasText: name });
       await row.getByText("Cancelled", { exact: true }).waitFor();
       await row.getByRole("button", { name: "View invoice", exact: true }).click();
-      const paper = page.getByRole("dialog").locator(".invoice-paper");
+      const main = page.getByRole("main");
+      assert.ok(await main.getByRole("button", { name: "Correct entry" }).isVisible());
+      await main.getByRole("button", { name: "Preview client invoice" }).click();
+      const paper = main.locator(".invoice-paper");
       await paper.getByText("Cancelled", { exact: true }).waitFor();
       const text = await paper.innerText();
       assert.match(text, /Please do not make a payment for this invoice\./);
       assert.ok(!text.includes(bankDetails));
       assert.doesNotMatch(text, /^Due |Balance due|Payment details/im);
       assert.match(text, /Payment history[\s\S]+Rp\s*100[.,]000/);
-      assert.ok(await paper.getByRole("button", { name: "Correct entry" }).isVisible());
       await saveShot(page, "studio-expired-invoice", { fullPage: true });
     } finally {
       await page.context().close();
