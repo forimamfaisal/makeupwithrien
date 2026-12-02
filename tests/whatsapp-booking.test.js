@@ -127,6 +127,17 @@ test("a grouped phone number is not split at an internal 08 prefix", () => {
   }
 });
 
+test("dash- and dot-separated complete WhatsApp numbers are conflicts", () => {
+  for (const text of [
+    "Phone: 080000000001-080000000002",
+    "Phone: 080000000001.080000000002",
+    "Phone: 0800-0000-0001-0800-0000-0890",
+    "Phone: +62 800.0000.0001.0800.0000.0002",
+  ]) {
+    assert.deepEqual(parse(text).fields.phone, { conflict: true });
+  }
+});
+
 const bookingPrompt = `Baik kak, untuk booking boleh dibantu infokan:
 
 Nama :

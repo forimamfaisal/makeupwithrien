@@ -131,7 +131,10 @@ function serviceMatches(text, services) {
 }
 
 function phoneNumbers(text) {
-  return Array.from(text.matchAll(/(?:^|[^\w+])((?:\+?62[ .-]*8|08)(?:[ .()-]*\d){7,11})(?=[ \t]+(?:\+?62[ .-]*8|08)|(?![ .()-]*\d))/g), ([, number]) => {
+  const prefix = "(?:\\+?62[ .-]*8|08)";
+  const digit = "(?:[ .()-]*\\d)";
+  const phone = new RegExp(`(?:^|[^\\w+])(${prefix}${digit}{7,11})(?=[ .()-]+\\s*${prefix}${digit}{7}|[ \\t]+${prefix}${digit}{7}|(?![ .()-]*\\d))`, "g");
+  return Array.from(text.matchAll(phone), ([, number]) => {
     const digits = number.replace(/\D/g, "");
     return digits.startsWith("62") ? "+" + digits : "+62" + digits.slice(1);
   });
