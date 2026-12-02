@@ -1270,6 +1270,9 @@
 }
 
 .calendar-sync-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -1278,9 +1281,11 @@
   font-weight: 700;
 }
 
+.calendar-sync-label[data-connected] { color: var(--success); }
+
 .calendar-sync-body {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
   gap: 16px 32px;
   margin-block: 16px;
@@ -1291,25 +1296,17 @@
 .calendar-sync-directions {
   display: grid;
   gap: 16px;
+  max-width: 65ch;
 }
 
+.calendar-sync-directions:only-child { grid-column: 1 / -1; }
 .calendar-sync dl { margin: 0; }
 .calendar-sync dt { font-weight: 700; }
 .calendar-sync dd { margin: 2px 0 0; color: var(--text-muted); }
 .calendar-sync-directions dt { display: flex; align-items: center; gap: 8px; }
 .calendar-sync-directions dd { padding-left: 26px; }
 
-.calendar-sync-example {
-  padding: 12px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-}
-
-.calendar-sync-example h3 { font-size: 15px; }
-.calendar-sync-example p { display: flex; gap: 4px; align-items: center; margin: 4px 0 12px; }
-.calendar-sync-example p svg { color: var(--success); }
-.calendar-sync-example dl > div + div { margin-top: 6px; }
-.calendar-sync-example small { display: block; margin-top: 12px; color: var(--text-muted); }
+.calendar-sync-message { margin: 12px 0; }
 .calendar-sync-actions { justify-content: start; align-items: center; }
 .calendar-sync-actions .button:disabled { opacity: 1; color: var(--text-muted); background: var(--surface-subtle); cursor: not-allowed; }
 
@@ -3046,4 +3043,18 @@ td small {
 
 .payment-thanks p {
   margin: 0;
+}
+
+.sheets-copy-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 32px;
+  margin-block: 16px;
+  padding-block: 16px;
+  border-block: 1px solid var(--border);
+}
+
+.sheets-copy-error {
+  margin: 0 0 12px;
+  color: var(--error);
 }

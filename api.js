@@ -3,7 +3,10 @@ import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { currentBookingNote } from "./shared/catalog.js";
 import { addDays, todayAtStudio } from "./shared/studio-time.js";
-import { bookingCalendar } from "./shared/booking-calendar.js";
+import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter } from "./shared/booking-calendar.js";
+import { googleCalendar } from "./google-calendar.js";
+import { googleOAuth } from "./google.js";
+import { googleSheets } from "./google-sheets.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -26,6 +29,7 @@ export function createApp({
   testerAccess = () => null,
   mountAssets,
   edge,
+  google,
 }) {
   const db = {
     prepare(sql) {
@@ -51,6 +55,11 @@ export function createApp({
       }),
     );
   const settings = async () => parseSettings(await settingsQuery().all());
+  const oauth = googleOAuth(db, google, { isolateRequests: Boolean(edge) });
+  const googleSync = googleCalendar(db, settings, oauth);
+  app.locals.syncGoogle = googleSync.sync;
+  const sheets = googleSheets(database, oauth);
+  app.locals.copyToGoogleSheets = sheets.copy;
   const getPassword = async () =>
     (await db.prepare("SELECT value FROM settings WHERE key='auth_password'").get())?.value;
   const calendarTokenQuery = () => db.prepare("SELECT value FROM settings WHERE key='auth_calendar_token'");
@@ -116,7 +125,7 @@ export function createApp({
       minute: "2-digit",
       hourCycle: "h23",
     }).format(new Date());
-  async function availability(date, duration, s, ready = "", excludeId = "") {
+  async function availability(date, duration, s, ready = "", excludeId = "", ignoreGoogle = false) {
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
     if (date < today) return { slots: [], reason: "This date has passed." };
@@ -131,7 +140,7 @@ export function createApp({
       minutes(s.hoursStart) + duration <= minutes(s.hoursEnd) &&
       minutes(s.hoursStart) + duration > minutes(ready)
     ) {
-      const withoutDeadline = await availability(date, duration, s, "", excludeId);
+      const withoutDeadline = await availability(date, duration, s, "", excludeId, ignoreGoogle);
       if (!withoutDeadline.slots.length) return withoutDeadline;
       return {
         slots: [],
@@ -146,6 +155,12 @@ export function createApp({
       .all(date, excludeId);
     const result = [];
     const cutoff = date === today ? minutes(nowAtStudio(s.timezone)) : -1;
+    const buffer = s.bufferMinutes * 60000;
+    const formatter = !ignoreGoogle && googleSync.configured ? studioOffsetFormatter(s.timezone) : null;
+    const busy = formatter ? await googleSync.busyBetween(
+      studioInstant(date, 0, formatter) - buffer,
+      studioInstant(date, 1440, formatter) + buffer,
+    ) : [];
     const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
     for (
       let start = minutes(s.hoursStart);
@@ -153,6 +168,10 @@ export function createApp({
       start += 30
     ) {
       if (start <= cutoff) continue;
+      if (busy.length) {
+        const [from, until] = studioInterval(date, start, duration, formatter);
+        if (busy.some((block) => block.start_ms < until + buffer && block.end_ms > from - buffer)) continue;
+      }
       if (
         !bookings.some(
           (b) =>
@@ -181,6 +200,9 @@ export function createApp({
       AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
       AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
     )
+    ${googleSync.configured ? `AND NOT EXISTS (
+      SELECT 1 FROM google_calendar_busy WHERE start_ms < ? AND end_ms > ?
+    )` : ""}
   `;
   function slotCheckParams(date, time, duration, s, excludeId = "") {
     const schedule = Object.fromEntries(
@@ -188,7 +210,13 @@ export function createApp({
         .map((key) => [key, JSON.stringify(s[key])]),
     );
     const start = minutes(time);
-    return [date, JSON.stringify(schedule), date, excludeId, start + duration + s.bufferMinutes, s.bufferMinutes, start];
+    const args = [date, JSON.stringify(schedule), date, excludeId, start + duration + s.bufferMinutes, s.bufferMinutes, start];
+    if (googleSync.configured) {
+      const [from, until] = studioInterval(date, start, duration, studioOffsetFormatter(s.timezone));
+      const buffer = s.bufferMinutes * 60000;
+      args.push(until + buffer, from - buffer);
+    }
+    return args;
   }
   const canRequestChange = (b, s) =>
     ["pending", "confirmed"].includes(b.status) &&
@@ -446,6 +474,7 @@ export function createApp({
       if (!Number.isInteger(count) || count < 1 || count > 14) {
         throw error(400, "Choose between 1 and 14 days.");
       }
+      await googleSync.refreshIfStale(s);
       const dates = Array.from({ length: count }, (_, i) => addDays(req.query.date, i));
       const entries = await Promise.all(
         dates.map(async (date) => [date, await availability(date, quote.duration, s, ready)]),
@@ -453,6 +482,7 @@ export function createApp({
       res.json({ days: Object.fromEntries(entries) });
       return;
     }
+    await googleSync.refreshIfStale(s);
     res.json(await availability(req.query.date, quote.duration, s, ready));
   });
   app.post("/api/bookings", limit, async (req, res) => {
@@ -569,6 +599,18 @@ export function createApp({
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(randomBytes(24).toString("hex"));
     res.json({ ok: true });
   });
+  const googleOwner = oauth.mount(app, auth, (req) =>
+    `${edge ? req.get("x-forwarded-proto") : req.protocol}://${req.get("host")}/api/google/callback`);
+  app.post("/api/google/sync", auth, googleOwner, async (req, res) => {
+    if (!(await googleSync.status(false)).connected) throw error(409, "Connect Google Calendar first.");
+    if (!(await googleSync.sync())) throw error(502, "Google Calendar could not sync. Try again.");
+    res.json({ ok: true });
+  });
+  app.post("/api/google/sheets/copy", auth, googleOwner, async (req, res) => {
+    if (!(await sheets.status()).connected) throw error(409, "Connect Google to allow the Sheets copy first.");
+    if (!(await sheets.copy())) throw error(502, "Google Sheets didn’t accept the copy. Try again in a few minutes.");
+    res.json({ ok: true });
+  });
   app.get("/api/studio", auth, async (req, res) => {
     const isOwner = !res.locals.studioSession.is_tester;
     const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, changeRequests, calendar] =
@@ -596,6 +638,8 @@ export function createApp({
       services,
       blockedDates: blockedDates.map((x) => x.date),
       settings: s,
+      google: await googleSync.status(isOwner),
+      ...(isOwner ? { googleBusy: await googleSync.localBusy(s), googleSheets: await sheets.status() } : {}),
       ...(isOwner ? { calendarPath: calendar[0] ? `/api/calendar/${calendar[0].value}.ics` : null } : {}),
       today: todayAtStudio(s.timezone),
       now: nowAtStudio(s.timezone),
@@ -638,6 +682,7 @@ export function createApp({
       if (current?.status !== "pending") throw error(409, alreadyReviewed);
       throw error(409, reschedule ? changeSlotUnavailable : changeIneligible);
     }
+    await googleSync.syncBooking(booking.id);
     res.json({ ok: true });
   });
   app.patch("/api/bookings/:id/address", auth, async (req, res) => {
@@ -649,6 +694,7 @@ export function createApp({
     const mapsUrl = mapsLink(req.body.maps_url ?? booking.maps_url);
     await db.prepare("UPDATE bookings SET address=?, patokan=?, maps_url=? WHERE id=?")
       .run(address, patokan, mapsUrl, req.params.id);
+    await googleSync.syncBooking(req.params.id);
     res.json({ ok: true });
   });
   app.patch("/api/bookings/:id", auth, async (req, res) => {
@@ -669,10 +715,16 @@ export function createApp({
       throw error(409, "The appointment time changed. Refresh Bookings and review the new time before confirming.");
     if (status === "confirmed" && b.status !== "confirmed") {
       const s = await settings();
-      if (!(await availability(b.date, b.duration, s)).slots.includes(b.time))
+      const available = () => availability(b.date, b.duration, s);
+      const googleConflict = async () => googleSync.configured &&
+        (await availability(b.date, b.duration, s, "", "", true)).slots.includes(b.time) &&
+        !(await available()).slots.includes(b.time);
+      const googleMessage = "Rien's Google Calendar shows her busy then.";
+      if (!(await available()).slots.includes(b.time))
         throw error(
           409,
-          "This time is no longer available. Contact the client to agree on another time before confirming.",
+          await googleConflict() ? googleMessage :
+            "This time is no longer available. Contact the client to agree on another time before confirming.",
         );
       const confirmed = await db.prepare(`
         UPDATE bookings SET status='confirmed'
@@ -681,8 +733,10 @@ export function createApp({
       if (!confirmed.meta.changes)
         throw error(
           409,
-          "Another appointment now occupies this time. Contact the client before confirming.",
+          await googleConflict() ? googleMessage :
+            "Another appointment now occupies this time. Contact the client before confirming.",
         );
+      await googleSync.syncBooking(b.id);
       return res.json({ ok: true });
     }
     const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
@@ -691,6 +745,7 @@ export function createApp({
       b.status,
     );
     if (!updated.meta.changes) throw error(409, "Booking status changed. Please try again.");
+    await googleSync.syncBooking(b.id);
     res.json({ ok: true });
   });
   app.post("/api/invoices", auth, async (req, res) => {

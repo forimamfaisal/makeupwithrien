@@ -30,6 +30,7 @@ db.exec(readFileSync(join(root, "migrations/0005_booking_change_requests.sql"), 
 db.exec(readFileSync(join(root, "migrations/0006_reschedule_invoice_due.sql"), "utf8"));
 const invoiceDeadlineMigration = readFileSync(join(root, "migrations/0007_reschedule_invoice_h7.sql"), "utf8");
 db.exec(`BEGIN; ${invoiceDeadlineMigration} COMMIT;`);
+db.exec(readFileSync(join(root, "migrations/0009_google_calendar.sql"), "utf8"));
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")
@@ -213,6 +214,13 @@ if (!currentServices.length || untouchedSampleMenu) {
 const port = Number(process.env.PORT || 3000);
 createApp({
   database: sqliteAdapter(db),
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    tokenKey: process.env.GOOGLE_TOKEN_KEY,
+    oauthBase: process.env.GOOGLE_OAUTH_BASE,
+    apiBase: process.env.GOOGLE_API_BASE,
+  },
   testerAccess,
   ownerSetupHash() {
     try {
