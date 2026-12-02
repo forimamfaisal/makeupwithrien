@@ -208,3 +208,13 @@ Besok
   assert.deepEqual(fields.date, { conflict: true });
   assert.deepEqual(parse("Tanggal:\n12 Des 2026").fields.date, { value: "2026-12-12", message: 1 });
 });
+
+test("landmark words within street names are not parsed as label boundaries", () => {
+  for (const text of ["Alamat lokasi: Jalan Landmark Raya 12", "Jalan Landmark Raya 12"]) {
+    assert.deepEqual(parse(text).fields, { address: { value: "Jalan Landmark Raya 12", message: 1 } });
+  }
+  assert.deepEqual(parse("Alamat lokasi: Jalan Landmark Raya 12, patokan: Pintu Contoh").fields, {
+    address: { value: "Jalan Landmark Raya 12", message: 1 },
+    patokan: { value: "Pintu Contoh", message: 1 },
+  });
+});

@@ -214,6 +214,10 @@ function templatePackage({ occasion, hair, retouch, party }, services) {
   };
 }
 
+function splitAddress(value) {
+  return value.split(/\s*,\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)/i, 2);
+}
+
 export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) {
   const today = todayAtStudio(undefined, now);
   const messages = splitMessages(chat);
@@ -244,7 +248,7 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
         for (const phone of phoneNumbers(value)) collectHere("phone", phone);
       }
       if (/^(?:alamat|address)/.test(key)) {
-        const [address, patokan] = value.split(/[,\s]+(?:patokan(?:nya)?|landmark)\s*[:=：]?\s*/i, 2);
+        const [address, patokan] = splitAddress(value);
         collectHere("address", address.trim());
         collectHere("patokan", patokan?.trim());
       }
@@ -274,11 +278,17 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
       const name = line.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^,.;!?]+)/i)?.[1]?.trim();
       if (name && name.length <= 100) collectHere("name", name);
       for (const value of dates(line, date || today)) collectHere("date", value);
+      const street = line.match(/\b((?:jl\.?|jalan)\s+[^;]+)/i)?.[1];
+      if (street) {
+        const [address, patokan] = splitAddress(street);
+        collectHere("address", address.trim());
+        collectHere("patokan", patokan?.trim());
+      }
+      for (const [, patokan] of line.matchAll(/(?:^|;)\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)([^;]+)/gi)) {
+        collectHere("patokan", patokan.trim());
+      }
     }
     for (const phone of phoneNumbers(details)) collectHere("phone", phone);
-    const address = details.match(/\b((?:jl\.?|jalan)\s+[^\n;]+)/i)?.[1];
-    if (address) collectHere("address", address.split(/[,\s]+(?:patokan|landmark)\b/i)[0].trim());
-    collectHere("patokan", details.match(/\b(?:patokan(?:nya)?|landmark)\s*[:=]?\s+([^\n;]+)/i)?.[1]?.trim());
     for (const value of readyTimes(details)) collectHere("readyBy", value);
     for (const match of details.matchAll(/\b(\d{1,2}|satu|dua|tiga|empat|lima|one|two|three|four|five)\s*(?:orang|people|person|pax|org)\b/gi)) {
       const value = countValue(match[1]);
