@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { BellRing, Smartphone } from "lucide-react";
 import { api, Button } from "./ui-shared.jsx";
-import { clearStudioInstallPrompt, studioInstallPrompt } from "./studio-install.js";
+import { clearStudioInstallPrompt, isStudioStandalone, standaloneDisplay, studioInstallPrompt } from "./studio-install.js";
 
 const path = "/studio/push";
-const displayMode = window.matchMedia("(display-mode: standalone)");
-const isStandalone = () => displayMode.matches || navigator.standalone === true;
 const nativeInstall = typeof navigator.install === "function";
 
 function applicationKey(key) {
@@ -29,7 +27,7 @@ async function waitForActiveWorker(registration) {
 }
 
 export default function StudioAppSettings() {
-  const [installed, setInstalled] = useState(isStandalone);
+  const [installed, setInstalled] = useState(isStudioStandalone);
   const [canPrompt, setCanPrompt] = useState(() => Boolean(studioInstallPrompt()));
   const [installStatus, setInstallStatus] = useState("");
   const [registration, setRegistration] = useState(null);
@@ -46,16 +44,16 @@ export default function StudioAppSettings() {
   useEffect(() => {
     const update = () => {
       setCanPrompt(Boolean(studioInstallPrompt()));
-      setInstalled(isStandalone());
+      setInstalled(isStudioStandalone());
     };
     const onInstalled = () => setInstalled(true);
     window.addEventListener("studio-install-change", update);
     window.addEventListener("appinstalled", onInstalled);
-    displayMode.addEventListener("change", update);
+    standaloneDisplay.addEventListener("change", update);
     return () => {
       window.removeEventListener("studio-install-change", update);
       window.removeEventListener("appinstalled", onInstalled);
-      displayMode.removeEventListener("change", update);
+      standaloneDisplay.removeEventListener("change", update);
     };
   }, []);
 

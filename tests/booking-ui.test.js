@@ -121,7 +121,7 @@ test("Studio offers installation help and per-device notification controls", {
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
   assert.equal(href, "/studio.webmanifest");
   const manifest = await (await page.request.get(base + href)).json();
-  assert.deepEqual([manifest.id, manifest.scope, manifest.start_url, manifest.display], ["/studio", "/studio", "/studio", "standalone"]);
+  assert.deepEqual([manifest.id, manifest.scope, manifest.start_url, manifest.display], ["/studio", "/studio", "/studio?app=studio", "standalone"]);
   await page.getByRole("button", { name: "Enable notifications" }).click({ timeout: 5000 });
   await page.getByRole("button", { name: "Send test notification" }).waitFor();
   assert.deepEqual(await (await page.request.post(base + "/api/studio/push/status", { data: { endpoint } })).json(), { saved: true });
@@ -137,6 +137,39 @@ test("Studio offers installation help and per-device notification controls", {
   await page.goto(base + "/");
   assert.equal(await page.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.webmanifest");
   assert.equal(await page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))), false);
+});
+
+test("only a standalone Studio launch hides Studio installation help", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const login = await page.request.post(base + "/api/setup", { data: { password, setupKey } });
+  assert.equal(login.status(), 200);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+  });
+  const settings = page.getByRole("navigation", { name: "Studio sections" }).getByRole("button", { name: "App & reminders" });
+  const installed = page.getByText("Installed on this device", { exact: true });
+  const help = page.getByText(/Add to Home Screen.*16\.4\+/);
+
+  await page.goto(base + "/");
+  await page.locator('footer a[href="/studio"]').click();
+  await settings.click();
+  await help.waitFor({ timeout: 5000 });
+  assert.equal(await installed.count(), 0);
+
+  await page.goto(base + "/studio?app=studio");
+  await installed.waitFor();
+  assert.equal(await help.count(), 0);
+  await page.goto(base + "/studio");
+  await installed.waitFor();
 });
 
 test("browser booking and Studio regressions", {

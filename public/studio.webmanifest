@@ -3,7 +3,7 @@
   "name": "byriendiaa Studio",
   "short_name": "Studio",
   "lang": "en",
-  "start_url": "/studio",
+  "start_url": "/studio?app=studio",
   "scope": "/studio",
   "display": "standalone",
   "background_color": "#F3F1EA",
