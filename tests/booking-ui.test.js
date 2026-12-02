@@ -210,6 +210,23 @@ test("Studio offers installation help and per-device notification controls", {
   await page.getByRole("button", { name: "Open reminder" }).click();
   await page.locator("#today-reminders:focus").waitFor();
   const { today } = await (await page.request.get(base + "/api/studio")).json();
+  const invoice = await page.request.post(base + "/api/invoices", {
+    data: { client: "TEST Reminder invoice", description: "TEST invoice", amount: 100000, date: today, due: today },
+  });
+  assert.ok(invoice.ok());
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Reminder invoice" }).click();
+  const payment = page.getByRole("textbox", { name: /Record payment/ });
+  const paymentDate = page.getByLabel("Payment date");
+  const draftDate = addDays(today, -1);
+  await payment.fill("50000");
+  await paymentDate.fill(draftDate);
+  await deliver();
+  assert.equal(await payment.inputValue(), "50000");
+  assert.equal(await paymentDate.inputValue(), draftDate);
+  await page.getByRole("button", { name: "Back to Invoices" }).click();
+  await page.getByRole("button", { name: "Open reminder" }).click();
+  await page.locator("#today-reminders:focus").waitFor();
   await page.goto(base + "/studio?reminder=jobs&date=" + today);
   const jobsHeading = page.locator("#today-jobs:focus");
   await jobsHeading.waitFor();

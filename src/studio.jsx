@@ -154,12 +154,12 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         else url.searchParams.delete("date");
         history.replaceState(history.state, "", url);
         openReminder(message);
-      } else if (importBooking || settingsDirty || document.querySelector("dialog[open]")) setPendingReminder(message);
+      } else if (importBooking || settingsDirty || viewInvoice || document.querySelector("dialog[open]")) setPendingReminder(message);
       else openReminder(message);
     };
     navigator.serviceWorker.addEventListener("message", receive);
     return () => navigator.serviceWorker.removeEventListener("message", receive);
-  }, [ready, importBooking, settingsDirty, page]);
+  }, [ready, importBooking, settingsDirty, viewInvoice, page]);
   useEffect(() => {
     if (!ready || !googleCallback) return;
     const url = new URL(location.href);
