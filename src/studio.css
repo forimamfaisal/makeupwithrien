@@ -1568,6 +1568,7 @@ td small {
   }
 
   .studio-section-picker {
+    position: relative;
     display: grid;
     gap: 4px;
     font-size: 12px;
@@ -1575,15 +1576,30 @@ td small {
   }
 
   .studio-section-picker select {
+    appearance: none;
     min-height: 44px;
     width: 100%;
     font: inherit;
     font-size: 16px;
     padding: 6px 10px;
+    padding-inline-end: 34px;
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--control-border);
     border-radius: var(--radius-control);
+  }
+
+  .studio-section-picker::after {
+    content: "";
+    position: absolute;
+    inset-block-end: 20px;
+    inset-inline-end: 14px;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(45deg);
+    pointer-events: none;
   }
 
   .sidebar-bottom {

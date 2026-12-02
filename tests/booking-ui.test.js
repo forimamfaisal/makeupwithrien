@@ -2051,6 +2051,9 @@ test("browser booking and Studio regressions", {
       });
       await page.goto(base + "/studio");
       await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
+      const picker = page.getByRole("combobox", { name: "Studio section" });
+      assert.ok((await picker.boundingBox()).height >= 44);
+      assert.equal(await picker.evaluate((element) => getComputedStyle(element).fontSize), "16px");
       const jobs = page.getByRole("region", { name: "Today’s jobs" });
       assert.ok(await jobs.getByText("09:30").isVisible());
       assert.ok(await jobs.getByText("Ready by 11:00").isVisible());
