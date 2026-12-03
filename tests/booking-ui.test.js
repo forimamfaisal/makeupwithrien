@@ -663,7 +663,7 @@ test("desktop navigation keeps every control visible at 200% text size", {
   }
 });
 
-test("phone menu keeps every control in its vertical scroll area at 200% text size", {
+test("phone navigation and header keep every control reachable at 200% text size", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 45000,
 }, async (t) => {
@@ -680,7 +680,9 @@ test("phone menu keeps every control in its vertical scroll area at 200% text si
         document.documentElement.style.fontSize = "200%";
         await document.fonts.ready;
       });
-      await page.locator(".client-header .mobile-menu").click();
+      const nav = page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" });
+      await nav.waitFor();
+      const languageSelect = page.locator(".client-header .header-language select");
       const wordmark = await page.locator(".client-header .logo").evaluate((node) => {
         const range = document.createRange();
         range.selectNodeContents(node.lastElementChild);
@@ -688,12 +690,12 @@ test("phone menu keeps every control in its vertical scroll area at 200% text si
         return { lines: lines.length, left: lines[0].left, right: lines.at(-1).right };
       });
       assert.equal(wordmark.lines, 1, `${width}px ${language}: wordmark wraps`);
-      const toggle = await page.locator(".client-header .mobile-menu").boundingBox();
+      const toggle = await languageSelect.boundingBox();
       assert.ok(wordmark.left >= 0 && wordmark.right <= toggle.x,
-        `${width}px ${language}: wordmark collides with menu button`);
-      assert.ok(await page.locator(".client-header nav").evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+        `${width}px ${language}: wordmark collides with language picker`);
+      assert.ok(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
         `${width}px ${language}: menu requires horizontal scrolling`);
-      for (const control of await page.locator(".client-header nav > a, .client-header nav .menu-language select").all()) {
+      for (const control of [...await nav.getByRole("link").all(), languageSelect]) {
         await control.scrollIntoViewIfNeeded();
         const rect = await control.boundingBox();
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
@@ -702,12 +704,12 @@ test("phone menu keeps every control in its vertical scroll area at 200% text si
       await page.locator(".client-header .logo > span:last-child").evaluate((node) => {
         node.firstChild.textContent = "byriendiaa Bridal Makeup and Moments Studio Jakarta";
       });
-      const longNameToggle = await page.locator(".client-header .mobile-menu").boundingBox();
+      const longNameToggle = await languageSelect.boundingBox();
       assert.ok(longNameToggle.x >= 0 && longNameToggle.x + longNameToggle.width <= width + 1 && longNameToggle.width >= 44,
-        `${width}px ${language}: long business name hides or shrinks menu button`);
+        `${width}px ${language}: long business name hides or shrinks language picker`);
       const longName = await page.locator(".client-header .logo").boundingBox();
       assert.ok(longName.x + longName.width <= longNameToggle.x,
-        `${width}px ${language}: long business name overlaps menu button`);
+        `${width}px ${language}: long business name overlaps language picker`);
     }
   }
 });
@@ -772,11 +774,10 @@ test("mobile navigation overlays the hero then becomes cream after it, including
       return [style.position, style.backgroundColor, style.color];
     }), ["fixed", "rgba(0, 0, 0, 0)", "rgb(251, 251, 251)"]);
     assert.equal(await page.locator(".client-app .bridal-hero").evaluate((node) => node.getBoundingClientRect().top), 0);
-    const menu = page.getByRole("button", { name: "Toggle navigation" });
-    await menu.click();
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgb(234, 227, 217)");
-    assert.equal(await page.locator("#booking-navigation").evaluate((node) => getComputedStyle(node).color), "rgb(42, 33, 26)");
-    const languageControl = await page.locator(".menu-language").evaluate((node) => {
+    const nav = page.getByRole("navigation", { name: "Page sections" });
+    await nav.waitFor();
+    assert.equal(await nav.evaluate((node) => getComputedStyle(node).position), "fixed");
+    const languageControl = await page.locator(".header-language").evaluate((node) => {
       const control = node.getBoundingClientRect();
       const select = node.querySelector("select").getBoundingClientRect();
       const arrow = node.querySelector(".language-chevron").getBoundingClientRect();
@@ -786,11 +787,9 @@ test("mobile navigation overlays the hero then becomes cream after it, including
         centerDifference: Math.abs(select.y + select.height / 2 - arrow.y - arrow.height / 2),
       };
     });
-    assert.ok(languageControl.fillsMenu, "Mobile language select fills its menu row");
+    assert.ok(languageControl.fillsMenu, "Mobile language select fills its control");
     assert.ok(languageControl.containsArrow, "Mobile language chevron stays inside its select");
     assert.ok(languageControl.centerDifference < 1, "Mobile language chevron is vertically centered");
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgba(0, 0, 0, 0)");
     await page.evaluate(() => window.scrollTo(0, document.querySelector(".client-app .bridal-hero").offsetHeight + 10));
     await page.waitForFunction(() => document.querySelector(".client-app > header").dataset.pastHero === "true");
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgb(234, 227, 217)");
@@ -834,6 +833,34 @@ test("mobile navigation overlays the hero then becomes cream after it, including
   assert.ok(await tabletSelect.evaluate((node) => parseFloat(getComputedStyle(node).fontSize) >= 16),
     "Touch-tablet language controls avoid automatic input zoom");
   await tablet.close();
+});
+
+test("portfolio only loads the Arc near the rail and restores the strip if WebGL is lost", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 864 } });
+  await page.goto(base + "/?lang=en");
+  const rail = page.locator("#portrait-rail");
+  await rail.waitFor();
+  const requestedArc = () => page.evaluate(() => performance.getEntriesByType("resource").some(({ name }) => /arc-gallery-/.test(name)));
+  assert.equal(await requestedArc(), false);
+  const supported = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }));
+  await rail.scrollIntoViewIfNeeded();
+  if (supported) {
+    const canvas = page.locator(".arc-gallery-canvas");
+    await rail.locator("[data-arc-texture]").first().waitFor({ state: "attached" });
+    assert.equal(await requestedArc(), true);
+    await canvas.dispatchEvent("webglcontextlost");
+    await canvas.waitFor({ state: "detached" });
+    assert.equal(await rail.locator("[data-arc-texture]").count(), 0);
+  }
+  assert.equal(await rail.locator("li").count(), 8);
+  await rail.press("End");
+  assert.ok(await rail.evaluate((node) => node.scrollLeft > 0));
 });
 
 test("desktop package hero progressively rotates real photographs and shares pause", {
@@ -1105,6 +1132,8 @@ test("browser booking and Studio regressions", {
       assert.equal(await rail.locator("li").count(), 8);
       await page.waitForFunction(() => [...document.querySelectorAll("#portrait-rail img")].every((image) => image.complete && image.naturalWidth > 0));
       assert.equal(await rail.evaluate((list) => getComputedStyle(list).scrollSnapType), "x mandatory");
+      assert.equal(await page.locator(".arc-gallery-canvas").count(), 0);
+      assert.ok(await rail.evaluate(() => !performance.getEntriesByType("resource").some(({ name }) => /arc-gallery-/.test(name))));
       const previous = page.getByRole("button", { name: "Previous portrait" });
       const next = page.getByRole("button", { name: "Next portrait" });
       for (const control of [previous, next]) {
@@ -1234,34 +1263,27 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en");
       await page.locator(".hero-image").waitFor();
       assert.equal(await page.locator(".hero-image").getAttribute("fetchpriority"), "high");
-      const menu = page.locator(".mobile-menu");
-      const box = await menu.boundingBox();
+      const nav = page.getByRole("navigation", { name: "Page sections" });
+      await nav.waitFor();
+      const box = await nav.boundingBox();
       assert.ok(box.x + box.width <= 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
       for (const control of await page.locator(
-        ".client-header > a:first-child, .service-group-book, .service-variant-book, .contact-band > .button",
+        ".client-header > a:first-child, .service-group-book, .service-variant-book, .contact-band > .button, .tubelight-nav a",
       ).all()) {
         const { width, height } = await control.boundingBox();
         assert.ok(width >= 44 && height >= 44, `Catalog target: ${width} × ${height}`);
       }
-      assert.equal(await menu.getAttribute("aria-expanded"), "false");
-      await menu.click();
-      assert.equal(await menu.getAttribute("aria-expanded"), "true");
       assert.ok(await page.getByRole("combobox", { name: "Bahasa / Language" }).isVisible());
-      await saveShot(page, "booking-320-menu");
-      await menu.focus();
+      await saveShot(page, "booking-320-tubelight");
+      await nav.getByRole("link", { name: "Top" }).focus();
       await page.keyboard.press("Tab");
       assert.equal(await page.locator(":focus").getAttribute("href"), "#services");
       await page.keyboard.press("Enter");
-      assert.equal(await menu.getAttribute("aria-expanded"), "false");
       assert.equal(await page.locator(":focus").evaluate((node) => node.closest("section").id), "services");
-      await menu.click();
-      const link = page.getByRole("link", { name: "Packages & prices" });
-      await link.focus();
-      await page.keyboard.press("Escape");
-      assert.equal(await menu.getAttribute("aria-expanded"), "false");
-      assert.equal(await link.isVisible(), false);
-      assert.ok(await menu.evaluate((node) => node === document.activeElement));
+      await page.waitForFunction(() => document.querySelector('.tubelight-nav a[aria-current]')?.hash === "#services");
+      await page.locator("#the-looks").evaluate((node) => node.scrollIntoView({ block: "start", behavior: "instant" }));
+      await page.waitForFunction(() => document.querySelector('.tubelight-nav a[aria-current]')?.hash === "#the-looks");
       await page.locator(".service-group-book").first().click();
       const dates = page.locator(".date-button");
       await dates.first().waitFor();
@@ -1289,7 +1311,8 @@ test("browser booking and Studio regressions", {
         for (const width of [681, 760, 761, 768, 961, 1025, 1100, 1101, 1280]) {
           await page.setViewportSize({ width, height: 844 });
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-          assert.equal(await menu.isVisible(), width <= 1100);
+          if (width < 768) await page.locator(".tubelight-nav").waitFor();
+          assert.equal(await menu.isVisible(), width >= 768 && width <= 1100);
           assert.equal(await nav.isVisible(), width > 1100);
           if (width > 1100) {
             assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo > span:last-child").evaluateAll((labels) =>
@@ -1329,7 +1352,7 @@ test("browser booking and Studio regressions", {
 
   for (const reducedMotion of ["no-preference", "reduce"]) {
     await t.test(`motion can be interrupted and keyboard actions stay immediate (${reducedMotion})`, async () => {
-      const page = await newPage(390, { reducedMotion });
+      const page = await newPage(768, { reducedMotion });
       try {
         await page.goto(base + "/?lang=en");
         const menu = page.getByRole("button", { name: "Toggle navigation" });
@@ -1339,7 +1362,7 @@ test("browser booking and Studio regressions", {
         await menu.click();
         assert.equal(await menu.getAttribute("aria-expanded"), "true");
         await nav.getByRole("link", { name: "Packages & prices" }).waitFor();
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 768);
         if (reducedMotion === "reduce") {
           assert.equal(await nav.evaluate((node) => node.getAnimations().length), 0);
         } else {
@@ -1347,7 +1370,7 @@ test("browser booking and Studio regressions", {
           assert.equal(await nav.evaluate((node) => getComputedStyle(node).opacity), "1", "the menu never fades its labels over page content");
         }
         await nav.evaluate((node) => Promise.all(node.getAnimations().map(({ finished }) => finished)));
-        await saveShot(page, `motion-390-menu-${reducedMotion}`);
+        await saveShot(page, `motion-768-menu-${reducedMotion}`);
         const closedDisplay = await nav.evaluate((node) => new Promise((resolve) => {
           const observer = new MutationObserver(() => {
             observer.disconnect();

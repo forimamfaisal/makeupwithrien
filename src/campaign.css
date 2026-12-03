@@ -54,7 +54,6 @@
 .bridal-hero-photo .hero-slide[data-photo="the-guest-portrait"] img { width: min(74vw, 108svh); }
 .bridal-hero-photo .hero-slide[data-photo="the-moment-portrait"] img { width: min(60vw, 78svh); }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .hero-slide { transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1); }
   .client-app .silk-intro::after { background: rgb(251 251 251 / 94%); }
 }
 .bridal-hero-photo img { object-fit: cover; object-position: 50% 27%; }
@@ -324,14 +323,7 @@
   .client-app .services-section { padding-block: 3rem; }
   .client-app .experience-section, .client-app .contact-band { padding-block: 3rem; }
 }
-@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
-  :root:not([data-input="keyboard"]) .client-app .bridal-hero .gallery-intro { animation: campaign-arrive 700ms var(--ease-out) both; }
-  :root:not([data-input="keyboard"]) .client-app .bridal-hero-photo img { animation: campaign-photo 1200ms var(--ease-out) both; }
-  @keyframes campaign-arrive { from { opacity: 0.75; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-  @keyframes campaign-photo { from { transform: scale(1.035); } to { transform: none; } }
-}
 @media (prefers-reduced-motion: no-preference) and (max-width: 1023px) {
-  :root:not([data-input="keyboard"]) .client-app .bridal-hero .gallery-intro,
   :root:not([data-input="keyboard"]) .studio-app .workspace-content {
     animation: campaign-fade 180ms var(--ease-out);
   }

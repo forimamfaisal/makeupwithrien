@@ -23,6 +23,12 @@ Run `npm test` for unit, API integration and browser regression tests with isola
 
 Run `npm run lint` to check that Oxlint and the shadcn plugin load. No lint rules are enabled. To opt into a rule, add it under `rules` in [`.oxlintrc.json`](.oxlintrc.json). See the [available rules](https://github.com/shadcn-ui/lint/blob/main/README.md#rules) and [configuration examples](https://github.com/shadcn-ui/lint/blob/main/docs/design-systems.md). The site uses plain CSS rather than Tailwind, so check each rule's requirements before enabling it.
 
+## Frontend components
+
+The app uses React with Vite. Existing components and styles live in `src/`, with reusable UI ports in `src/components/ui/`. Keeping those ports together is useful because shadcn's generated UI imports conventionally resolve to `@/components/ui`. Vite compiles the TSX ports in that folder, but the app does not use TypeScript checking, Tailwind CSS or the shadcn component generator.
+
+To use the original shadcn templates in a separate Vite setup, install TypeScript and React types (`npm install -D typescript @types/react @types/react-dom`), create a `tsconfig.json` with JSX support and map `@/*` to `src/*` in TypeScript and Vite. Install `tailwindcss` and `@tailwindcss/vite`, add the Tailwind Vite plugin and put `@import "tailwindcss";` in the CSS entry. Then run `npx shadcn@latest init` and choose `@/components/ui` for the UI alias. The Motion components in this app use the existing local CSS and Kubai icons instead.
+
 ## Impeccable design skills
 
 The project-local [Impeccable](https://impeccable.style/docs) skill for Devin
