@@ -757,11 +757,14 @@ export function createApp({
     const result = await db.prepare(`
       UPDATE booking_change_requests SET status='approved'
       WHERE id=? AND status='pending'
-        AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?)
+        AND EXISTS (
+          SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?
+          ${reschedule ? "AND duration=? AND ready_by=?" : ""}
+        )
         ${reschedule ? `AND ${slotStillAvailable}` : ""}
     `).run(
       request.id, booking.id, booking.date, booking.time,
-      ...(reschedule ? slotCheckParams(date, time, booking.duration, s, booking.id) : []),
+      ...(reschedule ? [booking.duration, booking.ready_by, ...slotCheckParams(date, time, booking.duration, s, booking.id)] : []),
     );
     if (!result.meta.changes) {
       const current = await db.prepare("SELECT status FROM booking_change_requests WHERE id=?").get(request.id);
