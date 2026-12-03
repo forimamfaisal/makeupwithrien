@@ -2792,7 +2792,8 @@ test("browser booking and Studio regressions", {
         };
         data.bookings = [
           job,
-          { ...job, id: "test-deposit", name: "TEST Deposit", date: addDays(data.today, 7), time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-deposit", name: "TEST Deposit", date: addDays(data.today, 8), time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-deadline", name: "TEST Deadline", date: addDays(data.today, 7) },
           { ...job, id: "test-near-term", name: "TEST Near-term", date: addDays(data.today, 6) },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
           { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
@@ -2801,6 +2802,7 @@ test("browser booking and Studio regressions", {
         data.invoices = [
           { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today, bank_details: "TEST Bank A\nReference: 00000001" },
           { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
+          { id: "test-invoice-deadline", client: "TEST Deadline", booking_id: "test-deadline", amount: 800000, paid: 0, due: data.today },
           { id: "test-invoice-near-term", client: "TEST Near-term", booking_id: "test-near-term", amount: 600000, paid: 0, due: data.today },
           { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
         ];
@@ -2839,6 +2841,7 @@ test("browser booking and Studio regressions", {
       for (const [name, recipient, amount, label, request, transfer] of [
         ["TEST Balance", "6281300000000", 500000, "Sisa tagihan", "pelunasan", "TEST Bank A\nReference: 00000001"],
         ["TEST Deposit", "6281200000000", 400000, "DP", "pembayaran DP", "TEST Bank B\nReference: 00000002"],
+        ["TEST Deadline", "6281200000000", 800000, "Sisa tagihan", "pelunasan", ""],
         ["TEST Near-term", "6281200000000", 600000, "Sisa tagihan", "pelunasan", ""],
         ["TEST Overdue", "6281200000000", 900000, "Sisa tagihan", "pelunasan", ""],
       ]) {

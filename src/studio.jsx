@@ -993,7 +993,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
     const booking = bookingsById.get(invoice.booking_id);
     const date = booking?.date ?? invoice.appointment_date;
     const unpaidDeposit = date && !invoice.paid && invoice.due >= today &&
-      (booking?.status ?? invoice.booking_status) !== "completed" && balanceDeadline(date) >= today;
+      (booking?.status ?? invoice.booking_status) !== "completed" && balanceDeadline(date) > today;
     const amount = unpaidDeposit ? depositMinimum(invoice.amount) : invoice.amount - invoice.paid;
     const phone = validWhatsApp(invoice.phone) ? invoice.phone : booking?.phone;
     return {
