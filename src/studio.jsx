@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail, Ellipsis } from "lucide-react";
+import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail, Ellipsis, Trash2 } from "lucide-react";
 import { bookingMessage, clientBookingMessage, clientText } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
@@ -1504,6 +1504,38 @@ function CancelBookingDialog({ booking, settings, paid, busy, error, onClose, on
     </Modal>
   );
 }
+function DeleteBookingDialog({ booking, settings, details, busy, error, onClose, onConfirm }) {
+  const [confirmed, setConfirmed] = useState(false);
+  const hasPayment = details.paid > 0 || details.income > 0;
+  return (
+    <Modal title="Delete booking" onClose={busy ? () => {} : onClose} pending={busy}>
+      <div className="status-dialog-body">
+        <p className="status-dialog-summary">{booking.name} · {dateLabel(booking.date)} at {booking.time} {timezoneLabel(settings.timezone)}</p>
+        <p>This permanently deletes the booking{details.hasInvoice ? " and its invoice" : ""}. It cannot be undone.</p>
+        {details.income > 0 ? (
+          <p className="studio-warning-note">This also deletes the payment history and removes <strong>{money(details.income, settings.currency)}</strong> from income totals. It does not issue a refund.</p>
+        ) : details.paid > 0 ? (
+          <p className="studio-warning-note">The invoice is marked paid, but there is no active payment in the income ledger. Deleting does not issue a refund.</p>
+        ) : details.paymentCount > 0 && (
+          <p>This also deletes the voided payment history. Income totals will not change.</p>
+        )}
+        {hasPayment && (
+          <label className="checkbox-field">
+            <input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => setConfirmed(e.target.checked)} />
+            I confirm no payment was actually received.
+          </label>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="button-row">
+          <Button secondary disabled={busy} onClick={onClose}>Keep booking</Button>
+          <Button disabled={busy || (hasPayment && !confirmed)} onClick={onConfirm}>
+            {hasPayment ? "Delete booking and payments" : "Delete booking"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
   const list = useRef(null);
   const [focusCandidates, setFocusCandidates] = useState(null);
@@ -1533,6 +1565,7 @@ function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
 function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved }) {
   const [statusDialog, setStatusDialog] = useState(false);
   const [cancelDialog, setCancelDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
   const inFlight = useRef(false);
@@ -1541,8 +1574,37 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
     total = invoice?.amount || b.price;
   const confirmed = b.status === "confirmed";
   const active = b.status === "pending" || confirmed;
+  const canDelete = Object.hasOwn(data, "calendarPath");
   const primary = confirmed ? "Complete" : "Confirm";
   const statusControls = { disabled: busy, "aria-busy": busy || undefined };
+  function openDelete() {
+    const payments = invoice ? (data.paymentHistory || data.payments).filter((p) => p.invoice_id === invoice.id) : [];
+    setStatusError("");
+    setDeleteDialog({
+      hasInvoice: Boolean(invoice),
+      paid,
+      paymentCount: payments.length,
+      income: payments.filter((p) => !p.voided_at).reduce((total, p) => total + p.amount, 0),
+    });
+  }
+  async function deleteBooking() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setStatusError("");
+    try {
+      if (await action("/bookings/" + b.id, {
+        expectedPaid: deleteDialog.paid,
+        expectedPaymentCount: deleteDialog.paymentCount,
+      }, "DELETE", "Booking deleted", setStatusError)) {
+        setDeleteDialog(null);
+        onStatusSaved(b.id);
+      }
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
   async function updateStatus(status) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -1661,20 +1723,27 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
               </BookingUtilityAction>
             )}
           </BookingUtilityGroup>
-          {active && (
-            <div className="booking-cancel">
-              <BookingUtilityAction icon={X} {...statusControls} onClick={fromTrigger(() => {
+          {(active || canDelete) && (
+            <div className="booking-cancel booking-utility-controls">
+              {active && <BookingUtilityAction icon={X} {...statusControls} onClick={fromTrigger(() => {
                 setStatusError("");
                 setCancelDialog(true);
-              })}>Cancel</BookingUtilityAction>
+              })}>Cancel</BookingUtilityAction>}
+              {canDelete && (
+                <BookingUtilityAction icon={Trash2} {...statusControls} onClick={fromTrigger(openDelete)}>
+                  Delete
+                </BookingUtilityAction>
+              )}
             </div>
           )}
         </div>
-        {statusError && !cancelDialog && <p className="error booking-action-error" role="alert">{statusError}</p>}
+        {statusError && !cancelDialog && !deleteDialog && <p className="error booking-action-error" role="alert">{statusError}</p>}
         <small className="booking-reference">{b.id}</small>
       </div>
       {active && cancelDialog && <CancelBookingDialog booking={b} settings={data.settings} paid={paid}
         busy={busy} error={statusError} onClose={() => setCancelDialog(false)} onConfirm={() => updateStatus("cancelled")} />}
+      {deleteDialog && <DeleteBookingDialog booking={b} settings={data.settings} details={deleteDialog}
+        busy={busy} error={statusError} onClose={() => { setDeleteDialog(null); setStatusError(""); }} onConfirm={deleteBooking} />}
       {active && statusDialog && (
         <Modal title={primary + " appointment"} onClose={() => setStatusDialog(false)}>
           <div className="status-dialog-body">

@@ -108,6 +108,11 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   const tester = (path, method) => request(path, { method, cookie: login.headers.get("set-cookie").split(";")[0] });
   for (const [endpoint, method] of [["connect", "GET"], ["callback", "GET"], ["sync", "POST"], ["disconnect", "POST"]])
     assert.equal((await tester("/google/" + endpoint, method)).status, 403);
+  const denied = await request("/bookings/blocked", {
+    method: "DELETE", cookie: login.headers.get("set-cookie").split(";")[0],
+    body: { expectedPaid: 0, expectedPaymentCount: 0 },
+  });
+  assert.equal(denied.status, 403);
 
   assert.equal((await owner("/google/sync", { method: "POST" })).status, 409);
   const pending = await book(3, "10:00");
@@ -193,6 +198,30 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.equal(fake.events.size, 1);
   assert.equal((await (await owner("/studio")).json()).google.lastError, null);
 
+  const remove = (booking) => owner("/bookings/" + booking.id, {
+    method: "DELETE", body: { expectedPaid: 0, expectedPaymentCount: 0 },
+  });
+  assert.equal((await remove(other)).status, 200);
+  assert.equal(fake.events.size, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM google_calendar_events").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM google_calendar_deletions").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE id=?").get(other.id).n, 0);
+
+  const retry = await (await book(8, "09:00")).json();
+  assert.equal((await status(retry, "confirmed")).status, 200);
+  fake.fail = "/events";
+  assert.equal((await remove(retry)).status, 200);
+  assert.equal(fake.events.size, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE id=?").get(retry.id).n, 0);
+  assert.ok(db.prepare("SELECT booking_id FROM google_calendar_deletions WHERE booking_id=?").get(retry.id));
+  assert.match((await (await owner("/studio")).json()).google.lastError, /could not delete a booking/);
+  fake.fail = "";
+  assert.equal((await owner("/google/sync", { method: "POST" })).status, 200);
+  assert.equal(fake.events.size, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM google_calendar_deletions").get().n, 0);
+
+  const disconnected = await (await book(9, "09:00")).json();
+  assert.equal((await status(disconnected, "confirmed")).status, 200);
   db.prepare("UPDATE settings SET value='0' WHERE key='auth_google_busy_updated'").run();
   fake.fail = "/freeBusy";
   assert.deepEqual(await availability(4), []);
