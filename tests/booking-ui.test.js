@@ -487,11 +487,13 @@ Pax: 2
       } else {
         await page.getByLabel("Service package").selectOption(String(service.id));
         await page.getByLabel("Ready by").fill("11:00");
-        await time.locator("option").nth(1).waitFor({ state: "attached" });
+        assert.equal(await time.inputValue(), "07:00");
         const phone = page.getByLabel("WhatsApp number");
         await phone.clear();
         await page.getByLabel("Notes", { exact: true }).fill("Synthetic booking note");
-        await time.selectOption({ index: 1 });
+        await time.fill("08:15");
+        await page.getByLabel("Ready by").fill("11:20");
+        assert.equal(await time.inputValue(), "08:15");
         assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
         await phone.fill("+6280000000001");
         await page.getByLabel(/Transport fee/).fill("65.000");
@@ -501,7 +503,9 @@ Pax: 2
         const booking = bookings.find((item) => item.name === name);
         assert.equal(booking.status, "pending");
         assert.equal(booking.notes, "Synthetic booking note");
-        assert.equal(booking.ready_by, "11:00");
+        assert.equal(booking.ready_by, "11:20");
+        assert.equal(booking.time, "08:15");
+        assert.equal(booking.duration, 185);
         assert.equal(booking.transport_fee, 65000);
         const invoice = invoices.find((item) => item.booking_id === booking.id);
         assert.equal(invoice.amount, service.price * 2 + 65000);
@@ -513,6 +517,41 @@ Pax: 2
       await context.close();
     }
   }
+});
+
+test("Studio package-only edits keep a legacy Ready by as a deadline", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 20000,
+}, async (t) => {
+  assert.ok(chrome, "Chrome is required in CI");
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const [initial, replacement] = publicData.services.filter((service) => service.duration === 120);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  const name = "TEST Legacy group booking";
+  const time = "06:00";
+  const ready_by = "14:00";
+  const created = await page.request.post(base + "/api/bookings", { data: {
+    service_id: initial.id, quoted_price: initial.price * 2, party_size: 2,
+    date: addDays(publicData.today, 10), time, ready_by,
+    name, phone: "+620000000000", address: "TEST Studio",
+  } });
+  assert.equal(created.status(), 201);
+  const { id } = await created.json();
+  await page.goto(base + "/studio?section=bookings");
+  await page.locator(".booking-row").filter({ hasText: name }).getByRole("button", { name: "Edit booking" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit booking" });
+  await edit.getByLabel("Service package").selectOption(String(replacement.id));
+  await edit.getByRole("button", { name: "Save booking" }).click();
+  await edit.waitFor({ state: "hidden" });
+  const { bookings } = await (await page.request.get(base + "/api/studio")).json();
+  const saved = bookings.find((booking) => booking.id === id);
+  assert.deepEqual([saved.service_id, saved.time, saved.ready_by, saved.duration], [replacement.id, time, ready_by, 240]);
 });
 
 test("Studio can invoice a completed booking from Today", {
@@ -1918,7 +1957,8 @@ test("browser booking and Studio regressions", {
       await page.getByRole("button", { name: "Add booking" }).click();
       const manual = page.getByRole("dialog");
       await manual.locator('input[type="date"]').fill(day);
-      await manual.locator(".time-button").first().click();
+      await manual.getByLabel("Ready by").fill("14:00");
+      await manual.getByLabel("Start time").fill("12:15");
       await manual.getByRole("button", { name: "Continue to client details" }).click();
       await manual.getByRole("heading", { name: "Add client details", exact: true }).waitFor();
       assert.ok(await manual.getByText("Saving doesn't message the client.", { exact: true }).isVisible());
@@ -2407,7 +2447,13 @@ test("browser booking and Studio regressions", {
       const booking = page.getByRole("dialog");
       await booking.getByRole("combobox").first().selectOption(String(service.id));
       await booking.locator('input[type="date"]').fill(appointment);
-      await booking.getByRole("button", { name: time, exact: true }).click();
+      await booking.getByLabel("Ready by").fill("14:00");
+      const start = booking.getByLabel("Start time");
+      assert.notEqual(await start.inputValue(), "");
+      await start.fill("12:15");
+      await booking.getByLabel("Ready by").fill("14:20");
+      assert.equal(await start.inputValue(), "12:15");
+      await saveShot(page, "studio-manual-ready-by");
       await booking.getByRole("button", { name: "Continue to client details" }).click();
       await booking.getByLabel("Client name").fill(name);
       await booking.getByLabel("WhatsApp / phone").fill("+620000000000");
@@ -2424,12 +2470,24 @@ test("browser booking and Studio regressions", {
       assert.equal(invoice.paid, 0);
       await page.getByRole("button", { name: "Edit booking" }).click();
       const edit = page.getByRole("dialog", { name: "Edit booking" });
+      assert.equal(await edit.getByLabel("Ready by").inputValue(), "14:20");
+      const editStart = edit.getByLabel("Start time");
+      const people = edit.getByLabel("People");
+      assert.equal(await editStart.inputValue(), "12:15");
+      await people.fill("2");
+      assert.equal(await editStart.inputValue(), "10:20");
+      await editStart.fill("11:10");
+      await people.fill("3");
+      assert.equal(await editStart.inputValue(), "11:10");
       const transport = edit.getByLabel(/Transport fee/);
       await transport.focus();
       await transport.fill("95.000");
       await saveShot(page, "studio-edit-booking-transport");
       await edit.getByRole("button", { name: "Save booking" }).click();
       await edit.waitFor({ state: "hidden" });
+      const studio = await (await page.request.get(base + "/api/studio")).json();
+      const saved = studio.bookings.find((item) => item.id === invoice.booking_id);
+      assert.deepEqual([saved.party_size, saved.time, saved.ready_by, saved.duration], [3, "11:10", "14:20", 190]);
       await page.getByRole("button", { name: "Preview client invoice" }).click();
       await page.getByRole("row").filter({ hasText: "Transport fee" }).getByText(/95\.000/).waitFor();
       await saveShot(page, "studio-invoice-transport");

@@ -154,11 +154,17 @@ export function createApp({
       minute: "2-digit",
       hourCycle: "h23",
     }).format(new Date());
-  async function availability(date, duration, s, ready = "", excludeId = "", ignoreGoogle = false, allowElapsed = false) {
+  const intervalDuration = (time, ready) => {
+    const duration = minutes(ready) - minutes(time);
+    if (duration <= 0) throw error(400, "Start time must be before Ready by.");
+    return duration;
+  };
+  async function availability(date, duration, s, ready = "", excludeId = "", options = {}) {
+    const { ignoreGoogle = false, allowElapsed = false, exactTime = "", ignoreBookingWindow = false } = options;
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
-    if (date < today) return { slots: [], reason: "This date has passed." };
-    if (date > addDays(today, 90))
+    if (!ignoreBookingWindow && date < today) return { slots: [], reason: "This date has passed." };
+    if (!ignoreBookingWindow && date > addDays(today, 90))
       return { slots: [], reason: "Bookings open up to 90 days ahead." };
     if (!s.openDays.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
       return { slots: [], reason: "The studio is closed on this weekday." };
@@ -169,7 +175,7 @@ export function createApp({
       minutes(s.hoursStart) + duration <= minutes(s.hoursEnd) &&
       minutes(s.hoursStart) + duration > minutes(ready)
     ) {
-      const withoutDeadline = await availability(date, duration, s, "", excludeId, ignoreGoogle, allowElapsed);
+      const withoutDeadline = await availability(date, duration, s, "", excludeId, options);
       if (!withoutDeadline.slots.length) return withoutDeadline;
       return {
         slots: [],
@@ -183,7 +189,7 @@ export function createApp({
       )
       .all(date, excludeId);
     const result = [];
-    const cutoff = date === today && !allowElapsed ? minutes(nowAtStudio(s.timezone)) : -1;
+    const cutoff = date === today && !allowElapsed && !ignoreBookingWindow ? minutes(nowAtStudio(s.timezone)) : -1;
     const buffer = s.bufferMinutes * 60000;
     const formatter = !ignoreGoogle && googleSync.configured ? studioOffsetFormatter(s.timezone) : null;
     const busy = formatter ? await googleSync.busyBetween(
@@ -191,9 +197,11 @@ export function createApp({
       studioInstant(date, 1440, formatter) + buffer,
     ) : [];
     const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
+    const open = minutes(s.hoursStart);
+    const first = exactTime ? minutes(exactTime) : open;
     for (
-      let start = minutes(s.hoursStart);
-      start + duration <= end;
+      let start = first;
+      start >= open && start + duration <= end && (!exactTime || start === first);
       start += 30
     ) {
       if (start <= cutoff) continue;
@@ -529,11 +537,13 @@ export function createApp({
     const quote = partyQuote(service, b.party_size);
     if (studio) amount(quote.price + transport);
     const ready = string(b.ready_by || "", "ready-by time", 5, false);
-    if (
+    const exact = studio && Boolean(ready);
+    if (!exact && (
       (quote.size > 1 && !ready) ||
       (ready && (!validClock(ready) || minutes(b.time) + quote.duration > minutes(ready)))
-    )
+    ))
       throw error(400, "Choose a ready-by time that allows two hours per person after the selected start.");
+    const duration = exact ? intervalDuration(b.time, ready) : quote.duration;
     if (Number(b.quoted_price) !== quote.price)
       throw error(409, "The service price changed. Please review the current price and request again.");
     if (!/^[+\d()\s-]{7,40}$/.test(phone))
@@ -547,7 +557,8 @@ export function createApp({
       throw error(400, "Enter a makeup address or a Google Maps link.");
     const unavailable = "That time is no longer available. Please choose another time.";
     const s = await settings();
-    if (!(await availability(b.date, quote.duration, s)).slots.includes(b.time))
+    if (exact) await googleSync.refreshIfStale(s);
+    if (!(await availability(b.date, duration, s, "", "", { exactTime: exact ? b.time : "" })).slots.includes(b.time))
       throw error(409, unavailable);
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
@@ -558,10 +569,10 @@ export function createApp({
       FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
       AND ${slotStillAvailable}
     `).bind(
-      id, serviceName, quote.price, quote.duration, b.date, b.time,
+      id, serviceName, quote.price, duration, b.date, b.time,
       name, phone, email, notes, token, address, quote.size, ready, patokan, mapsUrl, transport,
       service.id, service.name, service.price, service.duration,
-      ...slotCheckParams(b.date, b.time, quote.duration, s),
+      ...slotCheckParams(b.date, b.time, duration, s),
     );
     const invoiceId = studio ? newInvoiceId() : null;
     const [inserted] = await db.batch(studio ? [insert, createBookingInvoice(invoiceId, id, s)] : [insert]);
@@ -794,19 +805,24 @@ export function createApp({
     const serviceId = body.service_id === undefined ? b.service_id : Number(body.service_id);
     const party = Number(body.party_size ?? b.party_size);
     const ready = string(body.ready_by ?? b.ready_by, "ready-by time", 5, false);
+    const timeProvided = body.time !== undefined;
+    let time = timeProvided ? body.time : b.time;
     const transport = body.transport_fee === undefined ? b.transport_fee : transportAmount(body.transport_fee);
     const address = string(body.address ?? b.address, "makeup address", 500, false);
     const patokan = string(body.patokan ?? b.patokan, "patokan", 500, false);
     const mapsUrl = mapsLink(body.maps_url ?? b.maps_url);
     const packageChanged = serviceId !== b.service_id || party !== b.party_size;
+    const suggestStart = packageChanged && !timeProvided && ready === b.ready_by &&
+      validClock(ready) && minutes(b.time) + b.duration === minutes(ready);
+    const exact = timeProvided || suggestStart;
     const transportChanged = transport !== b.transport_fee;
     const pricingChanged = packageChanged || transportChanged;
     const s = await settings();
     let { duration, price, service_name: serviceName } = b;
     const completed = b.status === "completed";
-    const scheduleChanged = packageChanged || ready !== b.ready_by;
+    if (timeProvided) duration = intervalDuration(time, ready);
+    const scheduleChanged = packageChanged || ready !== b.ready_by || time !== b.time || duration !== b.duration;
     const today = todayAtStudio(s.timezone);
-    const checkSlot = scheduleChanged && (!completed || b.date >= today);
     const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
     const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
     if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
@@ -817,7 +833,13 @@ export function createApp({
       const service = await db.prepare("SELECT * FROM services WHERE id=? AND (active=1 OR id=?)").get(serviceId, b.service_id);
       if (!service) throw error(404, "Service not found.");
       const quote = partyQuote(service, party);
-      ({ duration, price } = quote);
+      price = quote.price;
+      if (!timeProvided) duration = quote.duration;
+      if (suggestStart) {
+        const start = minutes(ready) - duration;
+        if (start < 0) throw error(409, "The new package and pax do not fit before Ready by.");
+        time = timeString(start);
+      }
       serviceName = service.name + (party > 1 ? " · " + party + " people" : "");
     }
     if (transport !== null) amount(price + transport);
@@ -825,27 +847,34 @@ export function createApp({
       const invoice = await db.prepare("SELECT amount, transport_fee FROM invoices WHERE booking_id=?").get(b.id);
       if (invoice?.transport_fee != null) amount(invoice.amount - invoice.transport_fee + transport);
     }
-    if (scheduleChanged && ((party > 1 && !ready) ||
+    if (!exact && scheduleChanged && ((party > 1 && !ready) ||
       (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
       throw error(400, "Choose a ready-by time that allows the appointment to finish.");
-    if (checkSlot && !(await availability(b.date, duration, s, ready, b.id, false, completed)).slots.includes(b.time))
-      throw error(409, "The new package and pax do not fit the current appointment time.");
+    const intervalChanged = time !== b.time || duration !== b.duration;
+    const checkSlot = scheduleChanged && (!completed || b.date >= today || (exact && intervalChanged));
+    if (checkSlot && exact) await googleSync.refreshIfStale(s);
+    if (checkSlot && !(await availability(b.date, duration, s, exact ? "" : ready, b.id, {
+      allowElapsed: completed,
+      exactTime: exact ? time : "",
+      ignoreBookingWindow: exact && (completed || b.date < today),
+    })).slots.includes(time))
+      throw error(409, exact ? "That appointment time is no longer available." : "The new package and pax do not fit the current appointment time.");
     const statements = [db.prepare(`
-      UPDATE bookings SET service_id=?, service_name=?, party_size=?, price=?, duration=?, ready_by=?,
+      UPDATE bookings SET service_id=?, service_name=?, party_size=?, price=?, time=?, duration=?, ready_by=?,
         address=?, patokan=?, maps_url=?, transport_fee=?
       WHERE id=? AND status=? AND date=? AND time=? AND service_id IS ? AND price=?
-        AND party_size=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
+        AND party_size=? AND duration=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
         ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
         ${!packageChanged && transportChanged ? `AND NOT EXISTS (
           SELECT 1 FROM invoices WHERE booking_id=bookings.id AND amount-transport_fee+?>1000000000
         )` : ""}
         ${checkSlot ? `AND ${slotStillAvailable}` : ""}
     `).bind(
-      serviceId, serviceName, party, price, duration, ready, address, patokan, mapsUrl, transport,
-      b.id, b.status, b.date, b.time, b.service_id, b.price, b.party_size, b.ready_by, b.transport_fee,
+      serviceId, serviceName, party, price, time, duration, ready, address, patokan, mapsUrl, transport,
+      b.id, b.status, b.date, b.time, b.service_id, b.price, b.party_size, b.duration, b.ready_by, b.transport_fee,
       b.address, b.patokan, b.maps_url,
       ...(!packageChanged && transportChanged ? [transport] : []),
-      ...(checkSlot ? slotCheckParams(b.date, b.time, duration, s, b.id) : []),
+      ...(checkSlot ? slotCheckParams(b.date, time, duration, s, b.id) : []),
     )];
     if (transport !== null && (b.status === "confirmed" || completed))
       statements.push(createBookingInvoice(newInvoiceId(), b.id, s, packageChanged ? "package" : transportChanged ? "transport" : ""));
@@ -867,9 +896,9 @@ export function createApp({
   async function confirmBooking(b, transport = b.transport_fee) {
     if (transport !== null) amount(b.price + transport);
     const s = await settings();
-    const available = () => availability(b.date, b.duration, s);
+    const available = () => availability(b.date, b.duration, s, "", "", { exactTime: b.time });
     const googleConflict = async () => googleSync.configured &&
-      (await availability(b.date, b.duration, s, "", "", true)).slots.includes(b.time) &&
+      (await availability(b.date, b.duration, s, "", "", { ignoreGoogle: true, exactTime: b.time })).slots.includes(b.time) &&
       !(await available()).slots.includes(b.time);
     const googleMessage = "Rien's Google Calendar shows her busy then.";
     if (!(await available()).slots.includes(b.time))
@@ -956,9 +985,10 @@ export function createApp({
       paid = b.paid ?? 0;
     if (!Number.isSafeInteger(paid) || paid < 0 || paid > total)
       throw error(400, "Payment must be between zero and the invoice total.");
-    if (!validDate(b.date) || !validDate(b.due) || b.due < b.date)
-      throw error(400, "Choose a due date on or after the invoice date.");
     const bookingId = b.booking_id || null;
+    const defaultDue = bookingId && b.due === undefined;
+    if (!validDate(b.date) || (!defaultDue && (!validDate(b.due) || b.due < b.date)))
+      throw error(400, "Choose a due date on or after the invoice date.");
     if (
       bookingId &&
       !await db.prepare("SELECT id FROM bookings WHERE id=?").get(bookingId)
@@ -977,10 +1007,10 @@ export function createApp({
     const statements = [
       db.prepare(`
         INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details)
-        VALUES (?,?,?,?,?,?,?,?,
-          MIN(?, COALESCE((SELECT MAX(?, DATE(date, '-7 days')) FROM bookings WHERE id=?), ?)),
-          ?,?,?
-        ) ON CONFLICT(booking_id) DO NOTHING
+        SELECT ?,?,?,?,?,?,?,?,COALESCE(MIN(?,cap),cap,?),?,?,?
+        FROM (SELECT (SELECT MAX(?, DATE(date, '-7 days')) FROM bookings WHERE id=?) AS cap)
+        WHERE 1
+        ON CONFLICT(booking_id) DO NOTHING
       `).bind(
         id,
         bookingId,
@@ -990,13 +1020,13 @@ export function createApp({
         total,
         paid,
         b.date,
-        b.due,
-        b.date,
-        bookingId,
-        b.due,
+        b.due ?? null,
+        b.due ?? null,
         phone,
         randomBytes(24).toString("hex"),
         bankDetails,
+        b.date,
+        bookingId,
       ),
     ];
     if (paid > 0)

@@ -1,7 +1,8 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ClipboardPaste } from "lucide-react";
 import { addDays, DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
-import { api, Button, MoneyField, money, timezoneLabel } from "./ui-shared.jsx";
+import { Button, MoneyField, money, timezoneLabel } from "./ui-shared.jsx";
+import { offsetBookingTime } from "./studio-booking-time.js";
 import { parseWhatsAppBooking } from "./whatsapp-booking.js";
 
 const fields = ["name", "phone", "serviceId", "date", "partySize", "readyBy", "address", "patokan", "notes"];
@@ -11,9 +12,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const [chat, setChat] = useState("");
   const [draft, setDraft] = useState(null);
   const [values, setValues] = useState({});
-  const [selection, setSelection] = useState(null);
-  const [availability, setAvailability] = useState(null);
-  const [attempt, setAttempt] = useState(0);
+  const [startOverride, setStartOverride] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [transport, setTransport] = useState("");
@@ -26,35 +25,15 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const group = party > 1;
   const validGroup = Number.isInteger(party) && party >= 1 && party <= 8;
   const maxDate = addDays(today, 90);
-  const query = reviewing && service && values.date >= today && values.date <= maxDate &&
-    validGroup && (!group || (values.readyBy && service.duration === 120))
-    ? new URLSearchParams({
-        service: service.id, date: values.date, party_size: String(party), ready_by: values.readyBy,
-      }).toString()
-    : "";
-  const availabilityKey = query + ":" + attempt;
-  const current = query && availability?.key === availabilityKey ? availability : null;
-  const slots = current?.slots ?? [];
-  const time = selection?.key === availabilityKey && slots.includes(selection.time) ? selection.time : "";
-  const canSave = Boolean(time && values.name?.trim() && values.phone?.trim());
+  const needsGroupQuote = group && service && service.duration !== 120;
+  const time = startOverride ?? (service && validGroup ? offsetBookingTime(values.readyBy, -service.duration * party) : "");
+  const timeInOrder = Boolean(values.readyBy && time && time < values.readyBy);
+  const canSave = Boolean(service && validGroup && !needsGroupQuote && timeInOrder &&
+    values.date >= today && values.date <= maxDate && values.name?.trim() && values.phone?.trim());
 
   useLayoutEffect(() => {
     heading.current?.focus();
   }, [reviewing]);
-
-  useEffect(() => {
-    if (!query) return;
-    const controller = new AbortController();
-    api("/availability?" + query, undefined, "GET", controller.signal).then(
-      (result) => {
-        if (!controller.signal.aborted) setAvailability({ ...result, key: availabilityKey });
-      },
-      () => {
-        if (!controller.signal.aborted) setAvailability({ key: availabilityKey, failed: true });
-      },
-    );
-    return () => controller.abort();
-  }, [query, availabilityKey]);
 
   function review(event) {
     event.preventDefault();
@@ -65,12 +44,11 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
     const parsed = parseWhatsAppBooking(chat, activeServices);
     setDraft(parsed);
     setValues(Object.fromEntries(fields.map((field) => [field, parsed.fields[field]?.value ?? ""])));
-    setSelection(null);
+    setStartOverride(null);
     setError("");
   }
 
   function update(field, value) {
-    if (["serviceId", "date", "partySize", "readyBy"].includes(field)) setSelection(null);
     setValues((previous) => ({ ...previous, [field]: value }));
     setError("");
   }
@@ -93,10 +71,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
       patokan: values.patokan,
       notes: values.notes,
       transport_fee: Number(transport),
-    }, (message) => {
-      setError(message);
-      if (message.includes("no longer available")) setAttempt((value) => value + 1);
-    });
+    }, setError);
     if (!saved) setBusy(false);
   }
 
@@ -193,29 +168,22 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
                 {field("date", "Date", { type: "date", required: true, min: today, max: maxDate })}
                 {field("partySize", "People", { type: "number", required: true, min: 1, max: 8, step: 1 })}
                 {field("readyBy", "Ready by", {
-                  type: "time", required: group, hint: settings.timezone === DEFAULT_STUDIO_TIMEZONE ? "WIB" : "Parsed in WIB; verify studio time",
+                  type: "time", required: true, hint: settings.timezone === DEFAULT_STUDIO_TIMEZONE ? "Makeup finishes (WIB)" : "Makeup finishes; verify parsed WIB time",
                 })}
                 <div className="field wa-field">
                   <label htmlFor={baseId + "time"}>Start time (required)</label>
-                  <select
+                  <input
                     id={baseId + "time"}
+                    type="time"
                     value={time}
-                    onChange={(event) => { setSelection({ key: availabilityKey, time: event.target.value }); setError(""); }}
-                    disabled={!slots.length}
+                    onChange={(event) => { setStartOverride(event.target.value); setError(""); }}
                     required
                     aria-describedby={baseId + "time-hint"}
-                  >
-                    <option value="">Choose a time</option>
-                    {slots.map((slot) => <option key={slot}>{slot}</option>)}
-                  </select>
-                  <small id={baseId + "time-hint"} role="status">{zone} · {group && service && service.duration !== 120
+                  />
+                  <small id={baseId + "time-hint"} role="status">{zone} · {needsGroupQuote
                     ? "This group needs a studio quote"
-                    : !query ? "Complete the appointment fields"
-                    : !current ? "Checking available times…"
-                    : current.failed ? "Could not load times"
-                    : slots.length ? "Not found · Choose an available start"
-                    : current.reason || "No available times"}</small>
-                  {current?.failed && <button className="text-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>}
+                    : values.readyBy && time && !timeInOrder ? "Start time must be before Ready by."
+                    : "Suggested from Ready by. You can change it."}</small>
                 </div>
               </div>
             </fieldset>

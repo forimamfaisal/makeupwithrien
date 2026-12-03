@@ -11,6 +11,7 @@ import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
+import { offsetBookingTime } from "./studio-booking-time.js";
 import { balanceDeadline, depositMinimum, moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -1362,6 +1363,8 @@ function BookingUtilityGroup({ label, children }) {
   );
 }
 function BookingEditor({ booking, data, action, onClose }) {
+  const bookedEnd = offsetBookingTime(booking.time, booking.duration);
+  const initialReady = booking.ready_by || bookedEnd;
   const [location, setLocation] = useState({
       address: booking.address,
       patokan: booking.patokan,
@@ -1369,13 +1372,24 @@ function BookingEditor({ booking, data, action, onClose }) {
     }),
     [serviceId, setServiceId] = useState(String(booking.service_id)),
     [pax, setPax] = useState(String(booking.party_size)),
-    [ready, setReady] = useState(booking.ready_by),
+    [ready, setReady] = useState(initialReady),
+    [startOverride, setStartOverride] = useState(null),
     [transport, setTransport] = useState(booking.transport_fee === null ? "" : String(booking.transport_fee)),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const linked = data.invoices.find((i) => i.booking_id === booking.id);
   const paid = linked && (linked.paid > 0 || (data.paymentHistory || data.payments).some((p) => p.invoice_id === linked.id));
-  const quoteLocked = paid || !["pending", "confirmed", "completed"].includes(booking.status);
+  const timingLocked = !["pending", "confirmed", "completed"].includes(booking.status);
+  const quoteLocked = paid || timingLocked;
+  const people = Number(pax);
+  const service = data.services.find((item) => String(item.id) === serviceId);
+  const packageChanged = serviceId !== String(booking.service_id) || people !== booking.party_size;
+  const suggestStart = packageChanged && booking.ready_by && booking.ready_by === bookedEnd;
+  const time = startOverride ?? (suggestStart
+    ? service && Number.isInteger(people) ? offsetBookingTime(ready, -service.duration * people) : ""
+    : booking.time);
+  const timingChanged = suggestStart || ready !== initialReady || time !== booking.time;
+  const timeInOrder = Boolean(ready && time && time < ready);
   const invoicingCompleted = booking.status === "completed" && !linked;
   return (
         <Modal title="Edit booking" onClose={onClose}>
@@ -1392,9 +1406,9 @@ function BookingEditor({ booking, data, action, onClose }) {
                       ...location,
                       ...(!quoteLocked && {
                         ...(booking.service_id !== null || serviceId !== "null" ? { service_id: Number(serviceId) } : {}),
-                        party_size: Number(pax),
-                        ready_by: ready,
+                        party_size: people,
                       }),
+                      ...(!timingLocked && timingChanged ? { time, ready_by: ready } : {}),
                       ...(!quoteLocked && (transport !== "" || booking.transport_fee !== null || invoicingCompleted)
                         ? { transport_fee: Number(transport) } : {}),
                     },
@@ -1410,6 +1424,10 @@ function BookingEditor({ booking, data, action, onClose }) {
             }}
           >
             <div className="form-grid">
+              <Field label="Ready by" type="time" required value={ready}
+                onChange={(e) => setReady(e.target.value)} disabled={timingLocked || busy} />
+              <Field label="Start time" type="time" required value={time}
+                onChange={(e) => setStartOverride(e.target.value)} disabled={timingLocked || busy} />
               <Field label="Service package">
                 <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={quoteLocked || busy} required>
                   {booking.service_id === null && <option value="null">{booking.service_name}</option>}
@@ -1419,11 +1437,10 @@ function BookingEditor({ booking, data, action, onClose }) {
               </Field>
               <Field label="People" type="number" min="1" max="8" step="1" required
                 value={pax} onChange={(e) => setPax(e.target.value)} disabled={quoteLocked || busy} />
-              <Field label="Ready by" type="time" required={Number(pax) > 1}
-                value={ready} onChange={(e) => setReady(e.target.value)} disabled={quoteLocked || busy} />
               <MoneyField label={`Transport fee (${data.settings.currency})`} currency={data.settings.currency}
                 value={transport} onChange={(e) => setTransport(e.target.value)} disabled={quoteLocked || busy} />
             </div>
+            {timingChanged && ready && time && !timeInOrder && <p className="error" role="alert">Start time must be before Ready by.</p>}
             {paid && <p className="field-hint">The package, pax and transport fee cannot be changed after a payment is recorded.</p>}
             {!quoteLocked && linked?.transport_fee === null && (
               <p className="field-hint">This invoice predates automatic pricing. Booking edits do not change its total. Any price correction must be made separately on the invoice.</p>
@@ -1435,7 +1452,7 @@ function BookingEditor({ booking, data, action, onClose }) {
               }
             />
             {error && <p className="error" role="alert">{error}</p>}
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || (timingChanged && !timeInOrder)}>
               Save booking
             </Button>
           </form>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
+import { offsetBookingTime } from "./studio-booking-time.js";
 import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
 
 export function BookingModal({
@@ -28,6 +29,7 @@ export function BookingModal({
     [locationError, setLocationError] = useState(null),
     [result, setResult] = useState(null);
   const [transport, setTransport] = useState("");
+  const [startOverride, setStartOverride] = useState(null);
   const [details, setDetails] = useState({
     name: "",
     phone: "",
@@ -59,9 +61,12 @@ export function BookingModal({
       ? dateAvailability
       : null;
   const slots = dateResult?.slots ?? [];
-  const time = selection?.key === dateKey && slots.includes(selection.time)
+  const time = ownerMode
+    ? startOverride ?? offsetBookingTime(readyBy, -service.duration * partyCount)
+    : selection?.key === dateKey && slots.includes(selection.time)
     ? selection.time
     : "";
+  const studioTimeValid = Boolean(readyBy && time && time < readyBy);
   const chooseDate = (next) => {
     if (next === date) return;
     setSelection(null);
@@ -71,7 +76,7 @@ export function BookingModal({
   };
   const retryAvailability = () => setAvailabilityAttempt((n) => n + 1);
   useEffect(() => {
-    if (inquiry) return;
+    if (ownerMode || inquiry) return;
     const controller = new AbortController();
     api(
       `/availability?service=${service.id}&date=${weekStart}&days=7${groupQuery}`,
@@ -91,9 +96,9 @@ export function BookingModal({
       },
     );
     return () => controller.abort();
-  }, [weekKey, inquiry]);
+  }, [weekKey, inquiry, ownerMode]);
   useEffect(() => {
-    if (inquiry || dateInWeek) return;
+    if (ownerMode || inquiry || dateInWeek) return;
     const controller = new AbortController();
     api(
       `/availability?service=${service.id}&date=${date}${groupQuery}`,
@@ -113,7 +118,7 @@ export function BookingModal({
       },
     );
     return () => controller.abort();
-  }, [dateKey, inquiry, dateInWeek]);
+  }, [dateKey, inquiry, dateInWeek, ownerMode]);
   async function submit(e) {
     e.preventDefault();
     const animateReceipt = pointerSubmit.current;
@@ -131,7 +136,7 @@ export function BookingModal({
         service_id: service.id,
         quoted_price: service.price * partyCount,
         party_size: partyCount,
-        ready_by: partyCount > 1 ? readyBy : "",
+        ready_by: ownerMode || partyCount > 1 ? readyBy : "",
         date,
         time,
         ...details,
@@ -176,7 +181,7 @@ export function BookingModal({
       }
       if (e.message.includes("no longer")) {
         setStep(0);
-        retryAvailability();
+        if (!ownerMode) retryAvailability();
       }
     } finally {
       setBusy(false);
@@ -274,9 +279,10 @@ export function BookingModal({
       footer={step === 0 ? (
         <div className="booking-continue" hidden={inquiry}>
           <p className="booking-next-hint" id={nextHintId}>
-            {time ? bookingMessage("selectedDate", { date: dateLabel(date, { weekday: "short" }), time, zone: timezoneLabel(s.timezone) }) : t("Choose an available time to continue.")}
+            {date && time ? bookingMessage("selectedDate", { date: dateLabel(date, { weekday: "short" }), time, zone: timezoneLabel(s.timezone) })
+              : ownerMode ? "Enter Ready by to suggest a start time." : t("Choose an available time to continue.")}
           </p>
-          <Button type="submit" form="booking-request" className="full" aria-describedby={nextHintId} disabled={!time || inquiry}>
+          <Button type="submit" form="booking-request" className="full" aria-describedby={nextHintId} disabled={(ownerMode ? !studioTimeValid : !time) || inquiry}>
             {ownerMode ? "Continue to client details" : t("Continue to your details")} <ArrowRight size={17} aria-hidden="true" />
           </Button>
         </div>
@@ -287,7 +293,7 @@ export function BookingModal({
         <div>
           <strong>{service.name}</strong>
           <span>
-            {durationLabel(service.duration * partyCount)} ·{" "}
+            {durationLabel(service.duration * partyCount)}{ownerMode && " default"} ·{" "}
             {money(service.price * partyCount, s.currency)}
             {step === 1 && partyCount > 1 && <> · {messageText("{count} people", { count: partyCount })}</>}
           </span>
@@ -324,7 +330,7 @@ export function BookingModal({
             setPartySize(e.target.value);
             setSelection(null);
             setError("");
-            if (e.target.value === "1") setReadyBy("");
+            if (!ownerMode && e.target.value === "1") setReadyBy("");
             setStep(0);
           }}
         >
@@ -348,14 +354,14 @@ export function BookingModal({
           <strong>
             {inquiry
               ? "Group quote required. No slot will be booked."
-              : "One artist. Two hours per person, back to back."}
+              : ownerMode ? "Suggested timing uses two hours per person." : "One artist. Two hours per person, back to back."}
           </strong>
           <p>
             {inquiry
               ? "Contact Rien to agree on the exact headcount, package and schedule."
               : "The total shown covers everyone in the same package. Transport is quoted separately."}
           </p>
-          <Field
+          {(!ownerMode || inquiry) && <Field
             label="Everyone ready by"
             type="time"
             value={readyBy}
@@ -367,7 +373,7 @@ export function BookingModal({
               setError("");
               setStep(0);
             }}
-          />
+          />}
           {inquiry && (
             <>
               <Field
@@ -408,12 +414,29 @@ export function BookingModal({
           step === 0
             ? (e) => {
                 e.preventDefault();
-                if (time) setStep(1);
+                if (ownerMode ? studioTimeValid : time) setStep(1);
               }
             : submit
         }
       >
-        {step === 0 ? (
+        {step === 0 && ownerMode ? (
+          <>
+            <div className="form-section-title">
+              <h3>Appointment timing</h3>
+              <span>{timezoneLabel(s.timezone)}</span>
+            </div>
+            <div className="form-grid">
+              <Field label="Date" type="date" min={today} max={addDays(today, 90)} value={date}
+                required onChange={(e) => chooseDate(e.target.value)} />
+              <Field label="Ready by" type="time" required value={readyBy}
+                onChange={(e) => { setReadyBy(e.target.value); setError(""); }} />
+              <Field label="Start time" type="time" required value={time}
+                onChange={(e) => { setStartOverride(e.target.value); setError(""); }} />
+            </div>
+            <p className="muted small-copy">Ready by is when makeup finishes. You can change the suggested start time.</p>
+            {readyBy && time && !studioTimeValid && <p className="error" role="alert">Start time must be before Ready by.</p>}
+          </>
+        ) : step === 0 ? (
           <>
             <div className="form-section-title">
               <h3>Choose your date</h3>
