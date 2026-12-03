@@ -9,6 +9,7 @@ import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter }
 import { googleCalendar } from "./google-calendar.js";
 import { googleOAuth } from "./google.js";
 import { googleSheets } from "./google-sheets.js";
+import { paymentToConfirm } from "./src/money-alerts.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -892,6 +893,37 @@ export function createApp({
     await googleSync.syncBooking(b.id);
     res.json({ ok: true });
   });
+  async function confirmBooking(b, transport = b.transport_fee) {
+    if (transport !== null) amount(b.price + transport);
+    const s = await settings();
+    await googleSync.refreshIfStale(s);
+    const available = () => availability(b.date, b.duration, s, "", "", { exactTime: b.time });
+    const googleConflict = async () => googleSync.configured &&
+      (await availability(b.date, b.duration, s, "", "", { ignoreGoogle: true, exactTime: b.time })).slots.includes(b.time) &&
+      !(await available()).slots.includes(b.time);
+    const googleMessage = "Rien's Google Calendar shows her busy then.";
+    if (!(await available()).slots.includes(b.time))
+      throw error(
+        409,
+        await googleConflict() ? googleMessage :
+          "This time is no longer available. Contact the client to agree on another time before confirming.",
+      );
+    const [confirmed] = await db.batch([db.prepare(`
+      UPDATE bookings SET status='confirmed', transport_fee=?
+      WHERE id=? AND status=? AND date=? AND time=? AND transport_fee IS ? AND duration=? AND price=?
+        ${transport !== b.transport_fee ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
+        AND ${slotStillAvailable}
+    `).bind(transport, b.id, b.status, b.date, b.time, b.transport_fee, b.duration, b.price,
+      ...slotCheckParams(b.date, b.time, b.duration, s)),
+    createBookingInvoice(newInvoiceId(), b.id, s)]);
+    if (!confirmed.meta.changes)
+      throw error(
+        409,
+        await googleConflict() ? googleMessage :
+          "Another appointment now occupies this time. Contact the client before confirming.",
+      );
+    await googleSync.syncBooking(b.id);
+  }
   app.patch("/api/bookings/:id", auth, async (req, res) => {
     const { status, date, time, transport_fee } = req.body;
     if (!["confirmed", "completed", "cancelled"].includes(status))
@@ -910,34 +942,7 @@ export function createApp({
       throw error(409, "The appointment time changed. Refresh Bookings and review the new time before confirming.");
     if (status === "confirmed" && b.status !== "confirmed") {
       const transport = b.transport_fee === null && transport_fee !== undefined ? transportAmount(transport_fee) : b.transport_fee;
-      if (transport !== null) amount(b.price + transport);
-      const s = await settings();
-      const available = () => availability(b.date, b.duration, s, "", "", { exactTime: b.time });
-      const googleConflict = async () => googleSync.configured &&
-        (await availability(b.date, b.duration, s, "", "", { ignoreGoogle: true, exactTime: b.time })).slots.includes(b.time) &&
-        !(await available()).slots.includes(b.time);
-      const googleMessage = "Rien's Google Calendar shows her busy then.";
-      if (!(await available()).slots.includes(b.time))
-        throw error(
-          409,
-          await googleConflict() ? googleMessage :
-            "This time is no longer available. Contact the client to agree on another time before confirming.",
-        );
-      const [confirmed] = await db.batch([db.prepare(`
-        UPDATE bookings SET status='confirmed', transport_fee=?
-        WHERE id=? AND status=? AND date=? AND time=? AND transport_fee IS ? AND duration=? AND price=?
-          ${transport !== b.transport_fee ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
-          AND ${slotStillAvailable}
-      `).bind(transport, b.id, b.status, b.date, b.time, b.transport_fee, b.duration, b.price,
-        ...slotCheckParams(b.date, b.time, b.duration, s)),
-      createBookingInvoice(newInvoiceId(), b.id, s)]);
-      if (!confirmed.meta.changes)
-        throw error(
-          409,
-          await googleConflict() ? googleMessage :
-            "Another appointment now occupies this time. Contact the client before confirming.",
-        );
-      await googleSync.syncBooking(b.id);
+      await confirmBooking(b, transport);
       return res.json({ ok: true });
     }
     const updated = await db.prepare("UPDATE bookings SET status=? WHERE id=? AND status=?").run(
@@ -1109,7 +1114,25 @@ export function createApp({
         .bind(payment, invoice.id, paymentId),
     ]);
     if (!inserted.meta.changes) throw error(400, "Payment exceeds the remaining balance.");
-    res.json({ ok: true });
+    try {
+      const b = invoice.booking_id &&
+        (await db.prepare("SELECT * FROM bookings WHERE id=? AND status='pending'").get(invoice.booking_id));
+      if (!b) return res.json({ ok: true, confirmed: false });
+      const paid = (await db.prepare("SELECT paid, amount FROM invoices WHERE id=?").get(invoice.id));
+      const today = todayAtStudio((await settings()).timezone);
+      if (paid.paid < paymentToConfirm(paid.amount, b.date, today))
+        return res.json({ ok: true, confirmed: false });
+      await confirmBooking(b);
+    } catch (e) {
+      if (e.status !== 409 && e.status !== 400) console.error(e);
+      return res.json({
+        ok: true,
+        confirmed: false,
+        confirmError: e.status === 409 || e.status === 400 ? e.message :
+          "Payment recorded, but the booking could not be confirmed. Confirm it from Bookings.",
+      });
+    }
+    res.json({ ok: true, confirmed: true });
   });
   app.post("/api/expenses", auth, async (req, res) => {
     const b = req.body,

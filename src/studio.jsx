@@ -245,10 +245,10 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   ) {
     const showToast = toastAfterAction();
     try {
-      await api(path, body, method);
+      const result = await api(path, body, method);
       await load();
-      showToast(message);
-      return true;
+      showToast(typeof message === "function" ? message(result) : message);
+      return result || true;
     } catch (e) {
       reportError(e.message);
       return false;
@@ -1753,6 +1753,15 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
               >
                 View invoice
               </BookingUtilityAction>
+              {b.status !== "cancelled" && validWhatsApp(invoice.phone) && (
+                <BookingUtilityAction
+                  icon={MessageCircle}
+                  aria-label={`Send invoice on WhatsApp to ${b.name}`}
+                  onClick={fromTrigger(() => openInvoiceWhatsApp(invoice, data.settings, action, setStatusError))}
+                >
+                  Send invoice on WhatsApp
+                </BookingUtilityAction>
+              )}
             </BookingUtilityGroup>
           )}
           {!reminderNext && reminder}
@@ -2269,24 +2278,10 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     </Modal>
   );
 }
-function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking }) {
-  const [payment, setPayment] = useState(""),
-    [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
-    [error, setError] = useState(""),
-    [copied, setCopied] = useState(false),
-    [thanks, setThanks] = useState(false),
-    [busy, setBusy] = useState(false),
-    [preview, setPreview] = useState(false),
-    [correction, setCorrection] = useState(null);
-  const heading = useRef(null);
-  useLayoutEffect(() => {
-    heading.current?.focus();
-    window.scrollTo(0, 0);
-  }, [preview]);
-  if (!i) return null;
+function invoiceWhatsAppText(i, s) {
   const url = `${location.origin}/invoice/${i.token}`;
   const cancelled = i.booking_status === "cancelled";
-  const message = messageText(
+  return messageText(
     cancelled
       ? "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\n\n{notice}\n\nView your invoice and save as PDF:\n{url}\n\nThank you!"
       : "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
@@ -2315,30 +2310,47 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     },
     clientText,
   );
-  async function share() {
-    setError("");
-    const win = window.open(
-      `https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(message)}`,
-      "_blank",
+}
+async function openInvoiceWhatsApp(i, s, action, reportError) {
+  reportError("");
+  const win = window.open(
+    `https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(invoiceWhatsAppText(i, s))}`,
+    "_blank",
+  );
+  if (!win) {
+    reportError(
+      "Your browser blocked WhatsApp. Allow pop-ups or copy the invoice link instead.",
     );
-    if (!win) {
-      setError(
-        "Your browser blocked WhatsApp. Allow pop-ups or copy the invoice link instead.",
-      );
-      return;
-    }
-    win.opener = null;
-    try {
-      await action(
-        "/invoices/" + i.id + "/share",
-        {},
-        "POST",
-        "WhatsApp opened. Send the message in WhatsApp.",
-      );
-    } catch (e) {
-      setError(e.message);
-    }
+    return;
   }
+  win.opener = null;
+  await action(
+    "/invoices/" + i.id + "/share",
+    {},
+    "POST",
+    "WhatsApp opened. Send the message in WhatsApp.",
+    reportError,
+  );
+}
+function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking }) {
+  const [payment, setPayment] = useState(""),
+    [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
+    [error, setError] = useState(""),
+    [copied, setCopied] = useState(false),
+    [thanks, setThanks] = useState(false),
+    [busy, setBusy] = useState(false),
+    [preview, setPreview] = useState(false),
+    [correction, setCorrection] = useState(null),
+    [confirmNote, setConfirmNote] = useState("");
+  const heading = useRef(null);
+  useLayoutEffect(() => {
+    heading.current?.focus();
+    window.scrollTo(0, 0);
+  }, [preview]);
+  if (!i) return null;
+  const url = `${location.origin}/invoice/${i.token}`;
+  const cancelled = i.booking_status === "cancelled";
+  const share = () => openInvoiceWhatsApp(i, s, action, setError);
   async function pay(e) {
     e.preventDefault();
     setBusy(true);
@@ -2348,15 +2360,14 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         "/invoices/" + i.id + "/payment",
         { amount: Number(payment), date: paymentDate },
         "PATCH",
-        "Payment recorded",
+        (result) => result.confirmed ? "Payment recorded. Booking confirmed" : "Payment recorded",
+        setError,
       );
       if (ok) {
         setPayment("");
         setThanks(true);
-      } else
-        setError(
-          "Payment could not be saved. Check the remaining balance and try again.",
-        );
+        setConfirmNote(ok.confirmError ? `Payment recorded, but the booking is still pending: ${ok.confirmError}` : "");
+      }
     } catch (e) {
       setError(e.message);
     } finally {
@@ -2398,6 +2409,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
           </form>
         )}
         {error && <p className="error" role="alert">{error}</p>}
+        {confirmNote && <p className="studio-warning-note" role="status">{confirmNote}</p>}
       </section>
       <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>
       <InvoicePaymentHistory
