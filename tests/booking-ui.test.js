@@ -699,6 +699,15 @@ test("phone menu keeps every control in its vertical scroll area at 200% text si
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
           `${width}px ${language}: offscreen menu control ${await control.textContent()}`);
       }
+      await page.locator(".client-header .logo > span:last-child").evaluate((node) => {
+        node.firstChild.textContent = "byriendiaa Bridal Makeup and Moments Studio Jakarta";
+      });
+      const longNameToggle = await page.locator(".client-header .mobile-menu").boundingBox();
+      assert.ok(longNameToggle.x >= 0 && longNameToggle.x + longNameToggle.width <= width + 1 && longNameToggle.width >= 44,
+        `${width}px ${language}: long business name hides or shrinks menu button`);
+      const longName = await page.locator(".client-header .logo").boundingBox();
+      assert.ok(longName.x + longName.width <= longNameToggle.x,
+        `${width}px ${language}: long business name overlaps menu button`);
     }
   }
 });
