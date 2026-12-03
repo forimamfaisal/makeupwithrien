@@ -605,6 +605,32 @@ test("Studio can invoice a completed booking from Today", {
     [["BK-COMPLETED", service.price + 50000, 50000]]);
 });
 
+test("bridal price and booking action reflow at 200% text size on a narrow phone", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 15000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 320, height: 844 }, reducedMotion: "reduce" });
+  await page.goto(base + "/?lang=en");
+  await page.locator(".hero-package p").waitFor();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.evaluate(() => document.fonts.ready);
+  for (const selector of [".hero-book", ".hero-package"]) {
+    const bounds = await page.locator(".client-app " + selector).evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const hero = node.closest(".bridal-hero").getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return { left: rect.left, right: rect.right, heroLeft: hero.left, heroRight: hero.right,
+        maxWidth: style.maxWidth, boxSizing: style.boxSizing, whiteSpace: style.whiteSpace,
+        wrap: getComputedStyle(node.parentElement).flexWrap };
+    });
+    assert.ok(bounds.left >= bounds.heroLeft && bounds.right <= bounds.heroRight,
+      `${selector} is clipped: ${JSON.stringify(bounds)}`);
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 120000,
