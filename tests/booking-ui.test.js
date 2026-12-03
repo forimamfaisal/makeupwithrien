@@ -587,7 +587,7 @@ test("Studio can invoice a completed booking from Today", {
   const fullAmount = new Intl.NumberFormat("id-ID").format(service.price + 25000);
   assert.match(await followUp.innerText(), /Balance due/);
   const draft = new URL(await followUp.getByRole("link", { name: "WhatsApp draft for TEST Completed booking" }).getAttribute("href"));
-  assert.ok(draft.searchParams.get("text").replace(/\s/g, "").includes(`*Totaltagihan:*Rp${fullAmount}`));
+  assert.ok(draft.searchParams.get("text").replace(/\s/g, "").includes(`*Sisatagihan:*Rp${fullAmount}`));
   await page.getByRole("button", { name: "View invoice for TEST Completed booking" }).click();
   const summary = page.getByRole("region", { name: "Invoice summary" });
   await summary.getByRole("button", { name: "Record payment" }).waitFor();
@@ -2836,18 +2836,18 @@ test("browser booking and Studio regressions", {
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");
       assert.match(destination.searchParams.get("text"), /Halo kak TEST Tomorrow.*besok/);
-      for (const [name, recipient, amount, transfer] of [
-        ["TEST Balance", "6281300000000", 500000, "TEST Bank A\nReference: 00000001"],
-        ["TEST Deposit", "6281200000000", 400000, "TEST Bank B\nReference: 00000002"],
-        ["TEST Near-term", "6281200000000", 600000, ""],
-        ["TEST Overdue", "6281200000000", 900000, ""],
+      for (const [name, recipient, amount, label, request, transfer] of [
+        ["TEST Balance", "6281300000000", 500000, "Sisa tagihan", "pelunasan", "TEST Bank A\nReference: 00000001"],
+        ["TEST Deposit", "6281200000000", 400000, "DP", "pembayaran DP", "TEST Bank B\nReference: 00000002"],
+        ["TEST Near-term", "6281200000000", 600000, "Sisa tagihan", "pelunasan", ""],
+        ["TEST Overdue", "6281200000000", 900000, "Sisa tagihan", "pelunasan", ""],
       ]) {
         const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
         const url = new URL(await link.getAttribute("href"));
         assert.equal(url.origin + url.pathname, `https://wa.me/${recipient}`);
-        assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
+        assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan ${request} invoice kakak ya🥰
 
-*Total tagihan:* ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)}
+*${label}:* ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)}
 
 ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`);
         assert.ok((await link.boundingBox()).height >= 44);

@@ -973,8 +973,8 @@ function tomorrowReminders(data) {
   return tomorrowJobs(data.bookings, addDays(data.today, 1));
 }
 
-function paymentReminderLink(phone, amount, currency, bankDetails) {
-  const text = paymentReminderText(money(amount, currency), bankDetails);
+function paymentReminderLink(phone, amount, currency, bankDetails, isDeposit) {
+  const text = paymentReminderText(money(amount, currency), bankDetails, isDeposit);
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
@@ -1003,7 +1003,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
       label: unpaidDeposit ? "DP not paid" : "Balance due",
       action: "View invoice",
       open: () => onViewInvoice(invoice.id),
-      reminder: settings.currency === "IDR" && validWhatsApp(phone) ? paymentReminderLink(phone, amount, settings.currency, invoice.bank_details) : null,
+      reminder: settings.currency === "IDR" && validWhatsApp(phone) ? paymentReminderLink(phone, amount, settings.currency, invoice.bank_details, unpaidDeposit) : null,
     };
   });
   for (const job of jobs) {
@@ -1208,6 +1208,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
               <ul className="decision-list money-alert-list" role="list">
                 {groups[key].slice(0, limit).map((item) => {
                   const amount = key === "deposit" ? item.deposit - item.paid : item.balance;
+                  const isDeposit = key === "deposit" && item.deposit < item.total;
                   return (
                     <li key={item.kind + item.id}>
                       <div>
@@ -1220,7 +1221,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
                       </span>
                       <div className="money-alert-actions">
                         {item.invoice && validWhatsApp(item.phone) && (
-                          <a className="button secondary small" href={paymentReminderLink(item.phone, amount, currency, item.invoice.bank_details?.trim() || data.settings.bankDetails)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
+                          <a className="button secondary small" href={paymentReminderLink(item.phone, amount, currency, item.invoice.bank_details?.trim() || data.settings.bankDetails, isDeposit)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
                             <MessageCircle size={16} aria-hidden="true" /> Draft
                           </a>
                         )}

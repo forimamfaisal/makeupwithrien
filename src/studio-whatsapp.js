@@ -9,9 +9,9 @@ const sections = (...blocks) => blocks.flatMap((block) => {
 }).join("\n\n");
 const field = (label, value) => value?.trim() ? `*${label}:* ${value.trim()}` : "";
 
-export const paymentReminderText = (amount, bank) => sections(
-  "Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰",
-  field("Total tagihan", amount),
+export const paymentReminderText = (amount, bank, isDeposit = false) => sections(
+  `Halo kak🤍 aku izin reminder untuk melakukan ${isDeposit ? "pembayaran DP" : "pelunasan"} invoice kakak ya🥰`,
+  field(isDeposit ? "DP" : "Sisa tagihan", amount),
   bank?.trim() ? ["*Transfer ke:*", bank] : "",
   "Terima kasih dear🤍",
 );

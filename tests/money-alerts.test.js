@@ -69,7 +69,8 @@ test("monthly totals compare income with expenses by category", () => {
 test("payment reminder reuses Rien's pelunasan wording", () => {
   assert.equal(
     paymentReminderText("Rp 1.100.000", "TEST BANK 000 a.n TEST.\n"),
-    "Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰\n\n*Total tagihan:* Rp 1.100.000\n\n*Transfer ke:*\nTEST BANK 000 a.n TEST.\n\nTerima kasih dear🤍",
+    "Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰\n\n*Sisa tagihan:* Rp 1.100.000\n\n*Transfer ke:*\nTEST BANK 000 a.n TEST.\n\nTerima kasih dear🤍",
   );
+  assert.match(paymentReminderText("Rp 400.000", "", true), /pembayaran DP[^\n]+\n\n\*DP:\* Rp 400\.000/);
   assert.match(paymentThanksText, /^Halo kak, terima kasih ya kak sudah aku terima/);
 });
