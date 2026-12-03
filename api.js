@@ -101,6 +101,27 @@ export function createApp({
       throw error(400, "Enter a valid positive amount.");
     return value;
   };
+  const transportAmount = (value) => {
+    if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000)
+      throw error(400, "Enter a valid transport fee of zero or more.");
+    return value;
+  };
+  const invoiceBookingFields = `
+    b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status,
+    CASE WHEN b.transport_fee IS NOT NULL THEN b.address END AS appointment_address,
+    CASE WHEN i.amount=b.price+b.transport_fee AND i.description=b.service_name
+      THEN b.transport_fee END AS transport_fee
+  `;
+  function createBookingInvoice(id, bookingId, s, update = false) {
+    const today = todayAtStudio(s.timezone);
+    return db.prepare(`
+      INSERT INTO invoices (id,booking_id,client,email,description,amount,date,due,phone,token,bank_details)
+      SELECT ?,id,name,email,service_name,price+transport_fee,?,MAX(?,DATE(date,'-7 days')),phone,?,?
+      FROM bookings WHERE id=? AND transport_fee IS NOT NULL AND changes()>0
+      ON CONFLICT(booking_id) DO ${update ? "UPDATE SET description=excluded.description, amount=excluded.amount" : "NOTHING"}
+    `).bind(id, today, today, randomBytes(24).toString("hex"), s.bankDetails, bookingId);
+  }
+  const newInvoiceId = () => "INV-" + randomBytes(4).toString("hex").toUpperCase();
   const validDate = (value) =>
     typeof value === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -489,8 +510,10 @@ export function createApp({
     await googleSync.refreshIfStale(s);
     res.json(await availability(req.query.date, quote.duration, s, ready));
   });
-  app.post("/api/bookings", limit, async (req, res) => {
+  async function createBooking(req, res) {
     const b = req.body;
+    const studio = Boolean(res.locals.studioSession);
+    const transport = studio ? transportAmount(b.transport_fee ?? 0) : null;
     const service = await db
       .prepare("SELECT * FROM services WHERE id=? AND active=1")
       .get(Number(b.service_id));
@@ -500,6 +523,7 @@ export function createApp({
       email = string(b.email || "", "email address", 200, false),
       notes = string(b.notes || "", "notes", 2000, false);
     const quote = partyQuote(service, b.party_size);
+    if (studio) amount(quote.price + transport);
     const ready = string(b.ready_by || "", "ready-by time", 5, false);
     if (
       (quote.size > 1 && !ready) ||
@@ -524,20 +548,24 @@ export function createApp({
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
     const serviceName = service.name + (quote.size > 1 ? " · " + quote.size + " people" : "");
-    const inserted = await db.prepare(`
-      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by,patokan,maps_url)
-      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+    const insert = db.prepare(`
+      INSERT INTO bookings (id,service_id,service_name,price,duration,date,time,name,phone,email,notes,token,address,party_size,ready_by,patokan,maps_url,transport_fee)
+      SELECT ?,s.id,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
       FROM services s WHERE s.id=? AND s.active=1 AND s.name=? AND s.price=? AND s.duration=?
       AND ${slotStillAvailable}
-    `).run(
+    `).bind(
       id, serviceName, quote.price, quote.duration, b.date, b.time,
-      name, phone, email, notes, token, address, quote.size, ready, patokan, mapsUrl,
+      name, phone, email, notes, token, address, quote.size, ready, patokan, mapsUrl, transport,
       service.id, service.name, service.price, service.duration,
       ...slotCheckParams(b.date, b.time, quote.duration, s),
     );
+    const invoiceId = studio ? newInvoiceId() : null;
+    const [inserted] = await db.batch(studio ? [insert, createBookingInvoice(invoiceId, id, s)] : [insert]);
     if (!inserted.meta.changes) throw error(409, unavailable);
-    res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token });
-  });
+    res.status(201).json({ id, date: b.date, time: b.time, service: service.name, token, ...(studio ? { invoice_id: invoiceId } : {}) });
+  }
+  app.post("/api/bookings", limit, createBooking);
+  app.post("/api/studio/bookings", auth, createBooking);
   app.get("/api/booking/:token", async (req, res) => {
     const [{ ready_by, ...booking }, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
     const { businessName, phone, timezone, currency } = s;
@@ -671,10 +699,10 @@ export function createApp({
     const [rows, bookings, invoices, paymentHistory, expenses, services, blockedDates, changeRequests, calendar] =
       (await db.batch([
         settingsQuery().bind(),
-        db.prepare(`SELECT id, service_name, price, duration, date, time, name, phone, email, notes,
-          status, address, patokan, maps_url, party_size, ready_by
+        db.prepare(`SELECT id, service_id, service_name, price, duration, date, time, name, phone, email, notes,
+          status, address, patokan, maps_url, party_size, ready_by, transport_fee
           FROM bookings ORDER BY date,time`).bind(),
-        db.prepare("SELECT i.*, b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC").bind(),
+        db.prepare(`SELECT i.*, ${invoiceBookingFields} FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC`).bind(),
         db.prepare("SELECT * FROM payments ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM services").bind(),
@@ -752,8 +780,70 @@ export function createApp({
     await googleSync.syncBooking(req.params.id);
     res.json({ ok: true });
   });
+  app.patch("/api/studio/bookings/:id", auth, async (req, res) => {
+    const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
+    if (!b) throw error(404, "Booking not found.");
+    const body = req.body;
+    const serviceId = body.service_id === undefined ? b.service_id : Number(body.service_id);
+    const party = Number(body.party_size ?? b.party_size);
+    const ready = string(body.ready_by ?? b.ready_by, "ready-by time", 5, false);
+    const transport = body.transport_fee === undefined ? b.transport_fee : transportAmount(body.transport_fee);
+    const address = string(body.address ?? b.address, "makeup address", 500, false);
+    const patokan = string(body.patokan ?? b.patokan, "patokan", 500, false);
+    const mapsUrl = mapsLink(body.maps_url ?? b.maps_url);
+    const packageChanged = serviceId !== b.service_id || party !== b.party_size;
+    const pricingChanged = packageChanged || transport !== b.transport_fee;
+    const s = await settings();
+    let { duration, price, service_name: serviceName } = b;
+    const checkSlot = packageChanged || ready !== b.ready_by;
+    if ((pricingChanged || checkSlot) && !["pending", "confirmed"].includes(b.status))
+      throw error(409, "This booking's quote cannot be changed.");
+    const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
+    const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
+    if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
+      throw error(409, paidMessage);
+    if (packageChanged) {
+      const service = await db.prepare("SELECT * FROM services WHERE id=? AND (active=1 OR id=?)").get(serviceId, b.service_id);
+      if (!service) throw error(404, "Service not found.");
+      const quote = partyQuote(service, party);
+      ({ duration, price } = quote);
+      serviceName = service.name + (party > 1 ? " · " + party + " people" : "");
+    }
+    if (transport !== null) amount(price + transport);
+    if (checkSlot && ((party > 1 && !ready) ||
+      (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
+      throw error(400, "Choose a ready-by time that allows the appointment to finish.");
+    if (checkSlot && !(await availability(b.date, duration, s, ready, b.id)).slots.includes(b.time))
+      throw error(409, "The new package and pax do not fit the current appointment time.");
+    const statements = [db.prepare(`
+      UPDATE bookings SET service_id=?, service_name=?, party_size=?, price=?, duration=?, ready_by=?,
+        address=?, patokan=?, maps_url=?, transport_fee=?
+      WHERE id=? AND status=? AND date=? AND time=? AND service_id IS ? AND price=?
+        AND party_size=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
+        ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
+        ${checkSlot ? `AND ${slotStillAvailable}` : ""}
+    `).bind(
+      serviceId, serviceName, party, price, duration, ready, address, patokan, mapsUrl, transport,
+      b.id, b.status, b.date, b.time, b.service_id, b.price, b.party_size, b.ready_by, b.transport_fee,
+      b.address, b.patokan, b.maps_url,
+      ...(checkSlot ? slotCheckParams(b.date, b.time, duration, s, b.id) : []),
+    )];
+    if (transport !== null && b.status === "confirmed")
+      statements.push(createBookingInvoice(newInvoiceId(), b.id, s, pricingChanged));
+    else if (pricingChanged)
+      statements.push(db.prepare("UPDATE invoices SET description=?, amount=? WHERE booking_id=? AND changes()>0")
+        .bind(serviceName, price + (transport ?? 0), b.id));
+    const [updated] = await db.batch(statements);
+    if (!updated.meta.changes) {
+      if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
+        throw error(409, paidMessage);
+      throw error(409, "The booking or its availability changed. Refresh and try again.");
+    }
+    await googleSync.syncBooking(b.id);
+    res.json({ ok: true });
+  });
   app.patch("/api/bookings/:id", auth, async (req, res) => {
-    const { status, date, time } = req.body;
+    const { status, date, time, transport_fee } = req.body;
     if (!["confirmed", "completed", "cancelled"].includes(status))
       throw error(400, "Invalid booking status.");
     const b = await db.prepare("SELECT * FROM bookings WHERE id=?").get(req.params.id);
@@ -769,6 +859,8 @@ export function createApp({
         (date !== b.date || time !== b.time))
       throw error(409, "The appointment time changed. Refresh Bookings and review the new time before confirming.");
     if (status === "confirmed" && b.status !== "confirmed") {
+      const transport = b.transport_fee === null && transport_fee !== undefined ? transportAmount(transport_fee) : b.transport_fee;
+      if (transport !== null) amount(b.price + transport);
       const s = await settings();
       const available = () => availability(b.date, b.duration, s);
       const googleConflict = async () => googleSync.configured &&
@@ -781,10 +873,14 @@ export function createApp({
           await googleConflict() ? googleMessage :
             "This time is no longer available. Contact the client to agree on another time before confirming.",
         );
-      const confirmed = await db.prepare(`
-        UPDATE bookings SET status='confirmed'
-        WHERE id=? AND status=? AND date=? AND time=? AND ${slotStillAvailable}
-      `).run(b.id, b.status, b.date, b.time, ...slotCheckParams(b.date, b.time, b.duration, s));
+      const [confirmed] = await db.batch([db.prepare(`
+        UPDATE bookings SET status='confirmed', transport_fee=?
+        WHERE id=? AND status=? AND date=? AND time=? AND transport_fee IS ? AND duration=? AND price=?
+          ${transport !== b.transport_fee ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
+          AND ${slotStillAvailable}
+      `).bind(transport, b.id, b.status, b.date, b.time, b.transport_fee, b.duration, b.price,
+        ...slotCheckParams(b.date, b.time, b.duration, s)),
+      createBookingInvoice(newInvoiceId(), b.id, s)]);
       if (!confirmed.meta.changes)
         throw error(
           409,
@@ -827,7 +923,7 @@ export function createApp({
       await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(bookingId)
     )
       throw error(409, "This booking already has an invoice.");
-    const id = "INV-" + randomBytes(4).toString("hex").toUpperCase();
+    const id = newInvoiceId();
     const phone = string(b.phone || "", "phone number", 40, false);
     if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone))
       throw error(400, "Please enter a valid phone number.");
@@ -900,7 +996,7 @@ export function createApp({
     const row = await db.prepare(`
       SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,
         CASE WHEN b.status='cancelled' THEN NULL ELSE i.bank_details END AS bank_details,
-        b.date AS appointment_date,b.time AS appointment_time,b.status AS booking_status,
+        ${invoiceBookingFields},
         (
           SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
           FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL

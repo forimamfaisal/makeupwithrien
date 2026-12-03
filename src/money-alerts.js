@@ -10,7 +10,7 @@ export const paymentToConfirm = (total, date, today) =>
   balanceDeadline(date) < today ? total : depositMinimum(total);
 
 export function bookingPayment(booking, invoice) {
-  const total = invoice ? invoice.amount : booking.price;
+  const total = invoice ? invoice.amount : booking.price + (booking.transport_fee ?? 0);
   const paid = invoice ? invoice.paid : 0;
   return { total, paid, balance: total - paid };
 }

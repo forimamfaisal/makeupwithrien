@@ -395,7 +395,7 @@ Pax: 2
       assert.ok(signIn.ok());
       const posts = [];
       page.on("request", (request) => {
-        if (request.method() === "POST" && request.url() === base + "/api/bookings") posts.push(request.postDataJSON());
+        if (request.method() === "POST" && request.url() === base + "/api/studio/bookings") posts.push(request.postDataJSON());
       });
       await page.goto(base + "/studio");
       if (width === 390) await tapSection(page, "Bookings");
@@ -439,12 +439,18 @@ Pax: 2
         await time.selectOption({ index: 1 });
         assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
         await phone.fill("+6280000000001");
+        await page.getByLabel(/Transport fee/).fill("65.000");
         await page.getByRole("button", { name: "Save pending booking" }).click();
         await page.getByText("Pending booking saved", { exact: true }).waitFor();
-        const booking = (await (await page.request.get(base + "/api/studio")).json()).bookings.find((item) => item.name === name);
+        const { bookings, invoices } = await (await page.request.get(base + "/api/studio")).json();
+        const booking = bookings.find((item) => item.name === name);
         assert.equal(booking.status, "pending");
         assert.equal(booking.notes, "Synthetic booking note");
         assert.equal(booking.ready_by, "11:00");
+        assert.equal(booking.transport_fee, 65000);
+        const invoice = invoices.find((item) => item.booking_id === booking.id);
+        assert.equal(invoice.amount, service.price * 2 + 65000);
+        assert.equal(invoice.paid, 0);
         assert.equal(posts.length, 1);
         assert.ok(!JSON.stringify(posts[0]).includes("Transport Rp"));
       }
@@ -1819,7 +1825,7 @@ test("browser booking and Studio regressions", {
       await manual.getByRole("button", { name: "Close dialog" }).click();
       const unpaid = page.locator(".booking-row").filter({ hasText: "TEST Unpaid" });
       const payment = unpaid.getByRole("group", { name: "Payment" });
-      const record = payment.getByRole("button", { name: "Record DP" });
+      const record = payment.getByRole("button", { name: "View invoice" });
       assert.equal(await record.getAttribute("aria-description"), "Suggested next step");
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await record.dispatchEvent("pointerdown");
@@ -1827,9 +1833,9 @@ test("browser booking and Studio regressions", {
       await page.emulateMedia({ reducedMotion: "reduce" });
       const withDeposit = page.locator(".booking-row").filter({ hasText: "TEST With deposit" });
       for (const [control, title] of [
-        [record, "Create a booking invoice."],
+        [record, "Invoice details."],
         [withDeposit.getByRole("group", { name: "Payment" }).getByRole("button", { name: "View invoice" }), "Invoice details."],
-        [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit location" }), "Makeup location"],
+        [unpaid.getByRole("group", { name: "Schedule" }).getByRole("button", { name: "Edit booking" }), "Edit booking"],
       ]) {
         await control.click();
         const dialog = title === "Invoice details." ? page.getByRole("main") : page.getByRole("dialog", { name: title });
@@ -1841,7 +1847,7 @@ test("browser booking and Studio regressions", {
           await dialog.getByRole("button", { name: "Preview client invoice" }).click();
           await page.setViewportSize({ width: 320, height: 844 });
           const amounts = dialog.locator(".invoice-item strong, .invoice-calculation p > :last-child, .payment-history strong");
-          assert.ok(await amounts.count() >= 4);
+          assert.ok(await amounts.count() >= (control === record ? 4 : 5));
           for (const amount of await amounts.all()) {
             assert.ok(await amount.evaluate((node) => {
               const range = document.createRange();
@@ -1864,23 +1870,20 @@ test("browser booking and Studio regressions", {
         assert.ok(await control.evaluate((node) => node === document.activeElement));
       }
       await tapSection(page, "Invoices");
-      const invoice = page.locator(".invoice-mobile > li");
+      const invoice = page.locator(".invoice-mobile > li").filter({ hasText: "TEST With deposit" });
       assert.match(await invoice.innerText(), /Part paid.*Balance due.*Rp/s);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
       await saveShot(page, "studio-390-invoices");
 
       await tapSection(page, "Bookings");
       await record.click();
-      const bookingInvoice = page.getByRole("dialog", { name: "Create a booking invoice." });
-      await bookingInvoice.getByRole("textbox", { name: /Down payment/ }).fill("");
-      await bookingInvoice.getByRole("button", { name: "Create unpaid invoice" }).click();
       await page.getByRole("region", { name: "Invoice summary" }).getByText("Unpaid", { exact: true }).waitFor();
       const { invoices } = await (await page.request.get(base + "/api/studio")).json();
       const linked = invoices.find((entry) => entry.booking_id === draft);
       assert.equal(linked.paid, 0);
       assert.equal(linked.amount, service.price);
 
-      await page.getByRole("button", { name: "Back to Invoices" }).click();
+      await page.getByRole("button", { name: "Back to Bookings" }).click();
       await tapSection(page, "Bookings");
       await page.route(base + "/api/studio", async (route) => {
         const response = await route.fetch();
@@ -2264,11 +2267,11 @@ test("browser booking and Studio regressions", {
       const row = studio.locator(".booking-row").filter({ hasText: "TEST Location client" });
       await row.getByText("TEST Blue gate").waitFor();
       assert.equal(await row.getByRole("link", { name: "Open in Google Maps" }).getAttribute("href"), pin);
-      await row.getByRole("button", { name: "Edit location" }).click();
-      const edit = studio.getByRole("dialog", { name: "Makeup location" });
+      await row.getByRole("button", { name: "Edit booking" }).click();
+      const edit = studio.getByRole("dialog", { name: "Edit booking" });
       const maps = edit.getByLabel("Google Maps link");
       await maps.fill("https://example.com/not-a-map");
-      const save = edit.getByRole("button", { name: "Save location" });
+      const save = edit.getByRole("button", { name: "Save booking" });
       await save.click();
       const alert = edit.getByRole("alert");
       await alert.waitFor({ timeout: 2500 });
@@ -2282,7 +2285,7 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("Studio shows and applies the booking invoice deadline when entering dates", async () => {
+  await t.test("manual Studio booking saves its unpaid transport invoice with the H-7 deadline", async () => {
     const page = await newPage(1440);
     try {
       assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
@@ -2295,42 +2298,39 @@ test("browser booking and Studio regressions", {
         time = slots[0];
       }
       assert.ok(time, "No available time for invoice deadline fixture");
-      const name = "TEST Invoice form deadline";
-      assert.ok((await page.request.post(base + "/api/bookings", { data: {
-        service_id: service.id, quoted_price: service.price, name,
-        phone: "+620000000000", date: appointment, time, address: "Studio",
-      } })).ok());
+      const name = "TEST Manual booking invoice";
       await page.goto(base + "/studio");
       await page.getByRole("button", { name: /^Bookings/ }).click();
+      await page.getByRole("button", { name: "Add booking" }).click();
+      const booking = page.getByRole("dialog");
+      await booking.getByRole("combobox").first().selectOption(String(service.id));
+      await booking.locator('input[type="date"]').fill(appointment);
+      await booking.getByRole("button", { name: time, exact: true }).click();
+      await booking.getByRole("button", { name: "Continue to client details" }).click();
+      await booking.getByLabel("Client name").fill(name);
+      await booking.getByLabel("WhatsApp / phone").fill("+620000000000");
+      await booking.getByLabel(/Transport fee/).fill("75.000");
+      await booking.getByRole("button", { name: "Save pending booking" }).click();
+      await page.getByRole("button", { name: "Return to bookings" }).click();
       await page.locator(".booking-row").filter({ hasText: name })
-        .getByRole("button", { name: "Record DP", exact: true }).click();
-
-      const dialog = page.getByRole("dialog", { name: "Create a booking invoice." });
-      const issue = dialog.getByLabel("Invoice date");
-      const due = dialog.getByLabel("Due date");
+        .getByRole("button", { name: "View invoice" }).click();
+      const { invoices } = await (await page.request.get(base + "/api/studio")).json();
+      const invoice = invoices.find((item) => item.client === name);
       const h7 = addDays(appointment, -7);
-      assert.equal(await due.getAttribute("max"), h7);
-      assert.equal(await due.inputValue(), h7);
-      assert.ok(await dialog.getByText(/Balance is due 7 days before the appointment/).isVisible());
-      await due.fill(appointment);
-      assert.equal(await due.inputValue(), h7);
-      const earlyIssue = addDays(appointment, -16);
-      await issue.fill(earlyIssue);
-      const earlier = addDays(h7, -4);
-      await due.fill(earlier);
-      assert.equal(await due.inputValue(), earlier);
-      const lateIssue = addDays(h7, 6);
-      await issue.fill(lateIssue);
-      assert.equal(await due.getAttribute("max"), lateIssue);
-      assert.equal(await due.inputValue(), lateIssue);
-      await issue.fill(earlyIssue);
-      assert.equal(await due.getAttribute("max"), h7);
-      assert.equal(await due.inputValue(), earlier);
-      const saving = page.waitForRequest((request) =>
-        request.method() === "POST" && request.url() === base + "/api/invoices",
-      );
-      await dialog.getByRole("button", { name: "Create unpaid invoice", exact: true }).click();
-      assert.equal((await saving).postDataJSON().due, earlier);
+      assert.equal(invoice.due, h7);
+      assert.equal(invoice.amount, service.price + 75000);
+      assert.equal(invoice.paid, 0);
+      await page.getByRole("button", { name: "Edit booking" }).click();
+      const edit = page.getByRole("dialog", { name: "Edit booking" });
+      const transport = edit.getByLabel(/Transport fee/);
+      await transport.focus();
+      await transport.fill("95.000");
+      await saveShot(page, "studio-edit-booking-transport");
+      await edit.getByRole("button", { name: "Save booking" }).click();
+      await edit.waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "Preview client invoice" }).click();
+      await page.getByRole("row").filter({ hasText: "Transport fee" }).getByText(/95\.000/).waitFor();
+      await saveShot(page, "studio-invoice-transport");
     } finally {
       await page.context().close();
     }
@@ -2669,8 +2669,8 @@ ${transfer}Terima kasih dear🤍`);
       const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });
       assert.match(await overdue.locator("p").innerText(), /Balance due · Rp\s?900\.000 outstanding/);
       assert.ok(await page.getByRole("button", { name: "View invoice for TEST Balance" }).isVisible());
-      await page.getByRole("button", { name: "Record DP for TEST Today" }).click();
-      await page.getByRole("dialog", { name: "Create a booking invoice." }).getByText(`TEST Today · ${service.name}`, { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Edit booking for TEST Today" }).click();
+      await page.getByRole("dialog", { name: "Edit booking" }).getByLabel("Service package").waitFor();
     } finally {
       await page.context().close();
     }

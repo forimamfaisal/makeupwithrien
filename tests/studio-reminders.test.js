@@ -120,7 +120,7 @@ test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send d
 test("daily delivery captures one encrypted POST per device, deduplicates overlap, and removes a 410 subscription", async () => {
   const sqlite = new DatabaseSync(":memory:");
   try {
-    for (const name of ["0001_studio", "0002_booking_location", "0010_studio_push", "0011_studio_reminder_days"]) {
+    for (const name of ["0001_studio", "0002_booking_location", "0010_studio_push", "0011_studio_reminder_days", "0012_booking_transport"]) {
       sqlite.exec(readFileSync(new URL("../migrations/" + name + ".sql", import.meta.url), "utf8"));
     }
     const db = sqliteAdapter(sqlite);

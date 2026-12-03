@@ -34,6 +34,8 @@ db.exec(`BEGIN; ${invoiceDeadlineMigration} COMMIT;`);
 db.exec(readFileSync(join(root, "migrations/0009_google_calendar.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0010_studio_push.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0011_studio_reminder_days.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name === "transport_fee"))
+  db.exec(readFileSync(join(root, "migrations/0012_booking_transport.sql"), "utf8"));
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")

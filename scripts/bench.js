@@ -79,6 +79,13 @@ function scenarios(db, f) {
     },
     after: removeBooking,
   });
+  row("POST", "/studio/bookings", "/studio/bookings", 0, {
+    ...auth, status: 201, body: { ...rows.at(-1).body, transport_fee: 35000 },
+    after(body) {
+      removeInvoice({ id: body.invoice_id });
+      removeBooking(body);
+    },
+  });
   row("GET", "/booking/:token", publicBooking, 22);
   row("GET", "/booking/:token/change-availability", publicBooking + "/change-availability?date=" + f.day(6), 4);
   row("POST", "/booking/:token/change-requests", publicBooking + "/change-requests", 2, {
@@ -107,6 +114,10 @@ function scenarios(db, f) {
   row("PATCH", "/bookings/:id/address", "/bookings/BK-2000/address", 1, {
     ...auth, body: { address: "200 Fictional Avenue" },
     after: () => run("UPDATE bookings SET address='100 Fictional Avenue', calendar_sequence=0, calendar_modified_at=NULL WHERE id='BK-2000'"),
+  });
+  row("PATCH", "/studio/bookings/:id", "/studio/bookings/BK-2000", 0, {
+    ...auth, body: { transport_fee: 35000 },
+    after: () => run("UPDATE bookings SET transport_fee=NULL WHERE id='BK-2000'"),
   });
   row("PATCH", "/bookings/:id", "/bookings/BK-2000", 6, {
     ...auth, body: { status: "confirmed" },
