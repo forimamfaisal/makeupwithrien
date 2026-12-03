@@ -92,6 +92,7 @@ body:has(#root:empty + #catalog-startup) {
 .client-app .client-header {
   min-height: 5.5rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
@@ -111,6 +112,8 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .client-header nav {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: clamp(1rem, 1.8vw, 1.75rem);
   margin-left: auto;

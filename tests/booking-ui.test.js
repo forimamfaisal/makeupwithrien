@@ -631,6 +631,34 @@ test("bridal price and booking action reflow at 200% text size on a narrow phone
   }
 });
 
+test("desktop navigation keeps every control visible at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  for (const width of [1101, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const language of ["en", "id"]) {
+      await page.goto(base + "/?lang=" + language);
+      await page.locator(".client-app .hero-package p").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
+      });
+      const controls = page.locator(".client-header .logo, .client-header nav > a, .client-header .header-language select, .client-header .header-book");
+      for (const control of await controls.all()) {
+        assert.ok(await control.isVisible());
+        const rect = await control.boundingBox();
+        assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
+          `${width}px ${language}: ${await control.textContent()} is clipped: ${JSON.stringify(rect)}`);
+      }
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
