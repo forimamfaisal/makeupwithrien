@@ -542,6 +542,12 @@ test("Studio can invoice a completed booking from Today", {
   await saveShot(page, "studio-completed-booking-editor");
   await editor.getByRole("button", { name: "Save booking" }).click();
   await editor.waitFor({ state: "hidden" });
+  const followUp = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem")
+    .filter({ hasText: "TEST Completed booking" });
+  const fullAmount = new Intl.NumberFormat("id-ID").format(service.price + 25000);
+  assert.match(await followUp.innerText(), /Balance due/);
+  const draft = new URL(await followUp.getByRole("link", { name: "WhatsApp draft for TEST Completed booking" }).getAttribute("href"));
+  assert.ok(draft.searchParams.get("text").includes(`Amount Due: Rp${fullAmount}`));
   await page.getByRole("button", { name: "View invoice for TEST Completed booking" }).click();
   await page.getByRole("region", { name: "Invoice summary" }).getByRole("button", { name: "Record payment" }).waitFor();
 });
@@ -2695,7 +2701,8 @@ test("browser booking and Studio regressions", {
         };
         data.bookings = [
           job,
-          { ...job, id: "test-deposit", name: "TEST Deposit", time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-deposit", name: "TEST Deposit", date: addDays(data.today, 7), time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-near-term", name: "TEST Near-term", date: addDays(data.today, 6) },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
           { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
           { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
@@ -2703,6 +2710,7 @@ test("browser booking and Studio regressions", {
         data.invoices = [
           { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today, bank_details: "TEST Bank A\nReference: 00000001" },
           { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
+          { id: "test-invoice-near-term", client: "TEST Near-term", booking_id: "test-near-term", amount: 600000, paid: 0, due: data.today },
           { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
         ];
         data.settings.bankDetails = "TEST current studio account, not the issued invoice snapshot";
@@ -2740,6 +2748,7 @@ test("browser booking and Studio regressions", {
       for (const [name, recipient, amount, transfer] of [
         ["TEST Balance", "6281300000000", "Rp500.000", "Pelunasan transfer ke TEST Bank A\nReference: 00000001. "],
         ["TEST Deposit", "6281200000000", "Rp400.000", "Pelunasan transfer ke TEST Bank B\nReference: 00000002. "],
+        ["TEST Near-term", "6281200000000", "Rp600.000", ""],
         ["TEST Overdue", "6281200000000", "Rp900.000", ""],
       ]) {
         const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });

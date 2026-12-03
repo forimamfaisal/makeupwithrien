@@ -11,7 +11,7 @@ import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
-import { moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
+import { balanceDeadline, depositMinimum, moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const sections = [
@@ -987,9 +987,12 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
     invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
     (jobIds.has(invoice.booking_id) || invoice.due <= today),
   ).map((invoice) => {
-    const unpaidDeposit = invoice.booking_id && !invoice.paid && invoice.due >= today;
-    const amount = unpaidDeposit ? Math.ceil(invoice.amount / 2) : invoice.amount - invoice.paid;
-    const phone = validWhatsApp(invoice.phone) ? invoice.phone : bookingsById.get(invoice.booking_id)?.phone;
+    const booking = bookingsById.get(invoice.booking_id);
+    const date = booking?.date ?? invoice.appointment_date;
+    const unpaidDeposit = date && !invoice.paid && invoice.due >= today &&
+      (booking?.status ?? invoice.booking_status) !== "completed" && balanceDeadline(date) >= today;
+    const amount = unpaidDeposit ? depositMinimum(invoice.amount) : invoice.amount - invoice.paid;
+    const phone = validWhatsApp(invoice.phone) ? invoice.phone : booking?.phone;
     return {
       id: invoice.id,
       name: invoice.client,
