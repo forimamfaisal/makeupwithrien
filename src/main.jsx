@@ -193,12 +193,19 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const currentCategory = groups.has(category) ? category : "All services";
   const campaignRoot = useCampaignMotion(data, currentCategory);
   useEffect(() => {
-    const hero = campaignRoot.current.querySelector(".bridal-hero");
+    const root = campaignRoot.current;
+    const hero = root.querySelector(".bridal-hero");
+    const syncHeaderHeight = () => {
+      root.style.setProperty("--campaign-header-height", `${headerRef.current.getBoundingClientRect().height}px`);
+    };
+    const headerObserver = new ResizeObserver(syncHeaderHeight);
+    headerObserver.observe(headerRef.current);
+    syncHeaderHeight();
     const observer = new IntersectionObserver(([entry]) => {
       setPastHero(entry.boundingClientRect.bottom <= 0);
     });
     observer.observe(hero);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); headerObserver.disconnect(); };
   }, [campaignRoot]);
   const heroService = hero.slide.service;
   function selectCategory(next) {

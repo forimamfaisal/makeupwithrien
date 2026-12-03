@@ -655,6 +655,40 @@ test("desktop navigation keeps every control visible at 200% text size", {
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
           `${width}px ${language}: ${await control.textContent()} is clipped: ${JSON.stringify(rect)}`);
       }
+      const header = await page.locator(".client-header").boundingBox();
+      const heading = await page.locator(".client-app .bridal-hero h1").boundingBox();
+      assert.ok(header.y + header.height <= heading.y,
+        `${width}px ${language}: header overlaps hero heading`);
+    }
+  }
+});
+
+test("phone menu keeps every control in its vertical scroll area at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 568 });
+    for (const language of ["en", "id"]) {
+      await page.goto(base + "/?lang=" + language);
+      await page.locator(".client-app .hero-package p").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
+      });
+      await page.locator(".client-header .mobile-menu").click();
+      assert.ok(await page.locator(".client-header nav").evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+        `${width}px ${language}: menu requires horizontal scrolling`);
+      for (const control of await page.locator(".client-header nav > a, .client-header nav .menu-language select").all()) {
+        await control.scrollIntoViewIfNeeded();
+        const rect = await control.boundingBox();
+        assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
+          `${width}px ${language}: offscreen menu control ${await control.textContent()}`);
+      }
     }
   }
 });
