@@ -1113,18 +1113,23 @@ export function createApp({
         .bind(payment, invoice.id, paymentId),
     ]);
     if (!inserted.meta.changes) throw error(400, "Payment exceeds the remaining balance.");
-    const b = invoice.booking_id &&
-      (await db.prepare("SELECT * FROM bookings WHERE id=? AND status='pending'").get(invoice.booking_id));
-    if (!b) return res.json({ ok: true, confirmed: false });
-    const paid = (await db.prepare("SELECT paid, amount FROM invoices WHERE id=?").get(invoice.id));
-    const today = todayAtStudio((await settings()).timezone);
-    if (paid.paid < paymentToConfirm(paid.amount, b.date, today))
-      return res.json({ ok: true, confirmed: false });
     try {
+      const b = invoice.booking_id &&
+        (await db.prepare("SELECT * FROM bookings WHERE id=? AND status='pending'").get(invoice.booking_id));
+      if (!b) return res.json({ ok: true, confirmed: false });
+      const paid = (await db.prepare("SELECT paid, amount FROM invoices WHERE id=?").get(invoice.id));
+      const today = todayAtStudio((await settings()).timezone);
+      if (paid.paid < paymentToConfirm(paid.amount, b.date, today))
+        return res.json({ ok: true, confirmed: false });
       await confirmBooking(b);
     } catch (e) {
-      if (e.status !== 409 && e.status !== 400) throw e;
-      return res.json({ ok: true, confirmed: false, confirmError: e.message });
+      if (e.status !== 409 && e.status !== 400) console.error(e);
+      return res.json({
+        ok: true,
+        confirmed: false,
+        confirmError: e.status === 409 || e.status === 400 ? e.message :
+          "Payment recorded, but the booking could not be confirmed. Confirm it from Bookings.",
+      });
     }
     res.json({ ok: true, confirmed: true });
   });
