@@ -77,16 +77,24 @@ export function googleCalendar(db, settings, oauth) {
   function eventId(id) {
     return createHash("sha256").update(id).digest("hex");
   }
+  const eventPath = (calendarId) => "/calendars/" + encodeURIComponent(calendarId) + "/events";
+  const deleteEvent = (access, calendarId, eventId) => call(
+    access, eventPath(calendarId) + "/" + eventId, "DELETE", null, "delete a booking", undefined, [404, 410],
+  );
+  async function reconcileDeletion(access, { booking_id, calendar_id, google_event_id }) {
+    await deleteEvent(access, calendar_id, google_event_id);
+    await db.prepare("DELETE FROM google_calendar_deletions WHERE booking_id=? AND calendar_id=?")
+      .run(booking_id, calendar_id);
+  }
   async function reconcile(raw, calendarId, access, booking, formatter, timezone, knownMapping) {
     const id = booking.id;
     const mapping = knownMapping === undefined
       ? await db.prepare("SELECT * FROM google_calendar_events WHERE booking_id=?").get(id)
       : knownMapping;
-    const path = "/calendars/" + encodeURIComponent(calendarId) + "/events";
+    const path = eventPath(calendarId);
     if (!["confirmed", "completed"].includes(booking.status)) {
       if (!mapping) return;
-      await call(access, path + "/" + mapping.google_event_id, "DELETE", null,
-        "delete a booking", undefined, [404, 410]);
+      await deleteEvent(access, calendarId, mapping.google_event_id);
       await db.prepare(`DELETE FROM google_calendar_events WHERE booking_id=? AND ${connectionMatches}`).run(id, raw);
       return;
     }
@@ -98,23 +106,31 @@ export function googleCalendar(db, settings, oauth) {
       end: { dateTime: new Date(end).toISOString(), timeZone: timezone },
     };
     const googleId = mapping?.google_event_id || eventId(id);
-    const eventPath = path + "/" + googleId;
+    const eventUrl = path + "/" + googleId;
     if (!mapping) {
       const started = await db.prepare(`INSERT INTO google_calendar_events SELECT ?,?,-1 WHERE ${connectionMatches}
-        ON CONFLICT(booking_id) DO NOTHING`).run(id, googleId, raw);
+        AND EXISTS (SELECT 1 FROM bookings WHERE id=?)
+        ON CONFLICT(booking_id) DO NOTHING`).run(id, googleId, raw, id);
       if (!started.meta.changes) return;
     }
-    const updated = mapping && await call(access, eventPath, "PATCH", event,
+    const updated = mapping && await call(access, eventUrl, "PATCH", event,
       "update a booking", undefined, [404, 410]);
     if (!updated || updated.status === 404 || updated.status === 410) {
       const created = await call(access, path, "POST", { ...event, id: googleId },
         "create a booking", undefined, [409]);
       if (created.status === 409)
-        await call(access, eventPath, "PATCH", event, "update a booking");
+        await call(access, eventUrl, "PATCH", event, "update a booking");
     }
-    await db.prepare(`INSERT INTO google_calendar_events SELECT ?,?,? WHERE ${connectionMatches}
-      ON CONFLICT(booking_id) DO UPDATE SET google_event_id=excluded.google_event_id,
-      calendar_sequence=excluded.calendar_sequence`).run(id, googleId, booking.calendar_sequence, raw);
+    const saved = await db.prepare(`UPDATE google_calendar_events SET calendar_sequence=?
+      WHERE booking_id=? AND ${connectionMatches}`).run(booking.calendar_sequence, id, raw);
+    if (!saved.meta.changes) {
+      await db.prepare(`INSERT OR IGNORE INTO google_calendar_deletions
+        SELECT ?,?,? WHERE ${connectionMatches} AND NOT EXISTS (SELECT 1 FROM bookings WHERE id=?)`)
+        .run(id, calendarId, googleId, raw, id);
+      const deletion = await db.prepare("SELECT * FROM google_calendar_deletions WHERE booking_id=? AND calendar_id=?")
+        .get(id, calendarId);
+      if (deletion) await reconcileDeletion(access, deletion);
+    }
   }
   async function fullSync(raw, initialAccess) {
     if (!raw) return false;
@@ -145,6 +161,14 @@ export function googleCalendar(db, settings, oauth) {
           lastError ??= message("sync bookings");
         }
       }
+      const deletions = await db.prepare("SELECT * FROM google_calendar_deletions WHERE calendar_id=?").all(calendarId);
+      for (const deletion of deletions) {
+        try {
+          await reconcileDeletion(access, deletion);
+        } catch {
+          lastError ??= message("delete a booking");
+        }
+      }
     } catch {
       lastError ??= message("sync");
     }
@@ -167,6 +191,20 @@ export function googleCalendar(db, settings, oauth) {
         await reconcile(raw, calendarId, await googleAccessToken(raw), booking, studioOffsetFormatter(s.timezone), s.timezone);
       } catch {
         await record(raw, message("sync the booking"));
+      }
+    }).catch(() => {});
+  }
+  async function syncDeletedBooking(id) {
+    if (!configured) return;
+    await serialized(async () => {
+      const raw = await connection();
+      if (!raw) return;
+      const deletion = await db.prepare("SELECT * FROM google_calendar_deletions WHERE booking_id=?").get(id);
+      if (!deletion || deletion.calendar_id !== await get(calendarKey)) return;
+      try {
+        await reconcileDeletion(await googleAccessToken(raw), deletion);
+      } catch {
+        await record(raw, message("delete a booking"));
       }
     }).catch(() => {});
   }
@@ -193,6 +231,7 @@ export function googleCalendar(db, settings, oauth) {
       db.prepare("DELETE FROM settings WHERE key IN (?,?,?,?)").bind(calendarKey, setupKey, statusKey, busyKey),
       db.prepare("DELETE FROM google_calendar_busy").bind(),
       db.prepare("DELETE FROM google_calendar_events").bind(),
+      db.prepare("DELETE FROM google_calendar_deletions").bind(),
     ],
   });
   async function status(isOwner) {
@@ -230,7 +269,7 @@ export function googleCalendar(db, settings, oauth) {
     });
   }
   return {
-    configured, status, localBusy, busyBetween, refreshIfStale, syncBooking,
+    configured, status, localBusy, busyBetween, refreshIfStale, syncBooking, syncDeletedBooking,
     sync: () => configured ? serialized(async () => fullSync(await connection())) : false,
   };
 }

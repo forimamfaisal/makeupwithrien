@@ -803,6 +803,27 @@ export function createApp({
     await googleSync.syncBooking(b.id);
     res.json({ ok: true });
   });
+  app.delete("/api/bookings/:id", auth, async (req, res) => {
+    if (res.locals.studioSession.is_tester)
+      throw error(403, "Only the studio owner can delete bookings.");
+    const { expectedPaid, expectedPaymentCount } = req.body ?? {};
+    if (![expectedPaid, expectedPaymentCount].every((n) => Number.isSafeInteger(n) && n >= 0))
+      throw error(400, "Confirm the booking and its payment records before deleting.");
+    const { id } = req.params;
+    const { meta } = await db.prepare(`
+      DELETE FROM bookings WHERE id=?
+        AND COALESCE((SELECT paid FROM invoices WHERE booking_id=bookings.id), 0)=?
+        AND (SELECT COUNT(*) FROM payments JOIN invoices ON invoices.id=payments.invoice_id
+          WHERE invoices.booking_id=bookings.id)=?
+    `).run(id, expectedPaid, expectedPaymentCount);
+    if (!meta.changes) {
+      if (!await db.prepare("SELECT id FROM bookings WHERE id=?").get(id))
+        throw error(404, "Booking not found.");
+      throw error(409, "Payment records changed. Refresh Studio and review them before deleting.");
+    }
+    await googleSync.syncDeletedBooking(id);
+    res.json({ ok: true });
+  });
   app.post("/api/invoices", auth, async (req, res) => {
     const b = req.body;
     const client = string(b.client, "client name", 100),

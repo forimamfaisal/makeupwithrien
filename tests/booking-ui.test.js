@@ -133,6 +133,61 @@ test("Studio section links persist through sign-in, Back, Forward and reload", {
   await heading("Income").waitFor();
 });
 
+test("Studio deletes unpaid bookings and requires extra confirmation for recorded payments", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  const { today } = await (await page.request.get(base + "/api/studio")).json();
+  const service = publicData.services[0];
+  const { days } = await (await page.request.get(
+    base + `/api/availability?service=${service.id}&date=${addDays(today, 14)}&days=7`,
+  )).json();
+  const [date, { slots }] = Object.entries(days).find(([, day]) => day.slots.length);
+  for (const [name, paid] of [["TEST Unpaid", 0], ["TEST Paid", 100000]]) {
+    const booking = await page.request.post(base + "/api/bookings", { data: {
+      name, service_id: service.id, quoted_price: service.price, date, time: slots[0], phone: "+628123456789",
+    } });
+    assert.equal(booking.status(), 201);
+    const { id } = await booking.json();
+    assert.ok((await page.request.post(base + "/api/invoices", { data: {
+      booking_id: id, client: name, description: service.name, amount: 100000, paid, date: today, due: date,
+    } })).ok());
+  }
+  await page.goto(base + "/studio?section=bookings");
+  const actionFor = (name) => page.locator(".booking-row").filter({ has: page.getByRole("heading", { name, exact: true }) })
+    .getByRole("button", { name: "Delete", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Delete booking" });
+  const unpaid = actionFor("TEST Unpaid");
+  await unpaid.click();
+  await dialog.getByText(/permanently deletes the booking and its invoice/).waitFor();
+  await saveShot(page, "studio-390-delete-unpaid", { animations: "disabled" });
+  await dialog.getByRole("button", { name: "Keep booking" }).click();
+  assert.ok(await unpaid.evaluate((button) => document.activeElement === button));
+  await unpaid.click();
+  await dialog.getByRole("button", { name: "Delete booking", exact: true }).click();
+  await page.getByRole("heading", { name: "TEST Unpaid", exact: true }).waitFor({ state: "hidden" });
+  await actionFor("TEST Paid").click();
+  await dialog.getByText(/removes Rp\s*100[.,]000 from income totals/).waitFor();
+  const removePaid = dialog.getByRole("button", { name: "Delete booking and payments" });
+  assert.equal(await removePaid.isDisabled(), true);
+  await saveShot(page, "studio-390-delete-paid", { animations: "disabled" });
+  await dialog.getByRole("checkbox", { name: "I confirm no payment was actually received." }).check();
+  await removePaid.click();
+  await page.getByRole("heading", { name: "TEST Paid", exact: true }).waitFor({ state: "hidden" });
+  await page.getByText("No appointments here just yet.", { exact: true }).waitFor();
+  await tapSection(page, "Invoices");
+  assert.equal(await page.getByRole("button", { name: "TEST Paid", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "TEST Unpaid", exact: true }).count(), 0);
+});
+
 test("Studio offers installation help and per-device notification controls", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
