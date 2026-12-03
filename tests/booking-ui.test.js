@@ -535,7 +535,7 @@ test("Studio can invoice a completed booking from Today", {
   await page.goto(base + "/studio?section=today");
   await page.getByRole("button", { name: "Edit booking for TEST Completed booking" }).click();
   const editor = page.getByRole("dialog", { name: "Edit booking" });
-  assert.ok(await editor.getByLabel("Service package").isDisabled());
+  assert.ok(await editor.getByLabel("Service package").isEnabled());
   const transport = editor.getByLabel(/Transport fee/);
   assert.ok(await transport.isEnabled());
   await transport.fill("25.000");
@@ -549,7 +549,17 @@ test("Studio can invoice a completed booking from Today", {
   const draft = new URL(await followUp.getByRole("link", { name: "WhatsApp draft for TEST Completed booking" }).getAttribute("href"));
   assert.ok(draft.searchParams.get("text").includes(`Amount Due: Rp${fullAmount}`));
   await page.getByRole("button", { name: "View invoice for TEST Completed booking" }).click();
-  await page.getByRole("region", { name: "Invoice summary" }).getByRole("button", { name: "Record payment" }).waitFor();
+  const summary = page.getByRole("region", { name: "Invoice summary" });
+  await summary.getByRole("button", { name: "Record payment" }).waitFor();
+  await page.getByRole("button", { name: "Edit booking", exact: true }).click();
+  assert.ok(await editor.getByLabel("Service package").isEnabled());
+  await transport.focus();
+  await transport.fill("50.000");
+  await editor.getByRole("button", { name: "Save booking" }).click();
+  await editor.waitFor({ state: "hidden" });
+  const { invoices } = await (await page.request.get(base + "/api/studio")).json();
+  assert.deepEqual(invoices.map((invoice) => [invoice.booking_id, invoice.amount, invoice.transport_fee]),
+    [["BK-COMPLETED", service.price + 50000, 50000]]);
 });
 
 test("browser booking and Studio regressions", {

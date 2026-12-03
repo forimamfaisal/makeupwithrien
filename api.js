@@ -802,14 +802,16 @@ export function createApp({
     const pricingChanged = packageChanged || transportChanged;
     const s = await settings();
     let { duration, price, service_name: serviceName } = b;
-    const checkSlot = packageChanged || ready !== b.ready_by;
-    const invoicingCompleted = b.status === "completed" && transport !== null && !checkSlot &&
-      !(await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(b.id));
+    const completed = b.status === "completed";
+    const scheduleChanged = packageChanged || ready !== b.ready_by;
+    const today = todayAtStudio(s.timezone);
+    const checkSlot = scheduleChanged && (!completed || b.date > today ||
+      (b.date === today && b.time > nowAtStudio(s.timezone)));
     const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
     const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
     if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
       throw error(409, paidMessage);
-    if ((pricingChanged || checkSlot) && !["pending", "confirmed"].includes(b.status) && !invoicingCompleted)
+    if ((pricingChanged || scheduleChanged) && !["pending", "confirmed", "completed"].includes(b.status))
       throw error(409, "This booking's quote cannot be changed.");
     if (packageChanged) {
       const service = await db.prepare("SELECT * FROM services WHERE id=? AND (active=1 OR id=?)").get(serviceId, b.service_id);
@@ -823,7 +825,7 @@ export function createApp({
       const invoice = await db.prepare("SELECT amount, transport_fee FROM invoices WHERE booking_id=?").get(b.id);
       if (invoice) amount(invoice.amount - (invoice.transport_fee ?? 0) + transport);
     }
-    if (checkSlot && ((party > 1 && !ready) ||
+    if (scheduleChanged && ((party > 1 && !ready) ||
       (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
       throw error(400, "Choose a ready-by time that allows the appointment to finish.");
     if (checkSlot && !(await availability(b.date, duration, s, ready, b.id)).slots.includes(b.time))
@@ -834,7 +836,6 @@ export function createApp({
       WHERE id=? AND status=? AND date=? AND time=? AND service_id IS ? AND price=?
         AND party_size=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
         ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
-        ${invoicingCompleted ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
         ${!packageChanged && transportChanged ? `AND NOT EXISTS (
           SELECT 1 FROM invoices WHERE booking_id=bookings.id AND amount-COALESCE(transport_fee,0)+?>1000000000
         )` : ""}
@@ -846,7 +847,7 @@ export function createApp({
       ...(!packageChanged && transportChanged ? [transport] : []),
       ...(checkSlot ? slotCheckParams(b.date, b.time, duration, s, b.id) : []),
     )];
-    if (transport !== null && (b.status === "confirmed" || invoicingCompleted))
+    if (transport !== null && (b.status === "confirmed" || completed))
       statements.push(createBookingInvoice(newInvoiceId(), b.id, s, packageChanged ? "package" : transportChanged ? "transport" : ""));
     else if (pricingChanged) {
       const updateInvoice = packageChanged

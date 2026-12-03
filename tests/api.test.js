@@ -1758,16 +1758,25 @@ test("Studio can invoice a completed booking that has no invoice without changin
   const read = async () => (await request("/studio")).data.invoices.filter((i) => i.booking_id === id);
   assert.equal((await read()).length, 0);
   const edit = (body) => request(`/studio/bookings/${id}`, body, "PATCH");
-  assert.equal((await edit({ party_size: 2, ready_by: "23:00", transport_fee: 25000 })).res.status, 409);
+  assert.equal((await edit({ party_size: 2, ready_by: time, transport_fee: 25000 })).res.status, 400);
   assert.equal((await edit({ transport_fee: 25000 })).res.status, 200);
   const [invoice] = await read();
   assert.deepEqual([invoice.amount, invoice.transport_fee, invoice.booking_status, invoice.appointment_date, invoice.appointment_time],
     [service.price + 25000, 25000, "completed", date, time]);
-  assert.equal((await request(`/invoices/${invoice.id}/payment`, { amount: invoice.amount }, "PATCH")).res.status, 200);
-  const paidEdit = await edit({ transport_fee: 50000 });
+  assert.equal((await edit({ transport_fee: 50000 })).res.status, 200);
+  assert.deepEqual((await read()).map((i) => [i.id, i.amount, i.transport_fee]),
+    [[invoice.id, service.price + 50000, 50000]]);
+  const replacement = services.find((item) => item.active && item.id !== service.id && item.duration === service.duration);
+  assert.ok(replacement);
+  assert.equal((await edit({ service_id: replacement.id })).res.status, 200);
+  const newTotal = replacement.price + 50000;
+  assert.deepEqual((await read()).map((i) => [i.id, i.description, i.amount, i.appointment_date, i.appointment_time]),
+    [[invoice.id, replacement.name, newTotal, date, time]]);
+  assert.equal((await request(`/invoices/${invoice.id}/payment`, { amount: newTotal }, "PATCH")).res.status, 200);
+  const paidEdit = await edit({ transport_fee: 75000 });
   assert.equal(paidEdit.res.status, 409);
   assert.match(paidEdit.data.error, /after a payment is recorded/);
-  assert.deepEqual((await read()).map((i) => [i.id, i.paid]), [[invoice.id, invoice.amount]]);
+  assert.deepEqual((await read()).map((i) => [i.id, i.paid]), [[invoice.id, newTotal]]);
 });
 
 test("only the owner can permanently delete a booking and its linked financial records", async () => {

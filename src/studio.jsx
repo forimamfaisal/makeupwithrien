@@ -1375,9 +1375,8 @@ function BookingEditor({ booking, data, action, onClose }) {
     [busy, setBusy] = useState(false);
   const linked = data.invoices.find((i) => i.booking_id === booking.id);
   const paid = linked && (linked.paid > 0 || (data.paymentHistory || data.payments).some((p) => p.invoice_id === linked.id));
-  const scheduleLocked = paid || !["pending", "confirmed"].includes(booking.status);
+  const quoteLocked = paid || !["pending", "confirmed", "completed"].includes(booking.status);
   const invoicingCompleted = booking.status === "completed" && !linked;
-  const transportLocked = scheduleLocked && !invoicingCompleted;
   return (
         <Modal title="Edit booking" onClose={onClose}>
           <form
@@ -1391,12 +1390,12 @@ function BookingEditor({ booking, data, action, onClose }) {
                     "/studio/bookings/" + booking.id,
                     {
                       ...location,
-                      ...(!scheduleLocked && {
-                        service_id: Number(serviceId),
+                      ...(!quoteLocked && {
+                        ...(booking.service_id !== null || serviceId !== "null" ? { service_id: Number(serviceId) } : {}),
                         party_size: Number(pax),
                         ready_by: ready,
                       }),
-                      ...(!transportLocked && (transport !== "" || booking.transport_fee !== null || invoicingCompleted)
+                      ...(!quoteLocked && (transport !== "" || booking.transport_fee !== null || invoicingCompleted)
                         ? { transport_fee: Number(transport) } : {}),
                     },
                     "PATCH",
@@ -1412,17 +1411,18 @@ function BookingEditor({ booking, data, action, onClose }) {
           >
             <div className="form-grid">
               <Field label="Service package">
-                <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={scheduleLocked || busy} required>
+                <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={quoteLocked || busy} required>
+                  {booking.service_id === null && <option value="null">{booking.service_name}</option>}
                   {data.services.filter((s) => s.active || s.id === booking.service_id).map((s) =>
                     <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </Field>
               <Field label="People" type="number" min="1" max="8" step="1" required
-                value={pax} onChange={(e) => setPax(e.target.value)} disabled={scheduleLocked || busy} />
+                value={pax} onChange={(e) => setPax(e.target.value)} disabled={quoteLocked || busy} />
               <Field label="Ready by" type="time" required={Number(pax) > 1}
-                value={ready} onChange={(e) => setReady(e.target.value)} disabled={scheduleLocked || busy} />
+                value={ready} onChange={(e) => setReady(e.target.value)} disabled={quoteLocked || busy} />
               <MoneyField label={`Transport fee (${data.settings.currency})`} currency={data.settings.currency}
-                value={transport} onChange={(e) => setTransport(e.target.value)} disabled={transportLocked || busy} />
+                value={transport} onChange={(e) => setTransport(e.target.value)} disabled={quoteLocked || busy} />
             </div>
             {paid && <p className="field-hint">The package, pax and transport fee cannot be changed after a payment is recorded.</p>}
             <BookingLocationFields
