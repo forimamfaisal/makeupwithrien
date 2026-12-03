@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowRight, Download, ReceiptText } from "lucide-react";
+import { ArrowRight, Download, ReceiptText } from "./icons.jsx";
 import { clientLanguageQuery, LanguagePicker, localize, t } from "./i18n.jsx";
 import { InvoicePaper } from "./invoice-paper.jsx";
 import { api, Button, Empty } from "./ui-shared.jsx";

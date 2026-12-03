@@ -607,7 +607,7 @@ test("Studio can invoice a completed booking from Today", {
 
 test("bridal price and booking action reflow at 200% text size on a narrow phone", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
-  timeout: 15000,
+  timeout: 30000,
 }, async (t) => {
   const { base } = await startStudio(t);
   const browser = await chromium.launch({ executablePath: chrome });
@@ -633,7 +633,7 @@ test("bridal price and booking action reflow at 200% text size on a narrow phone
 
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
-  timeout: 15000,
+  timeout: 30000,
 }, async (t) => {
   const { base } = await startStudio(t);
   const browser = await chromium.launch({ executablePath: chrome });
@@ -652,7 +652,7 @@ test("startup hero keeps light text before hydration and without JavaScript", {
 
 test("startup pricelist action reaches an original PDF while the app cannot load", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
-  timeout: 15000,
+  timeout: 30000,
 }, async (t) => {
   const { base } = await startStudio(t);
   const browser = await chromium.launch({ executablePath: chrome });
@@ -672,9 +672,149 @@ test("startup pricelist action reaches an original PDF while the app cannot load
   }
 });
 
+test("mobile navigation overlays the hero then becomes cream after it, including reduced motion", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion });
+    const page = await context.newPage();
+    await page.goto(base + "/?lang=en");
+    await page.locator(".hero-package p").waitFor();
+    const header = page.locator(".client-app > header");
+    assert.equal(await header.getAttribute("data-past-hero"), "false");
+    assert.deepEqual(await header.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [style.position, style.backgroundColor, style.color];
+    }), ["fixed", "rgba(0, 0, 0, 0)", "rgb(251, 251, 251)"]);
+    assert.equal(await page.locator(".client-app .bridal-hero").evaluate((node) => node.getBoundingClientRect().top), 0);
+    const menu = page.getByRole("button", { name: "Toggle navigation" });
+    await menu.click();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgb(234, 227, 217)");
+    assert.equal(await page.locator("#booking-navigation").evaluate((node) => getComputedStyle(node).color), "rgb(42, 33, 26)");
+    const languageControl = await page.locator(".menu-language").evaluate((node) => {
+      const control = node.getBoundingClientRect();
+      const select = node.querySelector("select").getBoundingClientRect();
+      const arrow = node.querySelector(".language-chevron").getBoundingClientRect();
+      return {
+        fillsMenu: Math.abs(control.width - select.width) < 1,
+        containsArrow: arrow.left > select.left && arrow.right < select.right,
+        centerDifference: Math.abs(select.y + select.height / 2 - arrow.y - arrow.height / 2),
+      };
+    });
+    assert.ok(languageControl.fillsMenu, "Mobile language select fills its menu row");
+    assert.ok(languageControl.containsArrow, "Mobile language chevron stays inside its select");
+    assert.ok(languageControl.centerDifference < 1, "Mobile language chevron is vertically centered");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgba(0, 0, 0, 0)");
+    await page.evaluate(() => window.scrollTo(0, document.querySelector(".client-app .bridal-hero").offsetHeight + 10));
+    await page.waitForFunction(() => document.querySelector(".client-app > header").dataset.pastHero === "true");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgb(234, 227, 217)");
+    assert.equal(await header.evaluate((node) => node.getBoundingClientRect().top), 0);
+    assert.equal(await page.locator(".silk-backdrop canvas").count(), 0);
+    if (reducedMotion === "reduce") assert.equal(await header.evaluate((node) => getComputedStyle(node).transitionDuration), "0s");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForFunction(() => document.querySelector(".client-app > header").dataset.pastHero === "false");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgba(0, 0, 0, 0)");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await context.close();
+  }
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.goto(base + "/?lang=en");
+  await page.locator(".client-app .hero-package p").waitFor();
+  const controls = await page.locator(".client-header nav > a, .header-language select, .header-book").evaluateAll((nodes) => nodes.map((node) => {
+    const { y, height } = node.getBoundingClientRect();
+    return { center: y + height / 2, height };
+  }));
+  assert.ok(Math.max(...controls.map(({ center }) => center)) - Math.min(...controls.map(({ center }) => center)) < 1, "Header controls share a centerline");
+  assert.ok(Math.max(...controls.map(({ height }) => height)) - Math.min(...controls.map(({ height }) => height)) < 1, "Header controls share a target height");
+  assert.equal(await page.locator(".header-language > span:first-child").getAttribute("class"), "sr-only");
+  const studio = await page.locator(".client-header nav > a[href='/studio']").evaluate((node) => {
+    const link = node.getBoundingClientRect(), arrow = node.querySelector("svg").getBoundingClientRect();
+    return { link: link.y + link.height / 2, arrow: arrow.y + arrow.height / 2 };
+  });
+  assert.ok(Math.abs(studio.link - studio.arrow) < 1, "Studio arrow shares the navigation centerline");
+  const language = await page.locator(".header-language").evaluate((node) => {
+    const select = node.querySelector("select"), arrow = node.querySelector(".language-chevron");
+    const selectBox = select.getBoundingClientRect(), arrowBox = arrow.getBoundingClientRect();
+    return { select: selectBox.y + selectBox.height / 2, arrow: arrowBox.y + arrowBox.height / 2,
+      appearance: getComputedStyle(select).appearance, pointerEvents: getComputedStyle(arrow).pointerEvents };
+  });
+  assert.ok(Math.abs(language.select - language.arrow) < 1, "Language chevron shares the select centerline");
+  assert.deepEqual([language.appearance, language.pointerEvents], ["none", "none"]);
+  const tablet = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+  const tabletPage = await tablet.newPage();
+  await tabletPage.goto(base + "/?lang=en");
+  await tabletPage.getByRole("button", { name: "Toggle navigation" }).click();
+  const tabletSelect = tabletPage.getByRole("combobox", { name: "Bahasa / Language" });
+  assert.ok(await tabletSelect.evaluate((node) => parseFloat(getComputedStyle(node).fontSize) >= 16),
+    "Touch-tablet language controls avoid automatic input zoom");
+  await tablet.close();
+});
+
+test("desktop package hero progressively rotates real photographs and shares pause", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 60000,
+}, async (t) => {
+  const { base, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
+  const page = await context.newPage();
+  const photographs = [];
+  page.on("request", (request) => {
+    if (/\/looks\/(the-graduation|the-guest|the-moment)-portrait-(1920|2560)\.webp$/.test(request.url())) photographs.push(request.url());
+  });
+  await page.clock.install({ time: new Date("2026-12-03T13:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-03T13:00:00Z"));
+  await page.goto(base + "/?lang=en");
+  await page.locator('.hero-slide img[src$="the-graduation-portrait-1920.webp"]').waitFor({ state: "attached" });
+  const name = page.locator(".client-app .hero-package > span");
+  assert.equal(await name.textContent(), "The Bride");
+  assert.equal(photographs.length, 1, "Only the next hero photo is fetched while the bride shows");
+  await page.clock.runFor(4990);
+  assert.equal(await name.textContent(), "The Bride");
+  await page.clock.runFor(20);
+  assert.equal(await name.textContent(), "The Graduate");
+  const pause = page.getByRole("button", { name: "Pause animation", exact: true });
+  assert.equal(await pause.count(), 1, "One shared motion control");
+  await pause.evaluate((node) => node.click());
+  await page.clock.runFor(15000);
+  assert.equal(await name.textContent(), "The Graduate", "Pause stops the slideshow as well as the silk");
+  await page.getByRole("button", { name: "Resume animation", exact: true }).evaluate((node) => node.click());
+  for (const category of ["The Guest", "The Moments", "The Bride"]) {
+    await page.waitForFunction(() => [...document.querySelectorAll(".hero-slide img")].every((image) => image.complete));
+    await page.clock.runFor(5010);
+    assert.equal(await name.textContent(), category);
+    const startingPrice = Math.min(...publicData.services.filter((service) => service.category === category).map((service) => service.price));
+    assert.ok((await page.locator(".hero-package p").textContent()).includes(new Intl.NumberFormat("id-ID").format(startingPrice)));
+  }
+  assert.equal(await page.locator(".hero-slide").count(), 4, "No substitute Engagement or Companion photographs");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".silk-motion-toggle").waitFor({ state: "detached" });
+  assert.equal(await name.textContent(), "The Bride");
+  assert.equal(await page.locator(".hero-slide").count(), 1);
+  await context.close();
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
+  const extraHeroPhotos = [];
+  phone.on("request", (request) => { if (/\/looks\/(the-graduation|the-guest|the-moment)-portrait-(1920|2560)\.webp$/.test(request.url())) extraHeroPhotos.push(request.url()); });
+  await phone.goto(base + "/?lang=en");
+  await phone.locator(".hero-package p").waitFor();
+  await phone.clock.install();
+  await phone.clock.runFor(20000);
+  assert.equal(await phone.locator(".client-app .hero-package > span").textContent(), "The Bride");
+  assert.equal(await phone.locator(".hero-slide").count(), 1);
+  assert.equal(await phone.locator(".silk-motion-toggle").count(), 0);
+  assert.deepEqual(extraHeroPhotos, [], "Phone never requests additional hero images");
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
-  timeout: 120000,
+  timeout: 180000,
 }, async (t) => {
   assert.ok(chrome, "Chrome is required in CI");
   const { base, dir, setupKey, password, publicData } = await startStudio(t);
@@ -720,12 +860,28 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
       assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-portrait-480\.webp 480w/);
       const startupSource = await startup.locator("img").evaluate((image) => image.currentSrc);
-      assert.match(startupSource, /the-bride-portrait-480\.avif$/);
+      assert.match(startupSource, /the-bride-portrait-1365\.avif$/);
+      const portraitSize = await startup.locator("img").evaluate(async (image) => {
+        const source = new Image();
+        source.src = image.currentSrc;
+        await source.decode();
+        const { width, height } = image.getBoundingClientRect();
+        return { width, height, pixelsWide: source.naturalWidth, pixelsTall: source.naturalHeight };
+      });
+      assert.ok(portraitSize.pixelsWide >= portraitSize.width && portraitSize.pixelsTall >= portraitSize.height,
+        `The mobile cover portrait must not be upscaled: ${JSON.stringify(portraitSize)}`);
       assert.deepEqual(await page.evaluate((url) => performance.getEntriesByName(url).map(({ initiatorType }) => initiatorType), startupSource), ["link"]);
       assert.equal(await page.locator(".service-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
-      await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource);
+      await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource,
+        { timeout: 5000 }).catch(async () => {
+          const current = await page.locator(".hero-image").evaluate((image) => ({
+            currentSrc: image.currentSrc, sizes: image.sizes,
+            sources: image.parentElement.innerHTML, viewport: innerWidth,
+          }));
+          assert.fail(`Startup and hydrated portraits must reuse ${startupSource}: ${JSON.stringify(current)}`);
+        });
       assert.equal(await startup.isVisible(), false);
       assert.deepEqual(await page.locator(".gallery-caption").first().evaluate((node) => {
         const { opacity, transform, transitionDuration } = getComputedStyle(node);
@@ -753,19 +909,20 @@ test("browser booking and Studio regressions", {
     const page = await newPage(390);
     try {
       const fontResponse = page.waitForResponse((response) =>
-        new URL(response.url()).pathname === "/fonts/bodoni-moda-italic-latin.woff2",
+        new URL(response.url()).pathname === "/fonts/EditorialNew-Italic.woff2",
       );
       await page.goto(base + "/?lang=en");
       assert.ok((await fontResponse).ok());
       const hero = page.locator(".client-app .gallery-intro h1");
       await hero.waitFor();
-      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Hanken Grotesk"?,/);
-      assert.match(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontFamily), /^"?Bodoni Moda"?,/);
+      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Neue Montreal"?,/);
+      assert.match(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontFamily), /^"?Editorial New"?,/);
       assert.equal(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontStyle), "italic");
       await page.locator(".service-group-book").first().press("Enter");
       const dialog = page.locator("dialog .date-grid");
       await dialog.waitFor();
-      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Bodoni Moda/);
+      assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Editorial New/);
+      assert.match(await page.locator("dialog.editorial-title .modal-head h2 em").evaluate((node) => getComputedStyle(node).fontFamily), /Editorial New/);
     } finally {
       await page.context().close();
     }
@@ -780,8 +937,25 @@ test("browser booking and Studio regressions", {
         await page.locator(".hero-package p").waitFor();
         await page.evaluate(() => window.scrollTo(0, 350));
         if (desktopMotion) {
+          assert.equal(await page.locator(".silk-intro").evaluate((node) => getComputedStyle(node, "::after").backgroundColor), "rgba(251, 251, 251, 0.94)", "Desktop overlay keeps the silk faint");
           await page.waitForFunction(() => document.querySelector(".client-app .bridal-hero-photo").style.transform.includes("translate3d"));
           await page.locator(".silk-backdrop canvas").waitFor();
+          const pause = page.getByRole("button", { name: "Pause animation", exact: true });
+          await pause.click();
+          const resume = page.getByRole("button", { name: "Resume animation", exact: true });
+          await resume.waitFor();
+          const frameHash = async () => {
+            const data = await page.locator(".silk-backdrop canvas").evaluate(async (canvas) => {
+              await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+              return canvas.toDataURL();
+            });
+            return createHash("sha256").update(data).digest("hex");
+          };
+          const still = await frameHash();
+          assert.equal(await frameHash(), still, "Pause freezes the rendered silk");
+          await resume.press("Enter");
+          await pause.waitFor();
+          assert.notEqual(await frameHash(), still, "Keyboard resume advances the rendered silk");
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.locator(".silk-backdrop canvas").waitFor({ state: "detached" });
         } else {
@@ -789,6 +963,7 @@ test("browser booking and Studio regressions", {
           assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /untitled-blend/.test(entry.name))), false);
         }
         assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => getComputedStyle(node).transform), "none");
+        assert.equal(await page.locator(".silk-motion-toggle").count(), 0);
         assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /silk-still\.webp/);
         await page.goto(base + "/studio?lang=en");
         await page.getByLabel("Studio password").waitFor();

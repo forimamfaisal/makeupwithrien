@@ -308,23 +308,23 @@
     "typographyMeta": {
       "display": {
         "displayName": "display",
-        "purpose": "Public Hanken headline with selected Bodoni italic emphasis."
+        "purpose": "Public Neue Montreal headline with selected Editorial New italic emphasis."
       },
       "headline": {
         "displayName": "headline",
-        "purpose": "Hanken Grotesk headline role."
+        "purpose": "Neue Montreal public headline role; Studio stays in compact Neue Montreal sans."
       },
       "title": {
         "displayName": "title",
-        "purpose": "Hanken Grotesk title role."
+        "purpose": "Neue Montreal title role."
       },
       "body": {
         "displayName": "body",
-        "purpose": "Hanken Grotesk body role."
+        "purpose": "Neue Montreal body role."
       },
       "label": {
         "displayName": "label",
-        "purpose": "Hanken Grotesk label role."
+        "purpose": "Neue Montreal label role."
       }
     },
     "shadows": [
@@ -402,7 +402,7 @@
       "refersTo": "button-primary",
       "description": "Rounded action with visible focus and pointer feedback.",
       "html": "<button class=\"ds-button-0\">Check dates</button>",
-      "css": ".ds-button-0{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #A22041;border-radius:999px;background:#A22041;color:#FBFBFB}.ds-button-0:hover{filter:brightness(.94)}.ds-button-0:active{transform:scale(.97)}.ds-button-0:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+      "css": ".ds-button-0{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #A22041;border-radius:999px;background:#A22041;color:#FBFBFB}.ds-button-0:hover{filter:brightness(.94)}.ds-button-0:active{transform:scale(.97)}.ds-button-0:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
       "name": "Secondary action",
@@ -410,7 +410,7 @@
       "refersTo": "button-secondary",
       "description": "Rounded action with visible focus and pointer feedback.",
       "html": "<button class=\"ds-button-1\">Back</button>",
-      "css": ".ds-button-1{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:transparent;color:#2A211A}.ds-button-1:hover{filter:brightness(.94)}.ds-button-1:active{transform:scale(.97)}.ds-button-1:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+      "css": ".ds-button-1{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:transparent;color:#2A211A}.ds-button-1:hover{filter:brightness(.94)}.ds-button-1:active{transform:scale(.97)}.ds-button-1:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
       "name": "Hero action",
@@ -418,7 +418,7 @@
       "refersTo": "button-hero",
       "description": "Rounded action with visible focus and pointer feedback.",
       "html": "<button class=\"ds-button-2\">Check dates</button>",
-      "css": ".ds-button-2{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:#FBFBFB;color:#2A211A}.ds-button-2:hover{filter:brightness(.94)}.ds-button-2:active{transform:scale(.97)}.ds-button-2:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+      "css": ".ds-button-2{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:#FBFBFB;color:#2A211A}.ds-button-2:hover{filter:brightness(.94)}.ds-button-2:active{transform:scale(.97)}.ds-button-2:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
       "name": "Text field",
@@ -426,14 +426,14 @@
       "refersTo": "input",
       "description": "Labeled white field with a visible boundary.",
       "html": "<label class=\"ds-field\">Your name<input class=\"ds-input\" placeholder=\"Your full name\"></label>",
-      "css": ".ds-field{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;display:grid;gap:6px;color:var(--text,#2A211A)}.ds-input{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;min-height:44px;padding:12px 13px;border:1px solid var(--control-border,#81776D);border-radius:12px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-input::placeholder{color:var(--text-muted,#61564D)}.ds-input:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+      "css": ".ds-field{font:400 14px/1.6 \"Neue Montreal\",sans-serif;display:grid;gap:6px;color:var(--text,#2A211A)}.ds-input{font:400 14px/1.6 \"Neue Montreal\",sans-serif;min-height:44px;padding:12px 13px;border:1px solid var(--control-border,#81776D);border-radius:12px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-input::placeholder{color:var(--text-muted,#61564D)}.ds-input:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
       "name": "Studio navigation",
       "kind": "nav",
       "description": "Cream field with a white active item and wine text.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Example Studio sections\"><button>Today</button><button aria-current=\"page\">Bookings</button><button>Invoices</button></nav>",
-      "css": ".ds-nav{display:grid;gap:4px;padding:12px;background:var(--surface-subtle,#EAE3D9);border-radius:20px}.ds-nav button{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-weight:500;min-height:44px;text-align:left;padding:10px 14px;border:0;border-radius:12px;background:transparent;color:var(--text,#2A211A)}.ds-nav button[aria-current],.ds-nav button:hover{background:var(--surface,#fff);color:var(--accent,#A22041)}.ds-nav button:focus-visible{outline:2px solid var(--accent,#A22041)}"
+      "css": ".ds-nav{display:grid;gap:4px;padding:12px;background:var(--surface-subtle,#EAE3D9);border-radius:20px}.ds-nav button{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-weight:500;min-height:44px;text-align:left;padding:10px 14px;border:0;border-radius:12px;background:transparent;color:var(--text,#2A211A)}.ds-nav button[aria-current],.ds-nav button:hover{background:var(--surface,#fff);color:var(--accent,#A22041)}.ds-nav button:focus-visible{outline:2px solid var(--accent,#A22041)}"
     },
     {
       "name": "Occasion filter",
@@ -441,7 +441,7 @@
       "refersTo": "filter-active",
       "description": "Wine-selected occasion pill.",
       "html": "<button class=\"ds-filter\" aria-pressed=\"true\">The Bride</button>",
-      "css": ".ds-filter{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:500;min-height:44px;padding:10px 18px;border:1px solid var(--accent,#A22041);border-radius:999px;background:var(--accent,#A22041);color:var(--accent-fg,#FBFBFB)}.ds-filter:hover{background:var(--accent-hover,#801733)}.ds-filter:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+      "css": ".ds-filter{font:400 14px/1.6 \"Neue Montreal\",sans-serif;font-size:13px;font-weight:500;min-height:44px;padding:10px 18px;border:1px solid var(--accent,#A22041);border-radius:999px;background:var(--accent,#A22041);color:var(--accent-fg,#FBFBFB)}.ds-filter:hover{background:var(--accent-hover,#801733)}.ds-filter:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
       "name": "Service card",
@@ -449,12 +449,12 @@
       "refersTo": "service-card",
       "description": "Flat white surface, rounded and readable.",
       "html": "<article class=\"ds-card\"><h3>The Bride</h3><p>Request an available date. Studio confirms your booking manually.</p></article>",
-      "css": ".ds-card{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;padding:28px;border-radius:20px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-card h3{font-size:24px;font-weight:400;line-height:1.15;margin:0 0 16px}.ds-card p{margin:0;color:var(--text-muted,#61564D)}"
+      "css": ".ds-card{font:400 14px/1.6 \"Neue Montreal\",sans-serif;padding:28px;border-radius:20px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-card h3{font-size:24px;font-weight:400;line-height:1.15;margin:0 0 16px}.ds-card p{margin:0;color:var(--text-muted,#61564D)}"
     }
   ],
   "narrative": {
     "northStar": "Nova-inspired bridal studio",
-    "overview": "A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Hanken Grotesk carries spacious public headlines and clear interface text; Bodoni Moda italic supplies selected emphasis.\n\nNova informs rounded surfaces, pill actions and generous public spacing. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.",
+    "overview": "A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Faisal selected Neue Montreal and Editorial New italic for public campaign typography. Studio keeps Neue Montreal sans-only. Mobile navigation starts transparent over the hero with a readability scrim, becomes cream after the hero and while its menu is open, and uses a 160ms transition only without reduced motion.\n\nNova informs the transparent desktop navigation, viewport-filling bride portrait, large editorial introduction, rounded surfaces and pill actions. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.",
     "keyCharacteristics": [
       "Real portraits and original package artwork.",
       "Wine actions on warm, light fields.",

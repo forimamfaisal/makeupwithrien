@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download } from "./icons.jsx";
 import { clientBookingMessage, clientGuideDescription, clientLanguageQuery, clientLocale, clientText, LanguagePicker, t } from "./i18n.jsx";
 import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, standbyFees } from "../shared/catalog.js";
 import { Button, money, variantLabel } from "./ui-shared.jsx";

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useId, useRef } from "react";
-import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
+import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { offsetBookingTime } from "./studio-booking-time.js";
@@ -199,7 +199,7 @@ export function BookingModal({
     );
   if (result)
     return localize(
-      <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")} steadyBackdrop>
+      <Modal title="Request received, not confirmed yet." onClose={onClose} status={bookingMessage("bookingConfirmation")} steadyBackdrop editorialTitle>
         <div key="booking-receipt" className="booking-success" data-animate={result.animateReceipt ? "" : undefined}>
           <span className="success-icon" aria-hidden="true">
             <Clock3 size={32} aria-hidden="true" />
@@ -276,6 +276,7 @@ export function BookingModal({
       onClose={onClose}
       status={busy ? ownerMode ? "Saving…" : t("Sending your request…") : ""}
       steadyBackdrop={!ownerMode}
+      editorialTitle={!ownerMode}
       footer={step === 0 ? (
         <div className="booking-continue" hidden={inquiry}>
           <p className="booking-next-hint" id={nextHintId}>

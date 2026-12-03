@@ -1,12 +1,14 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole } from "lucide-react";
+import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, Pause, Play } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
-import Portfolio, { Portrait } from "./portfolio.jsx";
+import Portfolio from "./portfolio.jsx";
+import HeroPhotographs, { usePackageHero } from "./package-hero.jsx";
 import HomeGallery from "./home-gallery.jsx";
 import CampaignHeadline from "./campaign-headline.jsx";
+import EditorialHeading from "./editorial-heading.jsx";
 import SilkBackdrop from "./silk-backdrop.jsx";
 import useCampaignMotion from "./campaign-motion.js";
 import { setStudioManifest } from "./studio-install.js";
@@ -167,6 +169,8 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const heading = useRef(null);
   const headerRef = useRef(null);
   const menuToggle = useRef(null);
+  const [pastHero, setPastHero] = useState(false);
+  const hero = usePackageHero(services, !pastHero && !menu);
   let recentBookings = [];
   try {
     const stored = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
@@ -187,8 +191,15 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const category = new URLSearchParams(search).get("service");
   const currentCategory = groups.has(category) ? category : "All services";
   const campaignRoot = useCampaignMotion(data, currentCategory);
-  const bridalService = (groups.get("The Bride") || []).reduce((lowest, item) =>
-    !lowest || item.price < lowest.price ? item : lowest, null);
+  useEffect(() => {
+    const hero = campaignRoot.current.querySelector(".bridal-hero");
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastHero(entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [campaignRoot]);
+  const heroService = hero.slide.service;
   function selectCategory(next) {
     const url = new URL(location.href);
     if (next === "All services") url.searchParams.delete("service");
@@ -244,7 +255,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   }
   return localize(
     <div className="client-app" ref={campaignRoot}>
-      <header ref={headerRef}>
+      <header ref={headerRef} data-past-hero={pastHero}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <div className="client-header container">
           <a
@@ -268,11 +279,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             ref={menuToggle}
             onClick={() => setMenu(!menu)}
           >
-            <svg className="menu-glyph" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 6h16" />
-              <path d="M4 12h16" />
-              <path d="M4 18h16" />
-            </svg>
+            <Menu className="menu-glyph" size={24} />
           </button>
           <nav id="booking-navigation" className={menu ? "open" : ""}>
             <a href="#services" onClick={followSection}>
@@ -297,18 +304,17 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </a>
             <LanguagePicker className="menu-language" />
           </nav>
-          <LanguagePicker className="header-language" />
+          <LanguagePicker className="header-language" hideLabel />
           <a href="#services" className="button small header-book" onClick={followSection}>
             Check dates
           </a>
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
-        <section className="bridal-hero" aria-labelledby="gallery-heading">
-          <div className="bridal-hero-photo">
-            <Portrait name="the-bride-portrait" hero
-              alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" size="100vw" />
-          </div>
+        <section className="bridal-hero" aria-labelledby="gallery-heading" onFocusCapture={(event) => {
+          if (!event.target.closest(".silk-motion-toggle")) hero.setPaused(true);
+        }}>
+          <HeroPhotographs hero={hero} />
           <div className="bridal-hero-content container">
             <div className="gallery-intro">
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
@@ -316,22 +322,28 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               </h1>
             </div>
             <div className="bridal-hero-bottom">
-              {bridalService ? <button className="button hero-book" type="button"
-                onClick={fromTrigger(() => setSelected(bridalService))}>
+              {heroService ? <button className="button hero-book" type="button"
+                onClick={fromTrigger(() => setSelected(heroService))}>
                 Check dates <ArrowUpRight size={18} aria-hidden="true" />
               </button> : <a className="button hero-book" href="#services" onClick={followSection}>
                 Check dates <ArrowUpRight size={18} aria-hidden="true" />
               </a>}
-              <div className="hero-package"><span>The Bride</span>
-                {bridalService && <p>{t("From")} {money(bridalService.price, s.currency)}</p>}
+              <div className="hero-package"><span>{hero.slide.category}</span>
+                {heroService && <p>{t("From")} {money(heroService.price, s.currency)}</p>}
               </div>
+              {hero.eligible && <button className="silk-motion-toggle" type="button"
+                aria-label={t(hero.paused ? "Resume animation" : "Pause animation")}
+                title={t(hero.paused ? "Resume animation" : "Pause animation")}
+                onClick={() => hero.setPaused((current) => !current)}>
+                {hero.paused ? <Play size={18} /> : <Pause size={18} />}
+              </button>}
             </div>
           </div>
         </section>
         <section className="gallery-opening" aria-label={t("The looks")}>
           <div className="silk-intro">
-            <SilkBackdrop />
-            <div className="container"><p>Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta.</p></div>
+            <SilkBackdrop paused={hero.paused} />
+            <div className="container"><p><EditorialHeading text="Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta." /></p></div>
           </div>
           <div className="container">
             <HomeGallery groups={groups} currency={s.currency} languageQuery={clientLanguageQuery}
@@ -342,7 +354,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           <div className="section-heading">
             <div>
               <h2 tabIndex={-1}>
-                Packages & prices
+                <EditorialHeading text="Packages & prices" />
               </h2>
             </div>
             <p className="service-location"><MapPin size={16} aria-hidden="true" /> {s.location}</p>
@@ -468,7 +480,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           <section className="container pricelist-section" id="pricelists">
             <div className="section-heading">
               <div>
-                <h2 tabIndex={-1}>{t("Rien’s pricelists.")}</h2>
+                <h2 tabIndex={-1}><EditorialHeading text="Rien’s pricelists." /></h2>
               </div>
               <p>
                 {t(
@@ -502,7 +514,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
         <section className="experience-section" id="how-it-works">
           <div className="container">
             <div className="experience-intro">
-              <h2 tabIndex={-1}>How to book</h2>
+              <h2 tabIndex={-1}><EditorialHeading text="How to book" /></h2>
             </div>
             <div className="steps">
               {[

@@ -166,7 +166,7 @@ test("only the catalog startup HTML includes the priority portrait", async () =>
   assert.equal(home.status, 200);
   assert.match(
     await home.text(),
-    /<img\s+src="\/looks\/the-bride-portrait-1365\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w"[^>]+width="2774"[^>]+height="4160"[^>]+fetchpriority="high"/,
+    /<img\s+src="\/looks\/the-bride-portrait-1920\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w[^"]+1920w[^"]+2560w"[^>]+width="1920"[^>]+height="2880"[^>]+fetchpriority="high"/,
   );
   for (const path of ["/studio", "/booking/example", "/invoice/example"]) {
     const response = await fetch(base + path, { redirect: "manual" });

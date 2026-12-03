@@ -24,31 +24,31 @@ colors:
   error-tint: "#FCECEE"
 typography:
   display:
-    fontFamily: "Hanken Grotesk, sans-serif"
-    fontSize: "clamp(3.25rem, 5.5vw, 5.5rem)"
-    fontWeight: 400
-    lineHeight: 1.02
+    fontFamily: "Neue Montreal, sans-serif"
+    fontSize: "clamp(3.25rem, 7.5vw, 6.75rem)"
+    fontWeight: 500
+    lineHeight: 0.98
     letterSpacing: "-0.04em"
   headline:
-    fontFamily: "Hanken Grotesk, sans-serif"
-    fontSize: "clamp(2.25rem, 3.5vw, 3.5rem)"
+    fontFamily: "Neue Montreal, sans-serif"
+    fontSize: "clamp(2.5rem, 5.55vw, 5rem)"
     fontWeight: 400
     lineHeight: 1.04
     letterSpacing: "-0.025em"
   title:
-    fontFamily: "Hanken Grotesk, sans-serif"
+    fontFamily: "Neue Montreal, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "-0.02em"
   body:
-    fontFamily: "Hanken Grotesk, sans-serif"
+    fontFamily: "Neue Montreal, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: "0em"
   label:
-    fontFamily: "Hanken Grotesk, sans-serif"
+    fontFamily: "Neue Montreal, sans-serif"
     fontSize: "0.8125rem"
     fontWeight: 600
     lineHeight: 1.5
@@ -108,7 +108,7 @@ components:
 
 **Creative North Star: "Nova-inspired bridal studio"**
 
-A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Hanken Grotesk carries spacious public headlines and clear interface text; Bodoni Moda italic supplies selected emphasis.
+A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Neue Montreal carries the public campaign and genuine Editorial New italic supplies selected emphasis, using the font files supplied by Faisal. Neue Montreal also carries operational Studio text.
 
 Nova informs rounded surfaces, pill actions and generous public spacing. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.
 
@@ -141,29 +141,34 @@ Wine is the primary accent; cream and stone form the neutral structure.
 ### Semantic
 Confirmed uses `#1F5E3B` on `#EBF5EE`; pending uses `#7A4E0D` on `#FBF3E4`; errors use `#A31B2E` on `#FCECEE`. Keep readable status text rather than relying on color alone.
 
-**The Readable Accent Rule.** Wine marks actions, not every status. Normal text needs 4.5:1 contrast and large text 3:1. Retain sufficient scrims over photographs.
+**The Readable Accent Rule.** Wine marks actions, not every status. Normal text needs 4.5:1 contrast and large text 3:1. The transparent desktop menu sits over a dark-to-transparent photographic scrim: 88% ink at the top, 76% at 6rem and transparent at 22rem. This protects the light menu text without covering the bride with a solid bar.
 
 ## Typography
 
-**Display and UI Font:** Hanken Grotesk, with system sans fallbacks.
-**Emphasis Font:** Bodoni Moda italic, with Georgia and serif fallbacks.
+**Public Campaign Font:** Neue Montreal, with system sans fallbacks.
+**Studio Font:** Neue Montreal, with system sans fallbacks. Studio headings, inputs, calendar and financial data stay sans-only.
+**Emphasis Font:** Editorial New italic, with Georgia and serif fallbacks. Faisal explicitly replaced Playfair with his supplied Editorial New. The latest supplied family includes genuine regular and italic faces; both are converted to WOFF2 without changing outlines or metrics. Bridal package labels use its upright regular face.
 
-Both are local WOFF2 fonts with `font-display: swap`. The public entry preloads Hanken and Latin Bodoni italic; extended glyph subsets load on demand.
+All are self-hosted WOFF2 fonts with `font-display: swap`. The public entry preloads Neue Montreal Medium and Editorial New italic. Neue Montreal Regular, Bold and Italic and Editorial New Regular load on demand. Public controls use Neue Montreal, never the italic serif.
+
+Eligible desktop visitors have one persistent, keyboard-accessible pause/resume control for both the hero photographs and looping silk. It is absent on mobile, touch-only, save-data and reduced-motion contexts, where the bride and supplied silk still remain.
 
 ### Hierarchy
-- **Public display:** 400, `clamp(3.25rem, 5.5vw, 5.5rem)`, line-height 1.02, tracking -0.04em.
-- **Public headline:** 400, `clamp(2.25rem, 3.5vw, 3.5rem)`, line-height 1.04.
+- **Public display:** 500, `clamp(3.25rem, 7.5vw, 6.75rem)`, line-height 0.98, tracking -0.04em. At 1440px this is 108px, with a maximum 48rem measure.
+- **Public headline:** 400, `clamp(2.5rem, 5.55vw, 5rem)`, line-height 1.04, with genuine Editorial New italic phrases. At 1440px this is 80px; phone section titles stay 32-38px below the hero scale.
+- **Editorial introduction:** sans with an italic occasion phrase, 60px on desktop and 26px on phones.
+- **Public booking dialog:** 24-36px mixed sans and italic, with the original bilingual wording. Studio dialog titles remain sans-only.
 - **Mobile hero:** `clamp(2.5rem, 10vw, 3.75rem)`, placed below the bride's face.
 - **Studio title:** compact sans, 600, line-height 1.25, tracking -0.02em.
 - **Body:** 14px / 1.6; public supporting text scales with its section.
 - **Controls:** usually 12-14px semibold with at least 44px hit areas.
 - **Amounts and schedules:** tabular numerals, with their existing currency and date labels.
 
-**The Selective Serif Rule.** Italic serif is campaign emphasis or a short package label, not the default face for forms, tables, calendars or Studio headings.
+**The Selective Serif Rule.** Italic serif emphasizes existing phrases in the public hero, introduction, section titles and booking dialog titles. It is never the default face for form inputs, controls, tables, calendars or Studio headings.
 
 ## Layout
 
-Public content uses an 85rem maximum width and 1.375rem side gutters; the bridal photograph is full bleed. Major sections generally use 72px vertical spacing, reducing to 48px on phones.
+Desktop public content uses a 90rem maximum width with 40px insets, matching Nova's measured 1440px rhythm. The bridal photograph fills at least the viewport, with transparent navigation over its top scrim. The introduction is a large, left-aligned editorial paragraph. Below 1101px, fixed navigation starts transparent over the hero with a dark gradient, turns solid cream after the hero, and stays cream while its menu is open. Background and scrim transition in 160ms, with no transition for reduced motion or keyboard input. Content retains responsive 22-24px insets. Major sections generally use 72px vertical spacing, reducing to 48px on phones.
 
 Package photography uses four desktop columns, two tablet columns and a native horizontal snap rail on phones. The detailed service menu uses two columns above 900px and one below. Keep rates visible and prevent page-level horizontal overflow.
 
@@ -206,15 +211,18 @@ Studio panels, booking summaries and invoice paper share the surface language wi
 White fields use ink text, visible Control Stone outlines and 12px corners. Preserve labels, errors, busy and disabled states, native input behavior, validation and focus handling. Restyling does not change the number or order of input steps or the data saved.
 
 ### Navigation
-Public navigation sits on cream with the existing byriendiaa name and links. Studio's cream sidebar uses white active items with wine text. Mobile retains bottom navigation and More. Preserve active states and keyboard behavior.
+Public navigation starts transparent over the bride with a dark readability gradient and aligned 44px controls. On compact layouts it turns cream after the hero or while the menu is open. The native language picker keeps its decorative chevron inside the control and fills the phone menu row; touch-device selects use at least 16px text. Studio's cream sidebar uses white active items with wine text. Mobile retains bottom navigation and More. Preserve active states and keyboard behavior.
 
 ### Booking, Calendar and Invoices
 Retain the existing booking dialog, scheduling calendar and invoice table. Manual confirmation, deposits, transport quotes and payment recording keep their current behavior. Invoice paper uses near-white, stone dividers, wine emphasis and tabular amounts.
 
 ### Motion
 - Desktop marketing uses a 700ms headline arrival and 1200ms photo settle.
+- Eligible desktop hero photographs crossfade every five seconds through The Bride, The Graduate, The Guest and The Moments, with the active package's real starting price and booking action. Engagement and Companion have no supplied photographs and are not substituted. Only the priority bride loads up front; the next photograph decodes while the current one shows. Pausing, opening navigation, leaving the hero or hiding the tab suspends rotation; keyboard focus within the hero pauses it before the booking action can change. Reduced-motion, touch and save-data contexts keep one bride photograph.
+- The Graduate, Guest and Moments desktop slides use 1920px/2560px responsive WebP copies resized directly from the supplied 4000px/3456px originals, with matching preloader and rendered source sets. Their existing small gallery copies remain unchanged, and phones do not fetch these additional hero images. Source hashes and resize-only provenance are recorded in `docs/looks-provenance/`.
+- The Bride hero uses the supplied 3200x4800 IMG_3662.JPG original, with 1920px/2560px desktop WebPs and one 1365px AVIF on phones. Each desktop portrait is framed to retain the complete face and some shoulders. A 44px circular Kubai line pause/play control sits at the hero's lower right, clear of the package caption, and controls both the slideshow and silk with an accessible label and visible keyboard focus.
 - Desktop fine pointers receive scroll parallax and one-time 560ms tile reveals, staggered up to 150ms.
-- The supplied silk FLOW recipe loads only near its section on eligible desktop and unmounts offscreen. Mobile, touch-only, save-data and reduced-motion contexts receive its 7KB still instead.
+- The supplied silk FLOW recipe loads only near its section on eligible desktop and unmounts offscreen. Its speed is 8/100 and the desktop near-white overlay is 94%, keeping it a faint texture behind the photographs. Mobile, touch-only, save-data and reduced-motion contexts receive its 7KB still instead.
 - Mobile and tablet use a 180ms opacity fade for hero copy and Studio workspace, without parallax or expensive blur.
 - Routine Studio operations keep fast, interruptible feedback rather than marketing reveals. Reduced motion removes transforms; keyboard navigation never waits.
 

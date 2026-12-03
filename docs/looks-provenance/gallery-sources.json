@@ -1,8 +1,8 @@
 [
   {
     "source": "User-supplied photograph",
-    "filename": "The_Bride.jpg",
-    "sha256": "5fbd5c8b00f0c205c45a1bb38f8774b295bc1f6979da2113d58cd306744ecb8e",
+    "filename": "IMG_3662.JPG",
+    "sha256": "d4bb869546d63cd041753859659578f5785a00d8dd16ba5721f374f8b175d6b7",
     "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
     "variants": [
       "the-bride-portrait-480.webp",
@@ -10,7 +10,9 @@
       "the-bride-portrait-853.webp",
       "the-bride-portrait-853.avif",
       "the-bride-portrait-1365.webp",
-      "the-bride-portrait-1365.avif"
+      "the-bride-portrait-1365.avif",
+      "the-bride-portrait-1920.webp",
+      "the-bride-portrait-2560.webp"
     ]
   },
   {
@@ -20,7 +22,9 @@
     "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
     "variants": [
       "the-graduation-portrait-480.webp",
-      "the-graduation-portrait-853.webp"
+      "the-graduation-portrait-853.webp",
+      "the-graduation-portrait-1920.webp",
+      "the-graduation-portrait-2560.webp"
     ]
   },
   {
@@ -30,7 +34,9 @@
     "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
     "variants": [
       "the-guest-portrait-480.webp",
-      "the-guest-portrait-853.webp"
+      "the-guest-portrait-853.webp",
+      "the-guest-portrait-1920.webp",
+      "the-guest-portrait-2560.webp"
     ]
   },
   {
@@ -40,7 +46,9 @@
     "edits": "Resize and responsive encoding only. No retouching, color filters or baked crop.",
     "variants": [
       "the-moment-portrait-480.webp",
-      "the-moment-portrait-853.webp"
+      "the-moment-portrait-853.webp",
+      "the-moment-portrait-1920.webp",
+      "the-moment-portrait-2560.webp"
     ]
   }
 ]

@@ -5,10 +5,11 @@ const MeltGradient = lazy(() => import("./untitled-blend.jsx"));
 class GradientFallback extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFailure(); }
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export default function SilkBackdrop() {
+export default function SilkBackdrop({ paused = false }) {
   const backdrop = useRef(null);
   const [animate, setAnimate] = useState(false);
   useEffect(() => {
@@ -30,9 +31,11 @@ export default function SilkBackdrop() {
     eligible.addEventListener("change", update);
     return () => { observer?.disconnect(); eligible.removeEventListener("change", update); };
   }, []);
-  return <div className="silk-backdrop" ref={backdrop} aria-hidden="true">
-    {animate && <GradientFallback><Suspense fallback={null}>
-      <MeltGradient style={{ width: "100%", height: "100%", aspectRatio: "auto" }} />
-    </Suspense></GradientFallback>}
-  </div>;
+  return <>
+    <div className="silk-backdrop" ref={backdrop} aria-hidden="true">
+      {animate && <GradientFallback onFailure={() => setAnimate(false)}><Suspense fallback={null}>
+        <MeltGradient speed={8} paused={paused} style={{ width: "100%", height: "100%", aspectRatio: "auto" }} />
+      </Suspense></GradientFallback>}
+    </div>
+  </>;
 }

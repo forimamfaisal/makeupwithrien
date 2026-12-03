@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ExternalLink, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { ExternalLink, FileSpreadsheet, RefreshCw } from "./icons.jsx";
 import { Button } from "./ui-shared.jsx";
 
 const copiedAt = (iso, timezone) =>

@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "./icons.jsx";
 import { Portrait } from "./portfolio.jsx";
 import { t } from "./i18n.jsx";
 import { money } from "./ui-shared.jsx";
