@@ -631,6 +631,25 @@ test("bridal price and booking action reflow at 200% text size on a narrow phone
   }
 });
 
+test("startup hero keeps light text before hydration and without JavaScript", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 15000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({ javaScriptEnabled, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.route(base + "/api/public", (route) => route.abort());
+    if (javaScriptEnabled) await page.route("**/assets/*.js", (route) => route.abort());
+    await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+    const heading = page.locator("#catalog-startup h1");
+    assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(251, 251, 251)");
+    await context.close();
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 120000,

@@ -70,7 +70,8 @@
   padding-block: clamp(3rem, 6vw, 6rem) 2.5rem;
 }
 .bridal-hero .gallery-intro { display: block; margin: 0; }
-.bridal-hero .gallery-intro h1 {
+.bridal-hero .gallery-intro h1,
+#catalog-startup .bridal-hero .gallery-intro h1 {
   font: 400 var(--home-title-size)/1.02 var(--home-font);
   letter-spacing: -0.04em;
   color: inherit;
