@@ -12,6 +12,7 @@ import EditorialHeading from "./editorial-heading.jsx";
 import SilkBackdrop from "./silk-backdrop.jsx";
 import useCampaignMotion from "./campaign-motion.js";
 import { setStudioManifest } from "./studio-install.js";
+import "./fonts.css";
 import "./homepage.css";
 import "./campaign.css";
 
