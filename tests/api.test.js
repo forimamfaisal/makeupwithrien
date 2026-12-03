@@ -1545,7 +1545,9 @@ test("invoice creation caps booking-linked deadlines and leaves standalone invoi
   const earlyDue = addDays(appointment, -9);
   const cases = [
     ["inside seven days", true, nearIssue, future, nearIssue],
+    ["default inside seven days", true, nearIssue, undefined, nearIssue],
     ["thirty days ahead", true, earlyIssue, future, h7],
+    ["default thirty days ahead", true, earlyIssue, undefined, h7],
     ["earlier valid due date", true, earlyIssue, earlyDue, earlyDue],
     ["standalone invoice", false, nearIssue, future, future],
   ];
@@ -1741,6 +1743,81 @@ test("transport edits leave invoices without tracked transport unchanged", async
   }
 });
 
+test("Studio confirms and edits off-grid bookings using the actual makeup interval and buffer", async () => {
+  const { data: { services, today, settings } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration === 120);
+  const date = addDays(today, 81);
+  const { hoursStart, hoursEnd, openDays, bufferMinutes } = settings;
+  const details = {
+    service_id: service.id, quoted_price: service.price, date,
+    name: "TEST Ready by", phone: "+620000000000", address: "Studio",
+  };
+  const book = (time, ready_by) => request("/studio/bookings", { ...details, time, ready_by });
+  const slots = async () => (await request(`/availability?service=${service.id}&date=${date}`, undefined, "GET", false)).data.slots;
+  assert.equal((await request("/settings", {
+    hoursStart: "04:00", hoursEnd: "20:00", openDays: [0, 1, 2, 3, 4, 5, 6], bufferMinutes: 15,
+  }, "PATCH")).res.status, 200);
+  try {
+    assert.equal((await book("06:15", "06:15")).res.status, 400);
+    assert.equal((await book("03:59", "07:15")).res.status, 409);
+    assert.equal((await book("19:30", "20:01")).res.status, 409);
+    assert.equal((await request("/bookings", {
+      ...details, time: "06:00", ready_by: "07:15",
+    }, "POST", false, "192.0.2.95")).res.status, 400);
+    const created = await book("06:15", "07:15");
+    assert.equal(created.res.status, 201, JSON.stringify(created.data));
+    const { id } = created.data;
+    assert.ok((await slots()).includes("07:00"), "pending doesn't block");
+    assert.equal((await request(`/bookings/${id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    assert.ok(!(await slots()).includes("07:00"));
+    assert.ok((await slots()).includes("07:30"), "exact buffer boundary is available");
+    const edit = (time, ready_by) => request(`/studio/bookings/${id}`, { time, ready_by }, "PATCH");
+    assert.equal((await edit("05:15", "08:28")).res.status, 200);
+    assert.ok(!(await slots()).includes("08:30"));
+    assert.ok((await slots()).includes("09:00"));
+    assert.equal((await book("08:42", "09:00")).res.status, 409);
+    const neighbor = await book("08:43", "09:00");
+    assert.equal(neighbor.res.status, 201);
+    assert.equal((await request(`/bookings/${neighbor.data.id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    assert.equal((await edit("05:15", "08:29")).res.status, 409);
+    const { data: { bookings, invoices } } = await request("/studio");
+    const saved = bookings.find((item) => item.id === id);
+    assert.deepEqual([saved.time, saved.ready_by, saved.duration], ["05:15", "08:28", 193]);
+    const invoice = invoices.find((item) => item.booking_id === id);
+    assert.deepEqual([invoice.amount, invoice.due], [service.price, addDays(date, -7)]);
+    assert.equal((await request(`/studio/bookings/${id}`, { service_id: service.id, party_size: 1 }, "PATCH")).res.status, 200);
+    const unchanged = (await request("/studio")).data.bookings.find((item) => item.id === id);
+    assert.deepEqual([unchanged.time, unchanged.ready_by, unchanged.duration], ["05:15", "08:28", 193]);
+
+    const replacement = services.find((item) => item.active && item.duration === 120 && item.price !== service.price);
+    const packageOnly = await request(`/studio/bookings/${id}`, { service_id: replacement.id }, "PATCH");
+    assert.equal(packageOnly.res.status, 200, JSON.stringify(packageOnly.data));
+    const updated = (await request("/studio")).data;
+    const repriced = updated.bookings.find((item) => item.id === id);
+    assert.deepEqual(
+      [repriced.service_id, repriced.time, repriced.ready_by, repriced.duration],
+      [replacement.id, "06:28", "08:28", 120],
+    );
+    assert.equal(updated.invoices.find((item) => item.id === invoice.id).amount, replacement.price);
+    assert.ok(!(await slots()).includes("08:00"), "the revised interval still blocks the public schedule");
+    assert.ok((await slots()).includes("04:00"));
+
+    const early = await book("04:00", "04:14");
+    assert.equal(early.res.status, 201);
+    const earlyPath = `/bookings/${early.data.id}`;
+    assert.equal((await request(earlyPath, { status: "confirmed" }, "PATCH")).res.status, 200);
+    const groupEdit = () => request(`/studio/bookings/${id}`, { party_size: 2 }, "PATCH");
+    assert.equal((await groupEdit()).res.status, 409, "the new start must leave the usual buffer");
+    assert.equal((await request(earlyPath, { status: "cancelled" }, "PATCH")).res.status, 200);
+    assert.equal((await groupEdit()).res.status, 200);
+    const group = (await request("/studio")).data.bookings.find((item) => item.id === id);
+    assert.deepEqual([group.party_size, group.time, group.ready_by, group.duration], [2, "04:28", "08:28", 240]);
+    assert.ok(!(await slots()).includes("04:00"), "the extra person blocks the earlier interval");
+  } finally {
+    await request("/settings", { hoursStart, hoursEnd, openDays, bufferMinutes }, "PATCH");
+  }
+});
+
 test("Studio can invoice a completed booking that has no invoice without changing its schedule", async () => {
   const { data: { services, today } } = await request("/studio");
   const service = services.find((item) => item.active);
@@ -1814,6 +1891,51 @@ test("duration changes to completed bookings today and later cannot overlap anot
   } finally {
     const { hoursStart, hoursEnd, openDays } = settings;
     await request("/settings", { hoursStart, hoursEnd, openDays }, "PATCH");
+  }
+});
+
+test("Studio timing corrections skip the booking window but still enforce hours, conflicts and buffer", async () => {
+  const { data: { services, today, settings } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration === 120);
+  const execute = (sql) => {
+    if (testWorker) {
+      runLocalD1("execute", "makeup-with-rien", "--command", sql);
+    } else {
+      const db = new DatabaseSync(join(dir, "studio.sqlite"));
+      try { db.exec(sql); } finally { db.close(); }
+    }
+  };
+  const { hoursStart, hoursEnd, openDays, bufferMinutes } = settings;
+  assert.equal((await request("/settings", {
+    hoursStart: "00:00", hoursEnd: "22:00", openDays: [0, 1, 2, 3, 4, 5, 6], bufferMinutes: 15,
+  }, "PATCH")).res.status, 200);
+  try {
+    for (const [offset, status] of [[-4, "confirmed"], [-3, "completed"], [0, "completed"], [91, "completed"]]) {
+      const date = addDays(today, offset);
+      const id = `BK-CORRECTION-${offset}`;
+      const other = `BK-CORRECTION-OTHER-${offset}`;
+      execute(`
+        INSERT INTO bookings (id, service_id, service_name, price, duration, date, time, name, phone, email, notes, status, token)
+        VALUES ('${id}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '00:00', 'TEST Correction', '', '', '', '${status}', '${id}'),
+               ('${other}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '03:00', 'TEST Other', '', '', '', 'confirmed', '${other}');
+      `);
+      try {
+        const edit = (time, ready_by) => request(`/studio/bookings/${id}`, { time, ready_by }, "PATCH");
+        assert.equal((await edit("20:00", "22:01")).res.status, 409, String(offset));
+        assert.equal((await edit("00:00", "02:46")).res.status, 409, String(offset));
+        assert.equal((await edit("00:00", "02:45")).res.status, 200, String(offset));
+        const { data: { bookings } } = await request("/studio");
+        assert.equal(bookings.find((booking) => booking.id === id).duration, 165);
+        if (offset !== 0) {
+          const { data } = await request(`/availability?service=${service.id}&date=${date}`, undefined, "GET", false);
+          assert.deepEqual(data.slots, []);
+        }
+      } finally {
+        execute(`DELETE FROM bookings WHERE id IN ('${id}', '${other}');`);
+      }
+    }
+  } finally {
+    await request("/settings", { hoursStart, hoursEnd, openDays, bufferMinutes }, "PATCH");
   }
 });
 
