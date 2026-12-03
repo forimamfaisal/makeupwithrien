@@ -896,6 +896,7 @@ export function createApp({
   async function confirmBooking(b, transport = b.transport_fee) {
     if (transport !== null) amount(b.price + transport);
     const s = await settings();
+    await googleSync.refreshIfStale(s);
     const available = () => availability(b.date, b.duration, s, "", "", { exactTime: b.time });
     const googleConflict = async () => googleSync.configured &&
       (await availability(b.date, b.duration, s, "", "", { ignoreGoogle: true, exactTime: b.time })).slots.includes(b.time) &&
