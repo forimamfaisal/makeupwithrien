@@ -1866,6 +1866,51 @@ test("duration changes to completed bookings today and later cannot overlap anot
   }
 });
 
+test("Studio timing corrections skip the booking window but still enforce hours, conflicts and buffer", async () => {
+  const { data: { services, today, settings } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration === 120);
+  const execute = (sql) => {
+    if (testWorker) {
+      runLocalD1("execute", "makeup-with-rien", "--command", sql);
+    } else {
+      const db = new DatabaseSync(join(dir, "studio.sqlite"));
+      try { db.exec(sql); } finally { db.close(); }
+    }
+  };
+  const { hoursStart, hoursEnd, openDays, bufferMinutes } = settings;
+  assert.equal((await request("/settings", {
+    hoursStart: "00:00", hoursEnd: "22:00", openDays: [0, 1, 2, 3, 4, 5, 6], bufferMinutes: 15,
+  }, "PATCH")).res.status, 200);
+  try {
+    for (const [offset, status] of [[-4, "confirmed"], [-3, "completed"], [0, "completed"], [91, "completed"]]) {
+      const date = addDays(today, offset);
+      const id = `BK-CORRECTION-${offset}`;
+      const other = `BK-CORRECTION-OTHER-${offset}`;
+      execute(`
+        INSERT INTO bookings (id, service_id, service_name, price, duration, date, time, name, phone, email, notes, status, token)
+        VALUES ('${id}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '00:00', 'TEST Correction', '', '', '', '${status}', '${id}'),
+               ('${other}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '03:00', 'TEST Other', '', '', '', 'confirmed', '${other}');
+      `);
+      try {
+        const edit = (time, ready_by) => request(`/studio/bookings/${id}`, { time, ready_by }, "PATCH");
+        assert.equal((await edit("20:00", "22:01")).res.status, 409, String(offset));
+        assert.equal((await edit("00:00", "02:46")).res.status, 409, String(offset));
+        assert.equal((await edit("00:00", "02:45")).res.status, 200, String(offset));
+        const { data: { bookings } } = await request("/studio");
+        assert.equal(bookings.find((booking) => booking.id === id).duration, 165);
+        if (offset !== 0) {
+          const { data } = await request(`/availability?service=${service.id}&date=${date}`, undefined, "GET", false);
+          assert.deepEqual(data.slots, []);
+        }
+      } finally {
+        execute(`DELETE FROM bookings WHERE id IN ('${id}', '${other}');`);
+      }
+    }
+  } finally {
+    await request("/settings", { hoursStart, hoursEnd, openDays, bufferMinutes }, "PATCH");
+  }
+});
+
 test("only the owner can permanently delete a booking and its linked financial records", async () => {
   const service = publicData.services[0];
   const range = await Promise.all([75, 76, 77, 78, 79, 80, 81].map(async (days) => {

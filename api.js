@@ -158,11 +158,12 @@ export function createApp({
     if (duration <= 0) throw error(400, "Start time must be before Ready by.");
     return duration;
   };
-  async function availability(date, duration, s, ready = "", excludeId = "", ignoreGoogle = false, allowElapsed = false, exactTime = "") {
+  async function availability(date, duration, s, ready = "", excludeId = "", options = {}) {
+    const { ignoreGoogle = false, allowElapsed = false, exactTime = "", ignoreBookingWindow = false } = options;
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
-    if (date < today) return { slots: [], reason: "This date has passed." };
-    if (date > addDays(today, 90))
+    if (!ignoreBookingWindow && date < today) return { slots: [], reason: "This date has passed." };
+    if (!ignoreBookingWindow && date > addDays(today, 90))
       return { slots: [], reason: "Bookings open up to 90 days ahead." };
     if (!s.openDays.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
       return { slots: [], reason: "The studio is closed on this weekday." };
@@ -173,7 +174,7 @@ export function createApp({
       minutes(s.hoursStart) + duration <= minutes(s.hoursEnd) &&
       minutes(s.hoursStart) + duration > minutes(ready)
     ) {
-      const withoutDeadline = await availability(date, duration, s, "", excludeId, ignoreGoogle, allowElapsed);
+      const withoutDeadline = await availability(date, duration, s, "", excludeId, options);
       if (!withoutDeadline.slots.length) return withoutDeadline;
       return {
         slots: [],
@@ -187,7 +188,7 @@ export function createApp({
       )
       .all(date, excludeId);
     const result = [];
-    const cutoff = date === today && !allowElapsed ? minutes(nowAtStudio(s.timezone)) : -1;
+    const cutoff = date === today && !allowElapsed && !ignoreBookingWindow ? minutes(nowAtStudio(s.timezone)) : -1;
     const buffer = s.bufferMinutes * 60000;
     const formatter = !ignoreGoogle && googleSync.configured ? studioOffsetFormatter(s.timezone) : null;
     const busy = formatter ? await googleSync.busyBetween(
@@ -556,7 +557,7 @@ export function createApp({
     const unavailable = "That time is no longer available. Please choose another time.";
     const s = await settings();
     if (exact) await googleSync.refreshIfStale(s);
-    if (!(await availability(b.date, duration, s, "", "", false, false, exact ? b.time : "")).slots.includes(b.time))
+    if (!(await availability(b.date, duration, s, "", "", { exactTime: exact ? b.time : "" })).slots.includes(b.time))
       throw error(409, unavailable);
     const id = "BK-" + randomBytes(4).toString("hex").toUpperCase();
     const token = randomBytes(24).toString("hex");
@@ -843,7 +844,11 @@ export function createApp({
       (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
       throw error(400, "Choose a ready-by time that allows the appointment to finish.");
     if (checkSlot && exact) await googleSync.refreshIfStale(s);
-    if (checkSlot && !(await availability(b.date, duration, s, exact ? "" : ready, b.id, false, completed, exact ? time : "")).slots.includes(time))
+    if (checkSlot && !(await availability(b.date, duration, s, exact ? "" : ready, b.id, {
+      allowElapsed: completed,
+      exactTime: exact ? time : "",
+      ignoreBookingWindow: exact && (completed || b.date < today),
+    })).slots.includes(time))
       throw error(409, exact ? "That appointment time is no longer available." : "The new package and pax do not fit the current appointment time.");
     const statements = [db.prepare(`
       UPDATE bookings SET service_id=?, service_name=?, party_size=?, price=?, time=?, duration=?, ready_by=?,
@@ -899,9 +904,9 @@ export function createApp({
       const transport = b.transport_fee === null && transport_fee !== undefined ? transportAmount(transport_fee) : b.transport_fee;
       if (transport !== null) amount(b.price + transport);
       const s = await settings();
-      const available = () => availability(b.date, b.duration, s, "", "", false, false, b.time);
+      const available = () => availability(b.date, b.duration, s, "", "", { exactTime: b.time });
       const googleConflict = async () => googleSync.configured &&
-        (await availability(b.date, b.duration, s, "", "", true, false, b.time)).slots.includes(b.time) &&
+        (await availability(b.date, b.duration, s, "", "", { ignoreGoogle: true, exactTime: b.time })).slots.includes(b.time) &&
         !(await available()).slots.includes(b.time);
       const googleMessage = "Rien's Google Calendar shows her busy then.";
       if (!(await available()).slots.includes(b.time))
