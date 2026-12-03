@@ -1725,15 +1725,15 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
           </BookingUtilityGroup>
           {(active || canDelete) && (
             <div className="booking-cancel booking-utility-controls">
-              {active && <BookingUtilityAction icon={X} {...statusControls} onClick={fromTrigger(() => {
-                setStatusError("");
-                setCancelDialog(true);
-              })}>Cancel</BookingUtilityAction>}
               {canDelete && (
                 <BookingUtilityAction icon={Trash2} {...statusControls} onClick={fromTrigger(openDelete)}>
                   Delete
                 </BookingUtilityAction>
               )}
+              {active && <BookingUtilityAction icon={X} {...statusControls} onClick={fromTrigger(() => {
+                setStatusError("");
+                setCancelDialog(true);
+              })}>Cancel</BookingUtilityAction>}
             </div>
           )}
         </div>
