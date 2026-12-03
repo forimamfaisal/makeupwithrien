@@ -4,10 +4,14 @@ import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole } from "lucid
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
-import Portfolio from "./portfolio.jsx";
+import Portfolio, { Portrait } from "./portfolio.jsx";
 import HomeGallery from "./home-gallery.jsx";
+import CampaignHeadline from "./campaign-headline.jsx";
+import SilkBackdrop from "./silk-backdrop.jsx";
+import useCampaignMotion from "./campaign-motion.js";
 import { setStudioManifest } from "./studio-install.js";
 import "./homepage.css";
+import "./campaign.css";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
@@ -182,6 +186,9 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   ];
   const category = new URLSearchParams(search).get("service");
   const currentCategory = groups.has(category) ? category : "All services";
+  const campaignRoot = useCampaignMotion(data, currentCategory);
+  const bridalService = (groups.get("The Bride") || []).reduce((lowest, item) =>
+    !lowest || item.price < lowest.price ? item : lowest, null);
   function selectCategory(next) {
     const url = new URL(location.href);
     if (next === "All services") url.searchParams.delete("service");
@@ -236,7 +243,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     section.querySelector("h2")?.focus({ preventScroll: true });
   }
   return localize(
-    <div className="client-app">
+    <div className="client-app" ref={campaignRoot}>
       <header ref={headerRef}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <div className="client-header container">
@@ -297,15 +304,39 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
-        <section className="gallery-opening container" aria-labelledby="gallery-heading">
+        <section className="bridal-hero" aria-labelledby="gallery-heading">
+          <div className="bridal-hero-photo">
+            <Portrait name="the-bride-portrait" hero
+              alt="Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" size="100vw" />
+          </div>
+          <div className="bridal-hero-content container">
             <div className="gallery-intro">
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
-                {s.tagline}
+                <CampaignHeadline text={s.tagline} />
               </h1>
-              <p>Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta.</p>
             </div>
+            <div className="bridal-hero-bottom">
+              {bridalService ? <button className="button hero-book" type="button"
+                onClick={fromTrigger(() => setSelected(bridalService))}>
+                Check dates <ArrowUpRight size={18} aria-hidden="true" />
+              </button> : <a className="button hero-book" href="#services" onClick={followSection}>
+                Check dates <ArrowUpRight size={18} aria-hidden="true" />
+              </a>}
+              <div className="hero-package"><span>The Bride</span>
+                {bridalService && <p>{t("From")} {money(bridalService.price, s.currency)}</p>}
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="gallery-opening" aria-label={t("The looks")}>
+          <div className="silk-intro">
+            <SilkBackdrop />
+            <div className="container"><p>Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta.</p></div>
+          </div>
+          <div className="container">
             <HomeGallery groups={groups} currency={s.currency} languageQuery={clientLanguageQuery}
               onChoose={(service, event) => fromTrigger(() => setSelected(service))(event)} />
+          </div>
         </section>
         <section className="services-section container" id="services">
           <div className="section-heading">

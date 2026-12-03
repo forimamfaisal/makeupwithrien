@@ -99,27 +99,27 @@
 
 /* Contemporary Beauty Campaign Lookbook design tokens */
 :root {
-  --bg: #FAF9F7;
+  --bg: #FBFBFB;
   --surface: #FFFFFF;
-  --surface-subtle: #ECEAE5;
-  --ink-band: #0E0D0C;
+  --surface-subtle: #EAE3D9;
+  --ink-band: #2A211A;
   --ink-band-surface: #181716;
   --ink-band-border: #2C2A27;
   --ink-band-text: #FAF9F7;
   --ink-band-muted: #C7C3BC;
 
-  --text: #0E0D0C;
-  --text-muted: #4A4743;
-  --border: #D8D4CC;
-  --control-border: #6E6A63;
+  --text: #2A211A;
+  --text-muted: #61564D;
+  --border: #D3CFC7;
+  --control-border: #81776D;
 
-  --primary-action: #0E0D0C;
-  --primary-action-hover: #262422;
-  --primary-action-fg: #FAF9F7;
+  --primary-action: #A22041;
+  --primary-action-hover: #801733;
+  --primary-action-fg: #FBFBFB;
 
-  --accent: #B81D3A;
-  --accent-hover: #94152E;
-  --accent-fg: #FAF9F7;
+  --accent: #A22041;
+  --accent-hover: #801733;
+  --accent-fg: #FBFBFB;
 
   --success: #1F5E3B;
   --success-bg: #EBF5EE;
@@ -130,11 +130,11 @@
 
   --overlay: rgba(14, 13, 12, 0.72);
   --shadow: 0 20px 48px rgba(14, 13, 12, 0.16);
-  --radius: 4px;
-  --radius-control: 2px;
-  --radius-frame: 0px;
+  --radius: 20px;
+  --radius-control: 12px;
+  --radius-frame: 16px;
 
-  --display: "Bodoni Moda", Georgia, serif;
+  --display: "Hanken Grotesk", sans-serif;
   --font: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Compatibility aliases mapped onto the new system */

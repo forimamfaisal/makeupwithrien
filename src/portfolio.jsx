@@ -31,7 +31,7 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
     <picture>
       <source type="image/avif" media="(max-width: 680px)"
         srcSet={`/looks/${name}-480.avif 480w, /looks/${name}-853.avif 853w, /looks/${name}-1365.avif 1365w`}
-        sizes="calc(100vw - 44px)" />
+        sizes={size ?? "calc(100vw - 44px)"} />
       {image}
     </picture>
   ) : image;

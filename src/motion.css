@@ -9,42 +9,14 @@
   --motion-gallery-reduced: 120ms;
 }
 
-/* One arrival per mounted gallery; captions, prices and controls stay still. */
+/* Fast pointer feedback; campaign arrivals live in campaign-motion.js. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
-    transition: opacity var(--motion-gallery) var(--ease-out), transform var(--motion-gallery) var(--ease-out);
-  }
-
-  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(1) .gallery-photo { transition-delay: 50ms; }
-  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(2) .gallery-photo { transition-delay: 90ms; }
-  :root:not([data-input="keyboard"]) .package-gallery-secondary .gallery-look:nth-child(3) .gallery-photo { transition-delay: 120ms; }
-
-  @starting-style {
-    :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
-      opacity: .72;
-      transform: translateY(8px);
-    }
-
-    :root:not([data-input="keyboard"]) .client-app .gallery-intro { transform: translateY(4px); }
-    :root:not([data-input="keyboard"]) .gallery-look-bride .gallery-photo { transform: translateY(12px); }
-  }
-
   @media (hover: hover) and (pointer: fine) {
     :root:not([data-input="keyboard"]) .gallery-book svg {
       transition: transform var(--motion-press) var(--ease-out);
     }
 
     :root:not([data-input="keyboard"]) .gallery-book:hover svg { transform: translateX(2px); }
-  }
-}
-
-@media screen and (prefers-reduced-motion: reduce) {
-  :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) {
-    transition: opacity var(--motion-gallery-reduced) var(--ease-out);
-  }
-
-  @starting-style {
-    :root:not([data-input="keyboard"]) .client-app :is(.gallery-intro, .gallery-photo) { opacity: .88; }
   }
 }
 

@@ -686,19 +686,47 @@ test("browser booking and Studio regressions", {
     const page = await newPage(390);
     try {
       const fontResponse = page.waitForResponse((response) =>
-        new URL(response.url()).pathname === "/fonts/bodoni-moda-latin.woff2",
+        new URL(response.url()).pathname === "/fonts/bodoni-moda-italic-latin.woff2",
       );
       await page.goto(base + "/?lang=en");
       assert.ok((await fontResponse).ok());
       const hero = page.locator(".client-app .gallery-intro h1");
       await hero.waitFor();
-      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Bodoni Moda"?,/);
+      assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Hanken Grotesk"?,/);
+      assert.match(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontFamily), /^"?Bodoni Moda"?,/);
+      assert.equal(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontStyle), "italic");
       await page.locator(".service-group-book").first().press("Enter");
       const dialog = page.locator("dialog .date-grid");
       await dialog.waitFor();
       assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Bodoni Moda/);
     } finally {
       await page.context().close();
+    }
+  });
+
+  await t.test("silk and parallax run only on motion-capable desktop, never mobile, reduced motion or Studio", async () => {
+    for (const [width, reducedMotion] of [[390, "no-preference"], [1440, "reduce"], [1440, "no-preference"]]) {
+      const page = await newPage(width, { reducedMotion });
+      const desktopMotion = width === 1440 && reducedMotion === "no-preference";
+      try {
+        await page.goto(base + "/?lang=en");
+        await page.locator(".hero-package p").waitFor();
+        await page.evaluate(() => window.scrollTo(0, 350));
+        if (desktopMotion) {
+          await page.waitForFunction(() => document.querySelector(".client-app .bridal-hero-photo").style.transform.includes("translate3d"));
+          await page.locator(".silk-backdrop canvas").waitFor();
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await page.locator(".silk-backdrop canvas").waitFor({ state: "detached" });
+        } else {
+          assert.equal(await page.locator(".silk-backdrop canvas").count(), 0);
+          assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /untitled-blend/.test(entry.name))), false);
+        }
+        assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => getComputedStyle(node).transform), "none");
+        assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /silk-still\.webp/);
+        await page.goto(base + "/studio?lang=en");
+        await page.getByLabel("Studio password").waitFor();
+        assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /untitled-blend/.test(entry.name))), false);
+      } finally { await page.context().close(); }
     }
   });
 
@@ -804,7 +832,7 @@ test("browser booking and Studio regressions", {
         await page.locator(".service-card").first().waitFor();
         const layout = await page.evaluate(() => {
           const edge = (node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
-          const containers = [".client-header", ".gallery-opening", "#services", "#pricelists", "#the-looks .container", "#how-it-works .container", ".recent-bookings", ".contact-band", ".client-footer"];
+          const containers = [".client-header", ".gallery-opening > .container", "#services", "#pricelists", "#the-looks .container", "#how-it-works .container", ".recent-bookings", ".contact-band", ".client-footer"];
           const size = (node) => parseFloat(getComputedStyle(node).fontSize);
           const h2 = [...document.querySelectorAll("#main-content h2")].map(size);
           return {
@@ -812,7 +840,7 @@ test("browser booking and Studio regressions", {
             skip: document.querySelector(".skip-link").getBoundingClientRect().left,
             h1: size(document.querySelector("#gallery-heading")),
             largestH2: Math.max(...h2),
-            smallestH2: Math.min(...h2),
+            smallestH2: Math.min(...[...document.querySelectorAll("#services h2, #how-it-works h2")].map(size)),
             largestH3: Math.max(...[...document.querySelectorAll("#main-content h3")].map(size)),
             rows: [...document.querySelectorAll(".service-card")].map((node) => [edge(node), node.querySelector("h3").getBoundingClientRect().left]),
             steps: [...document.querySelectorAll(".step h3")].map((node) => node.getBoundingClientRect().left),
@@ -1076,7 +1104,7 @@ test("browser booking and Studio regressions", {
         await cards.first().waitFor();
         assert.equal(await cards.count(), coverByGroup.size);
         assert.equal(await page.locator(".gallery-look").count(), 4);
-        const price = await page.locator(".gallery-price").first().boundingBox();
+        const price = await page.locator(".hero-package p").boundingBox();
         assert.ok(price && price.y + price.height <= page.viewportSize().height);
         for (const card of await cards.all()) {
           const cover = card.locator(".service-art img");
@@ -1102,6 +1130,7 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en");
       const card = page.locator(".pricelist-card").first();
       await card.locator("img").hover();
+      await page.waitForFunction(() => document.querySelector(".pricelist-card").getAnimations().every((animation) => animation.playState !== "running"));
       assert.deepEqual(await card.evaluate((node) => {
         const { transform, transitionDuration } = getComputedStyle(node);
         return [node.matches(":hover"), transform, transitionDuration];

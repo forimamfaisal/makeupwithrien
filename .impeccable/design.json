@@ -1,306 +1,493 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T22:46:00+08:00",
+  "generatedAt": "2026-12-03T11:30:30.795Z",
   "title": "Design System: byriendiaa",
   "extensions": {
     "colorMeta": {
-      "carmine-lacquer": {
+      "wine": {
         "role": "primary",
-        "displayName": "Carmine Lacquer",
-        "canonical": "#B81D3A",
-        "tonalRamp": ["#2D050D", "#4A0A16", "#6E1022", "#94152E", "#B81D3A", "#D34A63", "#E996A5", "#FCECEE"]
+        "displayName": "Wine",
+        "canonical": "#A22041",
+        "tonalRamp": [
+          "oklch(18% 0.0750 12.4)",
+          "oklch(28% 0.1079 12.4)",
+          "oklch(39% 0.1318 12.4)",
+          "oklch(50% 0.1400 12.4)",
+          "oklch(61% 0.1318 12.4)",
+          "oklch(73% 0.1050 12.4)",
+          "oklch(85% 0.0636 12.4)",
+          "oklch(96% 0.0176 12.4)"
+        ]
       },
-      "carmine-lacquer-deep": {
+      "wine-deep": {
         "role": "primary",
-        "displayName": "Carmine Lacquer Deep",
-        "canonical": "#94152E",
-        "tonalRamp": ["#25040A", "#3F0812", "#620D1D", "#801227", "#94152E", "#BA3B52", "#DF8A9A", "#FAE8EC"]
+        "displayName": "Wine Deep",
+        "canonical": "#801733",
+        "tonalRamp": [
+          "oklch(18% 0.0633 11.6)",
+          "oklch(28% 0.0910 11.6)",
+          "oklch(39% 0.1112 11.6)",
+          "oklch(50% 0.1181 11.6)",
+          "oklch(61% 0.1112 11.6)",
+          "oklch(73% 0.0886 11.6)",
+          "oklch(85% 0.0536 11.6)",
+          "oklch(96% 0.0148 11.6)"
+        ]
       },
-      "gallery-alabaster": {
+      "near-white": {
         "role": "neutral",
-        "displayName": "Gallery Alabaster",
-        "canonical": "#FAF9F7",
-        "tonalRamp": ["#1C1B19", "#3B3936", "#5E5B56", "#87837C", "#B4B0A8", "#DAD7D0", "#ECEAE5", "#FAF9F7"]
+        "displayName": "Near White",
+        "canonical": "#FBFBFB",
+        "tonalRamp": [
+          "oklch(18% 0.0000 89.9)",
+          "oklch(28% 0.0000 89.9)",
+          "oklch(39% 0.0000 89.9)",
+          "oklch(50% 0.0000 89.9)",
+          "oklch(61% 0.0000 89.9)",
+          "oklch(73% 0.0000 89.9)",
+          "oklch(85% 0.0000 89.9)",
+          "oklch(96% 0.0000 89.9)"
+        ]
       },
-      "pure-white": {
+      "white": {
         "role": "neutral",
-        "displayName": "Pure White",
+        "displayName": "White",
         "canonical": "#FFFFFF",
-        "tonalRamp": ["#1C1C1C", "#3D3D3D", "#616161", "#8A8A8A", "#B5B5B5", "#D9D9D9", "#F0F0F0", "#FFFFFF"]
+        "tonalRamp": [
+          "oklch(18% 0.0000 89.9)",
+          "oklch(28% 0.0000 89.9)",
+          "oklch(39% 0.0000 89.9)",
+          "oklch(50% 0.0000 89.9)",
+          "oklch(61% 0.0000 89.9)",
+          "oklch(73% 0.0000 89.9)",
+          "oklch(85% 0.0000 89.9)",
+          "oklch(96% 0.0000 89.9)"
+        ]
       },
-      "cool-stone": {
+      "cream": {
         "role": "neutral",
-        "displayName": "Cool Stone",
-        "canonical": "#ECEAE5",
-        "tonalRamp": ["#1A1917", "#363430", "#58554F", "#807C74", "#ACA79E", "#CFCBC3", "#ECEAE5", "#F8F7F4"]
+        "displayName": "Cream",
+        "canonical": "#EAE3D9",
+        "tonalRamp": [
+          "oklch(18% 0.0070 77.1)",
+          "oklch(28% 0.0101 77.1)",
+          "oklch(39% 0.0124 77.1)",
+          "oklch(50% 0.0131 77.1)",
+          "oklch(61% 0.0124 77.1)",
+          "oklch(73% 0.0098 77.1)",
+          "oklch(85% 0.0060 77.1)",
+          "oklch(96% 0.0016 77.1)"
+        ]
       },
-      "lacquer-black": {
+      "stone": {
         "role": "neutral",
-        "displayName": "Lacquer Black",
-        "canonical": "#0E0D0C",
-        "tonalRamp": ["#0E0D0C", "#181716", "#262422", "#4A4743", "#6E6A63", "#A4A098", "#D8D4CC", "#FAF9F7"]
+        "displayName": "Stone",
+        "canonical": "#D3CFC7",
+        "tonalRamp": [
+          "oklch(18% 0.0054 84.6)",
+          "oklch(28% 0.0077 84.6)",
+          "oklch(39% 0.0094 84.6)",
+          "oklch(50% 0.0100 84.6)",
+          "oklch(61% 0.0094 84.6)",
+          "oklch(73% 0.0075 84.6)",
+          "oklch(85% 0.0045 84.6)",
+          "oklch(96% 0.0013 84.6)"
+        ]
       },
-      "lacquer-charcoal": {
+      "ink": {
         "role": "neutral",
-        "displayName": "Lacquer Charcoal",
-        "canonical": "#262422",
-        "tonalRamp": ["#0E0D0C", "#262422", "#3D3A37", "#5B5752", "#807B75", "#ABA69E", "#D6D2CA", "#F5F4F1"]
+        "displayName": "Ink",
+        "canonical": "#2A211A",
+        "tonalRamp": [
+          "oklch(18% 0.0086 59.7)",
+          "oklch(28% 0.0123 59.7)",
+          "oklch(39% 0.0150 59.7)",
+          "oklch(50% 0.0160 59.7)",
+          "oklch(61% 0.0150 59.7)",
+          "oklch(73% 0.0120 59.7)",
+          "oklch(85% 0.0073 59.7)",
+          "oklch(96% 0.0020 59.7)"
+        ]
       },
-      "ink-band-surface": {
+      "muted-ink": {
         "role": "neutral",
-        "displayName": "Ink Band Surface",
+        "displayName": "Muted Ink",
+        "canonical": "#61564D",
+        "tonalRamp": [
+          "oklch(18% 0.0093 61.6)",
+          "oklch(28% 0.0133 61.6)",
+          "oklch(39% 0.0163 61.6)",
+          "oklch(50% 0.0173 61.6)",
+          "oklch(61% 0.0163 61.6)",
+          "oklch(73% 0.0130 61.6)",
+          "oklch(85% 0.0078 61.6)",
+          "oklch(96% 0.0022 61.6)"
+        ]
+      },
+      "control-stone": {
+        "role": "neutral",
+        "displayName": "Control Stone",
+        "canonical": "#81776D",
+        "tonalRamp": [
+          "oklch(18% 0.0089 67.4)",
+          "oklch(28% 0.0127 67.4)",
+          "oklch(39% 0.0156 67.4)",
+          "oklch(50% 0.0165 67.4)",
+          "oklch(61% 0.0156 67.4)",
+          "oklch(73% 0.0124 67.4)",
+          "oklch(85% 0.0075 67.4)",
+          "oklch(96% 0.0021 67.4)"
+        ]
+      },
+      "studio-ground": {
+        "role": "neutral",
+        "displayName": "Studio Ground",
+        "canonical": "#F4F0EB",
+        "tonalRamp": [
+          "oklch(18% 0.0036 73.7)",
+          "oklch(28% 0.0052 73.7)",
+          "oklch(39% 0.0064 73.7)",
+          "oklch(50% 0.0068 73.7)",
+          "oklch(61% 0.0064 73.7)",
+          "oklch(73% 0.0051 73.7)",
+          "oklch(85% 0.0031 73.7)",
+          "oklch(96% 0.0008 73.7)"
+        ]
+      },
+      "ink-surface": {
+        "role": "neutral",
+        "displayName": "Ink Surface",
         "canonical": "#181716",
-        "tonalRamp": ["#0E0D0C", "#181716", "#2C2A27", "#4A4743", "#6E6A63", "#9C9890", "#C7C3BC", "#FAF9F7"]
+        "tonalRamp": [
+          "oklch(18% 0.0011 67.7)",
+          "oklch(28% 0.0017 67.7)",
+          "oklch(39% 0.0020 67.7)",
+          "oklch(50% 0.0021 67.7)",
+          "oklch(61% 0.0020 67.7)",
+          "oklch(73% 0.0016 67.7)",
+          "oklch(85% 0.0010 67.7)",
+          "oklch(96% 0.0003 67.7)"
+        ]
       },
-      "ink-band-border": {
+      "ink-border": {
         "role": "neutral",
-        "displayName": "Ink Band Border",
+        "displayName": "Ink Border",
         "canonical": "#2C2A27",
-        "tonalRamp": ["#121110", "#2C2A27", "#44413D", "#635F59", "#87827B", "#AEA9A1", "#D4D0C9", "#F3F2EE"]
+        "tonalRamp": [
+          "oklch(18% 0.0028 78.2)",
+          "oklch(28% 0.0040 78.2)",
+          "oklch(39% 0.0049 78.2)",
+          "oklch(50% 0.0052 78.2)",
+          "oklch(61% 0.0049 78.2)",
+          "oklch(73% 0.0039 78.2)",
+          "oklch(85% 0.0024 78.2)",
+          "oklch(96% 0.0007 78.2)"
+        ]
       },
-      "ink-band-muted": {
+      "ink-muted": {
         "role": "neutral",
-        "displayName": "Ink Band Muted",
+        "displayName": "Ink Muted",
         "canonical": "#C7C3BC",
-        "tonalRamp": ["#201F1D", "#3C3A37", "#5C5954", "#817D76", "#A6A199", "#C7C3BC", "#E3E0DB", "#F7F6F4"]
+        "tonalRamp": [
+          "oklch(18% 0.0049 81.8)",
+          "oklch(28% 0.0070 81.8)",
+          "oklch(39% 0.0085 81.8)",
+          "oklch(50% 0.0091 81.8)",
+          "oklch(61% 0.0085 81.8)",
+          "oklch(73% 0.0068 81.8)",
+          "oklch(85% 0.0041 81.8)",
+          "oklch(96% 0.0011 81.8)"
+        ]
       },
-      "slate-taupe": {
+      "ink-text": {
         "role": "neutral",
-        "displayName": "Slate Taupe",
-        "canonical": "#4A4743",
-        "tonalRamp": ["#151413", "#2D2B28", "#4A4743", "#6B6761", "#918D86", "#B7B3AC", "#DBD8D2", "#F4F3F0"]
+        "displayName": "Ink Text",
+        "canonical": "#FAF9F7",
+        "tonalRamp": [
+          "oklch(18% 0.0013 84.6)",
+          "oklch(28% 0.0019 84.6)",
+          "oklch(39% 0.0023 84.6)",
+          "oklch(50% 0.0024 84.6)",
+          "oklch(61% 0.0023 84.6)",
+          "oklch(73% 0.0018 84.6)",
+          "oklch(85% 0.0011 84.6)",
+          "oklch(96% 0.0003 84.6)"
+        ]
       },
-      "hairline-stone": {
-        "role": "neutral",
-        "displayName": "Hairline Stone",
-        "canonical": "#D8D4CC",
-        "tonalRamp": ["#1E1D1B", "#3A3834", "#5B5852", "#827E76", "#ACA79E", "#D8D4CC", "#ECE9E4", "#F8F7F4"]
-      },
-      "control-umber": {
-        "role": "neutral",
-        "displayName": "Control Umber",
-        "canonical": "#6E6A63",
-        "tonalRamp": ["#1B1A18", "#35332F", "#514E48", "#6E6A63", "#938F87", "#B8B4AC", "#DCD9D2", "#F5F4F1"]
-      },
-      "pine-confirmed": {
+      "confirmed": {
         "role": "semantic",
-        "displayName": "Pine Confirmed",
+        "displayName": "Confirmed",
         "canonical": "#1F5E3B",
-        "tonalRamp": ["#091E12", "#113822", "#1F5E3B", "#2F7E52", "#4BA171", "#82C39E", "#BBE0CB", "#EBF5EE"]
+        "tonalRamp": [
+          "oklch(18% 0.0395 155.5)",
+          "oklch(28% 0.0568 155.5)",
+          "oklch(39% 0.0694 155.5)",
+          "oklch(50% 0.0738 155.5)",
+          "oklch(61% 0.0694 155.5)",
+          "oklch(73% 0.0553 155.5)",
+          "oklch(85% 0.0335 155.5)",
+          "oklch(96% 0.0092 155.5)"
+        ]
       },
-      "pine-tint": {
+      "confirmed-tint": {
         "role": "semantic",
-        "displayName": "Pine Tint",
+        "displayName": "Confirmed Tint",
         "canonical": "#EBF5EE",
-        "tonalRamp": ["#102E1D", "#1E5436", "#317D52", "#51A374", "#7FC49C", "#B5DEC6", "#D9EFE1", "#EBF5EE"]
+        "tonalRamp": [
+          "oklch(18% 0.0064 155.6)",
+          "oklch(28% 0.0092 155.6)",
+          "oklch(39% 0.0112 155.6)",
+          "oklch(50% 0.0119 155.6)",
+          "oklch(61% 0.0112 155.6)",
+          "oklch(73% 0.0090 155.6)",
+          "oklch(85% 0.0054 155.6)",
+          "oklch(96% 0.0015 155.6)"
+        ]
       },
-      "amber-pending": {
+      "pending": {
         "role": "semantic",
-        "displayName": "Amber Pending",
+        "displayName": "Pending",
         "canonical": "#7A4E0D",
-        "tonalRamp": ["#261703", "#4A2E06", "#7A4E0D", "#9F6A19", "#C48B32", "#DDB26A", "#EFD6A8", "#FBF3E4"]
+        "tonalRamp": [
+          "oklch(18% 0.0431 70.0)",
+          "oklch(28% 0.0619 70.0)",
+          "oklch(39% 0.0756 70.0)",
+          "oklch(50% 0.0804 70.0)",
+          "oklch(61% 0.0756 70.0)",
+          "oklch(73% 0.0603 70.0)",
+          "oklch(85% 0.0365 70.0)",
+          "oklch(96% 0.0101 70.0)"
+        ]
       },
-      "amber-tint": {
+      "pending-tint": {
         "role": "semantic",
-        "displayName": "Amber Tint",
+        "displayName": "Pending Tint",
         "canonical": "#FBF3E4",
-        "tonalRamp": ["#332005", "#5C3A0A", "#8A5A15", "#B57E2E", "#D6A75C", "#ECCB93", "#F6E3C2", "#FBF3E4"]
+        "tonalRamp": [
+          "oklch(18% 0.0098 83.3)",
+          "oklch(28% 0.0141 83.3)",
+          "oklch(39% 0.0173 83.3)",
+          "oklch(50% 0.0184 83.3)",
+          "oklch(61% 0.0173 83.3)",
+          "oklch(73% 0.0138 83.3)",
+          "oklch(85% 0.0083 83.3)",
+          "oklch(96% 0.0023 83.3)"
+        ]
       },
-      "crimson-error": {
+      "error": {
         "role": "semantic",
-        "displayName": "Crimson Error",
+        "displayName": "Error",
         "canonical": "#A31B2E",
-        "tonalRamp": ["#29050A", "#4D0B14", "#781220", "#A31B2E", "#C63E51", "#DC7886", "#EEB4BC", "#FCECEE"]
+        "tonalRamp": [
+          "oklch(18% 0.0771 20.5)",
+          "oklch(28% 0.1108 20.5)",
+          "oklch(39% 0.1353 20.5)",
+          "oklch(50% 0.1438 20.5)",
+          "oklch(61% 0.1353 20.5)",
+          "oklch(73% 0.1079 20.5)",
+          "oklch(85% 0.0653 20.5)",
+          "oklch(96% 0.0180 20.5)"
+        ]
       },
-      "crimson-tint": {
+      "error-tint": {
         "role": "semantic",
-        "displayName": "Crimson Tint",
+        "displayName": "Error Tint",
         "canonical": "#FCECEE",
-        "tonalRamp": ["#38080F", "#66101C", "#941A2B", "#BC3C4E", "#D66E7C", "#EAA6B0", "#F6D2D7", "#FCECEE"]
+        "tonalRamp": [
+          "oklch(18% 0.0080 8.8)",
+          "oklch(28% 0.0115 8.8)",
+          "oklch(39% 0.0140 8.8)",
+          "oklch(50% 0.0149 8.8)",
+          "oklch(61% 0.0140 8.8)",
+          "oklch(73% 0.0112 8.8)",
+          "oklch(85% 0.0068 8.8)",
+          "oklch(96% 0.0019 8.8)"
+        ]
       }
     },
     "typographyMeta": {
       "display": {
-        "displayName": "Display",
-        "purpose": "Public opening campaign hero heading and pricelist guide H1."
+        "displayName": "display",
+        "purpose": "Public Hanken headline with selected Bodoni italic emphasis."
       },
       "headline": {
-        "displayName": "Headline",
-        "purpose": "Public editorial section titles, Studio login H1, and lookbook card titles."
+        "displayName": "headline",
+        "purpose": "Hanken Grotesk headline role."
       },
       "title": {
-        "displayName": "Title",
-        "purpose": "Modal dialog headings (.modal-head h2) and Studio workspace section headings in Hanken Grotesk."
+        "displayName": "title",
+        "purpose": "Hanken Grotesk title role."
       },
       "body": {
-        "displayName": "Body",
-        "purpose": "Descriptions, preparation steps, terms, and Studio record rows."
+        "displayName": "body",
+        "purpose": "Hanken Grotesk body role."
       },
       "label": {
-        "displayName": "Label",
-        "purpose": "Buttons, filter tabs, date/time buttons, status tags, and tabular currency labels."
+        "displayName": "label",
+        "purpose": "Hanken Grotesk label role."
       }
     },
     "shadows": [
       {
-        "name": "overlay-elevated",
-        "value": "0 20px 48px rgba(14, 13, 12, 0.16)",
-        "purpose": "Used strictly on open modal dialogs, toast notifications, and the mobile navigation drawer."
+        "name": "floating",
+        "value": "0 20px 48px rgba(14,13,12,.16)",
+        "purpose": "Floating surfaces."
       },
       {
-        "name": "scrim-overlay",
-        "value": "rgba(14, 13, 12, 0.72)",
-        "purpose": "Backdrop scrim behind modal dialogs."
+        "name": "login",
+        "value": "0 16px 48px rgb(42 33 26 / 6%)",
+        "purpose": "Login sheet."
       }
     ],
     "motion": [
       {
         "name": "ease-out",
-        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
-        "purpose": "Exponential ease-out curve for press, release, gallery entry, and modal entry."
+        "value": "cubic-bezier(0.23,1,0.32,1)",
+        "purpose": "Interruptible feedback."
       },
       {
-        "name": "motion-press",
+        "name": "press",
         "value": "140ms",
-        "purpose": "Pointer active scale(0.97) press feedback on buttons, icon buttons, and gallery-book."
+        "purpose": "Scale 0.97."
       },
       {
-        "name": "motion-release",
+        "name": "release",
         "value": "100ms",
-        "purpose": "Faster release recovery back to rest state after pointer press."
+        "purpose": "Faster release."
       },
       {
-        "name": "motion-feedback",
-        "value": "160ms",
-        "purpose": "Step transition and receipt opacity fade for pointer-driven booking submissions."
-      },
-      {
-        "name": "motion-menu",
+        "name": "mobile-fade",
         "value": "180ms",
-        "purpose": "Mobile drawer opacity transition on open."
+        "purpose": "Opacity-only mobile arrival."
       },
       {
-        "name": "motion-enter",
-        "value": "200ms",
-        "purpose": "Modal @starting-style entry (opacity 0, scale(0.97) translateY(6px))."
+        "name": "desktop-reveal",
+        "value": "560ms",
+        "purpose": "Once-only desktop tile reveal."
       },
       {
-        "name": "motion-gallery",
-        "value": "240ms",
-        "purpose": "Initial mounted gallery intro and portrait frame entrance (120ms opacity-only under reduced motion)."
+        "name": "hero-arrival",
+        "value": "700ms",
+        "purpose": "Desktop copy."
+      },
+      {
+        "name": "photo-settle",
+        "value": "1200ms",
+        "purpose": "Desktop photograph."
       }
     ],
     "breakpoints": [
-      { "name": "xs", "value": "370px" },
-      { "name": "sm-booking", "value": "480px" },
-      { "name": "sm-modal", "value": "600px" },
-      { "name": "sm-pricelist", "value": "640px" },
-      { "name": "mobile", "value": "680px" },
-      { "name": "tablet", "value": "960px" },
-      { "name": "nav-collapse", "value": "1100px" },
-      { "name": "desktop-compact", "value": "1200px" },
-      { "name": "desktop-wide", "value": "1450px" }
+      {
+        "name": "phone",
+        "value": "680px"
+      },
+      {
+        "name": "service-stack",
+        "value": "900px"
+      },
+      {
+        "name": "desktop-motion-min",
+        "value": "1024px"
+      },
+      {
+        "name": "public-menu",
+        "value": "1100px"
+      }
     ]
   },
   "components": [
     {
-      "name": "Primary Button",
+      "name": "Primary action",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Focal booking and submission action in solid Lacquer Black.",
-      "html": "<button class=\"ds-btn-primary\" type=\"button\">Request appointment</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 12px 22px; background: var(--primary-action, #0E0D0C); color: var(--primary-action-fg, #FAF9F7); border: 1px solid var(--primary-action, #0E0D0C); border-radius: var(--radius-control, 2px); font-family: var(--font, 'Hanken Grotesk', sans-serif); font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 100ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease; } .ds-btn-primary:hover { background: var(--primary-action-hover, #262422); border-color: var(--primary-action-hover, #262422); } .ds-btn-primary:active { transform: scale(0.97); transition-duration: 140ms; } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent, #B81D3A); outline-offset: 2px; }"
+      "description": "Rounded action with visible focus and pointer feedback.",
+      "html": "<button class=\"ds-button-0\">Check dates</button>",
+      "css": ".ds-button-0{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #A22041;border-radius:999px;background:#A22041;color:#FBFBFB}.ds-button-0:hover{filter:brightness(.94)}.ds-button-0:active{transform:scale(.97)}.ds-button-0:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
-      "name": "Secondary Button",
+      "name": "Secondary action",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Outline editorial action for secondary flows and Studio utilities.",
-      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Read pricelist</button>",
-      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 12px 22px; background: transparent; color: var(--text, #0E0D0C); border: 1px solid var(--control-border, #6E6A63); border-radius: var(--radius-control, 2px); font-family: var(--font, 'Hanken Grotesk', sans-serif); font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 100ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease; } .ds-btn-secondary:hover { background: var(--surface-subtle, #ECEAE5); border-color: var(--text, #0E0D0C); } .ds-btn-secondary:active { transform: scale(0.97); transition-duration: 140ms; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent, #B81D3A); outline-offset: 2px; }"
+      "description": "Rounded action with visible focus and pointer feedback.",
+      "html": "<button class=\"ds-button-1\">Back</button>",
+      "css": ".ds-button-1{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:transparent;color:#2A211A}.ds-button-1:hover{filter:brightness(.94)}.ds-button-1:active{transform:scale(.97)}.ds-button-1:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
-      "name": "Service Filter Tab",
-      "kind": "chip",
-      "refersTo": "filter-tab-active",
-      "description": "Sharp 2px architectural category filter tabs on the service ledger.",
-      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\" type=\"button\" aria-pressed=\"true\">All services</button><button class=\"ds-tab\" type=\"button\" aria-pressed=\"false\">The Bride</button></div>",
-      "css": ".ds-tabs { display: flex; gap: 8px; flex-wrap: wrap; } .ds-tab { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border, #D8D4CC); border-radius: var(--radius-control, 2px); background: transparent; color: var(--text-muted, #4A4743); font-family: var(--font, 'Hanken Grotesk', sans-serif); font-size: 13px; cursor: pointer; } .ds-tab:hover { background: var(--surface-subtle, #ECEAE5); color: var(--text, #0E0D0C); } .ds-tab-active { background: var(--ink-band, #0E0D0C); color: var(--ink-band-text, #FAF9F7); border-color: var(--ink-band, #0E0D0C); font-weight: 600; } .ds-tab:focus-visible { outline: 2px solid var(--accent, #B81D3A); outline-offset: 2px; }"
+      "name": "Hero action",
+      "kind": "button",
+      "refersTo": "button-hero",
+      "description": "Rounded action with visible focus and pointer feedback.",
+      "html": "<button class=\"ds-button-2\">Check dates</button>",
+      "css": ".ds-button-2{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:600;min-height:44px;padding:12px 22px;border:1px solid #81776D;border-radius:999px;background:#FBFBFB;color:#2A211A}.ds-button-2:hover{filter:brightness(.94)}.ds-button-2:active{transform:scale(.97)}.ds-button-2:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
-      "name": "Text Input Field",
+      "name": "Text field",
       "kind": "input",
-      "refersTo": "input-field",
-      "description": "44px minimum touch-target field with Control Umber border and Carmine focus ring.",
-      "html": "<label class=\"ds-field\"><span>WhatsApp / phone</span><input type=\"tel\" placeholder=\"+62 812 3456 7890\" /></label>",
-      "css": ".ds-field { display: flex; flex-direction: column; gap: 7px; font-family: var(--font, 'Hanken Grotesk', sans-serif); } .ds-field > span { font-size: 0.8125rem; font-weight: 600; color: var(--text, #0E0D0C); } .ds-field input { width: 100%; min-height: 44px; padding: 11px 12px; border: 1px solid var(--control-border, #6E6A63); border-radius: var(--radius-control, 2px); background: var(--surface, #FFFFFF); color: var(--text, #0E0D0C); font-size: 13px; caret-color: var(--accent, #B81D3A); } .ds-field input:focus { outline: 2px solid var(--accent, #B81D3A); outline-offset: 1px; }"
+      "refersTo": "input",
+      "description": "Labeled white field with a visible boundary.",
+      "html": "<label class=\"ds-field\">Your name<input class=\"ds-input\" placeholder=\"Your full name\"></label>",
+      "css": ".ds-field{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;display:grid;gap:6px;color:var(--text,#2A211A)}.ds-input{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;min-height:44px;padding:12px 13px;border:1px solid var(--control-border,#81776D);border-radius:12px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-input::placeholder{color:var(--text-muted,#61564D)}.ds-input:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
     },
     {
-      "name": "Surface Card",
-      "kind": "card",
-      "refersTo": "surface-card",
-      "description": "Flat 1px hairline container on Pure White with 4px corners and zero resting shadow.",
-      "html": "<article class=\"ds-card\"><h3>Confirmed bookings</h3><strong>12</strong><small>Next 30 days</small></article>",
-      "css": ".ds-card { background: var(--surface, #FFFFFF); color: var(--text, #0E0D0C); border: 1px solid var(--border, #D8D4CC); border-radius: var(--radius, 4px); padding: 20px; font-family: var(--font, 'Hanken Grotesk', sans-serif); font-variant-numeric: tabular-nums; } .ds-card h3 { margin: 0; font-size: 13px; font-weight: 400; color: var(--text-muted, #4A4743); } .ds-card strong { display: block; margin: 12px 0 6px; font-size: 28px; font-weight: 600; } .ds-card small { font-size: 12px; color: var(--text-muted, #4A4743); }"
+      "name": "Studio navigation",
+      "kind": "nav",
+      "description": "Cream field with a white active item and wine text.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Example Studio sections\"><button>Today</button><button aria-current=\"page\">Bookings</button><button>Invoices</button></nav>",
+      "css": ".ds-nav{display:grid;gap:4px;padding:12px;background:var(--surface-subtle,#EAE3D9);border-radius:20px}.ds-nav button{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-weight:500;min-height:44px;text-align:left;padding:10px 14px;border:0;border-radius:12px;background:transparent;color:var(--text,#2A211A)}.ds-nav button[aria-current],.ds-nav button:hover{background:var(--surface,#fff);color:var(--accent,#A22041)}.ds-nav button:focus-visible{outline:2px solid var(--accent,#A22041)}"
     },
     {
-      "name": "Status Badge",
+      "name": "Occasion filter",
       "kind": "chip",
-      "description": "Semantic status tag for booking confirmation and invoice payment state.",
-      "html": "<div class=\"ds-badges\"><span class=\"ds-status ds-pending\">Awaiting confirmation</span><span class=\"ds-status ds-confirmed\">Confirmed</span></div>",
-      "css": ".ds-badges { display: flex; gap: 8px; } .ds-status { display: inline-flex; padding: 3px 8px; border-radius: var(--radius-control, 2px); font-family: var(--font, 'Hanken Grotesk', sans-serif); font-size: 12px; font-weight: 600; line-height: 1.5; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); } .ds-pending { background: var(--warning-bg, #FBF3E4); color: var(--warning, #7A4E0D); } .ds-confirmed { background: var(--success-bg, #EBF5EE); color: var(--success, #1F5E3B); }"
+      "refersTo": "filter-active",
+      "description": "Wine-selected occasion pill.",
+      "html": "<button class=\"ds-filter\" aria-pressed=\"true\">The Bride</button>",
+      "css": ".ds-filter{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;font-size:13px;font-weight:500;min-height:44px;padding:10px 18px;border:1px solid var(--accent,#A22041);border-radius:999px;background:var(--accent,#A22041);color:var(--accent-fg,#FBFBFB)}.ds-filter:hover{background:var(--accent-hover,#801733)}.ds-filter:focus-visible{outline:2px solid var(--accent,#A22041);outline-offset:3px}"
+    },
+    {
+      "name": "Service card",
+      "kind": "card",
+      "refersTo": "service-card",
+      "description": "Flat white surface, rounded and readable.",
+      "html": "<article class=\"ds-card\"><h3>The Bride</h3><p>Request an available date. Studio confirms your booking manually.</p></article>",
+      "css": ".ds-card{font:400 14px/1.6 \"Hanken Grotesk\",sans-serif;padding:28px;border-radius:20px;background:var(--surface,#fff);color:var(--text,#2A211A)}.ds-card h3{font-size:24px;font-weight:400;line-height:1.15;margin:0 0 16px}.ds-card p{margin:0;color:var(--text-muted,#61564D)}"
     }
   ],
   "narrative": {
-    "northStar": "Contemporary Beauty Campaign Lookbook",
-    "overview": "byriendiaa is built around uncropped campaign portraiture, sharp architectural hairlines, and crisp tonal pacing across both its public booking lookbook and its private Studio workspace. Public surfaces (Persuade, Experience, and Read modes) lead with 4:5 portrait plates on Gallery Alabaster, pair editorial Bodoni Moda display titles with Hanken Grotesk tabular pricing, and alternate cleanly between Gallery Alabaster, Cool Stone, and a full-bleed Lacquer Black portfolio and footer band.\n\nPrivate Studio routes and interactive booking dialogs (Operate mode) share the exact same token vocabulary while shifting display headings out of editorial serif into crisp Hanken Grotesk operational headings so schedules, IDR totals, payment history, and client details stay immediately scannable.",
+    "northStar": "Nova-inspired bridal studio",
+    "overview": "A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Hanken Grotesk carries spacious public headlines and clear interface text; Bodoni Moda italic supplies selected emphasis.\n\nNova informs rounded surfaces, pill actions and generous public spacing. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.",
     "keyCharacteristics": [
-      "Uncropped 4:5 and 2:3 makeup campaign photography with zero rounded corners (0px) and zero decorative overlays obscuring faces.",
-      "Self-hosted local WOFF2 typography (Bodoni Moda for display headings and wordmarks; Hanken Grotesk for UI, dialogs, forms, and tabular figures) with zero external font CDN calls.",
-      "Tonal band architecture alternating Gallery Alabaster (#FAF9F7), Pure White (#FFFFFF), Cool Stone (#ECEAE5), and Lacquer Black (#0E0D0C), accented sparingly by Carmine Lacquer (#B81D3A).",
-      "Flat 1px hairline separation (#D8D4CC) across cards, ledger rows, and tables, reserving elevation shadows strictly for modals, toasts, and the mobile navigation drawer.",
-      "Tactile, interruptible motion (140ms press, 100ms release, 200ms dialog @starting-style) that disables immediately on keyboard navigation (data-input=\"keyboard\") and respects prefers-reduced-motion: reduce."
+      "Real portraits and original package artwork.",
+      "Wine actions on warm, light fields.",
+      "Sans typography with selected italic serif emphasis.",
+      "Rounded, flat surfaces and compact operational layouts.",
+      "Expressive desktop motion with lightweight mobile feedback."
     ],
     "rules": [
       {
-        "name": "The Accent Restraint Rule",
-        "body": "Carmine Lacquer is reserved for interactive booking links, selected date/time states, focus outlines, and critical totals; primary CTA buttons use solid Lacquer Black so the crimson accent stays sharp and uncrowded.",
+        "name": "The Readable Accent Rule",
+        "body": "Wine marks actions, not every status. Normal text needs 4.5:1 contrast and large text 3:1. Retain sufficient scrims over photographs.",
         "section": "colors"
       },
       {
-        "name": "The Ground-Specific Ink Rule",
-        "body": "Secondary text on dark Lacquer Black bands uses tinted warm-stone Ink Band Muted (#C7C3BC) rather than generic gray, maintaining greater than 10:1 contrast.",
-        "section": "colors"
-      },
-      {
-        "name": "The Dialog Sans Rule",
-        "body": "Modal headings (.modal-head h2) and Studio workspace headings (.studio-app :is(h1, h2, h3)) always render in Hanken Grotesk rather than Bodoni Moda so operational tasks and booking forms stay compact and immediately scannable.",
+        "name": "The Selective Serif Rule",
+        "body": "Italic serif is campaign emphasis or a short package label, not the default face for forms, tables, calendars or Studio headings.",
         "section": "typography"
-      },
-      {
-        "name": "The Tabular Figures Rule",
-        "body": "All prices, durations, invoice calculations, Studio stat totals, and table columns apply font-variant-numeric: tabular-nums so numbers align cleanly across variants and currencies.",
-        "section": "typography"
-      },
-      {
-        "name": "The Flat-By-Default Rule",
-        "body": "Cards, ledger rows, stat panels, and invoice sheets carry zero drop shadows at rest and zero lift animations on hover; depth is reserved strictly for interruptive overlays and floating menus.",
-        "section": "elevation"
       }
     ],
     "dos": [
-      "Do keep all font files self-hosted in public/fonts/ (Bodoni Moda and Hanken Grotesk WOFF2) with zero external CDN requests.",
-      "Do keep photography frames sharp at 0px radius with natural portrait aspect ratios (4:5 and 2:3) and top-biased object-position.",
-      "Do keep modal dialog headings (.modal-head h2) and Studio headings in Hanken Grotesk (var(--font)).",
-      "Do preserve 44px minimum hit targets on every interactive control, date/time button, and mobile link.",
-      "Do preserve bilingual Indonesian/English public copy and accurate manual-confirmation, deposit, and transport-quote policy language."
+      "Do use the approved wine, cream, stone and near-white palette.",
+      "Do use supplied portraits, original price guides and live catalog amounts.",
+      "Do reserve italic serif for selected campaign emphasis.",
+      "Do keep Studio compact and its input flow unchanged.",
+      "Do retain visible focus, readable contrast and native scrolling.",
+      "Do keep mobile motion lightweight and respect reduced motion."
     ],
     "donts": [
-      "Don't add eyebrow pills or small tracked labels above headings.",
-      "Don't use em dashes (U+2014) in new UI copy or documentation prose.",
-      "Don't apply drop shadows, hover scale lifts, or left-stripe accent borders (border-inline-start) to cards or content panels.",
-      "Don't introduce warm-cream/gold (#e8e2c4, #b7a67f) or violet/lavender colors back into the palette.",
-      "Don't animate .gallery-caption, hover-zoom .pricelist-card, or trigger transitions when :root[data-input=\"keyboard\"] is active."
+      "Don't reintroduce the superseded red accent or square-edged campaign system.",
+      "Don't invent prices, testimonials or unsupported capabilities.",
+      "Don't replace the sidebar, calendar, booking dialog or invoice table to mimic a marketing template.",
+      "Don't make mobile users download the desktop silk engine.",
+      "Don't animate operational tables or delay keyboard actions."
     ]
   }
 }

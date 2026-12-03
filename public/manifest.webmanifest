@@ -4,8 +4,8 @@
   "description": "Your makeup business, beautifully organized.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F3F1EA",
-  "theme_color": "#F3F1EA",
+  "background_color": "#FBFBFB",
+  "theme_color": "#EAE3D9",
   "icons": [
     {
       "src": "/icon-192.png",

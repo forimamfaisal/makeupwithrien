@@ -13,14 +13,14 @@ related_targets: ["src/main.jsx","src/studio.jsx"]
 
 ## Direction contract
 
-THESIS: A contemporary beauty campaign lookbook where uncropped 4:5 campaign portraiture leads on Gallery Alabaster (`#FAF9F7`) with hairline editorial grids, Lacquer Black (`#0E0D0C`) contrast bands, and Carmine Lacquer (`#B81D3A`) reserved for focal actions, refusing warm-cream stationery templates and rounded-card boilerplate.
+THESIS: Rien's bride fills the opening, with Nova-inspired sans and italic serif type, followed by a silk introduction and photographic package tiles. Preserve all real content and booking behavior, not the old staggered lookbook.
 
-OWN-WORLD: Gallery Alabaster (`#FAF9F7`), Pure White (`#FFFFFF`), Cool Stone (`#ECEAE5`), Lacquer Black (`#0E0D0C`), and Carmine Lacquer (`#B81D3A`), paired with Bodoni Moda display typography (`-0.025em` to `-0.03em` tracking) and Hanken Grotesk UI/tabular typography, 0px photography frames, 2px controls, 4px cards/dialogs, and flat 1px `#D8D4CC` hairlines.
+OWN-WORLD: Near-white #FBFBFB, cream #EAE3D9, stone #D3CFC7, wine #A22041 and ink #2A211A. Hanken Grotesk leads, real Bodoni Moda italic supplies emphasis. Rounded white tiles, generous spacing, pill actions and warm stone fields extend into Studio, without editorial-scale operational headings.
 
 STORY: Visitors see Rien's real bridal and occasion artistry alongside live starting prices, filter the service menu by occasion, read preparation guides or download original PDFs, and request an available date while understanding that requests require manual confirmation and a 50% deposit.
 
-FIRST VIEWPORT: Single-row header (`byriendiaa` wordmark, navigation links, language selector, Lacquer Black booking CTA) above the asymmetric campaign lookbook opening: Bodoni Moda display headline and concise lead copy above the 4:5 Bridal hero frame alongside three staggered occasion portraits with live starting prices and direct booking triggers visible above the fold.
+FIRST VIEWPORT: A cream navigation row above a full-width bridal portrait. A large mixed-type headline sits left on desktop and below the face on mobile; a direct bridal date action and live starting price sit within the photograph. The next silk band uses the supplied animation only on motion-capable desktop, with its exact still on phones and reduced motion.
 
-FORM: Contemporary Beauty Campaign Lookbook (Pick, #1 on grounded list), seed:f8ed487ad00cca5c
+FORM: seed: none (pinned). Faisal selected "switch the red", "animated on the web and still for mobile", "the bride", "everything", "Nova's sans + italic serif mix" and "for the studio use component like on the https://nova-dental-dev.webflow.io". Code-led implementation of those approved choices; no new concept round.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
