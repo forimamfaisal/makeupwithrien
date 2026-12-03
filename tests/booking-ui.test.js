@@ -920,6 +920,50 @@ test("desktop package hero progressively rotates real photographs and shares pau
   assert.deepEqual(extraHeroPhotos, [], "Phone never requests additional hero images");
 });
 
+test("short phone hero and footer clear the bottom navigation without covering the booking dialog", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: "reduce",
+  });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
+  await page.goto(base + "/?lang=id");
+  const nav = page.getByRole("navigation", { name: "Bagian halaman" });
+  const book = page.locator(".client-app button.hero-book");
+  await book.waitFor();
+  await nav.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const menu = await nav.boundingBox();
+  assert.ok(Math.abs(568 - menu.y - menu.height - 42) < 1, "Includes the 34 px safe area and 8 px gutter");
+  await saveShot(page, "short-phone-safe-area-hero");
+  for (const [label, locator] of [["Booking button", book], ["Package price", page.locator(".client-app .hero-package p")]]) {
+    const rect = await locator.boundingBox();
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= menu.y, `${label} ends at ${rect.y + rect.height}, menu starts at ${menu.y}`);
+  }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  for (const control of await page.locator(".client-footer > *").all()) {
+    const rect = await control.boundingBox();
+    assert.ok(rect.y >= 0 && rect.y + rect.height <= menu.y, "Footer content clears the menu at the bottom of the page");
+  }
+  await saveShot(page, "short-phone-safe-area-footer");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await book.click();
+  const dialog = page.locator("dialog:modal");
+  await dialog.locator('input[type="date"]').fill(addDays(publicData.today, 8));
+  await dialog.locator(".time-button").first().press("Space");
+  const next = dialog.locator(".booking-continue button");
+  const nextRect = await next.boundingBox();
+  assert.ok(nextRect.y >= 0 && nextRect.y + nextRect.height <= 568 - 34, "Booking action clears the safe area");
+  await saveShot(page, "short-phone-safe-area-booking");
+  await next.click();
+  assert.equal(await dialog.locator("#booking-request").getAttribute("data-step"), "1");
+});
+
 test("the rotated desktop hero restores the Bride when rotation becomes unavailable", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

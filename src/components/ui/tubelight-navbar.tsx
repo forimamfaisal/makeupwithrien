@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LayoutGroup, motion } from "motion/react";
 import { t } from "../../i18n.jsx";
 import "./tubelight-navbar.css";
@@ -18,8 +18,23 @@ type NavBarProps = {
 const spring = { type: "spring", stiffness: 420, damping: 38 } as const;
 
 export function NavBar({ items, header, onNavigate }: NavBarProps) {
+  const nav = useRef<HTMLElement | null>(null);
   const [active, setActive] = useState(() => location.hash || items[0]?.url);
   const [canAnimate, setCanAnimate] = useState(false);
+
+  useLayoutEffect(() => {
+    const menu = nav.current;
+    const app = menu?.parentElement;
+    if (!menu || !app) return;
+    const measure = () => app.style.setProperty("--tubelight-height", `${Math.ceil(menu.getBoundingClientRect().height)}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(menu, { box: "border-box" });
+    measure();
+    return () => {
+      observer.disconnect();
+      app.style.removeProperty("--tubelight-height");
+    };
+  }, []);
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: no-preference)");
@@ -88,7 +103,7 @@ export function NavBar({ items, header, onNavigate }: NavBarProps) {
   }, [header, items]);
 
   return (
-    <nav className="tubelight-nav" aria-label={t("Page sections")}>
+    <nav ref={nav} className="tubelight-nav" aria-label={t("Page sections")}>
       <LayoutGroup>
         {items.map(({ name, url, icon: Icon }) => (
           <a key={url} href={url} onClick={onNavigate} aria-current={active === url ? "location" : undefined}>
