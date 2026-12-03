@@ -9,8 +9,8 @@ import { sqliteAdapter } from "../sqlite-adapter.js";
 test("a correction during public invoice loading keeps the balance and history consistent", async (t) => {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../migrations/0001_studio.sql", import.meta.url), "utf8"));
-  db.exec(readFileSync(new URL("../migrations/0012_booking_transport.sql", import.meta.url), "utf8"));
-  db.exec(readFileSync(new URL("../migrations/0013_invoice_transport.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0013_booking_transport.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0014_invoice_transport.sql", import.meta.url), "utf8"));
   db.exec(`
     INSERT INTO invoices (id,client,email,description,amount,paid,date,due,token)
     VALUES ('INV-TEST','Synthetic Client','','Test service',200,100,'2026-01-01','2026-01-02','test-invoice');

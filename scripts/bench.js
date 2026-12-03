@@ -126,6 +126,10 @@ function scenarios(db, f) {
       run("UPDATE bookings SET calendar_sequence=0, calendar_modified_at=NULL WHERE id='BK-2000'");
     },
   });
+  row("DELETE", "/bookings/:id", "/bookings/BK-9998", 0, {
+    ...auth, body: { expectedPaid: 0, expectedPaymentCount: 0 },
+    before: () => f.makeBooking(9998, f.day(6), service, "pending"),
+  });
   row("POST", "/invoices", "/invoices", 5, {
     ...auth, status: 201, body: { ...invoiceData, booking_id: "BK-2000" }, after: removeInvoice,
   });

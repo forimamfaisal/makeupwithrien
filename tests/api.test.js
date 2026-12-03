@@ -1769,3 +1769,60 @@ test("Studio can invoice a completed booking that has no invoice without changin
   assert.match(paidEdit.data.error, /after a payment is recorded/);
   assert.deepEqual((await read()).map((i) => [i.id, i.paid]), [[invoice.id, invoice.amount]]);
 });
+
+test("only the owner can permanently delete a booking and its linked financial records", async () => {
+  const service = publicData.services[0];
+  const range = await Promise.all([75, 76, 77, 78, 79, 80, 81].map(async (days) => {
+    const date = tomorrow(days);
+    const { data } = await request(`/availability?service=${service.id}&date=${date}`, undefined, "GET", false);
+    return { date, time: data.slots?.[0] };
+  }));
+  assert.ok(range.filter(({ time }) => time).length >= 2);
+  const before = (await request("/studio")).data;
+  for (const [slot, paid] of range.filter(({ time }) => time).slice(0, 2).map((slot, i) => [slot, i * 100000])) {
+    const name = "TEST Delete " + paid;
+    const booked = await request("/bookings", {
+      ...slot, name, phone: "+628123456789", address: "TEST Studio", service_id: service.id, quoted_price: service.price,
+    }, "POST", false, "192.0.2.42");
+    assert.equal(booked.res.status, 201, JSON.stringify(booked.data));
+    const { id, token } = booked.data;
+    const path = "/bookings/" + id;
+    const clientPath = "/booking/" + token;
+    const change = await request(clientPath + "/change-requests", { kind: "cancel" }, "POST", false, "192.0.2.42");
+    assert.equal(change.res.status, 201);
+    const issued = await request("/invoices", {
+      booking_id: id, client: name, description: service.name,
+      amount: service.price, paid, date: before.today, due: slot.date,
+    });
+    assert.equal(issued.res.status, 201);
+    const invoiceId = issued.data.id;
+    assert.equal((await request("/invoices/" + invoiceId + "/share", {})).res.status, 200);
+    const linked = (await request("/studio")).data.invoices.find((i) => i.id === invoiceId);
+    const body = { expectedPaid: paid, expectedPaymentCount: paid ? 1 : 0 };
+    assert.equal((await request(path, body, "DELETE", false)).res.status, 401);
+    assert.equal((await request(path, {}, "DELETE")).res.status, 400);
+    const crossOrigin = await fetch(base + "/api" + path, {
+      method: "DELETE",
+      headers: { Cookie: cookie, Origin: "https://example.test", "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(crossOrigin.status, 403);
+    if (paid) {
+      assert.equal((await request(path, { expectedPaid: 0, expectedPaymentCount: 0 }, "DELETE")).res.status, 409);
+      assert.equal((await request(path, { ...body, expectedPaymentCount: 0 }, "DELETE")).res.status, 409);
+      const unchanged = (await request("/studio")).data;
+      assert.ok(unchanged.bookings.some((b) => b.id === id && b.changeRequest?.id === change.data.id));
+      assert.ok(unchanged.payments.some((p) => p.invoice_id === invoiceId && p.amount === paid));
+    }
+    assert.equal((await request(path, body, "DELETE")).res.status, 200);
+    assert.equal((await request(path, body, "DELETE")).res.status, 404);
+    assert.equal((await request(clientPath, undefined, "GET", false)).res.status, 404);
+    assert.equal((await request("/invoice/" + linked.token, undefined, "GET", false)).res.status, 404);
+    assert.equal((await request(path + "/change-requests/" + change.data.id, { status: "approved" }, "PATCH")).res.status, 404);
+    const after = (await request("/studio")).data;
+    assert.ok(!after.bookings.some((b) => b.id === id));
+    assert.ok(!after.invoices.some((i) => i.id === invoiceId));
+    assert.deepEqual(after.payments, before.payments);
+    assert.deepEqual(after.paymentHistory, before.paymentHistory);
+  }
+});
