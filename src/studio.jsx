@@ -1363,7 +1363,8 @@ function BookingUtilityGroup({ label, children }) {
   );
 }
 function BookingEditor({ booking, data, action, onClose }) {
-  const initialReady = booking.ready_by || offsetBookingTime(booking.time, booking.duration);
+  const bookedEnd = offsetBookingTime(booking.time, booking.duration);
+  const initialReady = booking.ready_by || bookedEnd;
   const [location, setLocation] = useState({
       address: booking.address,
       patokan: booking.patokan,
@@ -1372,7 +1373,7 @@ function BookingEditor({ booking, data, action, onClose }) {
     [serviceId, setServiceId] = useState(String(booking.service_id)),
     [pax, setPax] = useState(String(booking.party_size)),
     [ready, setReady] = useState(initialReady),
-    [time, setTime] = useState(booking.time),
+    [startOverride, setStartOverride] = useState(null),
     [transport, setTransport] = useState(booking.transport_fee === null ? "" : String(booking.transport_fee)),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -1380,7 +1381,14 @@ function BookingEditor({ booking, data, action, onClose }) {
   const paid = linked && (linked.paid > 0 || (data.paymentHistory || data.payments).some((p) => p.invoice_id === linked.id));
   const timingLocked = !["pending", "confirmed", "completed"].includes(booking.status);
   const quoteLocked = paid || timingLocked;
-  const timingChanged = ready !== initialReady || time !== booking.time;
+  const people = Number(pax);
+  const service = data.services.find((item) => String(item.id) === serviceId);
+  const packageChanged = serviceId !== String(booking.service_id) || people !== booking.party_size;
+  const suggestStart = packageChanged && booking.ready_by && booking.ready_by === bookedEnd;
+  const time = startOverride ?? (suggestStart
+    ? service && Number.isInteger(people) ? offsetBookingTime(ready, -service.duration * people) : ""
+    : booking.time);
+  const timingChanged = suggestStart || ready !== initialReady || time !== booking.time;
   const timeInOrder = Boolean(ready && time && time < ready);
   const invoicingCompleted = booking.status === "completed" && !linked;
   return (
@@ -1398,7 +1406,7 @@ function BookingEditor({ booking, data, action, onClose }) {
                       ...location,
                       ...(!quoteLocked && {
                         ...(booking.service_id !== null || serviceId !== "null" ? { service_id: Number(serviceId) } : {}),
-                        party_size: Number(pax),
+                        party_size: people,
                       }),
                       ...(!timingLocked && timingChanged ? { time, ready_by: ready } : {}),
                       ...(!quoteLocked && (transport !== "" || booking.transport_fee !== null || invoicingCompleted)
@@ -1419,7 +1427,7 @@ function BookingEditor({ booking, data, action, onClose }) {
               <Field label="Ready by" type="time" required value={ready}
                 onChange={(e) => setReady(e.target.value)} disabled={timingLocked || busy} />
               <Field label="Start time" type="time" required value={time}
-                onChange={(e) => setTime(e.target.value)} disabled={timingLocked || busy} />
+                onChange={(e) => setStartOverride(e.target.value)} disabled={timingLocked || busy} />
               <Field label="Service package">
                 <select value={serviceId} onChange={(e) => setServiceId(e.target.value)} disabled={quoteLocked || busy} required>
                   {booking.service_id === null && <option value="null">{booking.service_name}</option>}

@@ -2471,8 +2471,14 @@ test("browser booking and Studio regressions", {
       await page.getByRole("button", { name: "Edit booking" }).click();
       const edit = page.getByRole("dialog", { name: "Edit booking" });
       assert.equal(await edit.getByLabel("Ready by").inputValue(), "14:20");
-      assert.equal(await edit.getByLabel("Start time").inputValue(), "12:15");
-      await edit.getByLabel("Start time").fill("11:10");
+      const editStart = edit.getByLabel("Start time");
+      const people = edit.getByLabel("People");
+      assert.equal(await editStart.inputValue(), "12:15");
+      await people.fill("2");
+      assert.equal(await editStart.inputValue(), "10:20");
+      await editStart.fill("11:10");
+      await people.fill("3");
+      assert.equal(await editStart.inputValue(), "11:10");
       const transport = edit.getByLabel(/Transport fee/);
       await transport.focus();
       await transport.fill("95.000");
@@ -2481,7 +2487,7 @@ test("browser booking and Studio regressions", {
       await edit.waitFor({ state: "hidden" });
       const studio = await (await page.request.get(base + "/api/studio")).json();
       const saved = studio.bookings.find((item) => item.id === invoice.booking_id);
-      assert.deepEqual([saved.time, saved.ready_by, saved.duration], ["11:10", "14:20", 190]);
+      assert.deepEqual([saved.party_size, saved.time, saved.ready_by, saved.duration], [3, "11:10", "14:20", 190]);
       await page.getByRole("button", { name: "Preview client invoice" }).click();
       await page.getByRole("row").filter({ hasText: "Transport fee" }).getByText(/95\.000/).waitFor();
       await saveShot(page, "studio-invoice-transport");

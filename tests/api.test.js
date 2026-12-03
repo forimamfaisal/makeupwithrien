@@ -1785,6 +1785,10 @@ test("Studio confirms and edits off-grid bookings using the actual makeup interv
     assert.deepEqual([saved.time, saved.ready_by, saved.duration], ["05:15", "08:28", 193]);
     const invoice = invoices.find((item) => item.booking_id === id);
     assert.deepEqual([invoice.amount, invoice.due], [service.price, addDays(date, -7)]);
+    assert.equal((await request(`/studio/bookings/${id}`, { service_id: service.id, party_size: 1 }, "PATCH")).res.status, 200);
+    const unchanged = (await request("/studio")).data.bookings.find((item) => item.id === id);
+    assert.deepEqual([unchanged.time, unchanged.ready_by, unchanged.duration], ["05:15", "08:28", 193]);
+
     const replacement = services.find((item) => item.active && item.duration === 120 && item.price !== service.price);
     const packageOnly = await request(`/studio/bookings/${id}`, { service_id: replacement.id }, "PATCH");
     assert.equal(packageOnly.res.status, 200, JSON.stringify(packageOnly.data));
@@ -1792,10 +1796,23 @@ test("Studio confirms and edits off-grid bookings using the actual makeup interv
     const repriced = updated.bookings.find((item) => item.id === id);
     assert.deepEqual(
       [repriced.service_id, repriced.time, repriced.ready_by, repriced.duration],
-      [replacement.id, "05:15", "08:28", 193],
+      [replacement.id, "06:28", "08:28", 120],
     );
     assert.equal(updated.invoices.find((item) => item.id === invoice.id).amount, replacement.price);
-    assert.ok(!(await slots()).includes("08:00"), "the preserved interval still blocks the public schedule");
+    assert.ok(!(await slots()).includes("08:00"), "the revised interval still blocks the public schedule");
+    assert.ok((await slots()).includes("04:00"));
+
+    const early = await book("04:00", "04:14");
+    assert.equal(early.res.status, 201);
+    const earlyPath = `/bookings/${early.data.id}`;
+    assert.equal((await request(earlyPath, { status: "confirmed" }, "PATCH")).res.status, 200);
+    const groupEdit = () => request(`/studio/bookings/${id}`, { party_size: 2 }, "PATCH");
+    assert.equal((await groupEdit()).res.status, 409, "the new start must leave the usual buffer");
+    assert.equal((await request(earlyPath, { status: "cancelled" }, "PATCH")).res.status, 200);
+    assert.equal((await groupEdit()).res.status, 200);
+    const group = (await request("/studio")).data.bookings.find((item) => item.id === id);
+    assert.deepEqual([group.party_size, group.time, group.ready_by, group.duration], [2, "04:28", "08:28", 240]);
+    assert.ok(!(await slots()).includes("04:00"), "the extra person blocks the earlier interval");
   } finally {
     await request("/settings", { hoursStart, hoursEnd, openDays, bufferMinutes }, "PATCH");
   }

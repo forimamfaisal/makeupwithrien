@@ -804,25 +804,24 @@ export function createApp({
     const serviceId = body.service_id === undefined ? b.service_id : Number(body.service_id);
     const party = Number(body.party_size ?? b.party_size);
     const ready = string(body.ready_by ?? b.ready_by, "ready-by time", 5, false);
-    const exact = body.time !== undefined;
-    const time = exact ? body.time : b.time;
+    const timeProvided = body.time !== undefined;
+    let time = timeProvided ? body.time : b.time;
     const transport = body.transport_fee === undefined ? b.transport_fee : transportAmount(body.transport_fee);
     const address = string(body.address ?? b.address, "makeup address", 500, false);
     const patokan = string(body.patokan ?? b.patokan, "patokan", 500, false);
     const mapsUrl = mapsLink(body.maps_url ?? b.maps_url);
     const packageChanged = serviceId !== b.service_id || party !== b.party_size;
-    const preserveInterval = packageChanged && !exact && ready === b.ready_by &&
+    const suggestStart = packageChanged && !timeProvided && ready === b.ready_by &&
       validClock(ready) && minutes(b.time) + b.duration === minutes(ready);
+    const exact = timeProvided || suggestStart;
     const transportChanged = transport !== b.transport_fee;
     const pricingChanged = packageChanged || transportChanged;
     const s = await settings();
     let { duration, price, service_name: serviceName } = b;
     const completed = b.status === "completed";
-    if (exact) duration = intervalDuration(time, ready);
-    const intervalChanged = time !== b.time || duration !== b.duration;
-    const scheduleChanged = (packageChanged && !preserveInterval) || ready !== b.ready_by || intervalChanged;
+    if (timeProvided) duration = intervalDuration(time, ready);
+    const scheduleChanged = packageChanged || ready !== b.ready_by || time !== b.time || duration !== b.duration;
     const today = todayAtStudio(s.timezone);
-    const checkSlot = scheduleChanged && (!completed || b.date >= today || (exact && intervalChanged));
     const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
     const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
     if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
@@ -834,7 +833,12 @@ export function createApp({
       if (!service) throw error(404, "Service not found.");
       const quote = partyQuote(service, party);
       price = quote.price;
-      if (!exact && !preserveInterval) duration = quote.duration;
+      if (!timeProvided) duration = quote.duration;
+      if (suggestStart) {
+        const start = minutes(ready) - duration;
+        if (start < 0) throw error(409, "The new package and pax do not fit before Ready by.");
+        time = timeString(start);
+      }
       serviceName = service.name + (party > 1 ? " · " + party + " people" : "");
     }
     if (transport !== null) amount(price + transport);
@@ -845,6 +849,8 @@ export function createApp({
     if (!exact && scheduleChanged && ((party > 1 && !ready) ||
       (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
       throw error(400, "Choose a ready-by time that allows the appointment to finish.");
+    const intervalChanged = time !== b.time || duration !== b.duration;
+    const checkSlot = scheduleChanged && (!completed || b.date >= today || (exact && intervalChanged));
     if (checkSlot && exact) await googleSync.refreshIfStale(s);
     if (checkSlot && !(await availability(b.date, duration, s, exact ? "" : ready, b.id, {
       allowElapsed: completed,
