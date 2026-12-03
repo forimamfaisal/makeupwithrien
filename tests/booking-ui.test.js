@@ -519,6 +519,41 @@ Pax: 2
   }
 });
 
+test("Studio package-only edits keep a legacy Ready by as a deadline", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 20000,
+}, async (t) => {
+  assert.ok(chrome, "Chrome is required in CI");
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const [initial, replacement] = publicData.services.filter((service) => service.duration === 120);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  const name = "TEST Legacy group booking";
+  const time = "06:00";
+  const ready_by = "14:00";
+  const created = await page.request.post(base + "/api/bookings", { data: {
+    service_id: initial.id, quoted_price: initial.price * 2, party_size: 2,
+    date: addDays(publicData.today, 10), time, ready_by,
+    name, phone: "+620000000000", address: "TEST Studio",
+  } });
+  assert.equal(created.status(), 201);
+  const { id } = await created.json();
+  await page.goto(base + "/studio?section=bookings");
+  await page.locator(".booking-row").filter({ hasText: name }).getByRole("button", { name: "Edit booking" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit booking" });
+  await edit.getByLabel("Service package").selectOption(String(replacement.id));
+  await edit.getByRole("button", { name: "Save booking" }).click();
+  await edit.waitFor({ state: "hidden" });
+  const { bookings } = await (await page.request.get(base + "/api/studio")).json();
+  const saved = bookings.find((booking) => booking.id === id);
+  assert.deepEqual([saved.service_id, saved.time, saved.ready_by, saved.duration], [replacement.id, time, ready_by, 240]);
+});
+
 test("Studio can invoice a completed booking from Today", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 45000,

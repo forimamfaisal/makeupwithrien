@@ -1381,7 +1381,6 @@ function BookingEditor({ booking, data, action, onClose }) {
   const timingLocked = !["pending", "confirmed", "completed"].includes(booking.status);
   const quoteLocked = paid || timingLocked;
   const timingChanged = ready !== initialReady || time !== booking.time;
-  const packageChanged = serviceId !== String(booking.service_id) || Number(pax) !== booking.party_size;
   const timeInOrder = Boolean(ready && time && time < ready);
   const invoicingCompleted = booking.status === "completed" && !linked;
   return (
@@ -1401,7 +1400,7 @@ function BookingEditor({ booking, data, action, onClose }) {
                         ...(booking.service_id !== null || serviceId !== "null" ? { service_id: Number(serviceId) } : {}),
                         party_size: Number(pax),
                       }),
-                      ...(!timingLocked && (timingChanged || packageChanged) ? { time, ready_by: ready } : {}),
+                      ...(!timingLocked && timingChanged ? { time, ready_by: ready } : {}),
                       ...(!quoteLocked && (transport !== "" || booking.transport_fee !== null || invoicingCompleted)
                         ? { transport_fee: Number(transport) } : {}),
                     },
@@ -1445,7 +1444,7 @@ function BookingEditor({ booking, data, action, onClose }) {
               }
             />
             {error && <p className="error" role="alert">{error}</p>}
-            <Button type="submit" disabled={busy || ((timingChanged || packageChanged) && !timeInOrder)}>
+            <Button type="submit" disabled={busy || (timingChanged && !timeInOrder)}>
               Save booking
             </Button>
           </form>
