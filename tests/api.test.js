@@ -1785,6 +1785,17 @@ test("Studio confirms and edits off-grid bookings using the actual makeup interv
     assert.deepEqual([saved.time, saved.ready_by, saved.duration], ["05:15", "08:28", 193]);
     const invoice = invoices.find((item) => item.booking_id === id);
     assert.deepEqual([invoice.amount, invoice.due], [service.price, addDays(date, -7)]);
+    const replacement = services.find((item) => item.active && item.duration === 120 && item.price !== service.price);
+    const packageOnly = await request(`/studio/bookings/${id}`, { service_id: replacement.id }, "PATCH");
+    assert.equal(packageOnly.res.status, 200, JSON.stringify(packageOnly.data));
+    const updated = (await request("/studio")).data;
+    const repriced = updated.bookings.find((item) => item.id === id);
+    assert.deepEqual(
+      [repriced.service_id, repriced.time, repriced.ready_by, repriced.duration],
+      [replacement.id, "05:15", "08:28", 193],
+    );
+    assert.equal(updated.invoices.find((item) => item.id === invoice.id).amount, replacement.price);
+    assert.ok(!(await slots()).includes("08:00"), "the preserved interval still blocks the public schedule");
   } finally {
     await request("/settings", { hoursStart, hoursEnd, openDays, bufferMinutes }, "PATCH");
   }

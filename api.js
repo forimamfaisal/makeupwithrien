@@ -811,6 +811,8 @@ export function createApp({
     const patokan = string(body.patokan ?? b.patokan, "patokan", 500, false);
     const mapsUrl = mapsLink(body.maps_url ?? b.maps_url);
     const packageChanged = serviceId !== b.service_id || party !== b.party_size;
+    const preserveInterval = packageChanged && !exact && ready === b.ready_by &&
+      validClock(ready) && minutes(b.time) + b.duration === minutes(ready);
     const transportChanged = transport !== b.transport_fee;
     const pricingChanged = packageChanged || transportChanged;
     const s = await settings();
@@ -818,7 +820,7 @@ export function createApp({
     const completed = b.status === "completed";
     if (exact) duration = intervalDuration(time, ready);
     const intervalChanged = time !== b.time || duration !== b.duration;
-    const scheduleChanged = packageChanged || ready !== b.ready_by || intervalChanged;
+    const scheduleChanged = (packageChanged && !preserveInterval) || ready !== b.ready_by || intervalChanged;
     const today = todayAtStudio(s.timezone);
     const checkSlot = scheduleChanged && (!completed || b.date >= today || (exact && intervalChanged));
     const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
@@ -832,7 +834,7 @@ export function createApp({
       if (!service) throw error(404, "Service not found.");
       const quote = partyQuote(service, party);
       price = quote.price;
-      if (!exact) duration = quote.duration;
+      if (!exact && !preserveInterval) duration = quote.duration;
       serviceName = service.name + (party > 1 ? " · " + party + " people" : "");
     }
     if (transport !== null) amount(price + transport);
