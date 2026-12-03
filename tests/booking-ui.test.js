@@ -650,6 +650,28 @@ test("startup hero keeps light text before hydration and without JavaScript", {
   }
 });
 
+test("startup pricelist action reaches an original PDF while the app cannot load", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 15000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({ javaScriptEnabled });
+    const page = await context.newPage();
+    if (javaScriptEnabled) await page.route("**/assets/*.js", (route) => route.abort());
+    await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+    const action = page.locator("#catalog-startup .hero-book");
+    const destination = new URL(await action.getAttribute("href"), base);
+    const response = await page.request.get(destination.href);
+    assert.equal(response.status(), 200);
+    assert.match(response.headers()["content-type"], /application\/pdf/);
+    assert.equal((await response.body()).subarray(0, 5).toString(), "%PDF-");
+    await context.close();
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 120000,
