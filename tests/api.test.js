@@ -1700,3 +1700,41 @@ test("Studio transport quotes create and sync one invoice without changing recor
   assert.equal(publicInvoice.amount, initial.price + 23000);
   assert.equal(publicInvoice.booking_status, "confirmed");
 });
+
+test("transport edits preserve a negotiated invoice's base price and description", async () => {
+  const { data: { services, today } } = await request("/studio");
+  const service = services.find((item) => item.active);
+  let date, time;
+  for (let offset = 77; offset < 84 && !time; offset++) {
+    date = addDays(today, offset);
+    time = (await request(`/availability?service=${service.id}&date=${date}`)).data.slots[0];
+  }
+  assert.ok(time);
+  const name = "TEST Negotiated rate";
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time, name,
+    phone: "+620000000000", address: "Studio",
+  }, "POST", false, "192.0.2.42");
+  assert.equal(booked.res.status, 201);
+  const bookingId = booked.data.id;
+  const basePrice = service.price - 50000;
+  const description = "Makeup and a negotiated styling package";
+  const billed = await request("/invoices", {
+    booking_id: bookingId, client: name, description, amount: basePrice, date: today, due: date,
+  });
+  assert.equal(billed.res.status, 201);
+  const { data: { invoices } } = await request("/studio");
+  const { token } = invoices.find((i) => i.id === billed.data.id);
+  const edit = (transport_fee) => request(`/studio/bookings/${bookingId}`, { transport_fee }, "PATCH");
+  const read = async () => (await request(`/invoice/${token}`, undefined, "GET", false)).data.invoice;
+  assert.equal((await edit(35000)).res.status, 200);
+  const pending = await read();
+  assert.deepEqual([pending.amount, pending.description, pending.transport_fee], [basePrice + 35000, description, 35000]);
+  assert.equal((await request(`/bookings/${bookingId}`, { status: "confirmed", date, time }, "PATCH")).res.status, 200);
+  for (const fee of [65000, 0]) {
+    assert.equal((await edit(fee)).res.status, 200);
+    const invoice = await read();
+    assert.deepEqual([invoice.id, invoice.amount, invoice.description, invoice.transport_fee],
+      [billed.data.id, basePrice + fee, description, fee]);
+  }
+});

@@ -108,17 +108,20 @@ export function createApp({
   };
   const invoiceBookingFields = `
     b.date AS appointment_date, b.time AS appointment_time, b.status AS booking_status,
-    CASE WHEN b.transport_fee IS NOT NULL THEN b.address END AS appointment_address,
-    CASE WHEN i.amount=b.price+b.transport_fee AND i.description=b.service_name
-      THEN b.transport_fee END AS transport_fee
+    CASE WHEN b.transport_fee IS NOT NULL THEN b.address END AS appointment_address
   `;
-  function createBookingInvoice(id, bookingId, s, update = false) {
+  function createBookingInvoice(id, bookingId, s, update = "") {
     const today = todayAtStudio(s.timezone);
+    const conflict = update === "package"
+      ? "UPDATE SET description=excluded.description, amount=excluded.amount, transport_fee=excluded.transport_fee"
+      : update === "transport"
+        ? "UPDATE SET amount=invoices.amount-COALESCE(invoices.transport_fee,0)+excluded.transport_fee, transport_fee=excluded.transport_fee"
+        : "NOTHING";
     return db.prepare(`
-      INSERT INTO invoices (id,booking_id,client,email,description,amount,date,due,phone,token,bank_details)
-      SELECT ?,id,name,email,service_name,price+transport_fee,?,MAX(?,DATE(date,'-7 days')),phone,?,?
+      INSERT INTO invoices (id,booking_id,client,email,description,amount,date,due,phone,token,bank_details,transport_fee)
+      SELECT ?,id,name,email,service_name,price+transport_fee,?,MAX(?,DATE(date,'-7 days')),phone,?,?,transport_fee
       FROM bookings WHERE id=? AND transport_fee IS NOT NULL AND changes()>0
-      ON CONFLICT(booking_id) DO ${update ? "UPDATE SET description=excluded.description, amount=excluded.amount" : "NOTHING"}
+      ON CONFLICT(booking_id) DO ${conflict}
     `).bind(id, today, today, randomBytes(24).toString("hex"), s.bankDetails, bookingId);
   }
   const newInvoiceId = () => "INV-" + randomBytes(4).toString("hex").toUpperCase();
@@ -792,7 +795,8 @@ export function createApp({
     const patokan = string(body.patokan ?? b.patokan, "patokan", 500, false);
     const mapsUrl = mapsLink(body.maps_url ?? b.maps_url);
     const packageChanged = serviceId !== b.service_id || party !== b.party_size;
-    const pricingChanged = packageChanged || transport !== b.transport_fee;
+    const transportChanged = transport !== b.transport_fee;
+    const pricingChanged = packageChanged || transportChanged;
     const s = await settings();
     let { duration, price, service_name: serviceName } = b;
     const checkSlot = packageChanged || ready !== b.ready_by;
@@ -810,6 +814,10 @@ export function createApp({
       serviceName = service.name + (party > 1 ? " · " + party + " people" : "");
     }
     if (transport !== null) amount(price + transport);
+    if (!packageChanged && transportChanged) {
+      const invoice = await db.prepare("SELECT amount, transport_fee FROM invoices WHERE booking_id=?").get(b.id);
+      if (invoice) amount(invoice.amount - (invoice.transport_fee ?? 0) + transport);
+    }
     if (checkSlot && ((party > 1 && !ready) ||
       (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
       throw error(400, "Choose a ready-by time that allows the appointment to finish.");
@@ -821,18 +829,27 @@ export function createApp({
       WHERE id=? AND status=? AND date=? AND time=? AND service_id IS ? AND price=?
         AND party_size=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
         ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
+        ${!packageChanged && transportChanged ? `AND NOT EXISTS (
+          SELECT 1 FROM invoices WHERE booking_id=bookings.id AND amount-COALESCE(transport_fee,0)+?>1000000000
+        )` : ""}
         ${checkSlot ? `AND ${slotStillAvailable}` : ""}
     `).bind(
       serviceId, serviceName, party, price, duration, ready, address, patokan, mapsUrl, transport,
       b.id, b.status, b.date, b.time, b.service_id, b.price, b.party_size, b.ready_by, b.transport_fee,
       b.address, b.patokan, b.maps_url,
+      ...(!packageChanged && transportChanged ? [transport] : []),
       ...(checkSlot ? slotCheckParams(b.date, b.time, duration, s, b.id) : []),
     )];
     if (transport !== null && b.status === "confirmed")
-      statements.push(createBookingInvoice(newInvoiceId(), b.id, s, pricingChanged));
-    else if (pricingChanged)
-      statements.push(db.prepare("UPDATE invoices SET description=?, amount=? WHERE booking_id=? AND changes()>0")
-        .bind(serviceName, price + (transport ?? 0), b.id));
+      statements.push(createBookingInvoice(newInvoiceId(), b.id, s, packageChanged ? "package" : transportChanged ? "transport" : ""));
+    else if (pricingChanged) {
+      const updateInvoice = packageChanged
+        ? db.prepare("UPDATE invoices SET description=?, amount=?, transport_fee=? WHERE booking_id=? AND changes()>0")
+          .bind(serviceName, price + (transport ?? 0), transport, b.id)
+        : db.prepare("UPDATE invoices SET amount=amount-COALESCE(transport_fee,0)+?, transport_fee=? WHERE booking_id=? AND changes()>0")
+          .bind(transport, transport, b.id);
+      statements.push(updateInvoice);
+    }
     const [updated] = await db.batch(statements);
     if (!updated.meta.changes) {
       if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
@@ -994,7 +1011,7 @@ export function createApp({
   });
   app.get("/api/invoice/:token", async (req, res) => {
     const row = await db.prepare(`
-      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.transport_fee,
         CASE WHEN b.status='cancelled' THEN NULL ELSE i.bank_details END AS bank_details,
         ${invoiceBookingFields},
         (
