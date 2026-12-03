@@ -1781,6 +1781,42 @@ test("Studio can invoice a completed booking that has no invoice without changin
   assert.deepEqual((await read()).map((i) => [i.id, i.paid]), [[invoice.id, newTotal]]);
 });
 
+test("duration changes to completed bookings today and later cannot overlap another appointment", async () => {
+  const { data: { services, today, settings } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration === 120);
+  const execute = (sql) => {
+    if (testWorker) {
+      runLocalD1("execute", "makeup-with-rien", "--command", sql);
+    } else {
+      const db = new DatabaseSync(join(dir, "studio.sqlite"));
+      try { db.exec(sql); } finally { db.close(); }
+    }
+  };
+  const studioHours = { hoursStart: "00:00", hoursEnd: "22:00", openDays: [0, 1, 2, 3, 4, 5, 6] };
+  assert.equal((await request("/settings", studioHours, "PATCH")).res.status, 200);
+  try {
+    for (const [index, date] of [today, addDays(today, 3)].entries()) {
+      const id = `BK-DURATION-${index}`;
+      const other = `BK-OTHER-${index}`;
+      execute(`
+        INSERT INTO bookings (id, service_id, service_name, price, duration, date, time, name, phone, email, notes, status, token)
+        VALUES ('${id}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '00:00', 'TEST Duration', '', '', '', 'completed', '${id}'),
+               ('${other}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '03:00', 'TEST Other', '', '', '', 'confirmed', '${other}');
+      `);
+      const edit = () => request(`/studio/bookings/${id}`, { party_size: 2, ready_by: "06:00" }, "PATCH");
+      const refused = await edit();
+      assert.equal(refused.res.status, 409);
+      assert.match(refused.data.error, /do not fit the current appointment time/);
+      execute(`UPDATE bookings SET time='05:00' WHERE id='${other}';`);
+      assert.equal((await edit()).res.status, 200);
+      execute(`DELETE FROM bookings WHERE id IN ('${id}', '${other}');`);
+    }
+  } finally {
+    const { hoursStart, hoursEnd, openDays } = settings;
+    await request("/settings", { hoursStart, hoursEnd, openDays }, "PATCH");
+  }
+});
+
 test("only the owner can permanently delete a booking and its linked financial records", async () => {
   const service = publicData.services[0];
   const range = await Promise.all([75, 76, 77, 78, 79, 80, 81].map(async (days) => {

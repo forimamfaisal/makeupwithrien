@@ -153,7 +153,7 @@ export function createApp({
       minute: "2-digit",
       hourCycle: "h23",
     }).format(new Date());
-  async function availability(date, duration, s, ready = "", excludeId = "", ignoreGoogle = false) {
+  async function availability(date, duration, s, ready = "", excludeId = "", ignoreGoogle = false, allowElapsed = false) {
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
     if (date < today) return { slots: [], reason: "This date has passed." };
@@ -168,7 +168,7 @@ export function createApp({
       minutes(s.hoursStart) + duration <= minutes(s.hoursEnd) &&
       minutes(s.hoursStart) + duration > minutes(ready)
     ) {
-      const withoutDeadline = await availability(date, duration, s, "", excludeId, ignoreGoogle);
+      const withoutDeadline = await availability(date, duration, s, "", excludeId, ignoreGoogle, allowElapsed);
       if (!withoutDeadline.slots.length) return withoutDeadline;
       return {
         slots: [],
@@ -182,7 +182,7 @@ export function createApp({
       )
       .all(date, excludeId);
     const result = [];
-    const cutoff = date === today ? minutes(nowAtStudio(s.timezone)) : -1;
+    const cutoff = date === today && !allowElapsed ? minutes(nowAtStudio(s.timezone)) : -1;
     const buffer = s.bufferMinutes * 60000;
     const formatter = !ignoreGoogle && googleSync.configured ? studioOffsetFormatter(s.timezone) : null;
     const busy = formatter ? await googleSync.busyBetween(
@@ -805,8 +805,7 @@ export function createApp({
     const completed = b.status === "completed";
     const scheduleChanged = packageChanged || ready !== b.ready_by;
     const today = todayAtStudio(s.timezone);
-    const checkSlot = scheduleChanged && (!completed || b.date > today ||
-      (b.date === today && b.time > nowAtStudio(s.timezone)));
+    const checkSlot = scheduleChanged && (!completed || b.date >= today);
     const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
     const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
     if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
@@ -828,7 +827,7 @@ export function createApp({
     if (scheduleChanged && ((party > 1 && !ready) ||
       (ready && (!validClock(ready) || minutes(b.time) + duration > minutes(ready)))))
       throw error(400, "Choose a ready-by time that allows the appointment to finish.");
-    if (checkSlot && !(await availability(b.date, duration, s, ready, b.id)).slots.includes(b.time))
+    if (checkSlot && !(await availability(b.date, duration, s, ready, b.id, false, completed)).slots.includes(b.time))
       throw error(409, "The new package and pax do not fit the current appointment time.");
     const statements = [db.prepare(`
       UPDATE bookings SET service_id=?, service_name=?, party_size=?, price=?, duration=?, ready_by=?,
