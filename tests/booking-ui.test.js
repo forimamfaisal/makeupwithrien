@@ -460,6 +460,37 @@ Pax: 2
   }
 });
 
+test("Studio can invoice a completed booking from Today", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  assert.ok(chrome, "Chrome is required in CI");
+  const { base, dir, setupKey, password, publicData } = await startStudio(t);
+  const service = publicData.services[0];
+  const db = new DatabaseSync(join(dir, "studio.sqlite"));
+  db.prepare(`
+    INSERT INTO bookings (id, service_id, service_name, price, duration, date, time, name, phone, email, notes, status, token)
+    VALUES ('BK-COMPLETED', ?, ?, ?, ?, ?, '08:00', 'TEST Completed booking', '+620000000000', '', '', 'completed', 'completed-token')
+  `).run(service.id, service.name, service.price, service.duration, publicData.today);
+  db.close();
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  await page.goto(base + "/studio?section=today");
+  await page.getByRole("button", { name: "Edit booking for TEST Completed booking" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit booking" });
+  assert.ok(await editor.getByLabel("Service package").isDisabled());
+  const transport = editor.getByLabel(/Transport fee/);
+  assert.ok(await transport.isEnabled());
+  await transport.fill("25.000");
+  await saveShot(page, "studio-completed-booking-editor");
+  await editor.getByRole("button", { name: "Save booking" }).click();
+  await editor.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "View invoice for TEST Completed booking" }).click();
+  await page.getByRole("region", { name: "Invoice summary" }).getByRole("button", { name: "Record payment" }).waitFor();
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 120000,

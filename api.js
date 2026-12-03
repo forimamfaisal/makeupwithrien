@@ -803,12 +803,14 @@ export function createApp({
     const s = await settings();
     let { duration, price, service_name: serviceName } = b;
     const checkSlot = packageChanged || ready !== b.ready_by;
-    if ((pricingChanged || checkSlot) && !["pending", "confirmed"].includes(b.status))
-      throw error(409, "This booking's quote cannot be changed.");
+    const invoicingCompleted = b.status === "completed" && transport !== null && !checkSlot &&
+      !(await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(b.id));
     const paidMessage = "The package, pax and transport fee cannot be changed after a payment is recorded.";
     const paymentRecorded = "EXISTS (SELECT 1 FROM invoices i WHERE i.booking_id=bookings.id AND (i.paid>0 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id=i.id)))";
     if (pricingChanged && (await db.prepare(`SELECT id FROM bookings WHERE id=? AND ${paymentRecorded}`).get(b.id)))
       throw error(409, paidMessage);
+    if ((pricingChanged || checkSlot) && !["pending", "confirmed"].includes(b.status) && !invoicingCompleted)
+      throw error(409, "This booking's quote cannot be changed.");
     if (packageChanged) {
       const service = await db.prepare("SELECT * FROM services WHERE id=? AND (active=1 OR id=?)").get(serviceId, b.service_id);
       if (!service) throw error(404, "Service not found.");
@@ -832,6 +834,7 @@ export function createApp({
       WHERE id=? AND status=? AND date=? AND time=? AND service_id IS ? AND price=?
         AND party_size=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
         ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
+        ${invoicingCompleted ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
         ${!packageChanged && transportChanged ? `AND NOT EXISTS (
           SELECT 1 FROM invoices WHERE booking_id=bookings.id AND amount-COALESCE(transport_fee,0)+?>1000000000
         )` : ""}
@@ -843,7 +846,7 @@ export function createApp({
       ...(!packageChanged && transportChanged ? [transport] : []),
       ...(checkSlot ? slotCheckParams(b.date, b.time, duration, s, b.id) : []),
     )];
-    if (transport !== null && b.status === "confirmed")
+    if (transport !== null && (b.status === "confirmed" || invoicingCompleted))
       statements.push(createBookingInvoice(newInvoiceId(), b.id, s, packageChanged ? "package" : transportChanged ? "transport" : ""));
     else if (pricingChanged) {
       const updateInvoice = packageChanged

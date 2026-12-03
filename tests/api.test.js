@@ -1738,3 +1738,34 @@ test("transport edits preserve a negotiated invoice's base price and description
       [billed.data.id, basePrice + fee, description, fee]);
   }
 });
+
+test("Studio can invoice a completed booking that has no invoice without changing its schedule", async () => {
+  const { data: { services, today } } = await request("/studio");
+  const service = services.find((item) => item.active);
+  let date, time;
+  for (let offset = 84; offset <= 90 && !time; offset++) {
+    date = addDays(today, offset);
+    time = (await request(`/availability?service=${service.id}&date=${date}`)).data.slots[0];
+  }
+  assert.ok(time);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time,
+    name: "TEST Completed without invoice", phone: "+620000000000", address: "Studio",
+  }, "POST", false, "192.0.2.43");
+  assert.equal(booked.res.status, 201);
+  const id = booked.data.id;
+  assert.equal((await request(`/bookings/${id}`, { status: "completed" }, "PATCH")).res.status, 200);
+  const read = async () => (await request("/studio")).data.invoices.filter((i) => i.booking_id === id);
+  assert.equal((await read()).length, 0);
+  const edit = (body) => request(`/studio/bookings/${id}`, body, "PATCH");
+  assert.equal((await edit({ party_size: 2, ready_by: "23:00", transport_fee: 25000 })).res.status, 409);
+  assert.equal((await edit({ transport_fee: 25000 })).res.status, 200);
+  const [invoice] = await read();
+  assert.deepEqual([invoice.amount, invoice.transport_fee, invoice.booking_status, invoice.appointment_date, invoice.appointment_time],
+    [service.price + 25000, 25000, "completed", date, time]);
+  assert.equal((await request(`/invoices/${invoice.id}/payment`, { amount: invoice.amount }, "PATCH")).res.status, 200);
+  const paidEdit = await edit({ transport_fee: 50000 });
+  assert.equal(paidEdit.res.status, 409);
+  assert.match(paidEdit.data.error, /after a payment is recorded/);
+  assert.deepEqual((await read()).map((i) => [i.id, i.paid]), [[invoice.id, invoice.amount]]);
+});
