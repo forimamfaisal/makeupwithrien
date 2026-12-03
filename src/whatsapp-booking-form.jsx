@@ -1,5 +1,5 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ClipboardPaste } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ClipboardPaste } from "./icons.jsx";
 import { DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
 import { Button, MoneyField, money, timezoneLabel } from "./ui-shared.jsx";
 import { offsetBookingTime } from "./studio-booking-time.js";

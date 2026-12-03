@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BellRing, Smartphone } from "lucide-react";
+import { BellRing, Smartphone } from "./icons.jsx";
 import { api, Button } from "./ui-shared.jsx";
 import { clearStudioInstallPrompt, isStudioStandalone, standaloneDisplay, studioInstallPrompt } from "./studio-install.js";
 import { reminderSendTime } from "../shared/studio-reminder-schedule.js";

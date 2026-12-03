@@ -1,4 +1,5 @@
 import React from "react";
+import { ChevronDown } from "./icons.jsx";
 import { getStored, setStored } from "./storage.js";
 import { bookingText } from "./booking-messages.js";
 import { guidePrice, packageExclusions, rienCatalog, standbyFees } from "../shared/catalog.js";
@@ -18,6 +19,8 @@ export function setInterfaceLanguage(studio) {
 export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
 export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
+  "Pause animation": "Jeda animasi",
+  "Resume animation": "Lanjutkan animasi",
   "Package details": "Rincian paket",
   "Choose an available time to continue.": "Pilih jam yang tersedia untuk melanjutkan.",
   "We recommend using a hydrating sheet mask before your appointment.":
@@ -464,23 +467,26 @@ export function localize(node) {
     props.children = React.Children.map(node.props.children, localize);
   return React.cloneElement(node, props);
 }
-export function LanguagePicker({ className = "" }) {
+export function LanguagePicker({ className = "", hideLabel = false }) {
   return (
     <label className={`language-picker ${className}`}>
-      <span>Bahasa / Language</span>
-      <select
-        aria-label="Bahasa / Language"
-        value={language}
-        onChange={(e) => {
-          setStored("localStorage", "rien-language", e.target.value);
-          const next = new URL(location.href);
-          next.searchParams.set("lang", e.target.value);
-          location.assign(next);
-        }}
-      >
-        <option value="id">Indonesia</option>
-        <option value="en">English</option>
-      </select>
+      <span className={hideLabel ? "sr-only" : undefined}>Bahasa / Language</span>
+      <span className="language-control">
+        <select
+          aria-label="Bahasa / Language"
+          value={language}
+          onChange={(e) => {
+            setStored("localStorage", "rien-language", e.target.value);
+            const next = new URL(location.href);
+            next.searchParams.set("lang", e.target.value);
+            location.assign(next);
+          }}
+        >
+          <option value="id">Indonesia</option>
+          <option value="en">English</option>
+        </select>
+        <ChevronDown className="language-chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+      </span>
     </label>
   );
 }

@@ -780,14 +780,15 @@
 /* Invoice paper */
 .invoice-paper {
   --invoice-ink: #2a211a;
-  --invoice-quiet: #4a2a20;
-  --invoice-paper: #f3f1ea;
-  --invoice-rule: #c9bca8;
-  --invoice-tint: #e8d4bb;
+  --invoice-quiet: #61564d;
+  --invoice-paper: #fbfbfb;
+  --invoice-rule: #d3cfc7;
+  --invoice-tint: #eae3d9;
   background: var(--invoice-paper);
   color: var(--invoice-ink);
   padding: 42px;
   border: 1px solid var(--invoice-rule);
+  border-radius: var(--radius);
   font-variant-numeric: tabular-nums;
   font-size: 14px;
   line-height: 1.5;
@@ -798,7 +799,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 1px solid var(--invoice-ink);
+  border-bottom: 1px solid var(--accent);
   padding-bottom: 21px;
   gap: 16px;
 }
@@ -820,7 +821,8 @@
   display: block;
   margin: 0 0 8px;
   color: inherit;
-  font: 500 2.125rem/1 var(--display);
+  font: 400 2.125rem/1 var(--font);
+  color: var(--accent);
 }
 
 .modal .invoice-kind {
@@ -921,8 +923,9 @@
 .invoice-calculation .balance {
   align-items: baseline;
   background: var(--invoice-tint);
-  color: var(--invoice-quiet);
-  border-top: 1px solid var(--invoice-quiet);
+  color: var(--accent);
+  border: 1px solid var(--invoice-rule);
+  border-radius: var(--radius-control);
   margin-top: 7px;
   padding-block: 10px;
   font-weight: 700;

@@ -1,223 +1,244 @@
 ---
 name: byriendiaa
-description: Contemporary Beauty Campaign Lookbook for bridal, graduation, and occasion makeup artistry and Studio operations.
+description: Wine, silk and Nova-inspired components for Rien's artistry and daily Studio work.
 colors:
-  carmine-lacquer: "#B81D3A"
-  carmine-lacquer-deep: "#94152E"
-  gallery-alabaster: "#FAF9F7"
-  pure-white: "#FFFFFF"
-  cool-stone: "#ECEAE5"
-  lacquer-black: "#0E0D0C"
-  lacquer-charcoal: "#262422"
-  ink-band-surface: "#181716"
-  ink-band-border: "#2C2A27"
-  ink-band-muted: "#C7C3BC"
-  slate-taupe: "#4A4743"
-  hairline-stone: "#D8D4CC"
-  control-umber: "#6E6A63"
-  pine-confirmed: "#1F5E3B"
-  pine-tint: "#EBF5EE"
-  amber-pending: "#7A4E0D"
-  amber-tint: "#FBF3E4"
-  crimson-error: "#A31B2E"
-  crimson-tint: "#FCECEE"
+  wine: "#A22041"
+  wine-deep: "#801733"
+  near-white: "#FBFBFB"
+  white: "#FFFFFF"
+  cream: "#EAE3D9"
+  stone: "#D3CFC7"
+  ink: "#2A211A"
+  muted-ink: "#61564D"
+  control-stone: "#81776D"
+  studio-ground: "#F4F0EB"
+  ink-surface: "#181716"
+  ink-border: "#2C2A27"
+  ink-muted: "#C7C3BC"
+  ink-text: "#FAF9F7"
+  confirmed: "#1F5E3B"
+  confirmed-tint: "#EBF5EE"
+  pending: "#7A4E0D"
+  pending-tint: "#FBF3E4"
+  error: "#A31B2E"
+  error-tint: "#FCECEE"
 typography:
   display:
-    fontFamily: "\"Bodoni Moda\", Georgia, serif"
-    fontSize: "clamp(2.5rem, 4.1vw, 3.75rem)"
-    fontWeight: 400
-    lineHeight: 1.02
-    letterSpacing: "-0.028em"
+    fontFamily: "Neue Montreal, sans-serif"
+    fontSize: "clamp(3.25rem, 7.5vw, 6.75rem)"
+    fontWeight: 500
+    lineHeight: 0.98
+    letterSpacing: "-0.04em"
   headline:
-    fontFamily: "\"Bodoni Moda\", Georgia, serif"
-    fontSize: "clamp(1.875rem, 2.6vw, 2.375rem)"
+    fontFamily: "Neue Montreal, sans-serif"
+    fontSize: "clamp(2.5rem, 5.55vw, 5rem)"
     fontWeight: 400
     lineHeight: 1.04
     letterSpacing: "-0.025em"
   title:
-    fontFamily: "\"Hanken Grotesk\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+    fontFamily: "Neue Montreal, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "-0.02em"
   body:
-    fontFamily: "\"Hanken Grotesk\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+    fontFamily: "Neue Montreal, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.6
     letterSpacing: "0em"
   label:
-    fontFamily: "\"Hanken Grotesk\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
-    fontSize: "0.75rem"
+    fontFamily: "Neue Montreal, sans-serif"
+    fontSize: "0.8125rem"
     fontWeight: 600
     lineHeight: 1.5
-    letterSpacing: "0.04em"
+    letterSpacing: "0em"
 rounded:
-  frame: "0px"
-  control: "2px"
-  surface: "4px"
+  control: "12px"
+  frame: "16px"
+  surface: "20px"
+  pill: "999px"
 spacing:
   xs: "4px"
   sm: "8px"
+  compact: "12px"
   md: "16px"
   lg: "24px"
   xl: "40px"
+  section: "72px"
 components:
   button-primary:
-    backgroundColor: "{colors.lacquer-black}"
-    textColor: "{colors.gallery-alabaster}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
+    backgroundColor: "{colors.wine}"
+    textColor: "{colors.near-white}"
+    rounded: "{rounded.pill}"
     padding: "12px 22px"
   button-primary-hover:
-    backgroundColor: "{colors.lacquer-charcoal}"
+    backgroundColor: "{colors.wine-deep}"
+    textColor: "{colors.near-white}"
+    rounded: "{rounded.pill}"
   button-secondary:
     backgroundColor: "transparent"
-    textColor: "{colors.lacquer-black}"
-    typography: "{typography.label}"
-    rounded: "{rounded.control}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
     padding: "12px 22px"
-  filter-tab-active:
-    backgroundColor: "{colors.lacquer-black}"
-    textColor: "{colors.gallery-alabaster}"
-    typography: "{typography.label}"
+  button-hero:
+    backgroundColor: "{colors.near-white}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "16px 24px"
+  input:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.control}"
-    padding: "8px 16px"
-  input-field:
-    backgroundColor: "{colors.pure-white}"
-    textColor: "{colors.lacquer-black}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "11px 12px"
-  surface-card:
-    backgroundColor: "{colors.pure-white}"
-    textColor: "{colors.lacquer-black}"
+    padding: "12px 13px"
+  service-card:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.surface}"
-    padding: "20px"
+    padding: "28px"
+  filter-active:
+    backgroundColor: "{colors.wine}"
+    textColor: "{colors.near-white}"
+    rounded: "{rounded.pill}"
 ---
 
 # Design System: byriendiaa
 
 ## Overview
 
-**Creative North Star: "Contemporary Beauty Campaign Lookbook"**
+**Creative North Star: "Nova-inspired bridal studio"**
 
-byriendiaa is built around uncropped campaign portraiture, sharp architectural hairlines, and crisp tonal pacing across both its public booking lookbook and its private Studio workspace. Public surfaces (Persuade, Experience, and Read modes) lead with 4:5 portrait plates on Gallery Alabaster, pair editorial Bodoni Moda display titles with Hanken Grotesk tabular pricing, and alternate cleanly between Gallery Alabaster, Cool Stone, and a full-bleed Lacquer Black portfolio and footer band.
+A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Neue Montreal carries the public campaign and genuine Editorial New italic supplies selected emphasis, using the font files supplied by Faisal. Neue Montreal also carries operational Studio text.
 
-Private Studio routes and interactive booking dialogs (Operate mode) share the exact same token vocabulary while shifting display headings out of editorial serif into crisp Hanken Grotesk operational headings so schedules, IDR totals, payment history, and client details stay immediately scannable.
+Nova informs rounded surfaces, pill actions and generous public spacing. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.
 
 **Key Characteristics:**
-- Uncropped 4:5 and 2:3 makeup campaign photography with zero rounded corners (`0px`) and zero decorative overlays obscuring faces.
-- Self-hosted local WOFF2 typography (`Bodoni Moda` for display headings and wordmarks; `Hanken Grotesk` for UI, dialogs, forms, and tabular figures) with zero external font CDN calls.
-- Tonal band architecture alternating Gallery Alabaster (`#FAF9F7`), Pure White (`#FFFFFF`), Cool Stone (`#ECEAE5`), and Lacquer Black (`#0E0D0C`), accented sparingly by Carmine Lacquer (`#B81D3A`).
-- Flat `1px` hairline separation (`#D8D4CC`) across cards, ledger rows, and tables, reserving elevation shadows strictly for modals, toasts, and the mobile navigation drawer.
-- Tactile, interruptible motion (`140ms` press, `100ms` release, `200ms` dialog `@starting-style`) that disables immediately on keyboard navigation (`data-input="keyboard"`) and respects `prefers-reduced-motion: reduce`.
+- Real portraits and original package artwork.
+- Wine actions on warm, light fields.
+- Sans typography with selected italic serif emphasis.
+- Rounded, flat surfaces and compact operational layouts.
+- Expressive desktop motion with lightweight mobile feedback.
 
 ## Colors
 
-The palette pairs cool-clean editorial alabaster and stone grounds against high-contrast lacquer black ink, using a single saturated carmine accent for focal links and active selections.
+Wine is the primary accent; cream and stone form the neutral structure.
 
 ### Primary
-- **Carmine Lacquer** (`#B81D3A`) and **Carmine Lacquer Deep** (`#94152E`): Reserved for focal booking links, active date/time selections, keyboard focus rings (`2px solid`), text selection highlight, browser `accent-color` / `caret-color`, and balance-due highlights.
-- **Lacquer Black** (`#0E0D0C`) and **Lacquer Charcoal** (`#262422`): Primary action fill (`button-primary`), primary ink across light grounds, and full-bleed dark editorial surface for the portfolio rail (`#the-looks`), footer band, and toast notifications.
+- **Wine** (`#A22041`): actions, selected filters, active Studio text and key amounts.
+- **Deep Wine** (`#801733`): primary hover and pressed states.
 
 ### Neutral
-- **Gallery Alabaster** (`#FAF9F7`): Default page ground (`--bg`), primary button foreground (`--primary-action-fg`), and light ink on dark bands (`--ink-band-text`).
-- **Pure White** (`#FFFFFF`): Elevated card, modal, invoice paper, and input field ground (`--surface`).
-- **Cool Stone** (`#ECEAE5`): Secondary editorial band ground (`--surface-subtle`) for Rien's pricelists section, booking summary blocks, and Studio note surfaces.
-- **Ink Band Surface** (`#181716`), **Ink Band Border** (`#2C2A27`), and **Ink Band Muted** (`#C7C3BC`): Dark surface plates, structural borders, and supporting secondary copy inside Lacquer Black sections.
-- **Slate Taupe** (`#4A4743`): Secondary body text, durations, timestamps, and helper captions (`--text-muted`).
-- **Hairline Stone** (`#D8D4CC`) and **Control Umber** (`#6E6A63`): `1px` structural dividers (`--border`) and higher-contrast interactive input/secondary-button borders (`--control-border`).
+- **Near White** (`#FBFBFB`): page field, invoice paper and foreground on wine.
+- **White** (`#FFFFFF`): cards, fields and workspace surfaces.
+- **Cream** (`#EAE3D9`): navigation, sidebar and supporting bands.
+- **Stone** (`#D3CFC7`): dividers and the detailed service-menu field.
+- **Ink** (`#2A211A`): primary text and dark photographic regions.
+- **Muted Ink** (`#61564D`): secondary text on light surfaces.
+- **Control Stone** (`#81776D`): interactive outlines.
+- **Studio Ground** (`#F4F0EB`): workspace field and inset surfaces.
+- **Ink Surface / Border / Muted / Text**: `#181716`, `#2C2A27`, `#C7C3BC`, `#FAF9F7` support existing dark regions.
 
 ### Semantic
-- **Pine Confirmed** (`#1F5E3B` on `#EBF5EE`): Confirmed bookings, open calendar dates, paid invoices, and active services.
-- **Amber Pending** (`#7A4E0D` on `#FBF3E4`): Pending confirmation requests, part-paid balances, and unpaid invoice tags.
-- **Crimson Error** (`#A31B2E` on `#FCECEE`): Cancelled/overdue badges, form validation alerts, and destructive action labels.
+Confirmed uses `#1F5E3B` on `#EBF5EE`; pending uses `#7A4E0D` on `#FBF3E4`; errors use `#A31B2E` on `#FCECEE`. Keep readable status text rather than relying on color alone.
 
-### Named Rules
-**The Accent Restraint Rule.** Carmine Lacquer is reserved for interactive booking links, selected date/time states, focus outlines, and critical totals; primary CTA buttons use solid Lacquer Black so the crimson accent stays sharp and uncrowded.
-**The Ground-Specific Ink Rule.** Secondary text on dark Lacquer Black bands uses tinted warm-stone Ink Band Muted (`#C7C3BC`) rather than generic gray, maintaining greater than 10:1 contrast.
+**The Readable Accent Rule.** Wine marks actions, not every status. Normal text needs 4.5:1 contrast and large text 3:1. The transparent desktop menu sits over a dark-to-transparent photographic scrim: 88% ink at the top, 76% at 6rem and transparent at 22rem. This protects the light menu text without covering the bride with a solid bar.
 
 ## Typography
 
-**Display Font:** `"Bodoni Moda", Georgia, serif` (self-hosted Latin + Latin-Ext WOFF2, weights `400` and `500`)
-**Body Font:** `"Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` (self-hosted Latin + Latin-Ext WOFF2, weights `400`, `500`, `600`, `700`)
+**Public Campaign Font:** Neue Montreal, with system sans fallbacks.
+**Studio Font:** Neue Montreal, with system sans fallbacks. Studio headings, inputs, calendar and financial data stay sans-only.
+**Emphasis Font:** Editorial New italic, with Georgia and serif fallbacks. Faisal explicitly replaced Playfair with his supplied Editorial New. The latest supplied family includes genuine regular and italic faces; both are converted to WOFF2 without changing outlines or metrics. Bridal package labels use its upright regular face.
 
-**Character:** High-contrast modern Didone display letterforms establish fashion-lookbook authority in public headlines and the `byriendiaa` wordmark, while geometric humanist grotesque keeps bilingual Indonesian/English pricing, booking controls, and Studio operations crisp and tabular.
+All are self-hosted WOFF2 fonts with `font-display: swap`. The public entry preloads Neue Montreal Medium and Editorial New italic. Neue Montreal Regular, Bold and Italic and Editorial New Regular load on demand. Public controls use Neue Montreal, never the italic serif.
+
+Eligible desktop visitors have one persistent, keyboard-accessible pause/resume control for both the hero photographs and looping silk. It is absent on mobile, touch-only, save-data and reduced-motion contexts, where the bride and supplied silk still remain.
 
 ### Hierarchy
-- **Display** (`400`, `clamp(2.5rem, 4.1vw, 3.75rem)`, `line-height: 1.02`, `letter-spacing: -0.028em`): Public hero opening headline (`#gallery-heading`) and pricelist reader title (`clamp(2.25rem, 8vw, 4rem)`).
-- **Headline** (`400`, `clamp(1.875rem, 2.6vw, 2.375rem)`, `line-height: 1.04`, `letter-spacing: -0.025em`): Public section headings (`Our services`, `Rien's pricelists`, `The looks`, `How to book`), Studio login title (`32px`), and lookbook card titles (`1.625rem` to `2.125rem`).
-- **Title** (`600`, `1.25rem` to `1.5rem`, `line-height: 1.25`, `letter-spacing: -0.02em`): Modal dialog headings (`.modal-head h2` strictly in Hanken Grotesk, never Bodoni Moda) and Studio workspace section headings (`1.75rem` to `2.25rem` in Operate mode).
-- **Body** (`400`, `0.875rem` to `1rem`, `line-height: 1.55` to `1.65`, `max-width: 60ch` on descriptions): Service descriptions, preparation guides, booking terms, and Studio row details.
-- **Label** (`600`, `0.75rem` to `0.8125rem`, `tabular-nums`): Buttons, category filter tabs, date/time cells, status tags, and IDR currency columns.
+- **Public display:** 500, `clamp(3.25rem, 7.5vw, 6.75rem)`, line-height 0.98, tracking -0.04em. At 1440px this is 108px, with a maximum 48rem measure.
+- **Public headline:** 400, `clamp(2.5rem, 5.55vw, 5rem)`, line-height 1.04, with genuine Editorial New italic phrases. At 1440px this is 80px; phone section titles stay 32-38px below the hero scale.
+- **Editorial introduction:** sans with an italic occasion phrase, 60px on desktop and 26px on phones.
+- **Public booking dialog:** 24-36px mixed sans and italic, with the original bilingual wording. Studio dialog titles remain sans-only.
+- **Mobile hero:** `clamp(2.5rem, 10vw, 3.75rem)`, placed below the bride's face.
+- **Studio title:** compact sans, 600, line-height 1.25, tracking -0.02em.
+- **Body:** 14px / 1.6; public supporting text scales with its section.
+- **Controls:** usually 12-14px semibold with at least 44px hit areas.
+- **Amounts and schedules:** tabular numerals, with their existing currency and date labels.
 
-### Named Rules
-**The Dialog Sans Rule.** Modal headings (`.modal-head h2`) and Studio workspace headings (`.studio-app :is(h1, h2, h3)`) always render in Hanken Grotesk rather than Bodoni Moda so operational tasks and booking forms stay compact and immediately scannable.
-**The Tabular Figures Rule.** All prices, durations, invoice calculations, Studio stat totals, and table columns apply `font-variant-numeric: tabular-nums` so numbers align cleanly across variants and currencies.
+**The Selective Serif Rule.** Italic serif emphasizes existing phrases in the public hero, introduction, section titles and booking dialog titles. It is never the default face for form inputs, controls, tables, calendars or Studio headings.
 
 ## Layout
 
-Public lookbook sections share a centered `85rem` (`1360px`) container with `1.375rem` (`22px`) mobile/tablet gutter and `1.5rem` (`24px`) desktop gutter (`>= 1101px`) so every section header, skip link, and footer aligns along the exact same vertical left edge across `390px`, `768px`, and `1440px`. Shared non-lookbook shells use `1220px` max width (`40px` desktop gutter, `30px` at `<= 1200px`, `22px` at `<= 680px`), pricelist reader articles sit inside `min(100% - 2rem, 44rem)`, and public booking/invoice views use `820px` max width.
+Desktop public content uses a 90rem maximum width with 40px insets, matching Nova's measured 1440px rhythm. The bridal photograph fills at least the viewport, with transparent navigation over its top scrim. The introduction is a large, left-aligned editorial paragraph. Below 1101px, fixed navigation starts transparent over the hero with a dark gradient, turns solid cream after the hero, and stays cream while its menu is open. Background and scrim transition in 160ms, with no transition for reduced motion or keyboard input. Content retains responsive 22-24px insets. Major sections generally use 72px vertical spacing, reducing to 48px on phones.
 
-On desktop (`> 680px`), the opening lookbook splits into an asymmetric grid pairing the anchor Bridal portrait (`4:5`) against three staggered occasion looks (`2.25rem` and `4.5rem` vertical offsets), followed by a 2-column fashion-house rate ledger (`minmax(0, 1fr) minmax(0, 2.75fr)`), a 4-column pricelist grid (`2` columns at `<= 640px`), a horizontal scroll-snap 8-portrait portfolio strip (`3` columns desktop, `43%` at `<= 960px`, `86%` at `<= 680px`), and vertically stacked booking steps so step titles share one left axis.
+Package photography uses four desktop columns, two tablet columns and a native horizontal snap rail on phones. The detailed service menu uses two columns above 900px and one below. Keep rates visible and prevent page-level horizontal overflow.
 
-The private `/studio` workspace fixes a `240px` left navigation rail (`205px` at `<= 1200px`, `180px` at `<= 960px`, collapsing into a top grid + `<select>` picker at `<= 680px`) beside a fluid `1450px` max-width workspace canvas.
+Public navigation becomes a dismissible menu below 1100px. Studio retains its desktop sidebar, workspace header and existing mobile bottom navigation. Its content has a 1400px maximum width and desktop padding of 28px 36px 24px.
+
+The scheduling calendar, booking dialog, invoice table and workflow-specific layouts remain intact. Keep all fields and actions reachable at 320px width, short viewports and enlarged text sizes.
 
 ## Elevation & Depth
 
-Surfaces are flat by default (`box-shadow: none`) and establish hierarchy through background contrast (`#FAF9F7`, `#FFFFFF`, `#ECEAE5`, `#0E0D0C`) and crisp `1px solid` hairlines (`#D8D4CC`).
+Tonal fields, borders and clipped photography provide most depth. Public cards are flat at rest. Shadows are ambient and reserved for genuinely floating surfaces.
 
-### Shadow Vocabulary
-- **Elevated Layer (`--shadow`)** (`box-shadow: 0 20px 48px rgba(14, 13, 12, 0.16)`): Applied exclusively to open modal dialogs (`.modal`), floating toast notifications (`.toast`), and the mobile navigation drawer (`.client-header nav` at `<= 1100px`), paired with `--overlay` (`rgba(14, 13, 12, 0.72)`) backdrop scrims.
+- **Floating surface:** `0 20px 48px rgba(14, 13, 12, 0.16)`.
+- **Login sheet:** `0 16px 48px rgb(42 33 26 / 6%)`.
+- **Dialog backdrop:** `rgba(14, 13, 12, 0.72)`.
 
-### Named Rules
-**The Flat-By-Default Rule.** Cards, ledger rows, stat panels, and invoice sheets carry zero drop shadows at rest and zero lift animations on hover; depth is reserved strictly for interruptive overlays and floating menus.
+Do not add hard offset shadows, bevels or colored halos to imitate physical material.
 
 ## Shapes
 
-Corner geometry encodes element function across three strict tiers:
-- **Zero-Radius Photography Frames (`0px`)**: All hero portraits, lookbook plates, service thumbnails, pricelist covers, and portfolio strip frames use sharp `0px` corners with `object-fit: cover` and top-biased focal framing (`object-position: 50% 10%` on hero/lookbook, `center 24%` on service thumbs).
-- **Crisp Interactive Controls (`2px`)**: Buttons, filter tabs, inputs, selects, textareas, date/time slots, icon buttons, and status tags use `2px` corners (`--radius-control`).
-- **Editorial Containers (`4px`)**: Modals, Studio panels, stat cards, pricelist cards, booking summary boxes, and invoice paper use subtle `4px` corners (`--radius`).
-- **Full-Border Cards**: Rate cards (`.guide-rates > div`) and Studio notes use full `1px solid` perimeter borders rather than one-sided accent stripes.
+Surfaces use 20px corners; framed imagery 16px; fields and compact controls 12px. Action buttons use 999px pill corners. Avatars and step markers remain circular.
+
+Clip photography with its container rather than rounding the same image twice. Tables and calendars keep their useful row and cell geometry.
 
 ## Components
 
 ### Buttons
-- **Shape:** Sharp `2px` radius (`--radius-control`), `min-height: 44px`, `600` weight, `13px` (`12px` for `.button.small`), `white-space: nowrap`.
-- **Primary:** Solid Lacquer Black (`#0E0D0C`) fill with Gallery Alabaster (`#FAF9F7`) text and `12px 22px` padding; shifts to `#262422` on fine-pointer hover/active.
-- **Secondary:** Transparent fill with `1px solid #6E6A63` (`--control-border`) and `#0E0D0C` ink; fills with Cool Stone (`#ECEAE5`) and `#0E0D0C` border on hover/active.
-- **Focus & Motion:** Crisp `2px solid #B81D3A` (`--accent`) `:focus-visible` outline with `2px` offset; pointer press scales to `scale(0.97)` in `140ms` (`cubic-bezier(0.23, 1, 0.32, 1)`) and releases in `100ms`, suppressed immediately under `data-input="keyboard"` or `prefers-reduced-motion: reduce`.
+Primary actions use wine with near-white text. Secondary actions use ink text, transparent fill and a visible outline. The photographic hero reverses to near-white with ink text. Shared actions have 44px minimum height, 12px 22px padding and semibold 13px type; the hero uses larger spacing.
 
-### Filter Tabs & Status Tags
-- **Filter Tabs:** `2px` radius, `min-height: 44px`, `1px solid #D8D4CC` border; active state inverts to `#0E0D0C` fill with `#FAF9F7` ink (or `#ECEAE5` surface with `#0E0D0C` border on secondary toolbars).
-- **Status Tags (`.status`):** Compact `2px` radius tags (`3px 8px` padding, `12px`, `600` weight) with tinted semantic fills and matching subtle `1px` borders in Studio.
+Pointer press scales to 0.97 over 140ms and releases over 100ms with `cubic-bezier(0.23, 1, 0.32, 1)`. Hover feedback is limited to hover-capable fine pointers. Focus stays visible, light on the dark hero. Keyboard and reduced-motion controls stay immediate.
 
-### Cards / Containers
-- **Corner Style:** `4px` (`--radius`) on standalone panels, stat cards, pricelist cards, and modals; `0px` row-ledger dividers on the public service menu.
-- **Border & Background:** `#FFFFFF` (`--surface`) with `1px solid #D8D4CC`; `#ECEAE5` (`--surface-subtle`) for Studio notes and pricelist band backdrop.
+### Filters and Status
+Occasion filters are outlined pills; selection is wine. Status chips retain semantic colors and readable labels.
 
-### Inputs / Fields
-- **Style:** `#FFFFFF` background, `1px solid #6E6A63` (`--control-border`), `2px` radius, `44px` minimum height, `11px 12px` padding; forces `16px` font size on `<= 600px` and `pointer: coarse` viewports to prevent mobile browser auto-zoom.
-- **Focus & Browser Surfaces:** `2px solid #B81D3A` focus outline (`1px`–`2px` offset), matching `accent-color`, `caret-color`, `#B81D3A` / `#FAF9F7` text `::selection`, and `scrollbar-color: #6E6A63 transparent`.
+### Cards and Containers
+Service cards are flat white, 20px-rounded surfaces with 28px desktop padding and 20px mobile padding. Package cards combine a supplied portrait, real label, starting price and action. Original guide covers are unaltered.
+
+Studio panels, booking summaries and invoice paper share the surface language without inheriting marketing scale.
+
+### Inputs and Fields
+White fields use ink text, visible Control Stone outlines and 12px corners. Preserve labels, errors, busy and disabled states, native input behavior, validation and focus handling. Restyling does not change the number or order of input steps or the data saved.
 
 ### Navigation
-- **Public Header:** Single-row `5.5rem` (`4.5rem` at `<= 680px`) architectural bar with `Bodoni Moda` wordmark, `44px`-tall nav links, bilingual Indonesian/English `<select>` picker, and Lacquer Black `Book your moment` action; collapses to an accessible mobile drawer (`box-shadow: var(--shadow)`, `180ms` opacity transition) at `<= 1100px`.
-- **Studio Sidebar:** Fixed `240px` white rail with `#0E0D0C` active item, `#B81D3A` alert counter, and bottom utility links; collapses into a full-width `<select>` section picker at `<= 680px`.
+Public navigation starts transparent over the bride with a dark readability gradient and aligned 44px controls. On compact layouts it turns cream after the hero or while the menu is open. The native language picker keeps its decorative chevron inside the control and fills the phone menu row; touch-device selects use at least 16px text. Studio's cream sidebar uses white active items with wine text. Mobile retains bottom navigation and More. Preserve active states and keyboard behavior.
+
+### Booking, Calendar and Invoices
+Retain the existing booking dialog, scheduling calendar and invoice table. Manual confirmation, deposits, transport quotes and payment recording keep their current behavior. Invoice paper uses near-white, stone dividers, wine emphasis and tabular amounts.
+
+### Motion
+- Desktop marketing uses a 700ms headline arrival and 1200ms photo settle.
+- Eligible desktop hero photographs crossfade every five seconds through The Bride, The Graduate, The Guest and The Moments, with the active package's real starting price and booking action. Engagement and Companion have no supplied photographs and are not substituted. Only the priority bride loads up front; the next photograph decodes while the current one shows. Pausing, opening navigation, leaving the hero or hiding the tab suspends rotation; keyboard focus within the hero pauses it before the booking action can change. Reduced-motion, touch and save-data contexts keep one bride photograph.
+- The Graduate, Guest and Moments desktop slides use 1920px/2560px responsive WebP copies resized directly from the supplied 4000px/3456px originals, with matching preloader and rendered source sets. Their existing small gallery copies remain unchanged, and phones do not fetch these additional hero images. Source hashes and resize-only provenance are recorded in `docs/looks-provenance/`.
+- The Bride hero uses the supplied 3200x4800 IMG_3662.JPG original, with 1920px/2560px desktop WebPs and one 1365px AVIF on phones. Each desktop portrait is framed to retain the complete face and some shoulders. A 44px circular Kubai line pause/play control sits at the hero's lower right, clear of the package caption, and controls both the slideshow and silk with an accessible label and visible keyboard focus.
+- Desktop fine pointers receive scroll parallax and one-time 560ms tile reveals, staggered up to 150ms.
+- The supplied silk FLOW recipe loads only near its section on eligible desktop and unmounts offscreen. Its speed is 8/100 and the desktop near-white overlay is 94%, keeping it a faint texture behind the photographs. Mobile, touch-only, save-data and reduced-motion contexts receive its 7KB still instead.
+- Mobile and tablet use a 180ms opacity fade for hero copy and Studio workspace, without parallax or expensive blur.
+- Routine Studio operations keep fast, interruptible feedback rather than marketing reveals. Reduced motion removes transforms; keyboard navigation never waits.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** keep all font files self-hosted in `public/fonts/` (`Bodoni Moda` and `Hanken Grotesk` WOFF2) with zero external CDN requests.
-- **Do** keep photography frames sharp at `0px` radius with natural portrait aspect ratios (`4:5` and `2:3`) and top-biased `object-position`.
-- **Do** keep modal dialog headings (`.modal-head h2`) and Studio headings in `Hanken Grotesk` (`var(--font)`).
-- **Do** preserve `44px` minimum hit targets on every interactive control, date/time button, and mobile link.
-- **Do** preserve bilingual Indonesian/English public copy and accurate manual-confirmation, deposit, and transport-quote policy language.
+### Do
+- Do use the approved wine, cream, stone and near-white palette.
+- Do use supplied portraits, original price guides and live catalog amounts.
+- Do reserve italic serif for selected campaign emphasis.
+- Do keep Studio compact and its input flow unchanged.
+- Do retain visible focus, readable contrast and native scrolling.
+- Do keep mobile motion lightweight and respect reduced motion.
 
-### Don't:
-- **Don't** add eyebrow pills or small tracked labels above headings.
-- **Don't** use em dashes (U+2014) in new UI copy or documentation prose.
-- **Don't** apply drop shadows, hover scale lifts, or left-stripe accent borders (`border-inline-start`) to cards or content panels.
-- **Don't** introduce warm-cream/gold (`#e8e2c4`, `#b7a67f`) or violet/lavender colors back into the palette.
-- **Don't** animate `.gallery-caption`, hover-zoom `.pricelist-card`, or trigger transitions when `:root[data-input="keyboard"]` is active.
+### Don't
+- Don't reintroduce the superseded red accent or square-edged campaign system.
+- Don't invent prices, testimonials or unsupported capabilities.
+- Don't replace the sidebar, calendar, booking dialog or invoice table to mimic a marketing template.
+- Don't make mobile users download the desktop silk engine.
+- Don't animate operational tables or delay keyboard actions.

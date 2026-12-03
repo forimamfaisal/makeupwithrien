@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import EditorialHeading from "./editorial-heading.jsx";
+import { ArrowLeft, ArrowRight } from "./icons.jsx";
 import { t } from "./i18n.jsx";
 
 const portraits = [
@@ -17,12 +18,12 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
   const bridal = hero || name === "the-bride";
   const image = <img
     className={hero ? "hero-image" : "portrait-image"}
-    src={`/looks/${name}-${bridal ? 1365 : 853}.webp`}
-    srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}`}
     sizes={size ?? (hero ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1120px) calc(50vw - 60px), 540px" : "(max-width: 680px) 78vw, (max-width: 960px) 43vw, 350px")}
+    src={`/looks/${name}-${hero ? 1920 : bridal ? 1365 : 853}.webp`}
+    srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}${hero ? `, /looks/${name}-1920.webp 1920w, /looks/${name}-2560.webp 2560w` : ""}`}
     alt={t(alt)}
-    width={bridal ? 2774 : 853}
-    height={bridal ? 4160 : 1280}
+    width={hero ? 1920 : bridal ? 2774 : 853}
+    height={hero ? 2880 : bridal ? 4160 : 1280}
     loading={hero || eager ? "eager" : "lazy"}
     fetchPriority={hero ? "high" : "auto"}
     decoding="async"
@@ -30,8 +31,8 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
   return hero ? (
     <picture>
       <source type="image/avif" media="(max-width: 680px)"
-        srcSet={`/looks/${name}-480.avif 480w, /looks/${name}-853.avif 853w, /looks/${name}-1365.avif 1365w`}
-        sizes="calc(100vw - 44px)" />
+        sizes={size ?? "calc(100vw - 44px)"}
+        srcSet={`/looks/${name}-1365.avif 1365w`} />
       {image}
     </picture>
   ) : image;
@@ -96,7 +97,7 @@ export default function Portfolio() {
     <div className="container">
       <div className="section-heading">
         <div>
-          <h2 id="portfolio-title" tabIndex={-1}>{t("Rien’s makeup portfolio")}</h2>
+          <h2 id="portfolio-title" tabIndex={-1}><EditorialHeading text="Rien’s makeup portfolio" /></h2>
         </div>
         <p>{t("A closer look at Rien’s artistry, from soft definition to the final touch.")}</p>
       </div>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Copy, MessageCircle } from "lucide-react";
+import { Copy, MessageCircle } from "./icons.jsx";
 import { bookingMessage, localize } from "./i18n.jsx";
 import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, Logo, Badge } from "./ui-shared.jsx";
 

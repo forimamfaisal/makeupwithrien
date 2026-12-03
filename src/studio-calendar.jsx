@@ -1,5 +1,5 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, LockKeyhole } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, LockKeyhole } from "./icons.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { Badge, Button, timezoneLabel } from "./ui-shared.jsx";
 

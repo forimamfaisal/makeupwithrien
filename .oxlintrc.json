@@ -4,5 +4,6 @@
   "categories": {
     "correctness": "off"
   },
+  "ignorePatterns": ["src/untitled-blend.jsx"],
   "rules": {}
 }

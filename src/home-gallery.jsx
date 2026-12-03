@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "./icons.jsx";
 import { Portrait } from "./portfolio.jsx";
 import { t } from "./i18n.jsx";
 import { money } from "./ui-shared.jsx";
@@ -14,16 +14,13 @@ const looks = [
 ];
 
 export default function HomeGallery({ groups, currency, onChoose, languageQuery }) {
-  function lookCard(look, index) {
+  function lookCard(look) {
     const variants = groups.get(look.category) || [];
     const lowest = variants.reduce((current, item) => !current || item.price < current.price ? item : current, null);
-    const bridal = index === 0;
-    return <article className={`gallery-look${bridal ? " gallery-look-bride" : ""}`} key={look.category}>
+    return <article className="gallery-look" key={look.category}>
       <div className="gallery-photo">
-        <Portrait name={look.name} alt={look.alt} hero={bridal} eager
-          size={bridal
-            ? "(max-width: 680px) calc(100vw - 44px), (max-width: 1100px) calc((100vw - 68px) / 2.6), 480px"
-            : "(max-width: 680px) calc(100vw - 44px), (max-width: 1100px) calc((100vw - 68px) / 4.875), (max-width: 1360px) calc((100vw - 596px) / 3), 255px"} />
+        <Portrait name={look.name} alt={look.alt}
+          size="(max-width: 680px) 78vw, (max-width: 1024px) 45vw, 25vw" />
       </div>
       <div className="gallery-caption">
         <h2>{look.category}</h2>
@@ -39,7 +36,6 @@ export default function HomeGallery({ groups, currency, onChoose, languageQuery 
     </article>;
   }
   return <div className="package-gallery">
-    {lookCard(looks[0], 0)}
-    <div className="package-gallery-secondary">{looks.slice(1).map((look, index) => lookCard(look, index + 1))}</div>
+    {looks.map(lookCard)}
   </div>;
 }

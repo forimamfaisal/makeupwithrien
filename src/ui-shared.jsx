@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useId } from "react";
-import { CalendarDays, Flower2, X } from "lucide-react";
+import EditorialHeading from "./editorial-heading.jsx";
+import { CalendarDays, Flower2, X } from "./icons.jsx";
 import { clientLocale, t } from "./i18n.jsx";
 import { parseWholeMoney } from "./money.js";
 import { DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
@@ -205,7 +206,7 @@ export const variantLabel = (service) => {
   return service.name.startsWith(prefix) ? service.name.slice(prefix.length) : service.name;
 };
 
-export function Modal({ children, footer, title, onClose, status, wide = false, pending = false, steadyBackdrop = false }) {
+export function Modal({ children, footer, title, onClose, status, wide = false, pending = false, steadyBackdrop = false, editorialTitle = false }) {
   const dialog = useRef(null);
   const scrollArea = useRef(null);
   const heading = useRef(null);
@@ -236,7 +237,7 @@ export function Modal({ children, footer, title, onClose, status, wide = false, 
   const header = <div className="modal-head">
       <div>
         <h2 id={headingId} ref={heading} tabIndex={-1}>
-          {title}
+          {editorialTitle ? <EditorialHeading text={title} /> : title}
         </h2>
       </div>
       <button
@@ -250,7 +251,7 @@ export function Modal({ children, footer, title, onClose, status, wide = false, 
     </div>;
   return (
     <dialog
-      className={["modal", wide && "wide", footer && "has-footer"].filter(Boolean).join(" ")}
+      className={["modal", wide && "wide", footer && "has-footer", editorialTitle && "editorial-title"].filter(Boolean).join(" ")}
       ref={dialog}
       aria-labelledby={headingId}
       data-pending={pending ? "" : undefined}

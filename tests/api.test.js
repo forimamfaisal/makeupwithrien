@@ -166,12 +166,34 @@ test("only the catalog startup HTML includes the priority portrait", async () =>
   assert.equal(home.status, 200);
   assert.match(
     await home.text(),
-    /<img\s+src="\/looks\/the-bride-portrait-1365\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w"[^>]+width="2774"[^>]+height="4160"[^>]+fetchpriority="high"/,
+    /<img\s+src="\/looks\/the-bride-portrait-1920\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w[^"]+1920w[^"]+2560w"[^>]+width="1920"[^>]+height="2880"[^>]+fetchpriority="high"/,
   );
   for (const path of ["/studio", "/booking/example", "/invoice/example"]) {
     const response = await fetch(base + path, { redirect: "manual" });
     assert.equal(response.status, 200, path);
     assert.doesNotMatch(await response.text(), /\/looks\/the-bride(?:-portrait)?-\d+\.webp/, path);
+  }
+});
+
+test("public and Studio stylesheets resolve their imports and supplied fonts", async () => {
+  for (const path of ["/", "/studio"]) {
+    const html = await (await fetch(base + path)).text();
+    const stylesheets = new Set([...html.matchAll(/<link\b[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)]
+      .map((match) => new URL(match[1], base).href));
+    assert.ok(stylesheets.size > 0, path);
+    let combined = "";
+    for (const url of stylesheets) {
+      const response = await fetch(url);
+      assert.equal(response.status, 200, url);
+      assert.match(response.headers.get("content-type"), /text\/css/, url);
+      const css = await response.text();
+      combined += css;
+      for (const match of css.matchAll(/@import\s*(?:url\(\s*)?["']([^"']+)["']/g)) {
+        stylesheets.add(new URL(match[1], url).href);
+      }
+    }
+    assert.ok(combined.includes("NeueMontreal-Regular.woff2"), path + " declares supplied sans");
+    assert.ok(combined.includes("EditorialNew-Italic.woff2"), path + " declares supplied italic");
   }
 });
 
