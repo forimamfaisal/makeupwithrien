@@ -275,6 +275,28 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   });
 });
 
+test("confirming a booking beyond the Google busy cache requires a successful lookup", async (t) => {
+  const fake = await fakeGoogle(t);
+  const instance = await studio(t, fake.config);
+  await connect(fake, instance);
+  const service = instance.db.prepare("SELECT * FROM services WHERE id=1").get();
+  const result = await instance.request("/bookings", { method: "POST", body: {
+    service_id: service.id, quoted_price: service.price, date: date(120), time: "10:00",
+    name: "TEST Distant", phone: "+620000000000", address: "TEST Studio",
+  } });
+  assert.equal(result.status, 201);
+  const { id } = await result.json();
+  fake.busy = [{ start: instant(120, "10:00"), end: instant(120, "12:00") }];
+  fake.fail = "/freeBusy";
+  const confirm = () => instance.owner("/bookings/" + id, { method: "PATCH", body: { status: "confirmed" } });
+  assert.equal((await confirm()).status, 503);
+  assert.equal(instance.db.prepare("SELECT status FROM bookings WHERE id=?").get(id).status, "pending");
+  fake.fail = "";
+  const blocked = await confirm();
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /Google Calendar shows her busy/);
+});
+
 test("Recording the DP confirms a pending Studio booking and syncs it to Google Calendar", async (t) => {
   const fake = await fakeGoogle(t);
   const instance = await studio(t, fake.config);

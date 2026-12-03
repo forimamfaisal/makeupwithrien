@@ -159,11 +159,15 @@ export function createApp({
     if (duration <= 0) throw error(400, "Start time must be before Ready by.");
     return duration;
   };
-  const googleBusyForDates = (first, last, s, formatter) => googleSync.busyBetween(
-    studioInstant(first, 0, formatter) - s.bufferMinutes * 60000,
-    studioInstant(last, 1440, formatter) + s.bufferMinutes * 60000,
-    s.timezone, formatter,
-  );
+  const googleBusyForDates = async (first, last, s, formatter) => {
+    const busy = await googleSync.busyBetween(
+      studioInstant(first, 0, formatter) - s.bufferMinutes * 60000,
+      studioInstant(last, 1440, formatter) + s.bufferMinutes * 60000,
+      s.timezone, formatter,
+    );
+    if (busy === null) throw error(503, "Could not check Google Calendar availability. Try again.");
+    return busy;
+  };
   async function availability(date, duration, s, ready = "", excludeId = "", options = {}) {
     const { ignoreGoogle = false, allowElapsed = false, exactTime = "", allowPast = false, calendarBusy } = options;
     const today = todayAtStudio(s.timezone);

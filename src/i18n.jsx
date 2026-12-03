@@ -231,6 +231,8 @@ const id = {
   "No times available on this date. Try another day.":
     "Tidak ada jam tersedia. Silakan pilih tanggal lain.",
   "This date has passed.": "Tanggal ini sudah lewat.",
+  "Could not check Google Calendar availability. Try again.":
+    "Jadwal di Google Calendar belum bisa diperiksa. Coba lagi.",
   "The studio is closed on this weekday.": "Studio tutup pada hari ini.",
   "The studio is unavailable on this date.":
     "Studio tidak tersedia pada tanggal ini.",

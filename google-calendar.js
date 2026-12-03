@@ -264,7 +264,7 @@ export function googleCalendar(db, settings, oauth) {
       return cached.concat(intervals.map(([start_ms, end_ms]) => ({ start_ms, end_ms })));
     } catch {
       await record(raw, message("read busy times"));
-      return cached;
+      return null;
     }
   }
   async function localBusy(s) {
