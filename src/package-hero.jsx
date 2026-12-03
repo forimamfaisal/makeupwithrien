@@ -32,9 +32,11 @@ export function usePackageHero(services, visible) {
     const visibility = () => setDocumentVisible(!document.hidden);
     update();
     media.addEventListener("change", update);
+    navigator.connection?.addEventListener("change", update);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       media.removeEventListener("change", update);
+      navigator.connection?.removeEventListener("change", update);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, []);
@@ -75,7 +77,36 @@ export function usePackageHero(services, visible) {
 }
 
 export default function HeroPhotographs({ hero }) {
-  return <div className="bridal-hero-photo">
+  const photo = useRef(null);
+  const previous = useRef(hero.current);
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = hero.current;
+    if (old === hero.current || !hero.eligible || document.documentElement.dataset.input === "keyboard") return;
+    const slides = photo.current.querySelectorAll(".hero-slide");
+    const outgoing = slides[old];
+    const incoming = slides[hero.current];
+    if (!outgoing || !incoming) return;
+    let disposed = false;
+    let animations = [];
+    const stop = () => {
+      disposed = true;
+      animations.forEach((animation) => animation.cancel());
+      outgoing.style.removeProperty("opacity");
+      incoming.style.removeProperty("opacity");
+    };
+    import("motion/mini").then(({ animate }) => {
+      if (disposed) return;
+      const transition = { duration: 0.6, ease: [0.16, 1, 0.3, 1] };
+      animations = [
+        animate(outgoing, { opacity: [1, 0] }, { ...transition, onComplete: () => outgoing.style.removeProperty("opacity") }),
+        animate(incoming, { opacity: [0, 1] }, { ...transition, onComplete: () => incoming.style.removeProperty("opacity") }),
+      ];
+    }).catch(() => {});
+    document.addEventListener("keydown", stop, { once: true });
+    return () => { stop(); document.removeEventListener("keydown", stop); };
+  }, [hero.current, hero.eligible]);
+  return <div className="bridal-hero-photo" ref={photo}>
     {hero.slides.map((slide, index) => {
       if (index > 0 && (!hero.eligible || !hero.prepared.has(slide.photo))) return null;
       return <div className="hero-slide" data-photo={slide.photo} data-active={index === hero.current} aria-hidden={index !== hero.current} key={slide.photo}>

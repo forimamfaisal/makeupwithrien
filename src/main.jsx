@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, Pause, Play } from "./icons.jsx";
+import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
@@ -21,6 +21,16 @@ const Studio = lazy(() => import("./studio.jsx"));
 const BookingModal = lazy(() => import("./booking.jsx").then(({ BookingModal }) => ({ default: BookingModal })));
 const PublicInvoice = lazy(() => import("./public-invoice.jsx"));
 const PublicBooking = lazy(() => import("./public-booking.jsx"));
+const TubelightNav = lazy(() => import("./components/ui/tubelight-navbar.tsx")
+  .then(({ NavBar }) => ({ default: NavBar }), () => ({ default: () => null })));
+
+const phoneNav = [
+  { name: "Top", url: "#main-content", icon: Flower2 },
+  { name: "Packages", url: "#services", icon: CalendarDays },
+  { name: "Pricelists", url: "#pricelists", icon: ReceiptText },
+  { name: "The looks", url: "#the-looks", icon: Sparkles },
+  { name: "How to book", url: "#how-it-works", icon: ClipboardPaste },
+];
 
 function App() {
   useEffect(() => {
@@ -170,6 +180,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const heading = useRef(null);
   const headerRef = useRef(null);
   const menuToggle = useRef(null);
+  const [phone, setPhone] = useState(() => matchMedia("(width < 768px)").matches);
   const [pastHero, setPastHero] = useState(false);
   const hero = usePackageHero(services, !pastHero && !menu);
   let recentBookings = [];
@@ -226,6 +237,15 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     if (id) document.getElementById(id)?.scrollIntoView({ block: "start" });
   }, [restoreFocus]);
   useEffect(() => {
+    const media = matchMedia("(width < 768px)");
+    function update() {
+      setPhone(media.matches);
+      if (media.matches) setMenu(false);
+    }
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
     if (!menu) return;
     const mq = window.matchMedia("(min-width: 1101px)");
     const onPointerDown = (e) => {
@@ -257,9 +277,9 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     event.preventDefault();
     if (location.hash !== hash) history.pushState({}, "", hash);
     setMenu(false);
-    const smooth = event.detail > 0 && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    const smooth = event.detail > 0 && !navigator.connection?.saveData && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
     section.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "instant" });
-    section.querySelector("h2")?.focus({ preventScroll: true });
+    (section.id === "main-content" ? section : section.querySelector("h2"))?.focus({ preventScroll: true });
   }
   return localize(
     <div className="client-app" ref={campaignRoot}>
@@ -318,6 +338,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           </a>
         </div>
       </header>
+      {phone && <Suspense fallback={null}><TubelightNav items={phoneNav} header={headerRef} onNavigate={followSection} /></Suspense>}
       <main id="main-content" tabIndex={-1}>
         <section className="bridal-hero" aria-labelledby="gallery-heading" onFocusCapture={(event) => {
           if (!event.target.closest(".silk-motion-toggle")) hero.setPaused(true);

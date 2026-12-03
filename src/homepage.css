@@ -768,6 +768,19 @@ body:has(#root:empty + #catalog-startup) {
   scrollbar-color: var(--ink-band-muted, #C7C3BC) var(--ink-band-surface, #181716);
 }
 
+@media (any-pointer: fine) {
+  .portrait-rail figure { cursor: grab; }
+  .portrait-rail[data-mouse-scroll="drag"] { cursor: grabbing; user-select: none; }
+  .portrait-rail[data-mouse-scroll="drag"] figure { cursor: inherit; }
+}
+.portrait-rail[data-mouse-scroll] { scroll-snap-type: none; }
+
+.portfolio-gallery { position: relative; }
+.arc-gallery-canvas { position: absolute; inset: 0 0 auto; width: 100%; pointer-events: none; }
+.portrait-rail img[data-arc-texture] { opacity: 0; }
+.portfolio-gallery:has(.portrait-rail:focus-visible) .arc-gallery-canvas { visibility: hidden; }
+.portfolio-gallery .portrait-rail:focus-visible img[data-arc-texture] { opacity: 1; }
+
 .client-app .portrait-rail:focus-visible {
   outline: 2px solid var(--ink-band-text, #FAF9F7);
   outline-offset: -3px;

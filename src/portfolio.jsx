@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import EditorialHeading from "./editorial-heading.jsx";
 import { ArrowLeft, ArrowRight } from "./icons.jsx";
 import { t } from "./i18n.jsx";
+import usePortraitDrag from "./portrait-drag.js";
 
 const portraits = [
   { key: "the-bride", title: "The Bride", alt: "Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" },
@@ -14,7 +15,7 @@ const portraits = [
   { key: "final-touch", title: "The final touch", alt: "A brush applying the finishing touches to luminous makeup" },
 ];
 
-export function Portrait({ name, alt, hero = false, eager = false, size }) {
+export function Portrait({ name, alt, hero = false, eager = false, size, draggable }) {
   const bridal = hero || name === "the-bride";
   const image = <img
     className={hero ? "hero-image" : "portrait-image"}
@@ -22,6 +23,7 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
     src={`/looks/${name}-${hero ? 1920 : bridal ? 1365 : 853}.webp`}
     srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}${hero ? `, /looks/${name}-1920.webp 1920w, /looks/${name}-2560.webp 2560w` : ""}`}
     alt={t(alt)}
+    draggable={draggable}
     width={hero ? 1920 : bridal ? 2774 : 853}
     height={hero ? 2880 : bridal ? 4160 : 1280}
     loading={hero || eager ? "eager" : "lazy"}
@@ -40,8 +42,51 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
 
 export default function Portfolio() {
   const rail = useRef(null);
+  usePortraitDrag(rail);
   const [edges, setEdges] = useState({ start: true, end: false });
   const [ready, setReady] = useState(false);
+  const [Arc, setArc] = useState(null);
+  const arcFailed = useRef(false);
+  const disableArc = useCallback(() => {
+    arcFailed.current = true;
+    setArc(null);
+  }, []);
+
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: no-preference)");
+    const connection = navigator.connection;
+    const phone = matchMedia("(width < 768px)");
+    let observer;
+    let generation = 0;
+    function update() {
+      const current = ++generation;
+      observer?.disconnect();
+      const lowPowerPhone = phone.matches && (navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 4);
+      if (!media.matches || !window.WebGL2RenderingContext || connection?.saveData || lowPowerPhone || arcFailed.current) {
+        setArc(null);
+        return;
+      }
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        import("./components/ui/arc-gallery.tsx").then(({ default: Gallery }) => {
+          if (current === generation) setArc(() => Gallery);
+        }).catch(() => { if (current === generation) disableArc(); });
+      }, { rootMargin: "160px 0px" });
+      observer.observe(rail.current);
+    }
+    update();
+    phone.addEventListener("change", update);
+    media.addEventListener("change", update);
+    connection?.addEventListener("change", update);
+    return () => {
+      generation++;
+      observer?.disconnect();
+      phone.removeEventListener("change", update);
+      media.removeEventListener("change", update);
+      connection?.removeEventListener("change", update);
+    };
+  }, [disableArc]);
 
   useEffect(() => {
     const list = rail.current;
@@ -77,7 +122,7 @@ export default function Portfolio() {
     if (!list || list.children.length < 2) return;
     const step = list.children[1].offsetLeft - list.children[0].offsetLeft;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    list.scrollBy({ left: direction * step, behavior: reduced || immediate ? "instant" : "smooth" });
+    list.scrollBy({ left: direction * step, behavior: reduced || navigator.connection?.saveData || immediate ? "instant" : "smooth" });
   }
 
   function browseWithKeys(event) {
@@ -108,14 +153,17 @@ export default function Portfolio() {
           <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event.detail === 0)}><ArrowRight size={20} aria-hidden="true" /></button>
         </div>
       </div>
-      <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
-        {portraits.map((portrait, index) => <li key={portrait.key}>
-          <figure>
-            <Portrait name={portrait.key} alt={portrait.alt} eager={ready} />
-            <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
-          </figure>
-        </li>)}
-      </ul>
+      <div className="portfolio-gallery">
+        <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
+          {portraits.map((portrait, index) => <li key={portrait.key}>
+            <figure>
+              <Portrait name={portrait.key} alt={portrait.alt} eager={ready} draggable={false} />
+              <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
+            </figure>
+          </li>)}
+        </ul>
+        {Arc && <Arc rail={rail} onFailure={disableArc} />}
+      </div>
       <p className="portfolio-footnote"><span>byriendiaa</span><span>{t("Swipe or use the arrows to explore")}</span></p>
     </div>
   </section>;
