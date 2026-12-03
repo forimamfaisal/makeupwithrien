@@ -1769,9 +1769,11 @@ test("transport edits leave invoices without tracked transport unchanged", async
 });
 
 test("Studio confirms and edits off-grid bookings using the actual makeup interval and buffer", async () => {
-  const { data: { services, today, settings } } = await request("/studio");
+  const { data: { services, today, settings, bookings: existingBookings, blockedDates } } = await request("/studio");
   const service = services.find((item) => item.active && item.duration === 120);
-  const date = addDays(today, 81);
+  const occupiedDates = new Set([...blockedDates, ...existingBookings.map((booking) => booking.date)]);
+  let date = addDays(today, 81);
+  while (occupiedDates.has(date)) date = addDays(date, 1);
   const { hoursStart, hoursEnd, openDays, bufferMinutes } = settings;
   const details = {
     service_id: service.id, quoted_price: service.price, date,
