@@ -1425,6 +1425,9 @@ function BookingEditor({ booking, data, action, onClose }) {
                 value={transport} onChange={(e) => setTransport(e.target.value)} disabled={quoteLocked || busy} />
             </div>
             {paid && <p className="field-hint">The package, pax and transport fee cannot be changed after a payment is recorded.</p>}
+            {!quoteLocked && linked?.transport_fee === null && (
+              <p className="field-hint">This invoice predates automatic pricing. Booking edits do not change its total. Any price correction must be made separately on the invoice.</p>
+            )}
             <BookingLocationFields
               location={location}
               onChange={(field, value) =>

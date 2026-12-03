@@ -1701,7 +1701,7 @@ test("Studio transport quotes create and sync one invoice without changing recor
   assert.equal(publicInvoice.booking_status, "confirmed");
 });
 
-test("transport edits preserve a negotiated invoice's base price and description", async () => {
+test("transport edits leave invoices without tracked transport unchanged", async () => {
   const { data: { services, today } } = await request("/studio");
   const service = services.find((item) => item.active);
   let date, time;
@@ -1729,13 +1729,15 @@ test("transport edits preserve a negotiated invoice's base price and description
   const read = async () => (await request(`/invoice/${token}`, undefined, "GET", false)).data.invoice;
   assert.equal((await edit(35000)).res.status, 200);
   const pending = await read();
-  assert.deepEqual([pending.amount, pending.description, pending.transport_fee], [basePrice + 35000, description, 35000]);
+  assert.deepEqual([pending.amount, pending.description, pending.transport_fee], [basePrice, description, null]);
   assert.equal((await request(`/bookings/${bookingId}`, { status: "confirmed", date, time }, "PATCH")).res.status, 200);
   for (const fee of [65000, 0]) {
     assert.equal((await edit(fee)).res.status, 200);
     const invoice = await read();
     assert.deepEqual([invoice.id, invoice.amount, invoice.description, invoice.transport_fee],
-      [billed.data.id, basePrice + fee, description, fee]);
+      [billed.data.id, basePrice, description, null]);
+    const { data: { bookings } } = await request("/studio");
+    assert.equal(bookings.find((b) => b.id === bookingId).transport_fee, fee);
   }
 });
 
