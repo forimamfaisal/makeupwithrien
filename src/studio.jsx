@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail, Ellipsis, Trash2 } from "lucide-react";
-import { bookingMessage, clientLanguage, clientText } from "./i18n.jsx";
+import { bookingMessage, clientLanguage, clientText, t } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
 import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { calendarDetails } from "../shared/booking-calendar.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
+import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
@@ -974,7 +974,7 @@ function tomorrowReminders(data) {
 }
 
 function paymentReminderLink(phone, amount, currency, bankDetails, isDeposit) {
-  const text = paymentReminderText(money(amount, currency), bankDetails, isDeposit);
+  const text = paymentReminderText(money(amount, currency, "id-ID"), bankDetails, isDeposit);
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
@@ -1459,17 +1459,17 @@ function BookingEditor({ booking, data, action, onClose }) {
 }
 function reminderLink(b, s, tomorrow) {
   const text = appointmentReminderText({
-    name: b.name, service: b.service_name,
-    schedule: `${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}`,
+    name: b.name, service: t(b.service_name, "id"),
+    schedule: `${indonesianDateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}`,
     address: b.address, mapsUrl: b.maps_url, ref: b.id, tomorrow,
   });
   return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text)}`;
 }
 function bookingContactLink(b, timezone) {
-  const connector = clientLanguage === "id" ? " pukul " : " ";
+  const isIndonesian = clientLanguage === "id";
   const text = bookingFollowUpText({
     client: b.name, service: clientText(b.service_name),
-    schedule: `${b.date}${connector}${b.time} ${timezoneLabel(timezone)}`,
+    schedule: `${isIndonesian ? indonesianDateLabel(b.date) + " pukul " : b.date + " "}${b.time} ${timezoneLabel(timezone)}`,
     ref: b.id, status: b.status,
   }, clientLanguage);
   return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text)}`;
@@ -2268,16 +2268,16 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
   );
 }
 function invoiceWhatsAppText(i, s) {
-  const connector = clientLanguage === "id" ? " pukul " : " ";
+  const isIndonesian = clientLanguage === "id";
+  const amount = (value) => money(value, s.currency, isIndonesian ? "id-ID" : undefined);
   return invoiceDraftText({
     client: i.client, studio: s.businessName, ref: i.id,
     items: clientText(i.description),
     schedule: i.appointment_date && i.appointment_time
-      ? `${i.appointment_date}${connector}${i.appointment_time} ${timezoneLabel(s.timezone)}`
+      ? `${isIndonesian ? indonesianDateLabel(i.appointment_date) + " pukul " : i.appointment_date + " "}${i.appointment_time} ${timezoneLabel(s.timezone)}`
       : "",
-    total: money(i.amount, s.currency), paid: money(i.paid, s.currency),
-    balance: money(i.amount - i.paid, s.currency),
-    due: i.due ? dateLabel(i.due, { year: "numeric" }) : "",
+    total: amount(i.amount), paid: amount(i.paid), balance: amount(i.amount - i.paid),
+    due: isIndonesian ? indonesianDateLabel(i.due) : i.due ? dateLabel(i.due, { year: "numeric" }) : "",
     bank: i.bank_details, status: i.booking_status, url: `${location.origin}/invoice/${i.token}`,
   }, clientLanguage, invoiceCancellationNotice);
 }

@@ -3,7 +3,7 @@ import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRig
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { offsetBookingTime } from "./studio-booking-time.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
+import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
 
 export function BookingModal({
   service: initialService,
@@ -252,7 +252,7 @@ export function BookingModal({
             {validWhatsApp(s.phone) && (
               <a
                 className="button secondary full"
-                href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(bookingMessage("quoteRequest", { studio: s.businessName, service: t(service.name), date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
+                href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(bookingMessage("quoteRequest", { studio: s.businessName, service: t(service.name), date: clientLocale === "id-ID" ? indonesianDateLabel(date) : date, time, zone: timezoneLabel(s.timezone), name: details.name, ref: result.id }))}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -388,7 +388,7 @@ export function BookingModal({
                   className="button secondary"
                   target="_blank"
                   rel="noreferrer"
-                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.", { studio: s.businessName, count: partySize, service: t(service.name), date, ready: readyBy ? `${readyBy} ${timezoneLabel(s.timezone)}` : t("(please discuss)") }))}`}
+                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.", { studio: s.businessName, count: partySize, service: t(service.name), date: clientLocale === "id-ID" ? indonesianDateLabel(date) : date, ready: readyBy ? `${readyBy} ${timezoneLabel(s.timezone)}` : t("(please discuss)") }))}`}
                 >
                   Ask for a group quote
                 </a>

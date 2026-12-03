@@ -75,6 +75,9 @@ async function startStudio(t, env = {}) {
 
 const addDays = (date, days) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+const draftDate = (date) => new Intl.DateTimeFormat("id-ID", {
+  year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+}).format(new Date(date));
 const saveShot = async (page, name, options = {}) => {
   if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`), ...options });
 };
@@ -612,6 +615,7 @@ test("browser booking and Studio regressions", {
   t.after(() => browser.close());
   const day = addDays(publicData.today, 8);
   const service = publicData.services[0];
+  const indonesianServiceName = service.name.replace("Makeup Only", "Makeup saja");
 
   async function newPage(width, options = {}) {
     const context = await browser.newContext({
@@ -1836,6 +1840,13 @@ test("browser booking and Studio regressions", {
         await partySize.selectOption("5+");
         await dialog.locator(".booking-package-details summary").click();
         assert.ok(await dialog.locator(".booking-description").isVisible(), "group inquiry preserves the supplied package copy");
+        if (locale === "id") {
+          await dialog.getByLabel("Tanggal acara", { exact: true }).fill(day);
+          const link = dialog.getByRole("link", { name: "Minta penawaran grup" });
+          const draft = new URL(await link.getAttribute("href")).searchParams.get("text");
+          assert.ok(draft.includes("grup 5+ orang"));
+          assert.ok(draft.includes(`*Tanggal:* ${draftDate(day)}`));
+        }
         assert.equal(await dialog.locator("#booking-request").isVisible(), false);
         assert.equal(await dialog.getByRole("button", { name: next }).isVisible(), false);
         await partySize.selectOption("1");
@@ -2796,7 +2807,8 @@ test("browser booking and Studio regressions", {
           { ...job, id: "test-deadline", name: "TEST Deadline", date: addDays(data.today, 7) },
           { ...job, id: "test-near-term", name: "TEST Near-term", date: addDays(data.today, 6) },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
-          { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
+          { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1),
+            party_size: 2, service_name: `${service.name} · 2 people` },
           { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
         ];
         data.invoices = [
@@ -2838,6 +2850,9 @@ test("browser booking and Studio regressions", {
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");
       assert.match(destination.searchParams.get("text"), /Halo kak TEST Tomorrow.*besok/);
+      assert.ok(destination.searchParams.get("text").includes(`*Paket:* ${indonesianServiceName} · 2 orang`));
+      const { today } = await (await page.request.get(base + "/api/studio")).json();
+      assert.ok(destination.searchParams.get("text").includes(`*Jadwal:* ${draftDate(addDays(today, 1))} pukul 09:30 WIB (Jakarta)`));
       for (const [name, recipient, amount, label, request, transfer] of [
         ["TEST Balance", "6281300000000", 500000, "Sisa tagihan", "pelunasan", "TEST Bank A\nReference: 00000001"],
         ["TEST Deposit", "6281200000000", 400000, "DP", "pembayaran DP", "TEST Bank B\nReference: 00000002"],
@@ -2961,7 +2976,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       const destination = new URL(popup.url());
       assert.equal(destination.origin + destination.pathname, "https://wa.me/6281200000000");
       const draft = destination.searchParams.get("text");
-      for (const detail of ["TEST Sari", service.name, "07:00 WIB (Jakarta)", "TEST makeup address", "Persiapan", firstId]) {
+      for (const detail of ["TEST Sari", indonesianServiceName, "07:00 WIB (Jakarta)", "TEST makeup address", "Persiapan", firstId]) {
         assert.ok(draft.includes(detail), detail);
       }
       assert.ok(!draft.includes("TEST private booking note"));
@@ -3022,6 +3037,10 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       await client.getByText(appointmentTime, { exact: false }).waitFor();
       const contact = new URL(await client.getByRole("link", { name: "Contact studio" }).getAttribute("href"));
       assert.ok(contact.searchParams.get("text").includes(appointmentTime));
+      await client.goto(`${base}/booking/${bookingToken}?lang=id`);
+      const help = new URL(await client.getByRole("link", { name: "Hubungi studio" }).getAttribute("href")).searchParams.get("text");
+      assert.ok(help.includes(`*Paket:* ${indonesianServiceName}`));
+      assert.ok(help.includes(`*Jadwal:* ${draftDate(date)} pukul ${appointmentTime}`));
       const invoice = await studio.request.post(base + "/api/invoices", { data: {
         booking_id: bookingId, client: name, phone, description: service.name,
         amount: service.price, paid: 100000, date: publicData.today, due: date,
@@ -3110,6 +3129,21 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
         assert.equal(draft.includes(bankDetails), !cancelled, status);
         assert.equal(/^\*Balance due:\* /m.test(draft), !cancelled, status);
         assert.equal(/^\*Due:\* /m.test(draft), !cancelled, status);
+        if (status === "confirmed") {
+          await studio.goto(base + "/studio");
+          await studio.getByRole("button", { name: /^Bookings/ }).click();
+          const row = studio.locator(".booking-row").filter({ hasText: name });
+          const followUp = new URL(await row.locator(".booking-card-contact a[href^='https://wa.me/']").getAttribute("href")).searchParams.get("text");
+          assert.ok(followUp.includes(`*Jadwal:* ${draftDate(date)} pukul ${appointmentTime}`));
+          await studio.getByRole("button", { name: "Invoices", exact: true }).click();
+          await studio.getByRole("button", { name, exact: true }).click();
+          await dialog.getByRole("button", { name: "Open in WhatsApp" }).click();
+          const indonesian = new URL(await studio.evaluate(() => window.invoiceDraftUrl)).searchParams.get("text");
+          const due = invoices.find((item) => item.id === invoiceId).due;
+          assert.ok(indonesian.includes(`*Jatuh tempo:* ${draftDate(due)}`));
+          assert.ok(indonesian.includes(`*Jadwal:* ${draftDate(date)} pukul ${appointmentTime}`));
+          assert.match(indonesian, /\*Sudah dibayar:\* Rp\s100\.000/);
+        }
       }
     } finally {
       await Promise.all([studio.context().close(), client.context().close()]);

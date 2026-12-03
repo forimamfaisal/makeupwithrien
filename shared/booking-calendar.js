@@ -1,4 +1,5 @@
 import { DEFAULT_STUDIO_TIMEZONE } from "./studio-time.js";
+import { indonesianPackageLabel } from "./message-values.js";
 
 const encoder = new TextEncoder();
 const text = (value) => value
@@ -58,7 +59,7 @@ export function studioInterval(date, startMinute, duration, formatter) {
 
 export function calendarDetails(booking, timezone) {
   const description = [
-    ["Paket", booking.service_name],
+    ["Paket", indonesianPackageLabel(booking.service_name)],
     ["Selesai paling lambat", booking.ready_by && `${booking.ready_by} ${timezone === DEFAULT_STUDIO_TIMEZONE ? "WIB" : timezone}`],
     ["Patokan", booking.patokan],
     ["Maps", booking.maps_url],

@@ -23,20 +23,21 @@ export async function api(path, body, method = "POST", signal) {
     throw new Error(data.error || "Something went wrong. Please try again.");
   return data;
 }
-export const money = (value, currency = "IDR") =>
-  new Intl.NumberFormat(currency === "IDR" ? "id-ID" : "en-US", {
+export const money = (value, currency = "IDR", locale = currency === "IDR" ? "id-ID" : "en-US") =>
+  new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
     maximumFractionDigits: 0,
   })
     .format(value)
     .replace("IDR", "Rp");
-export const dateLabel = (date, options = {}) =>
-  new Date(date + "T12:00:00").toLocaleDateString(clientLocale, {
+export const dateLabel = (date, options = {}, locale = clientLocale) =>
+  new Date(date + "T12:00:00").toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     ...options,
   });
+export const indonesianDateLabel = (date) => date ? dateLabel(date, { year: "numeric" }, "id-ID") : "";
 export const timezoneLabel = (timezone = DEFAULT_STUDIO_TIMEZONE) =>
   ({
     "Asia/Makassar": "WITA (Makassar)",

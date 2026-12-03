@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, clientLocale, LanguagePicker, localize, t } from "./i18n.jsx";
-import { api, Badge, Button, dateLabel, durationLabel, Field, Logo, messageText, money, timezoneLabel, validWhatsApp, whatsapp } from "./ui-shared.jsx";
+import { api, Badge, Button, dateLabel, indonesianDateLabel, durationLabel, Field, Logo, messageText, money, timezoneLabel, validWhatsApp, whatsapp } from "./ui-shared.jsx";
 
 const copy = (en, id) => clientLocale === "id-ID" ? id : en;
 
@@ -275,7 +275,7 @@ export default function PublicBooking({ token }) {
               className="button"
               target="_blank"
               rel="noreferrer"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.", { studio: s.businessName, ref: b.id, service: t(b.service_name), date: clientLocale === "id-ID" ? indonesianDateLabel(b.date) : b.date, time: b.time, zone: timezoneLabel(s.timezone) }))}`}
             >
               Contact studio <MessageCircle size={16} aria-hidden="true" />
             </a>
