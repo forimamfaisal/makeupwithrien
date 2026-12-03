@@ -51,7 +51,7 @@ const messages = {
     requestReceived: "Terima kasih, {name}. Jadwal ini belum terkunci. Rien akan mengecek ketersediaan, lalu mengirim harga akhir dan biaya transport. Tunggu rincian dari Rien sebelum membayar.",
     ownerBookingSaved: "Pemesanan dan tagihan tersimpan. Catat pembayaran sebelum mengonfirmasi pemesanan.",
     pendingStatus: "Belum dikonfirmasi. Pengajuan yang belum dikonfirmasi kedaluwarsa setelah 24 jam.",
-    quoteRequest: "Halo {studio}, saya mengajukan {service} pada {date} pukul {time} {zone}. Nama saya {name}. Referensi: {ref}. Mohon cek jadwal dan kirim harga akhirnya. Saya mengerti Rien mengonfirmasi jadwal setelah menerima DP 50%, atau pelunasan untuk pemesanan kurang dari tujuh hari sebelum acara.",
+    quoteRequest: "Halo kak Rien, saya {name} mau konfirmasi pengajuan booking ya kak.\n\n*Paket:* {service}\n*Jadwal:* {date} pukul {time} {zone}\n*Ref:* {ref}\n\nMohon info ketersediaan jadwal dan total biaya termasuk transport ya kak. Saya sudah paham jadwal terkunci setelah DP 50% (atau pelunasan jika < H-7).\n\nTerima kasih!",
   },
 };
 

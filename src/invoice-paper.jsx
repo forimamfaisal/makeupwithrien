@@ -100,9 +100,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           </button>
           <span className="sr-only" role="status">{copyStatus}</span>
           <p className="small-copy">
-            After transferring, send your receipt with invoice {i.id} to the
-            studio. Payments are checked and recorded manually; the balance
-            updates after the studio records your payment.
+            {messageText("After transferring, send your receipt with invoice {id} to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.", { id: i.id })}
           </p>
           {validWhatsApp(s.phone) && (
             <a
@@ -118,7 +116,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
       )}
       <InvoicePaymentHistory payments={payments} currency={s.currency} heading={SectionHeading} />
       <div className="invoice-thanks">
-        Thank you for choosing {s.businessName}.<br />
+        {messageText("Thank you for choosing {businessName}.", { businessName: s.businessName })}<br />
         <small>{s.email || s.phone || s.location}</small>
       </div>
     </article>,

@@ -135,6 +135,18 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.deepEqual(await availability(4), []);
   assert.equal((await book(3, "10:00")).status, 409);
   assert.equal((await book(4, "10:00")).status, 409);
+  fake.busy.push({ start: instant(120, "10:00"), end: instant(120, "12:00") });
+  const distantSlots = await availability(120);
+  assert.ok(distantSlots.includes("07:30"));
+  assert.ok(!distantSlots.includes("10:00"));
+  assert.equal((await book(120, "10:00")).status, 409);
+  assert.ok(fake.calls.some(({ url, body }) => url === "/freeBusy" && body.timeMin < instant(120, "10:00") &&
+    body.timeMax > instant(120, "12:00")));
+  const beforeBatch = fake.calls.length;
+  const farWeek = await (await request(`/availability?service=${service.id}&date=${date(118)}&days=7`)).json();
+  assert.deepEqual(farWeek.days[date(120)].slots, distantSlots);
+  assert.ok(farWeek.days[date(121)].slots.includes("10:00"));
+  assert.equal(fake.calls.slice(beforeBatch).filter(({ url }) => url === "/freeBusy").length, 1);
   const blocked = await status(collision, "confirmed");
   assert.equal(blocked.status, 409);
   assert.match((await blocked.json()).error, /Google Calendar shows her busy/);
@@ -183,11 +195,14 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.equal(fake.events.size, 1);
   const [eventId] = fake.events.keys();
   const event = fake.events.get(eventId);
-  assert.equal(event.summary, service.name + " — TEST Calendar");
-  assert.equal(event.description, "TEST note\nBlue gate");
+  assert.equal(event.summary, "1 pax TEST Calendar");
+  assert.equal(event.description, `Paket: ${service.name}\nPatokan: Blue gate\nCatatan: TEST note`);
   assert.equal(event.location, "TEST Studio");
   assert.deepEqual(event.start, { dateTime: instant(5, "10:00"), timeZone: settings.timezone });
   assert.equal(event.end.dateTime, instant(5, "12:00"));
+  db.prepare("UPDATE bookings SET ready_by='17:00' WHERE id=?").run(booking.id);
+  assert.equal((await owner("/google/sync", { method: "POST" })).status, 200);
+  assert.match(fake.events.get(eventId).description, /\nSelesai jam: 17:00 WIB\n/);
   const changes = "/booking/" + booking.token + "/change-requests";
   const propose = (days, time) => request(changes, { method: "POST", body: { kind: "reschedule", date: date(days), time } });
   assert.equal((await propose(4, "10:00")).status, 409);

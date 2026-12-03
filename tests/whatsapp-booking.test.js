@@ -198,6 +198,8 @@ Pax : ${pax}
 : ${retouch}`;
   assert.equal(parse(snippet("The Graduate", "satu", "-", "iya")).fields.serviceId?.value, String(services[7].id));
   assert.equal(parse(snippet(services[0].name, 1, "", "ya")).fields.serviceId?.value, String(services[1].id));
+  assert.match(parse(snippet(services[0].name, 1, "ya", "-")).fields.notes.value,
+    /Hairdo \/ Hijabdo: ya \(add-on stylist bridal terpisah; konfirmasi & hitung biaya tersendiri\)/);
   const partial = parse(snippet("The Graduate", 2, 1, "tidak")).fields;
   assert.deepEqual(partial.serviceId, { check: "Check: confirm the package and add-ons", message: 1 });
   assert.match(partial.notes.value, /Hairdo \/ Hijabdo: 1/);

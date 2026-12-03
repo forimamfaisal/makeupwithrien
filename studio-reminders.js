@@ -17,24 +17,23 @@ export function selectReminders({ bookings, invoices, today, tomorrow }) {
   return { jobs: tomorrowJobs(bookings, tomorrow), deposits, balances, shortNotice };
 }
 
-const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
 const short = (value, max) => Array.from((value || "").replace(/\s+/g, " ").trim()).slice(0, max).join("");
 
 export function reminderMessage({ jobs, deposits, balances, shortNotice }, tomorrow, currency = "IDR") {
   if (!(jobs.length || deposits.length || balances.length || shortNotice.length)) return null;
   const title = [
-    jobs.length && "Tomorrow: " + plural(jobs.length, "job"),
-    deposits.length && deposits.length + " DP unpaid",
-    shortNotice.length && shortNotice.length + " short-notice unpaid",
-    balances.length && balances.length + " due H-7",
+    jobs.length && "Besok: " + jobs.length + " jadwal",
+    deposits.length && deposits.length + " belum DP",
+    shortNotice.length && shortNotice.length + " mendadak belum lunas",
+    balances.length && balances.length + " pelunasan H-7",
   ].filter(Boolean).join(" · ");
   const lines = jobs.slice(0, 8).map(({ time, name, patokan }) =>
     [time, short(name, 30).split(" ")[0], short(patokan, 36)].filter(Boolean).join(" · "));
-  if (jobs.length > lines.length) lines.push("+" + plural(jobs.length - lines.length, "more job") + " in Studio");
+  if (jobs.length > lines.length) lines.push("+" + (jobs.length - lines.length) + " jadwal lagi di Studio");
   if (shortNotice.length) lines.push(new Intl.NumberFormat("id-ID", {
     style: "currency", currency, maximumFractionDigits: 0,
-  }).format(shortNotice.reduce((total, { outstanding }) => total + outstanding, 0)) + " outstanding on short-notice bookings.");
-  if (deposits.length || balances.length || shortNotice.length) lines.push("Open Studio to review payments.");
+  }).format(shortNotice.reduce((total, { outstanding }) => total + outstanding, 0)) + " belum lunas (jadwal < H-7).");
+  if (deposits.length || balances.length || shortNotice.length) lines.push("Buka Studio untuk cek pembayaran.");
   return {
     title,
     body: lines.join("\n"),

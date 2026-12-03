@@ -81,8 +81,9 @@ const saveShot = async (page, name, options = {}) => {
 
 const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
 
-test("only the legacy default booking note is normalized", () => {
+test("only legacy default booking notes are normalized", () => {
   assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
+  assert.equal(currentBookingNote("Rien mengonfirmasi jadwal setelah menerima DP 50%. Pemesanan kurang dari tujuh hari sebelum acara wajib lunas. Pelunasan maksimal H-7. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist."), bookingPolicy);
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
 });
 
@@ -586,7 +587,7 @@ test("Studio can invoice a completed booking from Today", {
   const fullAmount = new Intl.NumberFormat("id-ID").format(service.price + 25000);
   assert.match(await followUp.innerText(), /Balance due/);
   const draft = new URL(await followUp.getByRole("link", { name: "WhatsApp draft for TEST Completed booking" }).getAttribute("href"));
-  assert.ok(draft.searchParams.get("text").includes(`Amount Due: Rp${fullAmount}`));
+  assert.ok(draft.searchParams.get("text").replace(/\s/g, "").includes(`*Totaltagihan:*Rp${fullAmount}`));
   await page.getByRole("button", { name: "View invoice for TEST Completed booking" }).click();
   const summary = page.getByRole("region", { name: "Invoice summary" });
   await summary.getByRole("button", { name: "Record payment" }).waitFor();
@@ -1657,6 +1658,28 @@ test("browser booking and Studio regressions", {
       await dialog.getByText("Package details", { exact: true }).click();
       await dialog.getByLabel("Choose your package").selectOption(String(edited.id));
       assert.ok(await dialog.getByText(customCopy, { exact: true }).isVisible());
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("client can select a date and navigate the week beyond 90 days", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base + "/?lang=en");
+      await page.locator(".service-group-book").first().click();
+      const dialog = page.getByRole("dialog");
+      const date = dialog.getByLabel("Or choose another date");
+      assert.equal(await date.getAttribute("max"), null);
+      await date.fill(addDays(publicData.today, 91));
+      const nextWeek = dialog.getByRole("button", { name: /Later dates/ });
+      assert.ok(await nextWeek.isEnabled());
+      await nextWeek.click();
+      const firstDate = dialog.locator(".date-button").first();
+      assert.ok(await firstDate.isEnabled());
+      await firstDate.click();
+      assert.equal(await date.inputValue(), addDays(publicData.today, 98));
+      await dialog.locator(".time-button").first().waitFor();
     } finally {
       await page.context().close();
     }
@@ -2812,21 +2835,21 @@ test("browser booking and Studio regressions", {
       const draft = page.getByRole("link", { name: "WhatsApp reminder for TEST Tomorrow" });
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");
-      assert.match(destination.searchParams.get("text"), /Halo TEST Tomorrow/);
+      assert.match(destination.searchParams.get("text"), /Halo kak TEST Tomorrow.*besok/);
       for (const [name, recipient, amount, transfer] of [
-        ["TEST Balance", "6281300000000", "Rp500.000", "Pelunasan transfer ke TEST Bank A\nReference: 00000001. "],
-        ["TEST Deposit", "6281200000000", "Rp400.000", "Pelunasan transfer ke TEST Bank B\nReference: 00000002. "],
-        ["TEST Near-term", "6281200000000", "Rp600.000", ""],
-        ["TEST Overdue", "6281200000000", "Rp900.000", ""],
+        ["TEST Balance", "6281300000000", 500000, "TEST Bank A\nReference: 00000001"],
+        ["TEST Deposit", "6281200000000", 400000, "TEST Bank B\nReference: 00000002"],
+        ["TEST Near-term", "6281200000000", 600000, ""],
+        ["TEST Overdue", "6281200000000", 900000, ""],
       ]) {
         const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
         const url = new URL(await link.getAttribute("href"));
         assert.equal(url.origin + url.pathname, `https://wa.me/${recipient}`);
         assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
 
-Amount Due: ${amount}
+*Total tagihan:* ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)}
 
-${transfer}Terima kasih dear🤍`);
+${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`);
         assert.ok((await link.boundingBox()).height >= 44);
       }
       const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });
@@ -3057,6 +3080,7 @@ ${transfer}Terima kasih dear🤍`);
           const calendarDay = date.replaceAll("-", "");
           assert.equal(calendar.searchParams.get("ctz"), "Asia/Jakarta");
           assert.equal(calendar.searchParams.get("dates"), `${calendarDay}T040000/${calendarDay}T060000`);
+          assert.equal(calendar.searchParams.get("text"), `1 pax ${name}`);
           const reminder = new URL(await row.getByRole("link", { name: "WhatsApp reminder" }).getAttribute("href"));
           assert.ok(reminder.searchParams.get("text").includes(appointmentTime));
         }
@@ -3081,8 +3105,8 @@ ${transfer}Terima kasih dear🤍`);
         assert.equal(draft.includes(policy), showPolicy, status);
         assert.equal(draft.includes("Please do not make a payment for this invoice."), cancelled, status);
         assert.equal(draft.includes(bankDetails), !cancelled, status);
-        assert.equal(/^Balance due: /m.test(draft), !cancelled, status);
-        assert.equal(/^Due: /m.test(draft), !cancelled, status);
+        assert.equal(/^\*Balance due:\* /m.test(draft), !cancelled, status);
+        assert.equal(/^\*Due:\* /m.test(draft), !cancelled, status);
       }
     } finally {
       await Promise.all([studio.context().close(), client.context().close()]);

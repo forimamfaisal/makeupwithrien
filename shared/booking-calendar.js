@@ -56,15 +56,25 @@ export function studioInterval(date, startMinute, duration, formatter) {
   return [start, end > start ? end : start + duration * 60000];
 }
 
+export function calendarDetails(booking, timezone) {
+  const description = [
+    ["Paket", booking.service_name],
+    ["Selesai jam", booking.ready_by && `${booking.ready_by} ${timezone === DEFAULT_STUDIO_TIMEZONE ? "WIB" : timezone}`],
+    ["Patokan", booking.patokan],
+    ["Maps", booking.maps_url],
+    ["Catatan", booking.notes],
+  ].filter(([, value]) => value?.trim()).map(([label, value]) => `${label}: ${value.trim()}`).join("\n");
+  return {
+    summary: `${booking.party_size || 1} pax ${booking.name}${/\bretouch\b/i.test(booking.service_name) ? " (retouch)" : ""}`,
+    description,
+    location: booking.address || booking.maps_url,
+  };
+}
+
 export function calendarEvent(booking, formatter) {
   const startMinute = Number(booking.time.slice(0, 2)) * 60 + Number(booking.time.slice(3));
   const [start, end] = studioInterval(booking.date, startMinute, booking.duration, formatter);
-  return {
-    start, end,
-    summary: booking.service_name + " — " + booking.name,
-    description: [booking.notes, booking.patokan, booking.maps_url].filter(Boolean).join("\n"),
-    location: booking.address || booking.maps_url,
-  };
+  return { start, end, ...calendarDetails(booking, formatter.resolvedOptions().timeZone) };
 }
 
 export function bookingCalendar(bookings, settings) {
@@ -74,7 +84,7 @@ export function bookingCalendar(bookings, settings) {
     "VERSION:2.0",
     "PRODID:-//byriendiaa//Studio Bookings//EN",
     "CALSCALE:GREGORIAN",
-    "X-WR-CALNAME:" + text(settings.businessName + " · Bookings"),
+    "X-WR-CALNAME:" + text(settings.businessName + " · Jadwal"),
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     "X-PUBLISHED-TTL:PT1H",
   ];

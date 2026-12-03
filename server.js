@@ -105,6 +105,10 @@ if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name ===
   const calendarMigration = readFileSync(join(root, "migrations/0004_booking_calendar.sql"), "utf8");
   db.exec(`BEGIN; ${calendarMigration} COMMIT;`);
 }
+if (!db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name='bookings_calendar_revision_v2'").get()) {
+  const calendarDetailsMigration = readFileSync(join(root, "migrations/0015_booking_calendar_details.sql"), "utf8");
+  db.exec(`BEGIN; ${calendarDetailsMigration} COMMIT;`);
+}
 const columns = db
   .prepare("PRAGMA table_info(invoices)")
   .all()

@@ -380,7 +380,6 @@ export function BookingModal({
                 label="Event date"
                 type="date"
                 min={today}
-                max={addDays(today, 90)}
                 value={date}
                 onChange={(e) => chooseDate(e.target.value)}
               />
@@ -389,7 +388,7 @@ export function BookingModal({
                   className="button secondary"
                   target="_blank"
                   rel="noreferrer"
-                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready} {zone}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.", { studio: s.businessName, count: partySize, service: t(service.name), date, ready: readyBy || t("(please discuss)"), zone: timezoneLabel(s.timezone) }))}`}
+                  href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.", { studio: s.businessName, count: partySize, service: t(service.name), date, ready: readyBy ? `${readyBy} ${timezoneLabel(s.timezone)}` : t("(please discuss)") }))}`}
                 >
                   Ask for a group quote
                 </a>
@@ -426,7 +425,7 @@ export function BookingModal({
               <span>{timezoneLabel(s.timezone)}</span>
             </div>
             <div className="form-grid">
-              <Field label="Date" type="date" min={today} max={addDays(today, 90)} value={date}
+              <Field label="Date" type="date" min={today} value={date}
                 required onChange={(e) => chooseDate(e.target.value)} />
               <Field label="Ready by" type="time" required value={readyBy}
                 onChange={(e) => { setReadyBy(e.target.value); setError(""); }} />
@@ -460,7 +459,6 @@ export function BookingModal({
               <button
                 type="button"
                 className="text-button"
-                disabled={weekStart >= addDays(today, 84)}
                 onClick={() => setWeekStart(addDays(weekStart, 7))}
               >
                 Later dates <ChevronRight size={16} aria-hidden="true" />
@@ -484,7 +482,6 @@ export function BookingModal({
                       onClick={() => chooseDate(d)}
                       aria-pressed={d === date}
                       aria-label={status ? `${label}, ${status}` : label}
-                      disabled={d > addDays(today, 90)}
                     >
                       <span>
                         {dateLabel(d, { weekday: "short" }).split(",")[0].split(" ")[0]}
@@ -512,7 +509,6 @@ export function BookingModal({
               type="date"
               value={date}
               min={today}
-              max={addDays(today, 90)}
               onChange={(e) => {
                 const d = e.target.value;
                 if (d) {

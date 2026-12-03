@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
-import { addDays } from "../shared/studio-time.js";
 import { bookingMessage, clientLanguageQuery, clientLocale, LanguagePicker, localize, t } from "./i18n.jsx";
 import { api, Badge, Button, dateLabel, durationLabel, Field, Logo, messageText, money, timezoneLabel, validWhatsApp, whatsapp } from "./ui-shared.jsx";
 
@@ -65,7 +64,6 @@ function BookingChangeForm({ token, booking, today, timezone, onRequested }) {
                 type="date"
                 required
                 min={today}
-                max={addDays(today, 90)}
                 value={date}
                 disabled={submitting}
                 onChange={(event) => {
