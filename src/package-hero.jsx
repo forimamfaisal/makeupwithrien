@@ -84,19 +84,23 @@ export default function HeroPhotographs({ hero }) {
     previous.current = hero.current;
     if (old === hero.current || !hero.eligible || document.documentElement.dataset.input === "keyboard") return;
     const slides = photo.current.querySelectorAll(".hero-slide");
-    if (!slides[old] || !slides[hero.current]) return;
+    const outgoing = slides[old];
+    const incoming = slides[hero.current];
+    if (!outgoing || !incoming) return;
     let disposed = false;
     let animations = [];
     const stop = () => {
       disposed = true;
       animations.forEach((animation) => animation.cancel());
+      outgoing.style.removeProperty("opacity");
+      incoming.style.removeProperty("opacity");
     };
     import("motion/mini").then(({ animate }) => {
       if (disposed) return;
       const transition = { duration: 0.6, ease: [0.16, 1, 0.3, 1] };
       animations = [
-        animate(slides[old], { opacity: [1, 0] }, transition),
-        animate(slides[hero.current], { opacity: [0, 1] }, transition),
+        animate(outgoing, { opacity: [1, 0] }, { ...transition, onComplete: () => outgoing.style.removeProperty("opacity") }),
+        animate(incoming, { opacity: [0, 1] }, { ...transition, onComplete: () => incoming.style.removeProperty("opacity") }),
       ];
     }).catch(() => {});
     document.addEventListener("keydown", stop, { once: true });

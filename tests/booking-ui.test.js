@@ -920,6 +920,38 @@ test("desktop package hero progressively rotates real photographs and shares pau
   assert.deepEqual(extraHeroPhotos, [], "Phone never requests additional hero images");
 });
 
+test("the rotated desktop hero restores the Bride when rotation becomes unavailable", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  for (const stopRotation of [
+    (page) => page.emulateMedia({ reducedMotion: "reduce" }),
+    (page) => page.setViewportSize({ width: 760, height: 844 }),
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: "no-preference" });
+    try {
+      await page.goto(base + "/?lang=en");
+      const bride = page.locator('.hero-slide[data-photo="the-bride-portrait"]');
+      await bride.locator("img").waitFor();
+      await page.waitForFunction(() => {
+        const slide = document.querySelector('.hero-slide[data-photo="the-bride-portrait"]');
+        return slide.dataset.active === "false" && slide.getAnimations().length > 0;
+      });
+      await bride.evaluate((slide) => Promise.allSettled(slide.getAnimations().map(({ finished }) => finished)));
+      assert.equal(await bride.evaluate((slide) => getComputedStyle(slide).opacity), "0");
+      await stopRotation(page);
+      await page.getByRole("button", { name: "Pause animation", exact: true }).waitFor({ state: "detached" });
+      assert.equal(await page.locator(".hero-slide").count(), 1);
+      assert.equal(await bride.evaluate((slide) => getComputedStyle(slide).opacity), "1", "The only remaining photo is visible");
+    } finally {
+      await page.close();
+    }
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 180000,
