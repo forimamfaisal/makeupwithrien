@@ -59,7 +59,7 @@ export function studioInterval(date, startMinute, duration, formatter) {
 export function calendarDetails(booking, timezone) {
   const description = [
     ["Paket", booking.service_name],
-    ["Selesai jam", booking.ready_by && `${booking.ready_by} ${timezone === DEFAULT_STUDIO_TIMEZONE ? "WIB" : timezone}`],
+    ["Selesai paling lambat", booking.ready_by && `${booking.ready_by} ${timezone === DEFAULT_STUDIO_TIMEZONE ? "WIB" : timezone}`],
     ["Patokan", booking.patokan],
     ["Maps", booking.maps_url],
     ["Catatan", booking.notes],

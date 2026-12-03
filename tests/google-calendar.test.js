@@ -202,7 +202,8 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.equal(event.end.dateTime, instant(5, "12:00"));
   db.prepare("UPDATE bookings SET ready_by='17:00' WHERE id=?").run(booking.id);
   assert.equal((await owner("/google/sync", { method: "POST" })).status, 200);
-  assert.match(fake.events.get(eventId).description, /\nSelesai jam: 17:00 WIB\n/);
+  assert.match(fake.events.get(eventId).description, /\nSelesai paling lambat: 17:00 WIB\n/);
+  assert.equal(fake.events.get(eventId).end.dateTime, instant(5, "12:00"));
   const changes = "/booking/" + booking.token + "/change-requests";
   const propose = (days, time) => request(changes, { method: "POST", body: { kind: "reschedule", date: date(days), time } });
   assert.equal((await propose(4, "10:00")).status, 409);
