@@ -863,6 +863,47 @@ test("portfolio only loads the Arc near the rail and restores the strip if WebGL
   assert.ok(await rail.evaluate((node) => node.scrollLeft > 0));
 });
 
+test("desktop portrait dragging tracks the mouse and snaps after release without clicking", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await page.goto(base + "/?lang=en");
+  const rail = page.locator("#portrait-rail");
+  const image = rail.locator("img").first();
+  await image.scrollIntoViewIfNeeded();
+  if (await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true }))) {
+    await rail.locator("[data-arc-texture]").first().waitFor({ state: "attached" });
+  }
+  await rail.evaluate((node) => {
+    node.addEventListener("click", () => { node.dataset.clicked = "true"; });
+    node.addEventListener("dragstart", () => { node.dataset.nativeDrag = "true"; });
+  });
+  const box = await image.boundingBox();
+  const x = Math.round(box.x + box.width * 0.72);
+  const y = Math.round(box.y + box.height * 0.6);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 80, y, { steps: 4 });
+  const tracking = await rail.evaluate((node) => node.scrollLeft);
+  assert.ok(Math.abs(tracking - 80) <= 1, `Expected 80 px of scroll while dragging; got ${tracking}`);
+  await page.mouse.move(x - 150, y, { steps: 2 });
+  await page.mouse.up();
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#portrait-rail");
+    const next = node.children[1].offsetLeft - node.children[0].offsetLeft;
+    return node.scrollLeft >= next - 1 && getComputedStyle(node).scrollSnapType === "x mandatory";
+  });
+  assert.equal(await rail.getAttribute("data-native-drag"), null);
+  assert.equal(await rail.getAttribute("data-clicked"), null);
+  await page.mouse.click(x, y);
+  assert.equal(await rail.getAttribute("data-clicked"), "true");
+  await saveShot(page, "desktop-portrait-after-mouse-drag");
+});
+
 test("desktop package hero progressively rotates real photographs and shares pause", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 60000,

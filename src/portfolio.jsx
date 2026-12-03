@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import EditorialHeading from "./editorial-heading.jsx";
 import { ArrowLeft, ArrowRight } from "./icons.jsx";
 import { t } from "./i18n.jsx";
+import usePortraitDrag from "./portrait-drag.js";
 
 const portraits = [
   { key: "the-bride", title: "The Bride", alt: "Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya" },
@@ -14,7 +15,7 @@ const portraits = [
   { key: "final-touch", title: "The final touch", alt: "A brush applying the finishing touches to luminous makeup" },
 ];
 
-export function Portrait({ name, alt, hero = false, eager = false, size }) {
+export function Portrait({ name, alt, hero = false, eager = false, size, draggable }) {
   const bridal = hero || name === "the-bride";
   const image = <img
     className={hero ? "hero-image" : "portrait-image"}
@@ -22,6 +23,7 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
     src={`/looks/${name}-${hero ? 1920 : bridal ? 1365 : 853}.webp`}
     srcSet={`/looks/${name}-480.webp 480w, /looks/${name}-853.webp 853w${bridal ? `, /looks/${name}-1365.webp 1365w` : ""}${hero ? `, /looks/${name}-1920.webp 1920w, /looks/${name}-2560.webp 2560w` : ""}`}
     alt={t(alt)}
+    draggable={draggable}
     width={hero ? 1920 : bridal ? 2774 : 853}
     height={hero ? 2880 : bridal ? 4160 : 1280}
     loading={hero || eager ? "eager" : "lazy"}
@@ -40,6 +42,7 @@ export function Portrait({ name, alt, hero = false, eager = false, size }) {
 
 export default function Portfolio() {
   const rail = useRef(null);
+  usePortraitDrag(rail);
   const [edges, setEdges] = useState({ start: true, end: false });
   const [ready, setReady] = useState(false);
   const [Arc, setArc] = useState(null);
@@ -154,7 +157,7 @@ export default function Portfolio() {
         <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
           {portraits.map((portrait, index) => <li key={portrait.key}>
             <figure>
-              <Portrait name={portrait.key} alt={portrait.alt} eager={ready} />
+              <Portrait name={portrait.key} alt={portrait.alt} eager={ready} draggable={false} />
               <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
             </figure>
           </li>)}
