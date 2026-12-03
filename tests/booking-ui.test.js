@@ -902,6 +902,17 @@ test("desktop portrait dragging tracks the mouse and snaps after release without
   await page.mouse.click(x, y);
   assert.equal(await rail.getAttribute("data-clicked"), "true");
   await saveShot(page, "desktop-portrait-after-mouse-drag");
+
+  await rail.evaluate((node) => { node.scrollLeft = 0; });
+  const railBox = await rail.boundingBox();
+  const top = Math.ceil(railBox.y);
+  await page.mouse.move(x, top + 2);
+  await page.mouse.down();
+  await page.mouse.move(x - 2, top - 2);
+  await page.mouse.move(x - 80, top - 2, { steps: 4 });
+  const trackingOutside = await rail.evaluate((node) => node.scrollLeft);
+  assert.ok(Math.abs(trackingOutside - 80) <= 1, `Expected 80 px after leaving the rail before activation; got ${trackingOutside}`);
+  await page.mouse.up();
 });
 
 test("desktop package hero progressively rotates real photographs and shares pause", {

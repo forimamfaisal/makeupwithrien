@@ -31,6 +31,7 @@ export default function usePortraitDrag(rail) {
         samples: [{ x: event.clientX, time: event.timeStamp }],
       };
       stopCoast();
+      window.addEventListener("pointermove", track);
     }
 
     function track(event) {
@@ -50,6 +51,7 @@ export default function usePortraitDrag(rail) {
 
     function release(event) {
       if (pointer?.id !== event.pointerId) return;
+      window.removeEventListener("pointermove", track);
       const { samples } = pointer;
       pointer = undefined;
       if (!dragged || event.type !== "pointerup") {
@@ -104,7 +106,6 @@ export default function usePortraitDrag(rail) {
     }
 
     list.addEventListener("pointerdown", press);
-    list.addEventListener("pointermove", track);
     window.addEventListener("pointerup", release);
     window.addEventListener("pointercancel", release);
     list.addEventListener("lostpointercapture", release);
@@ -117,7 +118,7 @@ export default function usePortraitDrag(rail) {
       pointer = undefined;
       stopCoast();
       list.removeEventListener("pointerdown", press);
-      list.removeEventListener("pointermove", track);
+      window.removeEventListener("pointermove", track);
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
       list.removeEventListener("lostpointercapture", release);
