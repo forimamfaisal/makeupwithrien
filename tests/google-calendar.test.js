@@ -139,6 +139,27 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.equal(blocked.status, 409);
   assert.match((await blocked.json()).error, /Google Calendar shows her busy/);
 
+  const studioBook = (ready_by) => owner("/studio/bookings", { method: "POST", body: {
+    service_id: service.id, quoted_price: service.price, date: date(3), time: "08:20", ready_by,
+    name: "TEST Flexible Calendar", phone: "+620000000000", address: "TEST Studio",
+  } });
+  assert.equal((await studioBook("09:46")).status, 409);
+  const flexible = await studioBook("09:45");
+  assert.equal(flexible.status, 201);
+  const flexibleBooking = await flexible.json();
+  assert.equal((await status(flexibleBooking, "confirmed")).status, 200);
+  const [flexibleEventId] = fake.events.keys();
+  assert.equal(fake.events.get(flexibleEventId).start.dateTime, instant(3, "08:20"));
+  assert.equal(fake.events.get(flexibleEventId).end.dateTime, instant(3, "09:45"));
+  const editFlexible = (time, ready_by) => owner("/studio/bookings/" + flexibleBooking.id, {
+    method: "PATCH", body: { time, ready_by },
+  });
+  assert.equal((await editFlexible("08:15", "09:46")).status, 409);
+  assert.equal((await editFlexible("08:15", "09:40")).status, 200);
+  assert.equal(fake.events.get(flexibleEventId).start.dateTime, instant(3, "08:15"));
+  assert.equal(fake.events.get(flexibleEventId).end.dateTime, instant(3, "09:40"));
+  assert.equal((await status(flexibleBooking, "cancelled")).status, 200);
+
   const data = await (await owner("/studio")).json();
   assert.equal(data.google.connected, true);
   assert.ok(Date.parse(data.google.lastSyncedAt));
