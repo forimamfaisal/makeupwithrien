@@ -681,6 +681,16 @@ test("phone menu keeps every control in its vertical scroll area at 200% text si
         await document.fonts.ready;
       });
       await page.locator(".client-header .mobile-menu").click();
+      const wordmark = await page.locator(".client-header .logo").evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node.lastElementChild);
+        const lines = [...range.getClientRects()];
+        return { lines: lines.length, left: lines[0].left, right: lines.at(-1).right };
+      });
+      assert.equal(wordmark.lines, 1, `${width}px ${language}: wordmark wraps`);
+      const toggle = await page.locator(".client-header .mobile-menu").boundingBox();
+      assert.ok(wordmark.left >= 0 && wordmark.right <= toggle.x,
+        `${width}px ${language}: wordmark collides with menu button`);
       assert.ok(await page.locator(".client-header nav").evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
         `${width}px ${language}: menu requires horizontal scrolling`);
       for (const control of await page.locator(".client-header nav > a, .client-header nav .menu-language select").all()) {

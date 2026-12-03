@@ -291,6 +291,7 @@
 
 @media (max-width: 680px) {
   .client-app .client-header .language-picker select { font-size: 1rem; }
+  .client-app .client-header.container { padding-inline: min(var(--home-gutter), 7vw); }
   .client-app .client-header { min-height: 4.5rem; }
   .client-app .client-header .logo { font-size: 1.375rem; }
   .bridal-hero { min-height: max(38rem, 100svh); }

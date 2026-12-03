@@ -103,6 +103,7 @@ body:has(#root:empty + #catalog-startup) {
   letter-spacing: -0.025em;
   color: var(--home-ink);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .client-app .client-header :is(.logo-mark, .logo small) {
