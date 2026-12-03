@@ -111,8 +111,8 @@ test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send d
   assert.deepEqual(result.shortNotice, [{ outstanding: 1000 }, { outstanding: 1000 }]);
   assert.deepEqual(result.balances.map(({ id }) => id), ["h7"]);
   const message = reminderMessage(result, "2026-11-01");
-  assert.equal(message.title, "Tomorrow: 1 job · 1 DP unpaid · 2 short-notice unpaid · 1 due H-7");
-  assert.match(message.body, /^10:00 · Dita · TEST Park\nRp\s*2\.000 outstanding on short-notice bookings\.\nOpen Studio to review payments\.$/);
+  assert.equal(message.title, "Besok: 1 jadwal · 1 belum DP · 2 mendadak belum lunas · 1 pelunasan H-7");
+  assert.match(message.body, /^10:00 · Dita · TEST Park\nRp\s*2\.000 belum lunas \(jadwal < H-7\)\.\nBuka Studio untuk cek pembayaran\.$/);
   assert.equal(message.section, "jobs");
   assert.equal(message.targetDate, "2026-11-01");
 });

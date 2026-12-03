@@ -194,7 +194,8 @@ test("a fresh catalog matches Rien's packages and public studio defaults", async
   const availability = async (days) =>
     (await request(`/availability?service=${services[0].id}&date=${addDays(today, days)}`)).data;
   assert.ok((await availability(90)).slots.includes("04:00"));
-  assert.equal((await availability(91)).reason, "Bookings open up to 90 days ahead.");
+  assert.ok((await availability(91)).slots.includes("04:00"));
+  assert.ok((await availability(366)).slots.includes("04:00"));
   const batch = await request(`/availability?service=${services[0].id}&date=${today}&days=7`);
   assert.equal(batch.res.status, 200);
   assert.equal(Object.keys(batch.data.days).length, 7);
@@ -335,7 +336,8 @@ test("private booking calendar persists, updates events and revokes rotated URLs
   assert.ok(before.includes("SEQUENCE:1\r\n"));
   assert.ok(before.includes("STATUS:CONFIRMED\r\n"));
   assert.ok(before.includes("LOCATION:TEST Location\r\n"));
-  assert.ok(before.includes("DESCRIPTION:TEST Notes\r\n"));
+  assert.ok(before.includes("SUMMARY:1 pax TEST Calendar\r\n"));
+  assert.ok(before.replaceAll("\r\n ", "").includes(`DESCRIPTION:Paket: ${service.name}\\nCatatan: TEST Notes\r\n`));
   if (testWorker) {
     assert.match(id, /^BK-[A-F0-9]{8}$/);
     runLocalD1("execute", "makeup-with-rien", "--command", `UPDATE bookings SET time='12:00' WHERE id='${id}'`);
@@ -700,7 +702,7 @@ test("client change requests require the private link and studio review", async 
     return result.data;
   }
   const original = await openSlot(30);
-  const target = await openSlot(40);
+  const target = await openSlot(120);
   const booked = await book(original);
   const link = `/booking/${booked.token}`;
   const submit = (payload) => request(link + "/change-requests", payload, "POST", false);
@@ -1061,7 +1063,8 @@ test("booking links are private, group slots require a quote, stale quotes are r
   assert.equal(expiredInvoice.invoice.bank_details, null);
   assert.equal(expiredInvoice.invoice.paid, paid);
   assert.deepEqual(expiredInvoice.payments, pendingInvoice.payments);
-  const { data: { invoices: updatedInvoices } } = await request("/studio");
+  const { data: { invoices: updatedInvoices, bookings: updatedBookings } } = await request("/studio");
+  assert.match(updatedBookings.find((item) => item.id === booked.id).notes, /Dibatalkan otomatis: belum ada konfirmasi studio dalam 24 jam\.$/);
   const updatedInvoice = updatedInvoices.find((item) => item.id === issued.data.id);
   assert.equal(updatedInvoice.bank_details, issuedInvoice.bank_details);
   assert.equal(updatedInvoice.paid, paid);
@@ -1099,7 +1102,7 @@ test("impossible ready-by times explain the constraint without hiding date restr
     const week = await get("04:00", date, "&days=7");
     assert.ok(Object.values(week.days).every((day) => day.reasonCode === "ready_by_too_early"));
     assert.equal((await get("04:00", tomorrow(-1))).reason, "This date has passed.");
-    assert.equal((await get("04:00", tomorrow(91))).reason, "Bookings open up to 90 days ahead.");
+    assert.equal((await get("04:00", tomorrow(91))).reasonCode, "ready_by_too_early");
     await request("/blocked-dates", { date });
     assert.deepEqual(await get("04:00"), { slots: [], reason: "The studio is unavailable on this date." });
     await request("/blocked-dates/" + date, {}, "DELETE");
@@ -1822,7 +1825,7 @@ test("Studio can invoice a completed booking that has no invoice without changin
   const { data: { services, today } } = await request("/studio");
   const service = services.find((item) => item.active);
   let date, time;
-  for (let offset = 84; offset <= 90 && !time; offset++) {
+  for (let offset = 100; offset <= 106 && !time; offset++) {
     date = addDays(today, offset);
     time = (await request(`/availability?service=${service.id}&date=${date}`)).data.slots[0];
   }
@@ -1894,7 +1897,7 @@ test("duration changes to completed bookings today and later cannot overlap anot
   }
 });
 
-test("Studio timing corrections skip the booking window but still enforce hours, conflicts and buffer", async () => {
+test("Studio timing corrections allow elapsed appointments but still enforce hours, conflicts and buffer", async () => {
   const { data: { services, today, settings } } = await request("/studio");
   const service = services.find((item) => item.active && item.duration === 120);
   const execute = (sql) => {
@@ -1926,9 +1929,12 @@ test("Studio timing corrections skip the booking window but still enforce hours,
         assert.equal((await edit("00:00", "02:45")).res.status, 200, String(offset));
         const { data: { bookings } } = await request("/studio");
         assert.equal(bookings.find((booking) => booking.id === id).duration, 165);
-        if (offset !== 0) {
+        if (offset < 0) {
           const { data } = await request(`/availability?service=${service.id}&date=${date}`, undefined, "GET", false);
           assert.deepEqual(data.slots, []);
+        } else if (offset > 0) {
+          const { data } = await request(`/availability?service=${service.id}&date=${date}`, undefined, "GET", false);
+          assert.equal(data.slots[0], "05:30");
         }
       } finally {
         execute(`DELETE FROM bookings WHERE id IN ('${id}', '${other}');`);

@@ -6,6 +6,7 @@ import { guidePrice, packageExclusions, rienCatalog, standbyFees } from "../shar
 const requestedLanguage = new URLSearchParams(location.search).get("lang");
 const preferred = requestedLanguage || getStored("localStorage", "rien-language", "id");
 const language = preferred === "en" ? "en" : "id";
+export { language as clientLanguage };
 export const clientLanguageQuery = requestedLanguage ? `?lang=${language}` : "";
 let interfaceLanguage = language;
 export let clientLocale = language === "id" ? "id-ID" : "en-GB";
@@ -187,13 +188,11 @@ const id = {
   Issued: "Diterbitkan",
   Due: "Jatuh tempo",
   "Reference:": "Referensi:",
-  "Thank you for choosing": "Terima kasih telah memilih",
+  "Thank you for choosing {businessName}.": "Terima kasih sudah mempercayakan makeup-nya ke {businessName}🤍",
   "Select the payment details above to copy":
     "Pilih detail pembayaran di atas untuk menyalin",
-  "After transferring, send your receipt with invoice":
-    "Setelah transfer, kirim bukti pembayaran beserta nomor tagihan",
-  "to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.":
-    "ke studio. Pembayaran diperiksa dan dicatat secara manual; sisa tagihan berubah setelah studio mencatat pembayaran Anda.",
+  "After transferring, send your receipt with invoice {id} to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.":
+    "Setelah transfer, kirim bukti pembayaran beserta nomor invoice {id} ke WhatsApp ya kak. Pembayaran dicek manual, dan sisa tagihan akan diperbarui setelah tercatat.",
   "All services": "Semua layanan",
   Services: "Layanan",
   "Studio login": "Masuk studio",
@@ -232,8 +231,8 @@ const id = {
   "No times available on this date. Try another day.":
     "Tidak ada jam tersedia. Silakan pilih tanggal lain.",
   "This date has passed.": "Tanggal ini sudah lewat.",
-  "Bookings open up to 90 days ahead.":
-    "Pemesanan dibuka sampai 90 hari ke depan.",
+  "Could not check Google Calendar availability. Try again.":
+    "Jadwal di Google Calendar belum bisa diperiksa. Coba lagi.",
   "The studio is closed on this weekday.": "Studio tutup pada hari ini.",
   "The studio is unavailable on this date.":
     "Studio tidak tersedia pada tanggal ini.",
@@ -282,7 +281,7 @@ const id = {
   "Payment received": "Pembayaran diterima",
   "Balance due": "Sisa tagihan",
   "This booking is cancelled or expired. Please do not make a payment for this invoice.":
-    "Pemesanan ini dibatalkan atau kedaluwarsa. Jangan lakukan pembayaran untuk tagihan ini.",
+    "Booking ini sudah dibatalkan atau kedaluwarsa. Mohon tidak melakukan pembayaran untuk invoice ini.",
   "Payment details": "Detail pembayaran",
   "Payment history": "Riwayat pembayaran",
   "Copy payment details": "Salin detail pembayaran",
@@ -417,45 +416,17 @@ const draftTranslations = [
   ["Check dates for {service}", "Cek jadwal {service}"],
   ["MAKEUP WITH RIEN · YOUR STUDIO", "MAKEUP WITH RIEN · STUDIO ANDA"],
   [
-    "Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}",
-    "Halo {client}, terkait jadwal {service} Anda pada {date} pukul {time} {zone} ({ref}): {status}",
-  ],
-  ["your appointment is confirmed.", "jadwal Anda sudah dikonfirmasi."],
-  [
-    "your request is awaiting studio confirmation.",
-    "pengajuan Anda menunggu konfirmasi studio.",
-  ],
-  [
-    "your appointment is marked completed. Thank you.",
-    "layanan Anda sudah selesai. Terima kasih.",
-  ],
-  ["this appointment is cancelled.", "jadwal ini sudah dibatalkan."],
-  [
-    "please contact the studio about your appointment.",
-    "mohon hubungi studio terkait jadwal Anda.",
-  ],
-  [
-    "Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready} {zone}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.",
-    "Halo {studio}, saya ingin bertanya untuk grup {count} orang dengan paket {service} pada {date}. Semua harus selesai pukul {ready} {zone}. Rien bekerja sendiri, dua jam per orang. Mohon diskusikan jadwal berurutan, lokasi dan harga totalnya.",
+    "Hi {studio}, group inquiry: {count} people for {service} on {date}, everyone ready by {ready}. Rien works alone, at two hours per person. Please quote a feasible consecutive schedule, location and total price.",
+    "Halo kak Rien, saya mau tanya jadwal untuk grup {count} orang ya kak.\n\n*Paket:* {service}\n*Tanggal:* {date}\n*Selesai makeup:* {ready}\n\nMohon info jadwal yang tersedia dan estimasi total biayanya ya kak. Terima kasih!",
   ],
   [
     "Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.",
-    "Halo {studio}, saya ingin mengirim bukti transfer untuk tagihan {ref}. Mohon periksa dan konfirmasi pembayaran saya.",
+    "Halo kak Rien, ini bukti transfer untuk invoice *{ref}* ya kak.\n\nMohon dicek dan dikonfirmasi. Terima kasih!",
   ],
   [
     "Hi {studio}, about booking {ref} for {service} on {date} at {time} {zone}: I need help with my request.",
-    "Halo {studio}, saya ingin dibantu terkait booking {ref} untuk {service} pada {date} pukul {time} {zone}.",
+    "Halo kak Rien, saya mau tanya terkait booking *{ref}* ya kak.\n\n*Paket:* {service}\n*Jadwal:* {date} pukul {time} {zone}",
   ],
-  [
-    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
-    "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\nSisa tagihan: {balance}\nJatuh tempo: {due}\n{bank}{bookingPolicy}\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
-  ],
-  [
-    "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\n\n{notice}\n\nView your invoice and save as PDF:\n{url}\n\nThank you!",
-    "Halo {client}, berikut tagihan Anda dari {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nSudah dibayar: {paid}\n\n{notice}\n\nLihat tagihan dan simpan sebagai PDF:\n{url}\n\nTerima kasih!",
-  ],
-  ["Appointment: {date} {time} {zone}", "Jadwal: {date} pukul {time} {zone}"],
-  ["Bank details:\n{bank}", "Detail rekening:\n{bank}"],
   ["(please discuss)", "(mohon diskusikan)"],
 ];
 for (const [en, idText] of draftTranslations)

@@ -1,6 +1,6 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ClipboardPaste } from "lucide-react";
-import { addDays, DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
+import { DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
 import { Button, MoneyField, money, timezoneLabel } from "./ui-shared.jsx";
 import { offsetBookingTime } from "./studio-booking-time.js";
 import { parseWhatsAppBooking } from "./whatsapp-booking.js";
@@ -24,12 +24,11 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const party = Number(values.partySize);
   const group = party > 1;
   const validGroup = Number.isInteger(party) && party >= 1 && party <= 8;
-  const maxDate = addDays(today, 90);
   const needsGroupQuote = group && service && service.duration !== 120;
   const time = startOverride ?? (service && validGroup ? offsetBookingTime(values.readyBy, -service.duration * party) : "");
   const timeInOrder = Boolean(values.readyBy && time && time < values.readyBy);
   const canSave = Boolean(service && validGroup && !needsGroupQuote && timeInOrder &&
-    values.date >= today && values.date <= maxDate && values.name?.trim() && values.phone?.trim());
+    values.date >= today && values.name?.trim() && values.phone?.trim());
 
   useLayoutEffect(() => {
     heading.current?.focus();
@@ -165,7 +164,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
                   children: <><option value="">Choose a package</option>{activeServices.map((item) =>
                     <option key={item.id} value={item.id}>{item.name}</option>)}</>,
                 })}
-                {field("date", "Date", { type: "date", required: true, min: today, max: maxDate })}
+                {field("date", "Date", { type: "date", required: true, min: today })}
                 {field("partySize", "People", { type: "number", required: true, min: 1, max: 8, step: 1 })}
                 {field("readyBy", "Ready by", {
                   type: "time", required: true, hint: settings.timezone === DEFAULT_STUDIO_TIMEZONE ? "Makeup finishes (WIB)" : "Makeup finishes; verify parsed WIB time",

@@ -305,7 +305,7 @@ try {
     const timing = percentiles(times.length ? times : diagnosticTimes);
     return { ...entry, ...timing, recurringSamples: times.length, score: entry.weight * timing.p95, plan: probe.plan(entry.sql) };
   }).sort((a, b) => b.score - a.score);
-  const expire = sql.find(({ sql }) => sql.includes("Automatically cancelled"));
+  const expire = sql.find(({ sql }) => sql.startsWith("UPDATE bookings SET status='cancelled', notes=notes ||"));
   const expiration = expire.routes.find(({ name }) => name.includes("expire one pending booking"));
   const counts = Object.fromEntries(
     ["services", "bookings", "invoices", "payments", "expenses", "booking_change_requests"]

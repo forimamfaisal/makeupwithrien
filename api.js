@@ -159,13 +159,20 @@ export function createApp({
     if (duration <= 0) throw error(400, "Start time must be before Ready by.");
     return duration;
   };
+  const googleBusyForDates = async (first, last, s, formatter) => {
+    const busy = await googleSync.busyBetween(
+      studioInstant(first, 0, formatter) - s.bufferMinutes * 60000,
+      studioInstant(last, 1440, formatter) + s.bufferMinutes * 60000,
+      s.timezone, formatter,
+    );
+    if (busy === null) throw error(503, "Could not check Google Calendar availability. Try again.");
+    return busy;
+  };
   async function availability(date, duration, s, ready = "", excludeId = "", options = {}) {
-    const { ignoreGoogle = false, allowElapsed = false, exactTime = "", ignoreBookingWindow = false } = options;
+    const { ignoreGoogle = false, allowElapsed = false, exactTime = "", allowPast = false, calendarBusy } = options;
     const today = todayAtStudio(s.timezone);
     if (!validDate(date)) return { slots: [] };
-    if (!ignoreBookingWindow && date < today) return { slots: [], reason: "This date has passed." };
-    if (!ignoreBookingWindow && date > addDays(today, 90))
-      return { slots: [], reason: "Bookings open up to 90 days ahead." };
+    if (!allowPast && date < today) return { slots: [], reason: "This date has passed." };
     if (!s.openDays.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
       return { slots: [], reason: "The studio is closed on this weekday." };
     if (await db.prepare("SELECT date FROM blocked_dates WHERE date=?").get(date))
@@ -189,13 +196,10 @@ export function createApp({
       )
       .all(date, excludeId);
     const result = [];
-    const cutoff = date === today && !allowElapsed && !ignoreBookingWindow ? minutes(nowAtStudio(s.timezone)) : -1;
+    const cutoff = date === today && !allowElapsed && !allowPast ? minutes(nowAtStudio(s.timezone)) : -1;
     const buffer = s.bufferMinutes * 60000;
     const formatter = !ignoreGoogle && googleSync.configured ? studioOffsetFormatter(s.timezone) : null;
-    const busy = formatter ? await googleSync.busyBetween(
-      studioInstant(date, 0, formatter) - buffer,
-      studioInstant(date, 1440, formatter) + buffer,
-    ) : [];
+    const busy = formatter ? calendarBusy ?? await googleBusyForDates(date, date, s, formatter) : [];
     const end = Math.min(minutes(s.hoursEnd), ready ? minutes(ready) : Infinity);
     const open = minutes(s.hoursStart);
     const first = exactTime ? minutes(exactTime) : open;
@@ -346,7 +350,7 @@ export function createApp({
     if (!["GET", "HEAD"].includes(req.method) && req.get("origin") && !hosts.includes(req.get("origin")))
       return next(error(403, "Request origin not allowed."));
     await db.prepare(
-      "UPDATE bookings SET status='cancelled', notes=notes || '\nAutomatically cancelled: no studio confirmation within 24 hours.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')",
+      "UPDATE bookings SET status='cancelled', notes=notes || '\nDibatalkan otomatis: belum ada konfirmasi studio dalam 24 jam.' WHERE status='pending' AND created_at < datetime('now', '-24 hours')",
     ).run();
     next();
   });
@@ -513,8 +517,11 @@ export function createApp({
       }
       await googleSync.refreshIfStale(s);
       const dates = Array.from({ length: count }, (_, i) => addDays(req.query.date, i));
+      const calendarBusy = googleSync.configured
+        ? await googleBusyForDates(dates[0], dates.at(-1), s, studioOffsetFormatter(s.timezone))
+        : [];
       const entries = await Promise.all(
-        dates.map(async (date) => [date, await availability(date, quote.duration, s, ready)]),
+        dates.map(async (date) => [date, await availability(date, quote.duration, s, ready, "", { calendarBusy })]),
       );
       res.json({ days: Object.fromEntries(entries) });
       return;
@@ -634,7 +641,7 @@ export function createApp({
       throw error(404, "Calendar link not found.");
     const [rows, bookings] = (await db.batch([
       settingsQuery().bind(),
-      db.prepare(`SELECT id, date, time, duration, service_name, name, notes, status, address, patokan,
+      db.prepare(`SELECT id, date, time, duration, service_name, name, notes, status, address, patokan, party_size, ready_by,
         maps_url, created_at, calendar_sequence, calendar_modified_at FROM bookings ORDER BY date,time,id`).bind(),
     ])).map(({ results }) => results);
     res.type("text/calendar").send(bookingCalendar(bookings, parseSettings(rows)));
@@ -689,8 +696,8 @@ export function createApp({
     const device = await db.prepare("SELECT * FROM studio_push_subscriptions WHERE endpoint=?").get(pushEndpoint(req.body));
     if (!device) return res.json({ sent: false });
     const result = await push.send(database, device, {
-      title: "Studio test notification",
-      body: "Your Studio notifications are working on this device.",
+      title: "Tes notifikasi Studio",
+      body: "Notifikasi Studio sudah aktif di perangkat ini.",
       tag: "studio-test",
     }).catch(() => "failed");
     if (result === "expired") return res.json({ sent: false });
@@ -856,7 +863,7 @@ export function createApp({
     if (checkSlot && !(await availability(b.date, duration, s, exact ? "" : ready, b.id, {
       allowElapsed: completed,
       exactTime: exact ? time : "",
-      ignoreBookingWindow: exact && (completed || b.date < today),
+      allowPast: exact && (completed || b.date < today),
     })).slots.includes(time))
       throw error(409, exact ? "That appointment time is no longer available." : "The new package and pax do not fit the current appointment time.");
     const statements = [db.prepare(`

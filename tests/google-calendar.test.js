@@ -135,6 +135,18 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.deepEqual(await availability(4), []);
   assert.equal((await book(3, "10:00")).status, 409);
   assert.equal((await book(4, "10:00")).status, 409);
+  fake.busy.push({ start: instant(120, "10:00"), end: instant(120, "12:00") });
+  const distantSlots = await availability(120);
+  assert.ok(distantSlots.includes("07:30"));
+  assert.ok(!distantSlots.includes("10:00"));
+  assert.equal((await book(120, "10:00")).status, 409);
+  assert.ok(fake.calls.some(({ url, body }) => url === "/freeBusy" && body.timeMin < instant(120, "10:00") &&
+    body.timeMax > instant(120, "12:00")));
+  const beforeBatch = fake.calls.length;
+  const farWeek = await (await request(`/availability?service=${service.id}&date=${date(118)}&days=7`)).json();
+  assert.deepEqual(farWeek.days[date(120)].slots, distantSlots);
+  assert.ok(farWeek.days[date(121)].slots.includes("10:00"));
+  assert.equal(fake.calls.slice(beforeBatch).filter(({ url }) => url === "/freeBusy").length, 1);
   const blocked = await status(collision, "confirmed");
   assert.equal(blocked.status, 409);
   assert.match((await blocked.json()).error, /Google Calendar shows her busy/);
@@ -183,11 +195,15 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.equal(fake.events.size, 1);
   const [eventId] = fake.events.keys();
   const event = fake.events.get(eventId);
-  assert.equal(event.summary, service.name + " — TEST Calendar");
-  assert.equal(event.description, "TEST note\nBlue gate");
+  assert.equal(event.summary, "1 pax TEST Calendar");
+  assert.equal(event.description, `Paket: ${service.name}\nPatokan: Blue gate\nCatatan: TEST note`);
   assert.equal(event.location, "TEST Studio");
   assert.deepEqual(event.start, { dateTime: instant(5, "10:00"), timeZone: settings.timezone });
   assert.equal(event.end.dateTime, instant(5, "12:00"));
+  db.prepare("UPDATE bookings SET ready_by='17:00' WHERE id=?").run(booking.id);
+  assert.equal((await owner("/google/sync", { method: "POST" })).status, 200);
+  assert.match(fake.events.get(eventId).description, /\nSelesai paling lambat: 17:00 WIB\n/);
+  assert.equal(fake.events.get(eventId).end.dateTime, instant(5, "12:00"));
   const changes = "/booking/" + booking.token + "/change-requests";
   const propose = (days, time) => request(changes, { method: "POST", body: { kind: "reschedule", date: date(days), time } });
   assert.equal((await propose(4, "10:00")).status, 409);
@@ -258,6 +274,28 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   assert.deepEqual((await (await owner("/studio")).json()).google, {
     configured: true, connected: false, lastSyncedAt: null, lastError: null,
   });
+});
+
+test("confirming a booking beyond the Google busy cache requires a successful lookup", async (t) => {
+  const fake = await fakeGoogle(t);
+  const instance = await studio(t, fake.config);
+  await connect(fake, instance);
+  const service = instance.db.prepare("SELECT * FROM services WHERE id=1").get();
+  const result = await instance.request("/bookings", { method: "POST", body: {
+    service_id: service.id, quoted_price: service.price, date: date(120), time: "10:00",
+    name: "TEST Distant", phone: "+620000000000", address: "TEST Studio",
+  } });
+  assert.equal(result.status, 201);
+  const { id } = await result.json();
+  fake.busy = [{ start: instant(120, "10:00"), end: instant(120, "12:00") }];
+  fake.fail = "/freeBusy";
+  const confirm = () => instance.owner("/bookings/" + id, { method: "PATCH", body: { status: "confirmed" } });
+  assert.equal((await confirm()).status, 503);
+  assert.equal(instance.db.prepare("SELECT status FROM bookings WHERE id=?").get(id).status, "pending");
+  fake.fail = "";
+  const blocked = await confirm();
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /Google Calendar shows her busy/);
 });
 
 test("Recording the DP confirms a pending Studio booking and syncs it to Google Calendar", async (t) => {

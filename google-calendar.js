@@ -29,13 +29,13 @@ export function googleCalendar(db, settings, oauth) {
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`)
       .run(statusKey, lastError, synced ? new Date().toISOString() : null, statusKey, raw);
   }
-  async function refreshBusy(raw, access, s, signal) {
-    const today = todayAtStudio(s.timezone);
-    const formatter = studioOffsetFormatter(s.timezone);
+  const busyCacheEnd = (timezone, formatter) =>
+    studioInstant(addDays(todayAtStudio(timezone), 91), 0, formatter);
+  async function readBusy(access, start, end, timezone, signal) {
     const response = await call(access, "/freeBusy", "POST", {
-      timeMin: new Date(studioInstant(today, 0, formatter)).toISOString(),
-      timeMax: new Date(studioInstant(addDays(today, 91), 0, formatter)).toISOString(),
-      timeZone: s.timezone,
+      timeMin: new Date(start).toISOString(),
+      timeMax: new Date(end).toISOString(),
+      timeZone: timezone,
       items: [{ id: "primary" }],
     }, "read busy times", signal);
     const primary = response.calendars?.primary;
@@ -44,6 +44,12 @@ export function googleCalendar(db, settings, oauth) {
     const intervals = primary.busy.map(({ start, end }) => [Date.parse(start), Date.parse(end)]);
     if (intervals.some(([start, end]) => !Number.isFinite(start) || !Number.isFinite(end) || end <= start))
       throw new Error(message("read busy times"));
+    return intervals;
+  }
+  async function refreshBusy(raw, access, s, signal) {
+    const formatter = studioOffsetFormatter(s.timezone);
+    const start = studioInstant(todayAtStudio(s.timezone), 0, formatter);
+    const intervals = await readBusy(access, start, busyCacheEnd(s.timezone, formatter), s.timezone, signal);
     await db.batch([
       db.prepare(`DELETE FROM google_calendar_busy WHERE ${connectionMatches}`).bind(raw),
       db.prepare(`INSERT OR IGNORE INTO google_calendar_busy
@@ -242,10 +248,24 @@ export function googleCalendar(db, settings, oauth) {
       ...(isOwner ? { lastSyncedAt: details.lastSyncedAt ?? null, lastError: details.lastError ?? null } : {}),
     };
   }
-  async function busyBetween(start, end) {
+  async function busyBetween(start, end, timezone, formatter) {
     if (!configured) return [];
-    return db.prepare("SELECT start_ms, end_ms FROM google_calendar_busy WHERE start_ms < ? AND end_ms > ? ORDER BY start_ms")
+    const cached = await db.prepare("SELECT start_ms, end_ms FROM google_calendar_busy WHERE start_ms < ? AND end_ms > ? ORDER BY start_ms")
       .all(end, start);
+    if (!formatter) return cached;
+    const cacheEnd = busyCacheEnd(timezone, formatter);
+    if (end <= cacheEnd) return cached;
+    const raw = await connection();
+    if (!raw) return cached;
+    try {
+      const signal = AbortSignal.timeout(2900);
+      const access = await googleAccessToken(raw, signal);
+      const intervals = await readBusy(access, Math.max(start, cacheEnd), end, timezone, signal);
+      return cached.concat(intervals.map(([start_ms, end_ms]) => ({ start_ms, end_ms })));
+    } catch {
+      await record(raw, message("read busy times"));
+      return null;
+    }
   }
   async function localBusy(s) {
     const formatter = new Intl.DateTimeFormat("en-GB", {

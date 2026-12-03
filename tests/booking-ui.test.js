@@ -75,14 +75,18 @@ async function startStudio(t, env = {}) {
 
 const addDays = (date, days) =>
   new Date(Date.parse(`${date}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+const draftDate = (date) => new Intl.DateTimeFormat("id-ID", {
+  year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+}).format(new Date(date));
 const saveShot = async (page, name, options = {}) => {
   if (evidenceDir) await page.screenshot({ path: join(evidenceDir, `${name}.png`), ...options });
 };
 
 const legacyBookingNote = "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
 
-test("only the legacy default booking note is normalized", () => {
+test("only legacy default booking notes are normalized", () => {
   assert.equal(currentBookingNote(legacyBookingNote), bookingPolicy);
+  assert.equal(currentBookingNote("Rien mengonfirmasi jadwal setelah menerima DP 50%. Pemesanan kurang dari tujuh hari sebelum acara wajib lunas. Pelunasan maksimal H-7. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist."), bookingPolicy);
   assert.equal(currentBookingNote("Rien’s custom note"), "Rien’s custom note");
 });
 
@@ -586,7 +590,7 @@ test("Studio can invoice a completed booking from Today", {
   const fullAmount = new Intl.NumberFormat("id-ID").format(service.price + 25000);
   assert.match(await followUp.innerText(), /Balance due/);
   const draft = new URL(await followUp.getByRole("link", { name: "WhatsApp draft for TEST Completed booking" }).getAttribute("href"));
-  assert.ok(draft.searchParams.get("text").includes(`Amount Due: Rp${fullAmount}`));
+  assert.ok(draft.searchParams.get("text").replace(/\s/g, "").includes(`*Sisatagihan:*Rp${fullAmount}`));
   await page.getByRole("button", { name: "View invoice for TEST Completed booking" }).click();
   const summary = page.getByRole("region", { name: "Invoice summary" });
   await summary.getByRole("button", { name: "Record payment" }).waitFor();
@@ -611,6 +615,7 @@ test("browser booking and Studio regressions", {
   t.after(() => browser.close());
   const day = addDays(publicData.today, 8);
   const service = publicData.services[0];
+  const indonesianServiceName = service.name.replace("Makeup Only", "Makeup saja");
 
   async function newPage(width, options = {}) {
     const context = await browser.newContext({
@@ -1662,6 +1667,28 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("client can select a date and navigate the week beyond 90 days", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base + "/?lang=en");
+      await page.locator(".service-group-book").first().click();
+      const dialog = page.getByRole("dialog");
+      const date = dialog.getByLabel("Or choose another date");
+      assert.equal(await date.getAttribute("max"), null);
+      await date.fill(addDays(publicData.today, 91));
+      const nextWeek = dialog.getByRole("button", { name: /Later dates/ });
+      assert.ok(await nextWeek.isEnabled());
+      await nextWeek.click();
+      const firstDate = dialog.locator(".date-button").first();
+      assert.ok(await firstDate.isEnabled());
+      await firstDate.click();
+      assert.equal(await date.inputValue(), addDays(publicData.today, 98));
+      await dialog.locator(".time-button").first().waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
   for (const [locale, badge, explanation] of [
     ["en", "Change time", "Change the ready-by time or ask Rien"],
     ["id", "Ubah jam", "Ubah jam selesai atau tanyakan jadwal kepada Rien"],
@@ -1813,6 +1840,13 @@ test("browser booking and Studio regressions", {
         await partySize.selectOption("5+");
         await dialog.locator(".booking-package-details summary").click();
         assert.ok(await dialog.locator(".booking-description").isVisible(), "group inquiry preserves the supplied package copy");
+        if (locale === "id") {
+          await dialog.getByLabel("Tanggal acara", { exact: true }).fill(day);
+          const link = dialog.getByRole("link", { name: "Minta penawaran grup" });
+          const draft = new URL(await link.getAttribute("href")).searchParams.get("text");
+          assert.ok(draft.includes("grup 5+ orang"));
+          assert.ok(draft.includes(`*Tanggal:* ${draftDate(day)}`));
+        }
         assert.equal(await dialog.locator("#booking-request").isVisible(), false);
         assert.equal(await dialog.getByRole("button", { name: next }).isVisible(), false);
         await partySize.selectOption("1");
@@ -2769,15 +2803,18 @@ test("browser booking and Studio regressions", {
         };
         data.bookings = [
           job,
-          { ...job, id: "test-deposit", name: "TEST Deposit", date: addDays(data.today, 7), time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-deposit", name: "TEST Deposit", date: addDays(data.today, 8), time: "12:00", ready_by: "", patokan: "" },
+          { ...job, id: "test-deadline", name: "TEST Deadline", date: addDays(data.today, 7) },
           { ...job, id: "test-near-term", name: "TEST Near-term", date: addDays(data.today, 6) },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
-          { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1) },
+          { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1),
+            party_size: 2, service_name: `${service.name} · 2 people` },
           { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
         ];
         data.invoices = [
           { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today, bank_details: "TEST Bank A\nReference: 00000001" },
           { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
+          { id: "test-invoice-deadline", client: "TEST Deadline", booking_id: "test-deadline", amount: 800000, paid: 0, due: data.today },
           { id: "test-invoice-near-term", client: "TEST Near-term", booking_id: "test-near-term", amount: 600000, paid: 0, due: data.today },
           { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
         ];
@@ -2812,21 +2849,25 @@ test("browser booking and Studio regressions", {
       const draft = page.getByRole("link", { name: "WhatsApp reminder for TEST Tomorrow" });
       const destination = new URL(await draft.getAttribute("href"));
       assert.equal(destination.host, "wa.me");
-      assert.match(destination.searchParams.get("text"), /Halo TEST Tomorrow/);
-      for (const [name, recipient, amount, transfer] of [
-        ["TEST Balance", "6281300000000", "Rp500.000", "Pelunasan transfer ke TEST Bank A\nReference: 00000001. "],
-        ["TEST Deposit", "6281200000000", "Rp400.000", "Pelunasan transfer ke TEST Bank B\nReference: 00000002. "],
-        ["TEST Near-term", "6281200000000", "Rp600.000", ""],
-        ["TEST Overdue", "6281200000000", "Rp900.000", ""],
+      assert.match(destination.searchParams.get("text"), /Halo kak TEST Tomorrow.*besok/);
+      assert.ok(destination.searchParams.get("text").includes(`*Paket:* ${indonesianServiceName} · 2 orang`));
+      const { today } = await (await page.request.get(base + "/api/studio")).json();
+      assert.ok(destination.searchParams.get("text").includes(`*Jadwal:* ${draftDate(addDays(today, 1))} pukul 09:30 WIB (Jakarta)`));
+      for (const [name, recipient, amount, label, request, transfer] of [
+        ["TEST Balance", "6281300000000", 500000, "Sisa tagihan", "pelunasan", "TEST Bank A\nReference: 00000001"],
+        ["TEST Deposit", "6281200000000", 400000, "DP", "pembayaran DP", "TEST Bank B\nReference: 00000002"],
+        ["TEST Deadline", "6281200000000", 800000, "Sisa tagihan", "pelunasan", ""],
+        ["TEST Near-term", "6281200000000", 600000, "Sisa tagihan", "pelunasan", ""],
+        ["TEST Overdue", "6281200000000", 900000, "Sisa tagihan", "pelunasan", ""],
       ]) {
         const link = page.getByRole("link", { name: `WhatsApp draft for ${name}` });
         const url = new URL(await link.getAttribute("href"));
         assert.equal(url.origin + url.pathname, `https://wa.me/${recipient}`);
-        assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
+        assert.equal(url.searchParams.get("text"), `Halo kak🤍 aku izin reminder untuk melakukan ${request} invoice kakak ya🥰
 
-Amount Due: ${amount}
+*${label}:* ${new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)}
 
-${transfer}Terima kasih dear🤍`);
+${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`);
         assert.ok((await link.boundingBox()).height >= 44);
       }
       const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });
@@ -2935,7 +2976,7 @@ ${transfer}Terima kasih dear🤍`);
       const destination = new URL(popup.url());
       assert.equal(destination.origin + destination.pathname, "https://wa.me/6281200000000");
       const draft = destination.searchParams.get("text");
-      for (const detail of ["TEST Sari", service.name, "07:00 WIB (Jakarta)", "TEST makeup address", "Persiapan", firstId]) {
+      for (const detail of ["TEST Sari", indonesianServiceName, "07:00 WIB (Jakarta)", "TEST makeup address", "Persiapan", firstId]) {
         assert.ok(draft.includes(detail), detail);
       }
       assert.ok(!draft.includes("TEST private booking note"));
@@ -2996,6 +3037,10 @@ ${transfer}Terima kasih dear🤍`);
       await client.getByText(appointmentTime, { exact: false }).waitFor();
       const contact = new URL(await client.getByRole("link", { name: "Contact studio" }).getAttribute("href"));
       assert.ok(contact.searchParams.get("text").includes(appointmentTime));
+      await client.goto(`${base}/booking/${bookingToken}?lang=id`);
+      const help = new URL(await client.getByRole("link", { name: "Hubungi studio" }).getAttribute("href")).searchParams.get("text");
+      assert.ok(help.includes(`*Paket:* ${indonesianServiceName}`));
+      assert.ok(help.includes(`*Jadwal:* ${draftDate(date)} pukul ${appointmentTime}`));
       const invoice = await studio.request.post(base + "/api/invoices", { data: {
         booking_id: bookingId, client: name, phone, description: service.name,
         amount: service.price, paid: 100000, date: publicData.today, due: date,
@@ -3057,6 +3102,7 @@ ${transfer}Terima kasih dear🤍`);
           const calendarDay = date.replaceAll("-", "");
           assert.equal(calendar.searchParams.get("ctz"), "Asia/Jakarta");
           assert.equal(calendar.searchParams.get("dates"), `${calendarDay}T040000/${calendarDay}T060000`);
+          assert.equal(calendar.searchParams.get("text"), `1 pax ${name}`);
           const reminder = new URL(await row.getByRole("link", { name: "WhatsApp reminder" }).getAttribute("href"));
           assert.ok(reminder.searchParams.get("text").includes(appointmentTime));
         }
@@ -3081,8 +3127,23 @@ ${transfer}Terima kasih dear🤍`);
         assert.equal(draft.includes(policy), showPolicy, status);
         assert.equal(draft.includes("Please do not make a payment for this invoice."), cancelled, status);
         assert.equal(draft.includes(bankDetails), !cancelled, status);
-        assert.equal(/^Balance due: /m.test(draft), !cancelled, status);
-        assert.equal(/^Due: /m.test(draft), !cancelled, status);
+        assert.equal(/^\*Balance due:\* /m.test(draft), !cancelled, status);
+        assert.equal(/^\*Due:\* /m.test(draft), !cancelled, status);
+        if (status === "confirmed") {
+          await studio.goto(base + "/studio");
+          await studio.getByRole("button", { name: /^Bookings/ }).click();
+          const row = studio.locator(".booking-row").filter({ hasText: name });
+          const followUp = new URL(await row.locator(".booking-card-contact a[href^='https://wa.me/']").getAttribute("href")).searchParams.get("text");
+          assert.ok(followUp.includes(`*Jadwal:* ${draftDate(date)} pukul ${appointmentTime}`));
+          await studio.getByRole("button", { name: "Invoices", exact: true }).click();
+          await studio.getByRole("button", { name, exact: true }).click();
+          await dialog.getByRole("button", { name: "Open in WhatsApp" }).click();
+          const indonesian = new URL(await studio.evaluate(() => window.invoiceDraftUrl)).searchParams.get("text");
+          const due = invoices.find((item) => item.id === invoiceId).due;
+          assert.ok(indonesian.includes(`*Jatuh tempo:* ${draftDate(due)}`));
+          assert.ok(indonesian.includes(`*Jadwal:* ${draftDate(date)} pukul ${appointmentTime}`));
+          assert.match(indonesian, /\*Sudah dibayar:\* Rp\s100\.000/);
+        }
       }
     } finally {
       await Promise.all([studio.context().close(), client.context().close()]);

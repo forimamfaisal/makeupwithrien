@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { ArrowUpRight, ArrowRight, ArrowLeft, CalendarDays, MapPin, Check, Plus, X, LayoutDashboard, ReceiptText, SlidersHorizontal, Flower2, LogOut, CheckCircle2, Download, Copy, MessageCircle, Search, CircleDollarSign, Users, LockKeyhole, ExternalLink, Settings2, Sparkles, Pencil, BellRing, Mail, Ellipsis, Trash2 } from "lucide-react";
-import { bookingMessage, clientBookingMessage, clientText } from "./i18n.jsx";
+import { bookingMessage, clientLanguage, clientText, t } from "./i18n.jsx";
 import { getStored, setStored } from "./storage.js";
 import { addDays, DEFAULT_STUDIO_TIMEZONE, todayAtStudio } from "../shared/studio-time.js";
 import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
+import { calendarDetails } from "../shared/booking-calendar.js";
+import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
 import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
@@ -12,7 +13,8 @@ import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { offsetBookingTime } from "./studio-booking-time.js";
-import { balanceDeadline, depositMinimum, moneyAlerts, monthHistory, paymentReminderText, paymentThanksText } from "./money-alerts.js";
+import { balanceDeadline, depositMinimum, moneyAlerts, monthHistory } from "./money-alerts.js";
+import { appointmentReminderText, bookingFollowUpText, invoiceDraftText, paymentReminderText, paymentThanksText } from "./studio-whatsapp.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const sections = [
@@ -43,13 +45,20 @@ function calendarLink(booking, settings) {
   const start = new Date(`${booking.date}T${booking.time}:00Z`);
   const end = new Date(start.getTime() + booking.duration * 60000);
   const format = (date) => date.toISOString().replace(/[-:]/g, "").slice(0, 15);
+  const { summary, description, location } = calendarDetails(booking, settings.timezone);
+  const details = [
+    [`Ref: ${booking.id}`, `Klien: ${booking.name}`, booking.phone && `Telepon: ${booking.phone}`, booking.email && `Email: ${booking.email}`]
+      .filter(Boolean).join("\n"),
+    description,
+    `Ditambahkan dari ${settings.businessName}. Perubahan dan pembatalan tidak tersinkron otomatis.`,
+  ].filter(Boolean).join("\n\n");
   const params = new URLSearchParams({
     action: "TEMPLATE",
-    text: `${booking.service_name} · ${booking.name}`,
+    text: summary,
     dates: `${format(start)}/${format(end)}`,
     ctz: settings.timezone,
-    details: `Booking ${booking.id}\nClient: ${booking.name}\nPhone: ${booking.phone}\n${booking.email ? "Email: " + booking.email + "\n" : ""}${booking.notes || ""}\n\nAdded from ${settings.businessName}. Changes and cancellations do not sync automatically.`,
-    location: booking.address || booking.maps_url || settings.location,
+    details,
+    location: location || settings.location,
   });
   return `https://calendar.google.com/calendar/render?${params}`;
 }
@@ -964,15 +973,8 @@ function tomorrowReminders(data) {
   return tomorrowJobs(data.bookings, addDays(data.today, 1));
 }
 
-function paymentReminderLink(phone, amount, currency, bankDetails) {
-  if (currency !== "IDR" || !validWhatsApp(phone)) return null;
-  const due = money(amount, currency).replace(/\s/g, "");
-  const transfer = bankDetails?.trim() ? `Pelunasan transfer ke ${bankDetails}. ` : "";
-  const text = `Halo kak🤍 aku izin reminder untuk melakukan pelunasan invoice kakak ya🥰
-
-Amount Due: ${due}
-
-${transfer}Terima kasih dear🤍`;
+function paymentReminderLink(phone, amount, currency, bankDetails, isDeposit) {
+  const text = paymentReminderText(money(amount, currency, "id-ID"), bankDetails, isDeposit);
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
@@ -991,7 +993,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
     const booking = bookingsById.get(invoice.booking_id);
     const date = booking?.date ?? invoice.appointment_date;
     const unpaidDeposit = date && !invoice.paid && invoice.due >= today &&
-      (booking?.status ?? invoice.booking_status) !== "completed" && balanceDeadline(date) >= today;
+      (booking?.status ?? invoice.booking_status) !== "completed" && balanceDeadline(date) > today;
     const amount = unpaidDeposit ? depositMinimum(invoice.amount) : invoice.amount - invoice.paid;
     const phone = validWhatsApp(invoice.phone) ? invoice.phone : booking?.phone;
     return {
@@ -1001,7 +1003,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
       label: unpaidDeposit ? "DP not paid" : "Balance due",
       action: "View invoice",
       open: () => onViewInvoice(invoice.id),
-      reminder: paymentReminderLink(phone, amount, settings.currency, invoice.bank_details),
+      reminder: settings.currency === "IDR" && validWhatsApp(phone) ? paymentReminderLink(phone, amount, settings.currency, invoice.bank_details, unpaidDeposit) : null,
     };
   });
   for (const job of jobs) {
@@ -1098,7 +1100,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
                         {!validWhatsApp(booking.phone) && <p>No valid WhatsApp number</p>}
                       </div>
                       {validWhatsApp(booking.phone) && (
-                        <a className="today-action" href={reminderLink(booking, settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder for ${booking.name}`}>
+                        <a className="today-action" href={reminderLink(booking, settings, true)} target="_blank" rel="noreferrer" aria-label={`WhatsApp reminder for ${booking.name}`}>
                           <MessageCircle size={16} aria-hidden="true" /> WhatsApp
                         </a>
                       )}
@@ -1143,7 +1145,7 @@ function ReminderQueue({ data }) {
                 {validWhatsApp(booking.phone) ? (
                   <a
                     className="button secondary small"
-                    href={reminderLink(booking, data.settings)}
+                    href={reminderLink(booking, data.settings, true)}
                     aria-label={`WhatsApp reminder for ${booking.name}`}
                     target="_blank"
                     rel="noreferrer"
@@ -1177,11 +1179,6 @@ function alertMeta(item, zone) {
   }[item.kind];
   return `${when} · ${timing}`;
 }
-function alertDraft(item, s) {
-  const due = item.kind === "deposit" ? item.deposit - item.paid : item.balance;
-  const text = paymentReminderText(money(due, s.currency), item.invoice.bank_details || s.bankDetails);
-  return `https://wa.me/${whatsapp(item.phone)}?text=${encodeURIComponent(text)}`;
-}
 function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
   const groups = moneyAlerts(data);
   const zone = timezoneLabel(data.settings.timezone);
@@ -1211,6 +1208,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
               <ul className="decision-list money-alert-list" role="list">
                 {groups[key].slice(0, limit).map((item) => {
                   const amount = key === "deposit" ? item.deposit - item.paid : item.balance;
+                  const isDeposit = key === "deposit" && item.deposit < item.total;
                   return (
                     <li key={item.kind + item.id}>
                       <div>
@@ -1223,7 +1221,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
                       </span>
                       <div className="money-alert-actions">
                         {item.invoice && validWhatsApp(item.phone) && (
-                          <a className="button secondary small" href={alertDraft(item, data.settings)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
+                          <a className="button secondary small" href={paymentReminderLink(item.phone, amount, currency, item.invoice.bank_details?.trim() || data.settings.bankDetails, isDeposit)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
                             <MessageCircle size={16} aria-hidden="true" /> Draft
                           </a>
                         )}
@@ -1459,31 +1457,22 @@ function BookingEditor({ booking, data, action, onClose }) {
         </Modal>
   );
 }
-function reminderLink(b, s) {
-  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(`Halo ${b.name}, pengingat appointment ${s.businessName}:\n${b.service_name}\n${dateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}\nLokasi: ${b.address || b.maps_url || "Mohon konfirmasi alamat dengan Rien."}\n\nPersiapan pada hari appointment:\n• Wajah bersih dan sudah dicuci.\n• Rambut kering, tidak basah atau lembap.\n• Hijab dan ciput sudah disetrika.\n• Gunakan atasan berkancing atau longgar.\n\nReferensi: ${b.id}. Sampai bertemu!`)}`;
+function reminderLink(b, s, tomorrow) {
+  const text = appointmentReminderText({
+    name: b.name, service: t(b.service_name, "id"),
+    schedule: `${indonesianDateLabel(b.date)} pukul ${b.time} ${timezoneLabel(s.timezone)}`,
+    address: b.address, mapsUrl: b.maps_url, ref: b.id, tomorrow,
+  });
+  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text)}`;
 }
 function bookingContactLink(b, timezone) {
-  const statuses = {
-    confirmed: "your appointment is confirmed.",
-    pending: "your request is awaiting studio confirmation.",
-    completed: "your appointment is marked completed. Thank you.",
-    cancelled: "this appointment is cancelled.",
-  };
-  const text = messageText(
-    "Hi {client}, about your {service} appointment on {date} at {time} {zone} ({ref}): {status}",
-    {
-      client: b.name,
-      service: clientText(b.service_name),
-      date: b.date,
-      time: b.time,
-      zone: timezoneLabel(timezone),
-      ref: b.id,
-      status: clientText(statuses[b.status] || "please contact the studio about your appointment."),
-    },
-    clientText,
-  );
-  const policy = b.status === "pending" ? " " + clientBookingMessage("bookingConfirmation") : "";
-  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text + policy)}`;
+  const isIndonesian = clientLanguage === "id";
+  const text = bookingFollowUpText({
+    client: b.name, service: clientText(b.service_name),
+    schedule: `${isIndonesian ? indonesianDateLabel(b.date) + " pukul " : b.date + " "}${b.time} ${timezoneLabel(timezone)}`,
+    ref: b.id, status: b.status,
+  }, clientLanguage);
+  return `https://wa.me/${whatsapp(b.phone)}?text=${encodeURIComponent(text)}`;
 }
 function BookingChangeReview({ booking, action, paid, settings }) {
   const [busy, setBusy] = useState(false),
@@ -1667,7 +1656,7 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
   const paymentNext = !reminderNext && active && paid < total;
   const reminder = confirmed && (
     <BookingUtilityGroup label="Client">
-      <BookingUtilityAction icon={BellRing} href={reminderLink(b, data.settings)} next={reminderNext}>
+      <BookingUtilityAction icon={BellRing} href={reminderLink(b, data.settings, tomorrow)} next={reminderNext}>
         WhatsApp reminder{tomorrow ? " · Tomorrow" : ""}
       </BookingUtilityAction>
     </BookingUtilityGroup>
@@ -2279,37 +2268,18 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
   );
 }
 function invoiceWhatsAppText(i, s) {
-  const url = `${location.origin}/invoice/${i.token}`;
-  const cancelled = i.booking_status === "cancelled";
-  return messageText(
-    cancelled
-      ? "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\n\n{notice}\n\nView your invoice and save as PDF:\n{url}\n\nThank you!"
-      : "Hi {client}, here is your invoice from {studio}.\n\n{ref}\n{items}\n{appointment}\nTotal: {total}\nPaid: {paid}\nBalance due: {balance}\nDue: {due}\n{bank}{bookingPolicy}\nView your invoice and save as PDF:\n{url}\n\nThank you!",
-    {
-      client: i.client,
-      studio: s.businessName,
-      ref: i.id,
-      items: clientText(i.description),
-      appointment: i.appointment_date
-        ? messageText("Appointment: {date} {time} {zone}", {
-            date: i.appointment_date,
-            time: i.appointment_time,
-            zone: timezoneLabel(s.timezone),
-          }, clientText)
-        : "",
-      total: money(i.amount, s.currency),
-      paid: money(i.paid, s.currency),
-      balance: money(i.amount - i.paid, s.currency),
-      due: dateLabel(i.due, { year: "numeric" }),
-      bank: i.bank_details
-        ? messageText("Bank details:\n{bank}", { bank: i.bank_details }, clientText)
-        : "",
-      bookingPolicy: i.booking_status === "pending" ? "\n" + clientBookingMessage("bookingConfirmation") : "",
-      notice: clientText(invoiceCancellationNotice),
-      url,
-    },
-    clientText,
-  );
+  const isIndonesian = clientLanguage === "id";
+  const amount = (value) => money(value, s.currency, isIndonesian ? "id-ID" : undefined);
+  return invoiceDraftText({
+    client: i.client, studio: s.businessName, ref: i.id,
+    items: clientText(i.description),
+    schedule: i.appointment_date && i.appointment_time
+      ? `${isIndonesian ? indonesianDateLabel(i.appointment_date) + " pukul " : i.appointment_date + " "}${i.appointment_time} ${timezoneLabel(s.timezone)}`
+      : "",
+    total: amount(i.amount), paid: amount(i.paid), balance: amount(i.amount - i.paid),
+    due: isIndonesian ? indonesianDateLabel(i.due) : i.due ? dateLabel(i.due, { year: "numeric" }) : "",
+    bank: i.bank_details, status: i.booking_status, url: `${location.origin}/invoice/${i.token}`,
+  }, clientLanguage, invoiceCancellationNotice);
 }
 async function openInvoiceWhatsApp(i, s, action, reportError) {
   reportError("");
@@ -3036,7 +3006,7 @@ function Availability({ data, action, onSettings }) {
         <p className="small-copy muted">
           Edit your weekly working days and hours in Settings. Only confirmed
           bookings block their time; anonymous requests cannot reserve the
-          calendar. Clients can book up to 90 days ahead.
+          calendar.
         </p>
       </section>
       <section className="panel padded">

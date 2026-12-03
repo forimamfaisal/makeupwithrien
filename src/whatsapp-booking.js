@@ -203,7 +203,7 @@ function templatePackage({ occasion, hair, retouch, party }, services) {
     notes: [
       !found && occasion && "Makeup untuk: " + occasion,
       (!found || bridalHair) && hairRequest !== false && hair && "Hairdo / Hijabdo: " + hair +
-        (bridalHair ? " (separate bridal styling add-on; confirm and quote separately)" : ""),
+        (bridalHair ? " (add-on stylist bridal terpisah; konfirmasi & hitung biaya tersendiri)" : ""),
       !found && retouchRequest !== false && retouch && "Retouch: " + retouch,
     ].filter(Boolean),
   };
