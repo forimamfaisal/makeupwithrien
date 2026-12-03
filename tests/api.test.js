@@ -1010,7 +1010,8 @@ test("booking links are private, group slots require a quote, stale quotes are r
   const studio = (await request("/studio")).data;
   const row = studio.bookings.find((item) => item.id === booked.id);
   assert.deepEqual([row.address, row.maps_url, row.patokan], ["", "", patokan]);
-  for (const field of ["service_id", "token", "created_at", "calendar_sequence", "calendar_modified_at"])
+  assert.equal(row.service_id, service.id);
+  for (const field of ["token", "created_at", "calendar_sequence", "calendar_modified_at"])
     assert.equal(Object.hasOwn(row, field), false, field);
   let status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "pending");
@@ -1629,6 +1630,191 @@ test("approved reschedules cap unpaid invoice deadlines without overwriting vali
     deadlines[name] = updated.due;
   }
   assert.deepEqual(deadlines, Object.fromEntries(cases.map(([name, , , expected]) => [name, expected])));
+});
+
+test("Studio transport quotes create and sync one invoice without changing recorded payments", async () => {
+  const { data: { services, settings, today } } = await request("/studio");
+  const packages = services.filter((s) => s.active && s.duration === 120);
+  const [initial, replacement] = packages;
+  let date, time;
+  for (let offset = 70; offset < 77 && !time; offset++) {
+    date = addDays(today, offset);
+    time = (await request(`/availability?service=${replacement.id}&date=${date}&party_size=2`)).data.slots[0];
+  }
+  assert.ok(time);
+  const details = {
+    service_id: initial.id, quoted_price: initial.price, date, time,
+    name: "TEST Studio transport", phone: "+620000000000", address: "Studio",
+  };
+  assert.equal((await request("/studio/bookings", details, "POST", false, "192.0.2.40")).res.status, 401);
+  assert.equal((await request("/studio/bookings", { ...details, transport_fee: -1 })).res.status, 400);
+  const created = await request("/studio/bookings", { ...details, transport_fee: 35000 });
+  assert.equal(created.res.status, 201);
+  const readStudio = async () => (await request("/studio")).data;
+  let snapshot = await readStudio();
+  const linked = snapshot.invoices.find((i) => i.booking_id === created.data.id);
+  assert.equal(linked.id, created.data.invoice_id);
+  assert.equal(linked.amount, initial.price + 35000);
+  assert.equal(linked.paid, 0);
+  assert.equal(linked.date, today);
+  assert.equal(linked.due, addDays(date, -7));
+  assert.equal(linked.bank_details, settings.bankDetails);
+  const edit = `/studio/bookings/${created.data.id}`;
+  assert.equal((await request(edit, { service_id: replacement.id, party_size: 2 }, "PATCH")).res.status, 400);
+  const edited = await request(edit, {
+    service_id: replacement.id, party_size: 2, ready_by: "23:00",
+    transport_fee: 50000, address: "New makeup address",
+  }, "PATCH");
+  assert.equal(edited.res.status, 200);
+  const clientInvoice = async () => (await request("/invoice/" + linked.token, undefined, "GET", false)).data.invoice;
+  let current = await clientInvoice();
+  assert.equal(current.description, replacement.name + " · 2 people");
+  assert.equal(current.amount, replacement.price * 2 + 50000);
+  assert.equal(current.transport_fee, 50000);
+  assert.equal(current.appointment_address, "New makeup address");
+  assert.equal((await request(`/invoices/${linked.id}/payment`, { amount: 10000 }, "PATCH")).res.status, 200);
+  const locked = await request(edit, { transport_fee: 0 }, "PATCH");
+  assert.equal(locked.res.status, 409);
+  assert.match(locked.data.error, /after a payment is recorded/);
+  snapshot = await readStudio();
+  const payment = snapshot.payments.find((p) => p.invoice_id === linked.id);
+  assert.equal((await request(`/payments/${payment.id}/void`, { reason: "Test correction" })).res.status, 200);
+  assert.equal((await request(edit, { party_size: 1 }, "PATCH")).res.status, 409);
+  assert.equal(snapshot.invoices.filter((i) => i.booking_id === created.data.id).length, 1);
+  assert.equal((await request(`/bookings/${created.data.id}`, { status: "cancelled" }, "PATCH")).res.status, 200);
+  current = await clientInvoice();
+  assert.equal(current.amount, replacement.price * 2 + 50000);
+  assert.equal(current.booking_status, "cancelled");
+  assert.equal(current.bank_details, null);
+
+  const publicRequest = await request("/bookings", { ...details, transport_fee: 1 }, "POST", false, "192.0.2.41");
+  assert.equal(publicRequest.res.status, 201);
+  const publicId = publicRequest.data.id;
+  snapshot = await readStudio();
+  assert.equal(snapshot.bookings.find((b) => b.id === publicId).transport_fee, null);
+  assert.equal(snapshot.invoices.some((i) => i.booking_id === publicId), false);
+  assert.equal((await request(`/studio/bookings/${publicId}`, { transport_fee: 23000 }, "PATCH")).res.status, 200);
+  assert.equal((await readStudio()).invoices.some((i) => i.booking_id === publicId), false);
+  assert.equal((await request(`/bookings/${publicId}`, { status: "confirmed", date, time }, "PATCH")).res.status, 200);
+  const publicInvoice = (await readStudio()).invoices.find((i) => i.booking_id === publicId);
+  assert.equal(publicInvoice.amount, initial.price + 23000);
+  assert.equal(publicInvoice.booking_status, "confirmed");
+});
+
+test("transport edits leave invoices without tracked transport unchanged", async () => {
+  const { data: { services, today } } = await request("/studio");
+  const service = services.find((item) => item.active);
+  let date, time;
+  for (let offset = 77; offset < 84 && !time; offset++) {
+    date = addDays(today, offset);
+    time = (await request(`/availability?service=${service.id}&date=${date}`)).data.slots[0];
+  }
+  assert.ok(time);
+  const name = "TEST Negotiated rate";
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time, name,
+    phone: "+620000000000", address: "Studio",
+  }, "POST", false, "192.0.2.42");
+  assert.equal(booked.res.status, 201);
+  const bookingId = booked.data.id;
+  const basePrice = service.price - 50000;
+  const description = "Makeup and a negotiated styling package";
+  const billed = await request("/invoices", {
+    booking_id: bookingId, client: name, description, amount: basePrice, date: today, due: date,
+  });
+  assert.equal(billed.res.status, 201);
+  const { data: { invoices } } = await request("/studio");
+  const { token } = invoices.find((i) => i.id === billed.data.id);
+  const edit = (transport_fee) => request(`/studio/bookings/${bookingId}`, { transport_fee }, "PATCH");
+  const read = async () => (await request(`/invoice/${token}`, undefined, "GET", false)).data.invoice;
+  assert.equal((await edit(35000)).res.status, 200);
+  const pending = await read();
+  assert.deepEqual([pending.amount, pending.description, pending.transport_fee], [basePrice, description, null]);
+  assert.equal((await request(`/bookings/${bookingId}`, { status: "confirmed", date, time }, "PATCH")).res.status, 200);
+  for (const fee of [65000, 0]) {
+    assert.equal((await edit(fee)).res.status, 200);
+    const invoice = await read();
+    assert.deepEqual([invoice.id, invoice.amount, invoice.description, invoice.transport_fee],
+      [billed.data.id, basePrice, description, null]);
+    const { data: { bookings } } = await request("/studio");
+    assert.equal(bookings.find((b) => b.id === bookingId).transport_fee, fee);
+  }
+});
+
+test("Studio can invoice a completed booking that has no invoice without changing its schedule", async () => {
+  const { data: { services, today } } = await request("/studio");
+  const service = services.find((item) => item.active);
+  let date, time;
+  for (let offset = 84; offset <= 90 && !time; offset++) {
+    date = addDays(today, offset);
+    time = (await request(`/availability?service=${service.id}&date=${date}`)).data.slots[0];
+  }
+  assert.ok(time);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time,
+    name: "TEST Completed without invoice", phone: "+620000000000", address: "Studio",
+  }, "POST", false, "192.0.2.43");
+  assert.equal(booked.res.status, 201);
+  const id = booked.data.id;
+  assert.equal((await request(`/bookings/${id}`, { status: "completed" }, "PATCH")).res.status, 200);
+  const read = async () => (await request("/studio")).data.invoices.filter((i) => i.booking_id === id);
+  assert.equal((await read()).length, 0);
+  const edit = (body) => request(`/studio/bookings/${id}`, body, "PATCH");
+  assert.equal((await edit({ party_size: 2, ready_by: time, transport_fee: 25000 })).res.status, 400);
+  assert.equal((await edit({ transport_fee: 25000 })).res.status, 200);
+  const [invoice] = await read();
+  assert.deepEqual([invoice.amount, invoice.transport_fee, invoice.booking_status, invoice.appointment_date, invoice.appointment_time],
+    [service.price + 25000, 25000, "completed", date, time]);
+  assert.equal((await edit({ transport_fee: 50000 })).res.status, 200);
+  assert.deepEqual((await read()).map((i) => [i.id, i.amount, i.transport_fee]),
+    [[invoice.id, service.price + 50000, 50000]]);
+  const replacement = services.find((item) => item.active && item.id !== service.id && item.duration === service.duration);
+  assert.ok(replacement);
+  assert.equal((await edit({ service_id: replacement.id })).res.status, 200);
+  const newTotal = replacement.price + 50000;
+  assert.deepEqual((await read()).map((i) => [i.id, i.description, i.amount, i.appointment_date, i.appointment_time]),
+    [[invoice.id, replacement.name, newTotal, date, time]]);
+  assert.equal((await request(`/invoices/${invoice.id}/payment`, { amount: newTotal }, "PATCH")).res.status, 200);
+  const paidEdit = await edit({ transport_fee: 75000 });
+  assert.equal(paidEdit.res.status, 409);
+  assert.match(paidEdit.data.error, /after a payment is recorded/);
+  assert.deepEqual((await read()).map((i) => [i.id, i.paid]), [[invoice.id, newTotal]]);
+});
+
+test("duration changes to completed bookings today and later cannot overlap another appointment", async () => {
+  const { data: { services, today, settings } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration === 120);
+  const execute = (sql) => {
+    if (testWorker) {
+      runLocalD1("execute", "makeup-with-rien", "--command", sql);
+    } else {
+      const db = new DatabaseSync(join(dir, "studio.sqlite"));
+      try { db.exec(sql); } finally { db.close(); }
+    }
+  };
+  const studioHours = { hoursStart: "00:00", hoursEnd: "22:00", openDays: [0, 1, 2, 3, 4, 5, 6] };
+  assert.equal((await request("/settings", studioHours, "PATCH")).res.status, 200);
+  try {
+    for (const [index, date] of [today, addDays(today, 3)].entries()) {
+      const id = `BK-DURATION-${index}`;
+      const other = `BK-OTHER-${index}`;
+      execute(`
+        INSERT INTO bookings (id, service_id, service_name, price, duration, date, time, name, phone, email, notes, status, token)
+        VALUES ('${id}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '00:00', 'TEST Duration', '', '', '', 'completed', '${id}'),
+               ('${other}', ${service.id}, 'Makeup', ${service.price}, 120, '${date}', '03:00', 'TEST Other', '', '', '', 'confirmed', '${other}');
+      `);
+      const edit = () => request(`/studio/bookings/${id}`, { party_size: 2, ready_by: "06:00" }, "PATCH");
+      const refused = await edit();
+      assert.equal(refused.res.status, 409);
+      assert.match(refused.data.error, /do not fit the current appointment time/);
+      execute(`UPDATE bookings SET time='05:00' WHERE id='${other}';`);
+      assert.equal((await edit()).res.status, 200);
+      execute(`DELETE FROM bookings WHERE id IN ('${id}', '${other}');`);
+    }
+  } finally {
+    const { hoursStart, hoursEnd, openDays } = settings;
+    await request("/settings", { hoursStart, hoursEnd, openDays }, "PATCH");
+  }
 });
 
 test("only the owner can permanently delete a booking and its linked financial records", async () => {

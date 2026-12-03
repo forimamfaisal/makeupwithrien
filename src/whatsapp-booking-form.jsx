@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ClipboardPaste } from "lucide-react";
 import { addDays, DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
-import { api, Button, money, timezoneLabel } from "./ui-shared.jsx";
+import { api, Button, MoneyField, money, timezoneLabel } from "./ui-shared.jsx";
 import { parseWhatsAppBooking } from "./whatsapp-booking.js";
 
 const fields = ["name", "phone", "serviceId", "date", "partySize", "readyBy", "address", "patokan", "notes"];
@@ -16,6 +16,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [transport, setTransport] = useState("");
   const heading = useRef(null);
   const baseId = useId();
   const reviewing = draft !== null;
@@ -91,6 +92,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
       address: values.address,
       patokan: values.patokan,
       notes: values.notes,
+      transport_fee: Number(transport),
     }, (message) => {
       setError(message);
       if (message.includes("no longer available")) setAttempt((value) => value + 1);
@@ -226,8 +228,10 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
               </div>
             </fieldset>
             <div className="wa-save">
-              {service && validGroup && <strong>Service total: {money(service.price * party, settings.currency)}</strong>}
-              <p>Quote transport separately. Saving adds a pending booking without messaging the client.</p>
+              <MoneyField label={`Transport fee (${settings.currency}, optional)`} currency={settings.currency}
+                value={transport} onChange={(event) => setTransport(event.target.value)} disabled={busy} />
+              {service && validGroup && <strong>Total: {money(service.price * party + Number(transport), settings.currency)}</strong>}
+              <p>Saving adds a pending booking without messaging the client.</p>
               {error && <p className="error" role="alert">{error}</p>}
               <div className="wa-actions">
                 <Button type="submit" disabled={!canSave || busy}>{busy ? "Saving…" : "Save pending booking"}</Button>

@@ -34,6 +34,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
             <SectionHeading className="invoice-meta-label">Appointment</SectionHeading>
             <p>{dateLabel(i.appointment_date, { year: "numeric" })}</p>
             <p>{i.appointment_time} {timezoneLabel(s.timezone)}</p>
+            {i.appointment_address && <p>{i.appointment_address}</p>}
           </div>
         )}
         <div className="invoice-dates">
@@ -52,8 +53,12 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
         <tbody>
           <tr className="invoice-item">
             <td>{i.description}</td>
-            <td><strong>{money(i.amount, s.currency)}</strong></td>
+            <td><strong>{money(i.amount - (i.transport_fee ?? 0), s.currency)}</strong></td>
           </tr>
+          {i.transport_fee > 0 && <tr className="invoice-item">
+            <td>Transport fee</td>
+            <td><strong>{money(i.transport_fee, s.currency)}</strong></td>
+          </tr>}
         </tbody>
       </table>
       <div className="invoice-calculation">

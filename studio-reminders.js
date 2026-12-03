@@ -49,7 +49,7 @@ export async function sendDailyReminders(db, send, scheduledTime) {
   const { results: devices } = await db.prepare("SELECT * FROM studio_push_subscriptions").all();
   if (!devices.length) return;
   const [{ results: bookings }, { results: invoices }, { results: currency }] = await db.batch([
-    db.prepare(`SELECT id, date, time, name, patokan, price, status FROM bookings
+    db.prepare(`SELECT id, date, time, name, patokan, price, transport_fee, status FROM bookings
       WHERE date >= ? AND (status='confirmed' OR (status='pending' AND created_at >= ?))
       ORDER BY date,time`).bind(today, new Date(scheduledTime - 86_400_000).toISOString().slice(0, 19).replace("T", " ")),
     db.prepare("SELECT booking_id, amount, paid FROM invoices WHERE booking_id IS NOT NULL"),

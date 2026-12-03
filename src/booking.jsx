@@ -2,7 +2,7 @@ import React, { useState, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
-import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, Modal, variantLabel } from "./ui-shared.jsx";
+import { api, money, dateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
 
 export function BookingModal({
   service: initialService,
@@ -27,6 +27,7 @@ export function BookingModal({
     [error, setError] = useState(""),
     [locationError, setLocationError] = useState(null),
     [result, setResult] = useState(null);
+  const [transport, setTransport] = useState("");
   const [details, setDetails] = useState({
     name: "",
     phone: "",
@@ -126,7 +127,7 @@ export function BookingModal({
     setError("");
     setLocationError(null);
     try {
-      const result = await api("/bookings", {
+      const result = await api(ownerMode ? "/studio/bookings" : "/bookings", {
         service_id: service.id,
         quoted_price: service.price * partyCount,
         party_size: partyCount,
@@ -134,6 +135,7 @@ export function BookingModal({
         date,
         time,
         ...details,
+        ...(ownerMode ? { transport_fee: Number(transport) } : {}),
       });
       setResult({ ...result, animateReceipt });
       if (!ownerMode)
@@ -629,7 +631,13 @@ export function BookingModal({
                 }
               />
             </Field>
-            {ownerMode ? <p className="muted small-copy">Saving doesn't message the client.</p> : (
+            {ownerMode ? (
+              <>
+                <MoneyField label={`Transport fee (${s.currency}, optional)`} currency={s.currency}
+                  value={transport} onChange={(e) => setTransport(e.target.value)} />
+                <p className="muted small-copy">Saving doesn't message the client.</p>
+              </>
+            ) : (
               <>
                 <p className="muted small-copy">
                   By sending this request, you agree to be contacted by the studio

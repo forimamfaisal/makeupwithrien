@@ -274,6 +274,7 @@ const id = {
   "Book again / browse services": "Pesan lagi / lihat layanan",
   "Billed to": "Ditagihkan kepada",
   Appointment: "Jadwal",
+  "Transport fee": "Biaya transportasi",
   Invoice: "Tagihan",
   Description: "Keterangan",
   Amount: "Jumlah",
