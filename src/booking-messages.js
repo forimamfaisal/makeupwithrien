@@ -1,6 +1,6 @@
 import { bookingConfirmation, bookingPolicy } from "../shared/catalog.js";
 
-const messages = {
+export const bookingMessages = {
   en: {
     bookingConfirmation: bookingConfirmation.en,
     policy: `${bookingConfirmation.en} Pay the balance no later than seven days before the appointment. Transport is not included. See Rien’s pricelist for cancellation and preparation terms.`,
@@ -56,5 +56,5 @@ const messages = {
 };
 
 export function bookingText(locale, key, values = {}) {
-  return messages[locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  return bookingMessages[locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
 }

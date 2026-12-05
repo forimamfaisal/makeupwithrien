@@ -9,7 +9,7 @@ related_targets: ["src/main.jsx","src/studio.jsx"]
 
 - **Scope & Mode:** Public campaign lookbook, service catalog, and booking flow (`home.html`, `src/main.jsx`) in `Persuade` / `Experience` mode, unified with `Read` pricelist guides and `Operate` Studio workspace (`src/studio.jsx`).
 - **Audience & Task:** Clients in Jakarta exploring makeup packages (The Bride, Engagement & Family, The Graduate, The Companion, The Guest, The Moments), checking live availability, and submitting booking requests; Rien managing requests, invoices, payments, and availability in Studio.
-- **Constraints:** Preserve `byriendiaa` branding, bilingual Indonesian/English public UI, supplied portraits and original PDFs, strict self-hosted fonts only (`font-src 'self'`), zero em dashes in new copy, zero eyebrow pills above headings, and accurate manual-confirmation/deposit language.
+- **Constraints:** Preserve `byriendiaa` branding, bilingual Indonesian/English public UI, supplied portraits and original PDFs, self-hosted fonts, zero em dashes in new copy, zero eyebrow pills above headings, and accurate manual-confirmation/deposit language. The app loads fonts locally; the current asset and API CSPs still permit Google's stylesheet and font origins.
 
 ## Design read
 

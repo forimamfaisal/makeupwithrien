@@ -714,6 +714,35 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("public and Studio pages only request local fonts and stylesheets", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  for (const path of ["/", "/studio", "/booking/example", "/invoice/example"]) {
+    const page = await browser.newPage();
+    const external = [];
+    const fonts = [];
+    page.on("response", (response) => {
+      if (response.request().resourceType() === "font" && response.ok()) fonts.push(response.url());
+    });
+    await page.route("**/*", (route) => {
+      const request = route.request();
+      if (new URL(request.url()).origin === new URL(base).origin) return route.continue();
+      if (["font", "stylesheet"].includes(request.resourceType())) external.push(request.url());
+      return route.abort();
+    });
+    await page.goto(base + path);
+    await page.locator("#root").locator(":scope > *").first().waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    assert.deepEqual(external, [], path);
+    assert.ok(fonts.some((url) => url.endsWith(".woff2")), `${path}: no local WOFF2 loaded`);
+    await page.close();
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
@@ -2545,7 +2574,7 @@ test("browser booking and Studio regressions", {
           await dialog.getByRole("button", { name: "Close dialog" }).click();
           await dialog.waitFor({ state: "hidden" });
         }
-        await control.evaluate((node) => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await control.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         assert.ok(await control.evaluate((node) => node === document.activeElement));
       }
       await tapSection(page, "Invoices");

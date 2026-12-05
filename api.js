@@ -421,7 +421,7 @@ export function createApp({
     );
   };
   app.get("/api/public", async (req, res) => {
-    const { bankDetails, ...publicSettings } = await settings();
+    const { bankDetails: _bankDetails, ...publicSettings } = await settings();
     res.json({
       settings: publicSettings,
       services: await db.prepare("SELECT * FROM services WHERE active=1").all(),
@@ -589,7 +589,7 @@ export function createApp({
   app.post("/api/bookings", limit, createBooking);
   app.post("/api/studio/bookings", auth, createBooking);
   app.get("/api/booking/:token", async (req, res) => {
-    const [{ ready_by, ...booking }, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
+    const [{ ready_by: _readyBy, ...booking }, s] = await Promise.all([bookingForToken(req.params.token), settings()]);
     const { businessName, phone, timezone, currency } = s;
     const changeRequest = await latestChange(booking.id);
     res.json({
@@ -1310,7 +1310,7 @@ export function createApp({
   });
   app.use("/api", async (req, res) => res.status(404).json({ error: "Not found." }));
   mountAssets?.(app);
-  app.use((err, req, res, next) => {
+  app.use((err, req, res, _next) => {
     if (!err.status) console.error(err.message);
     res.status(err.status || 500).json({
       error: err.status ? err.message : "Something went wrong. Please try again.",

@@ -161,17 +161,44 @@ test("Worker serves public SPA routes and requires the owner setup key", { skip:
   assert.equal((await request("/auth")).data.configured, false);
 });
 
-test("only the catalog startup HTML includes the priority portrait", async () => {
+test("the catalog and private routes serve their expected HTML shell", async () => {
   const home = await fetch(base + "/?lang=en", { redirect: "manual" });
   assert.equal(home.status, 200);
+  const catalog = await home.text();
+  assert.match(catalog, /id="catalog-startup"/);
   assert.match(
-    await home.text(),
+    catalog,
     /<img\s+src="\/looks\/the-bride-portrait-1920\.webp"[^>]+srcset="[^"]+480w[^"]+853w[^"]+1365w[^"]+1920w[^"]+2560w"[^>]+width="1920"[^>]+height="2880"[^>]+fetchpriority="high"/,
   );
   for (const path of ["/studio", "/booking/example", "/invoice/example"]) {
     const response = await fetch(base + path, { redirect: "manual" });
     assert.equal(response.status, 200, path);
-    assert.doesNotMatch(await response.text(), /\/looks\/the-bride(?:-portrait)?-\d+\.webp/, path);
+    assert.match(response.headers.get("content-type"), /text\/html/, path);
+    const html = await response.text();
+    assert.match(html, /id="root"/, path);
+    assert.doesNotMatch(html, /id="catalog-startup"|\/looks\/the-bride(?:-portrait)?-\d+\.webp/, path);
+  }
+  const missing = await fetch(base + "/api/route-parity-example");
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: "Not found." });
+});
+
+test("HTML and API use consistent font and stylesheet CSP directives", async () => {
+  const directives = (csp) => Object.fromEntries(csp.split(";").map((part) => {
+    const [name, ...values] = part.trim().split(/\s+/);
+    return [name, values];
+  }));
+  const api = await fetch(base + "/api/public");
+  assert.ok(api.headers.has("content-security-policy"), "/api/public CSP");
+  const expected = directives(api.headers.get("content-security-policy"));
+  for (const path of ["/", "/studio", "/booking/example", "/invoice/example"]) {
+    const html = await fetch(base + path);
+    assert.ok(html.headers.has("content-security-policy"), `${path} CSP`);
+    const actual = directives(html.headers.get("content-security-policy"));
+    for (const name of ["font-src", "style-src"]) {
+      assert.ok(expected[name]?.includes("'self'"), name);
+      assert.deepEqual(actual[name]?.toSorted(), expected[name].toSorted(), `${path}: ${name}`);
+    }
   }
 });
 
