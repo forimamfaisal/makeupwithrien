@@ -705,6 +705,73 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("a long saved business name leaves phone navigation intact at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 90000,
+}, async (t) => {
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+
+  const wordmark = page.locator(".client-header .logo > span:last-child");
+  const picker = page.locator(".client-header .header-language select");
+  const sizes = new Map();
+  const longName = "SyntheticMakeupAndMomentsStudio".repeat(2) + " Jakarta Artistry";
+  for (const businessName of [publicData.settings.businessName, longName]) {
+    assert.ok((await page.request.patch(base + "/api/settings", { data: { businessName } })).ok());
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const language of ["en", "id"]) {
+        const scenario = `${width}px ${language}`;
+        await page.goto(base + "/?lang=" + language);
+        await page.waitForFunction((name) =>
+          document.querySelector(".client-header .logo > span:last-child")?.firstChild?.textContent === name,
+        businessName);
+        await page.evaluate(async () => {
+          document.documentElement.style.fontSize = "200%";
+          await document.fonts.ready;
+        });
+        const nav = page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" });
+        await nav.waitFor();
+        assert.equal(await picker.inputValue(), language);
+        const controls = [picker, ...await nav.getByRole("link").all()];
+        const bounds = await Promise.all(controls.map((control) => control.boundingBox()));
+        const controlSizes = bounds.map(({ width, height }) => [width, height]);
+        if (businessName !== longName) {
+          sizes.set(scenario, controlSizes);
+          continue;
+        }
+
+        const brand = await wordmark.boundingBox();
+        const toggle = bounds[0];
+        assert.ok(brand.x >= 0 && brand.x + brand.width <= toggle.x,
+          `${scenario}: the saved wordmark collides with the language picker`);
+        assert.deepEqual(controlSizes, sizes.get(scenario), `${scenario}: navigation controls changed size`);
+        for (const rect of bounds) {
+          assert.ok(rect.width >= 44 && rect.height >= 44 && rect.x >= 0 && rect.x + rect.width <= width + 1 &&
+            rect.y >= 0 && rect.y + rect.height <= 701,
+            `${scenario}: offscreen or undersized control: ${JSON.stringify(rect)}`);
+        }
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.ok(await picker.evaluate((select) => {
+          const style = getComputedStyle(select);
+          const contentWidth = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const context = document.createElement("canvas").getContext("2d");
+          context.font = style.font;
+          return context.measureText(select.selectedOptions[0].textContent).width <= contentWidth;
+        }), `${scenario}: the selected language label is clipped`);
+        await picker.tap({ trial: true });
+        await saveShot(page, `booking-${width}-${language}-long-name-200`);
+      }
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

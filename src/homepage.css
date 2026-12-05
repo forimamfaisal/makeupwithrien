@@ -97,6 +97,16 @@ body:has(#root:empty + #catalog-startup) {
   gap: 1.5rem;
 }
 
+.client-app .client-header > a:first-child {
+  min-width: 44px;
+  max-width: 100%;
+}
+
+.client-app .client-header .logo > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .client-app .client-header .logo,
 .startup-header a {
   font: var(--home-display-weight) 1.875rem/1.05 var(--home-display);
@@ -104,6 +114,10 @@ body:has(#root:empty + #catalog-startup) {
   color: var(--home-ink);
   text-decoration: none;
   white-space: nowrap;
+}
+
+.client-app .client-header .logo {
+  min-width: 0;
 }
 
 .client-app .client-header :is(.logo-mark, .logo small) {
