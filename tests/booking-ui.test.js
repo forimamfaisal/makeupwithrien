@@ -705,6 +705,58 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("long saved business names leave phone navigation reachable at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base, dir, publicData } = await startStudio(t);
+  const db = new DatabaseSync(join(dir, "studio.sqlite"));
+  t.after(() => db.close());
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce", isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const saveName = db.prepare("UPDATE settings SET value = ? WHERE key = 'businessName'");
+  const baseline = new Map();
+  for (const name of [
+    publicData.settings.businessName,
+    "MakeupStudio".repeat(6),
+    "The Very Long Synthetic Wedding Makeup and Special Occasion Studio",
+  ]) {
+    saveName.run(JSON.stringify(name));
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto(base + "/?lang=en");
+      const select = page.locator(".client-header .header-language select");
+      for (const [language, section] of [["en", "How to book"], ["id", "Cara memesan"]]) {
+        if (language === "id") {
+          await select.selectOption("id");
+          await page.waitForURL(base + "/?lang=id");
+        }
+        const key = `${width}px ${language}`;
+        await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+        await page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" })
+          .getByRole("link", { name: section }).waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        const logo = page.locator(".client-header .logo > span:last-child");
+        assert.equal(await logo.evaluate((node) => node.firstChild.textContent), name);
+        const wordmark = await logo.boundingBox();
+        const picker = await select.boundingBox();
+        if (!baseline.has(key)) baseline.set(key, picker);
+        const { width: originalWidth, height: originalHeight } = baseline.get(key);
+        assert.deepEqual([picker.width, picker.height], [originalWidth, originalHeight], key);
+        assert.ok(picker.width >= 44 && picker.height >= 44 && picker.x + picker.width <= width + 1,
+          `${key}: language picker is clipped or too small`);
+        assert.ok(wordmark.x >= 0 && wordmark.x + wordmark.width <= picker.x,
+          `${key}: wordmark collides with language picker`);
+        await select.click({ trial: true });
+      }
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

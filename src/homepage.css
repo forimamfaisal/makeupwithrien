@@ -1011,6 +1011,19 @@ body:has(#root:empty + #catalog-startup) {
     gap: 1rem;
   }
 
+  .client-app .client-header .header-home {
+    min-width: 0;
+  }
+
+  .client-app .client-header .header-home .logo {
+    max-width: 100%;
+  }
+
+  .client-app .client-header .header-home .logo > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .client-app .client-header .header-language {
     margin-left: auto;
   }

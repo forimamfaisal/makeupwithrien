@@ -287,6 +287,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <div className="client-header container">
           <a
+            className="header-home"
             href={`/${clientLanguageQuery}`}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -295,6 +296,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               navigate(e.currentTarget.href);
             }}
             aria-label="Home"
+            aria-description={s.businessName}
           >
             <Logo name={s.businessName} />
           </a>
