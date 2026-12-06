@@ -3,6 +3,7 @@ import { indonesianPackageLabel } from "./message-values.js";
 
 const encoder = new TextEncoder();
 const text = (value) => value
+  // eslint-disable-next-line no-control-regex -- Strip controls before escaping line breaks in iCalendar TEXT.
   .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
   .replaceAll("\\", "\\\\")
   .replace(/\r\n?|\n/g, "\\n")

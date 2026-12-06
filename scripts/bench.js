@@ -321,7 +321,7 @@ try {
     console.table(endpoints.map(rounded));
     console.log("On-request expiration (one elapsed booking per request):", rounded(expiration));
     console.log("Top SQL statements (full plans and route breakdowns with --json):");
-    console.table(sql.slice(0, 12).map(({ routes, plan, sql, ...timing }) =>
+    console.table(sql.slice(0, 12).map(({ routes: _routes, plan: _plan, sql, ...timing }) =>
       rounded({ ...timing, sql: sql.length > 95 ? sql.slice(0, 95) + "…" : sql })));
   }
 } finally {

@@ -17,7 +17,7 @@ The scenario models five years for one artist: roughly 20 historical appointment
 
 The harness uses serial HTTP requests over one keep-alive connection, with the same order per pass. It measures request start to full response receipt, not browser JSON parsing, and checks status codes. Untimed fixture writes reset one-way actions. A separate client/DB probe records SQL prepare and execute time including row materialization, not batch transaction overhead, and captures `EXPLAIN QUERY PLAN` for every observed statement. A Studio load is also the backend cost of opening Income: month filtering, summaries, and CSV export are browser-only and do not issue a separate API request.
 
-There is no cron handler, queue, or outgoing reminder job in the Worker. Idle expiry middleware nonetheless runs on every API call. The output shows its common no-op in the SQL ranking along with a separate sample that forces it to cancel one elapsed pending booking, including the cost of the triggered updates.
+The loopback benchmark does not run the Worker's scheduled Google Calendar sync, Sheets copy or Studio push reminder jobs. Idle expiry middleware runs on every API call. The output shows its common no-op in the SQL ranking along with a separate sample that forces it to cancel one elapsed pending booking, including the cost of the triggered updates.
 
 These are wall-clock loopback timings, not production forecasts. They exclude Worker startup, D1 RPC and contention, TLS, workload concurrency, browser processing and background activity on production. SQL and HTTP percentiles are calculated over separate distributions and should not be subtracted from one another.
 
