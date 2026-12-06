@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { createApp } from "../api.js";
+import { createApp } from "../backend/api.js";
 import { addDays } from "../shared/studio-time.js";
-import { sqliteAdapter } from "../sqlite-adapter.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 
 test("concurrent settings patches cannot leave incompatible working hours", async (t) => {
   const db = new DatabaseSync(":memory:");

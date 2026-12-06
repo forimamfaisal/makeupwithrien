@@ -13,7 +13,7 @@ import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
 import { GoogleSheetsCopy } from "./studio-sheets.jsx";
 import { WhatsAppBooking } from "./whatsapp-booking-form.jsx";
 import { offsetBookingTime } from "./studio-booking-time.js";
-import { balanceDeadline, depositMinimum, moneyAlerts, monthHistory } from "./money-alerts.js";
+import { balanceDeadline, depositMinimum, moneyAlerts, monthHistory } from "../shared/money-alerts.js";
 import { appointmentReminderText, bookingFollowUpText, invoiceDraftText, paymentReminderText, paymentThanksText } from "./studio-whatsapp.js";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;

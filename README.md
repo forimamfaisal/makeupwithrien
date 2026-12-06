@@ -17,17 +17,15 @@ npx wrangler dev
 
 Open the URL printed by Wrangler for the client service menu and booking flow. `/studio` requires the one-time owner setup key to set a password on first use and only the password after that. For manual local setup, define synthetic local-only values for `RIEN_OWNER_SETUP_KEY` and `STUDIO_PASSWORD_PEPPER` in the gitignored `.dev.vars`. Never use the deployment secrets for manual local development.
 
-Run `npm test` for unit, API integration and browser regression tests with isolated test data. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the isolated tester workflow in [TESTING.md](TESTING.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
+Run `npm test` for unit, API integration and browser regression tests with isolated test data. The existing SQLite preview (`npm start` plus optional Vite hot reload with `npm run dev`) is retained for the [isolated tester workflow](docs/testing.md), not public hosting. To manually initialize a fresh SQLite preview instead, generate its private setup key with `DATA_DIR=/absolute/persistent/studio-data node scripts/create-owner-key.js` and remove the plaintext key file after setup.
 
 ## Lint
 
-Run `npm run lint` to check correctness with Oxlint. [`.oxlintrc.json`](.oxlintrc.json) excludes the generated silk engine and vendored Impeccable scripts. The shadcn plugin is available for individual opt-in rules; the site uses plain CSS, not Tailwind.
+Run `npm run lint` to check correctness with Oxlint. [`.oxlintrc.json`](.oxlintrc.json) excludes the generated silk engine and vendored Impeccable scripts.
 
 ## Frontend components
 
 The app uses React with Vite. Existing components and styles live in `src/`, with reusable UI ports in `src/components/ui/`. Keeping those ports together is useful because shadcn's generated UI imports conventionally resolve to `@/components/ui`. Vite compiles the TSX ports in that folder, but the app does not use TypeScript checking, Tailwind CSS or the shadcn component generator.
-
-To use the original shadcn templates in a separate Vite setup, install TypeScript and React types (`npm install -D typescript @types/react @types/react-dom`), create a `tsconfig.json` with JSX support and map `@/*` to `src/*` in TypeScript and Vite. Install `tailwindcss` and `@tailwindcss/vite`, add the Tailwind Vite plugin and put `@import "tailwindcss";` in the CSS entry. Then run `npx shadcn@latest init` and choose `@/components/ui` for the UI alias. The Motion components in this app use the existing local CSS and Kubai icons instead.
 
 ## Impeccable design skills
 
@@ -58,7 +56,7 @@ npx --yes impeccable@4.10.0 install --providers=devin --scope=project --yes
 
 The [live configuration](.impeccable/live/config.json) covers both Vite HTML
 entry points. Use live mode only against an isolated local preview following
-[`TESTING.md`](TESTING.md), with the API on the port expected by Vite's proxy.
+[`docs/testing.md`](docs/testing.md), with the API on the port expected by Vite's proxy.
 Vite has no development CSP configured; production CSP headers remain unchanged.
 Live mode was configured, not started or browser-tested, during init.
 
@@ -68,81 +66,9 @@ later command creates `.impeccable/critique/ignore.md`, track that too.
 The scoped ignore rules exclude local overrides, screenshots, and runtime state;
 do not blanket-ignore `.impeccable/`.
 
-## Deploy on the Cloudflare free plan
+## Deploy
 
-1. Use a Cloudflare account with a `workers.dev` subdomain enabled. Authenticate Wrangler with `npx wrangler login`, or set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the environment (Workers Scripts Edit and D1 Edit permissions).
-2. This repository is configured to use the existing `makeup-with-rien` D1 database. If deploying to a different account, create a new database once and set its `database_id` in `wrangler.jsonc`:
-
-   ```sh
-   npx wrangler d1 create makeup-with-rien
-   ```
-
-3. Apply the migration to D1, build the site, and deploy the Worker:
-
-   ```sh
-   npx wrangler d1 migrations apply makeup-with-rien --remote
-   npm run build
-   npx wrangler deploy
-   ```
-
-4. Store the password pepper (generate only once and keep a secure backup) and the owner's key as Cloudflare Worker secrets. Paste the key at Wrangler's prompt; never put it in the config, a command argument, or a committed file. Until both secrets are set, Studio setup fails closed.
-
-   ```sh
-   openssl rand -hex 32 | npx wrangler secret put STUDIO_PASSWORD_PEPPER
-   npx wrangler secret put RIEN_OWNER_SETUP_KEY
-   ```
-
-5. Open the `https://byriendiaa.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
-
-### Move the existing production address
-
-Do not run the cutover commands until Faisal approves. To prepare, build and dry-run both Workers:
-
-```sh
-npm run build
-npx wrangler deploy --config wrangler.jsonc --dry-run
-npx wrangler deploy --config redirect/wrangler.jsonc --dry-run
-```
-
-Rename the existing Worker in place; do not deploy a new app Worker under the new name. Cloudflare's [Workers API changelog](https://developers.cloudflare.com/changelog/post/2025-09-03-new-workers-api/) describes renaming without recreation: the Worker keeps its UUID, and its version holds the code and bindings, including [secrets](https://developers.cloudflare.com/workers/configuration/secrets/). The [`workers.dev` route](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) follows the new Worker name; the old address will be unavailable between the rename and the redirect deployment. Wrangler has no in-place rename command, and changing `name` in its config only changes the deployment target.
-
-After approval, run the following from the repository root with credentials for the existing Cloudflare account:
-
-1. Build with `npm run build`, confirm `byriendiaa` is not already used, and record the current app version ID from `npx wrangler deployments list --config redirect/wrangler.jsonc` for rollback.
-2. In Cloudflare Workers & Pages, open `makeup-with-rien` and change **Settings > Name** to `byriendiaa`. If the dashboard does not offer the rename, use the documented [Edit Worker beta API](https://developers.cloudflare.com/api/resources/workers/subresources/beta/subresources/workers/methods/edit/): send `PATCH /accounts/{account_id}/workers/workers/{worker_id}` for the existing app Worker with only `{"name":"byriendiaa"}`. Do not delete or recreate the app Worker.
-3. Before deploying, confirm the renamed Worker's active version and bindings are intact, and that `npx wrangler secret list --config wrangler.jsonc` shows `STUDIO_PASSWORD_PEPPER`. An initialized Studio does not need `RIEN_OWNER_SETUP_KEY`; its absence is not a reason to roll back. Verify the owner can sign in with the existing password on the new host. If a required check fails, stop and roll back the rename; do not copy, replace, or rotate secrets.
-4. Deploy the repo to the renamed Worker. [Wrangler preserves existing secrets on deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/#deploy). The D1 binding is unchanged; do not run migrations or create a database for the move.
-
-   ```sh
-   npx wrangler deploy --config wrangler.jsonc
-   ```
-
-   At `https://byriendiaa.forimamfaisal.workers.dev`, check the homepage and booking catalog, recheck Studio sign-in, and verify an authorized existing invoice link in private. Do not paste real bearer links into logs or the PR. On the new host, Studio needs a fresh sign-in and browser-local history and preferences do not carry over.
-5. Only once the app is verified, deploy the redirect Worker under the freed `makeup-with-rien` name:
-
-   ```sh
-   npx wrangler deploy --config redirect/wrangler.jsonc
-   curl -sSI 'https://makeup-with-rien.forimamfaisal.workers.dev/invoice/example?lang=id'
-   ```
-
-   Check for HTTP 301 and `Location: https://byriendiaa.forimamfaisal.workers.dev/invoice/example?lang=id`. Check the old homepage and follow an authorized existing invoice link privately. Existing Studio tabs should reload on the new URL before submitting changes.
-
-To roll back, first free the old name if the redirect was deployed: confirm `makeup-with-rien` is the redirect Worker, then delete **only** that Worker with `npx wrangler delete makeup-with-rien --config redirect/wrangler.jsonc`. Rename the existing app Worker from `byriendiaa` back to `makeup-with-rien` using the same dashboard or API procedure. If the app deployment itself needs reverting, restore the version recorded in step 1 with `npx wrangler rollback <previous-app-version-id> --config redirect/wrangler.jsonc`. Verify the old homepage and Studio sign-in again. Leave D1 and the app secrets intact.
-
-Once the original address serves the app again, deploy the redirect in reverse so invoice and calendar links shared on `byriendiaa` still work:
-
-```sh
-npx wrangler deploy --config redirect/wrangler.jsonc --name byriendiaa --var REDIRECT_HOST:makeup-with-rien.forimamfaisal.workers.dev
-curl -sSI 'https://byriendiaa.forimamfaisal.workers.dev/invoice/example?lang=id'
-```
-
-Check for HTTP 301 and `Location: https://makeup-with-rien.forimamfaisal.workers.dev/invoice/example?lang=id`. Before attempting the cutover again, confirm `byriendiaa` is the reverse redirect Worker and delete only that Worker to free the name.
-
-### Switching an existing D1 studio to Jakarta time
-
-The timezone migration changes the old `Asia/Makassar` setting to `Asia/Jakarta` (WIB). Other timezones and all booking and invoice rows stay unchanged. Bookings store a date and clock time, not a UTC instant: a stored 10:00 is still displayed as 10:00, but it now means 03:00 UTC instead of 02:00 UTC.
-
-Before applying the migration, check pending and confirmed appointments with Rien. If 10:00 WITA was agreed, the equivalent is 09:00 WIB; reconcile those appointments with the client rather than shifting every booking. Previously sent WhatsApp messages and events already saved in Google Calendar do not update automatically.
+See the [Cloudflare deployment runbook](docs/deploy.md) for first deployment, legacy-address cutover, rollback, and timezone migration.
 
 ## First setup
 
@@ -191,4 +117,4 @@ Payments are manually recorded; no money is collected in the app. Monthly income
 
 ## Assets
 
-Hero portrait and designed pricelists: supplied by Rien. Fonts (Bodoni Moda and Hanken Grotesk) are served locally; no external font download is required. Icons: Lucide. App icon: original SVG.
+Hero portrait and designed pricelists: supplied by Rien. The site's Neue Montreal and Editorial New fonts are served locally. Icons: Lucide. App icon: original SVG.

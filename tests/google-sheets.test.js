@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
-import { sqliteAdapter } from "../sqlite-adapter.js";
-import { googleOAuth, googleScopes } from "../google.js";
-import { googleSheets, sheetsSnapshot, sheetsStatus } from "../google-sheets.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
+import { googleOAuth, googleScopes } from "../backend/google/oauth.js";
+import { googleSheets, sheetsSnapshot, sheetsStatus } from "../backend/google/sheets.js";
 
 function studioDatabase() {
   const db = new DatabaseSync(":memory:");

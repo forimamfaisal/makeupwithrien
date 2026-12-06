@@ -4,9 +4,9 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { createApp } from "../api.js";
+import { createApp } from "../backend/api.js";
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
-import { sqliteAdapter } from "../sqlite-adapter.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 
 test("a reschedule approval does not move a booking after a concurrent duration or ready-by edit", async (t) => {
   const db = new DatabaseSync(":memory:");

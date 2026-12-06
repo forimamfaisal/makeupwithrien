@@ -5,9 +5,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { createApp } from "../api.js";
+import { createApp } from "../backend/api.js";
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
-import { sqliteAdapter } from "../sqlite-adapter.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 import { createFakeGoogle, refreshToken } from "./fake-google.js";
 
 const migrations = new URL("../migrations/", import.meta.url);

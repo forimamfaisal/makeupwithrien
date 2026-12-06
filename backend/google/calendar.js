@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { addDays, todayAtStudio } from "./shared/studio-time.js";
-import { calendarEvent, studioInstant, studioOffsetFormatter } from "./shared/booking-calendar.js";
-import { googleScopes, googleConnectionMatches as connectionMatches } from "./google.js";
+import { addDays, todayAtStudio } from "../../shared/studio-time.js";
+import { calendarEvent, studioInstant, studioOffsetFormatter } from "../../shared/booking-calendar.js";
+import { googleScopes, googleConnectionMatches as connectionMatches } from "./oauth.js";
 
 const freshness = 15 * 60 * 1000;
 googleScopes.push(...["calendar.app.created", "calendar.freebusy"].map(

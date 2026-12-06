@@ -8,9 +8,9 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createApp } from "./api.js";
-import { studioPush } from "./studio-web-push.js";
-import { sqliteAdapter } from "./sqlite-adapter.js";
+import { createApp } from "./backend/api.js";
+import { studioPush } from "./backend/studio-web-push.js";
+import { sqliteAdapter } from "./backend/sqlite-adapter.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const dataDir =

@@ -1,4 +1,4 @@
-import { addDays } from "../shared/studio-time.js";
+import { addDays } from "./studio-time.js";
 
 const dayNumber = (date) => Date.parse(date + "T00:00:00Z") / 86400000;
 export const daysBetween = (from, to) => Math.round(dayNumber(to) - dayNumber(from));
@@ -82,7 +82,6 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
   return groups;
 }
 
-export const monthKey = (date) => date.slice(0, 7);
 export const shiftMonth = (month, by) => {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + by, 1));

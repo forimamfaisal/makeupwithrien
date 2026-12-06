@@ -1,4 +1,4 @@
-import { reminderCron } from "./shared/studio-reminder-schedule.js";
+import { reminderCron } from "../shared/studio-reminder-schedule.js";
 
 export function dispatchScheduled(event, ctx, jobs) {
   switch (event.cron) {
