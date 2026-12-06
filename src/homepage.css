@@ -97,6 +97,20 @@ body:has(#root:empty + #catalog-startup) {
   gap: 1.5rem;
 }
 
+.client-app .client-header > a:first-child,
+.client-app .client-header .logo {
+  min-inline-size: 0;
+}
+
+.client-app .client-header > a:first-child {
+  max-inline-size: 100%;
+}
+
+.client-app .client-header .logo > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .client-app .client-header .logo,
 .startup-header a {
   font: var(--home-display-weight) 1.875rem/1.05 var(--home-display);

@@ -705,6 +705,64 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("a long saved business name leaves phone navigation unchanged at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const longName = "Synthetic Bridal Studio " + "ExtraLongUnbrokenBusinessName".repeat(3);
+  let businessName;
+  await page.route(base + "/api/public", (route) => route.fulfill({ json: {
+    ...publicData, settings: { ...publicData.settings, businessName },
+  } }));
+  const wordmark = page.locator(".client-header .logo > span:last-child");
+  const languageSelect = page.locator(".client-header .header-language select");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 568 });
+    for (const language of ["en", "id"]) {
+      const nav = page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" });
+      const controls = languageSelect.or(nav.getByRole("link"));
+      async function load(name) {
+        businessName = name;
+        await page.goto(`${base}/?lang=${language}`);
+        await wordmark.filter({ hasText: name }).waitFor();
+        await nav.waitFor();
+        await page.evaluate(async () => {
+          document.documentElement.style.fontSize = "200%";
+          await document.fonts.ready;
+        });
+        return Promise.all((await controls.all()).map((control) => control.boundingBox()));
+      }
+      const baseline = await load(publicData.settings.businessName);
+      const custom = await load(longName);
+      const context = `${width}px ${language}`;
+      assert.equal(await languageSelect.inputValue(), language);
+      assert.equal(custom.length, 6);
+      for (const [index, rect] of custom.entries()) {
+        assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width + 1 && rect.width >= 44 && rect.height >= 44,
+          `${context}: control is clipped or undersized: ${JSON.stringify(rect)}`);
+        assert.deepEqual([rect.width, rect.height], [baseline[index].width, baseline[index].height],
+          `${context}: the long name changed control dimensions`);
+      }
+      const brand = await wordmark.boundingBox();
+      const picker = await languageSelect.boundingBox();
+      assert.ok(brand.x >= 0 && brand.x + brand.width <= picker.x,
+        `${context}: wordmark collides with picker: ${JSON.stringify({ brand, picker })}`);
+      assert.ok(await wordmark.evaluate((node) => node.scrollWidth > node.clientWidth
+        && getComputedStyle(node).overflowX === "hidden" && getComputedStyle(node).textOverflow === "ellipsis"),
+      `${context}: the name must be visually contained, not overflow its box`);
+      await languageSelect.click({ trial: true });
+      await saveShot(page, `public-header-long-name-${width}-${language}`);
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
