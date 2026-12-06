@@ -1011,6 +1011,17 @@ body:has(#root:empty + #catalog-startup) {
     gap: 1rem;
   }
 
+  .client-app .client-header > a:first-child {
+    min-width: 0;
+  }
+
+  .client-app .client-header .logo {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .client-app .client-header .header-language {
     margin-left: auto;
   }
@@ -1105,6 +1116,7 @@ body:has(#root:empty + #catalog-startup) {
 
   .client-app nav.open .menu-language :is(.language-control, select) {
     width: 100%;
+    min-width: 0;
   }
 
   .client-app .gallery-opening,

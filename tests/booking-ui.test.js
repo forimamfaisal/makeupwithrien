@@ -826,6 +826,101 @@ test("mobile navigation overlays the hero then becomes cream after it, including
   await tablet.close();
 });
 
+test("a long saved business name leaves phone navigation usable at large text sizes", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  const name = "Studio" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(2) + " Makeup and Moments";
+  const settings = await page.request.patch(base + "/api/settings", { data: { businessName: name } });
+  assert.ok(settings.ok());
+  await page.goto(base + "/?lang=id");
+
+  for (const [lang, languageLabel, sectionLabel] of [
+    ["id", "Indonesia", "Hasil riasan"], ["en", "English", "The looks"],
+  ]) {
+    await t.test(lang, async () => {
+      const header = page.locator(".client-header");
+      const select = header.getByRole("combobox", { name: "Bahasa / Language" });
+      const section = page.locator(".tubelight-nav").getByRole("link", { name: sectionLabel, exact: true });
+      await page.waitForFunction((name) => document.querySelector(".client-header .logo")?.textContent.startsWith(name), name);
+      await section.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.locator("html").getAttribute("lang"), lang);
+      assert.equal(await select.inputValue(), lang);
+
+      for (const [width, scale] of [[320, 200], [360, 175], [375, 125]]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate((scale) => { document.documentElement.style.fontSize = scale + "%"; }, scale);
+        await select.evaluate((node) => node.style.setProperty("font-size", "1rem", "important"));
+        const layout = await select.evaluate((node) => {
+          const { left, right, top, bottom, height } = node.getBoundingClientRect();
+          const wordmark = node.closest(".client-header").querySelector(".logo").getBoundingClientRect();
+          const style = getComputedStyle(node);
+          const text = document.createElement("canvas").getContext("2d");
+          text.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          return {
+            left, right, height, fontSize: parseFloat(style.fontSize),
+            wordmarkRight: wordmark.right,
+            chevronRight: node.nextElementSibling.getBoundingClientRect().right,
+            hit: node === document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
+            label: node.selectedOptions[0].text,
+            labelWidth: text.measureText(node.selectedOptions[0].text).width,
+            contentWidth: node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+          };
+        });
+        const message = `${lang} at ${width}px / ${scale}%: ${JSON.stringify(layout)}`;
+        assert.ok(layout.right <= width && layout.left >= 0, "Language control stays inside header: " + message);
+        assert.ok(layout.wordmarkRight <= layout.left && layout.hit, "Name does not cover the language control: " + message);
+        assert.ok(layout.height >= 44 && layout.chevronRight < layout.right, "Language control remains intact: " + message);
+        assert.equal(layout.label, languageLabel);
+        assert.equal(layout.fontSize, 16 * scale / 100);
+        assert.ok(layout.contentWidth >= layout.labelWidth - 1, "Language label fits: " + message);
+        const target = await section.boundingBox();
+        assert.ok(target.width >= 44 && target.height >= 44 && target.x >= 0 && target.x + target.width <= width);
+        await select.click({ trial: true });
+        await section.click({ trial: true });
+      }
+      const next = lang === "id" ? "en" : "id";
+      await select.selectOption(next);
+      await page.waitForURL(base + "/?lang=" + next);
+    });
+  }
+
+  await t.test("fallback phone menu with the navigation script blocked", async () => {
+    await page.setViewportSize({ width: 280, height: 640 });
+    await page.route("**/assets/tubelight-navbar-*.js", (route) => route.abort());
+    await page.goto(base + "/?lang=id");
+    const header = page.locator(".client-header");
+    for (const [lang, toggleName, next] of [["id", "Buka menu", "en"], ["en", "Toggle navigation", "id"]]) {
+      await page.waitForFunction((name) => document.querySelector(".client-header .logo")?.textContent.startsWith(name), name);
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      const toggle = header.getByRole("button", { name: toggleName });
+      const brand = await header.locator(".logo").boundingBox();
+      const control = await toggle.boundingBox();
+      assert.ok(brand.x + brand.width <= control.x && control.width >= 44 && control.x + control.width <= 280);
+      await toggle.click();
+      assert.equal(await page.locator(".tubelight-nav").count(), 0);
+      const select = header.getByRole("combobox", { name: "Bahasa / Language" });
+      assert.equal(await select.count(), 1);
+      assert.equal(await select.inputValue(), lang);
+      await select.scrollIntoViewIfNeeded();
+      const picker = await select.boundingBox();
+      assert.ok(picker.x >= 0 && picker.x + picker.width <= 280 && picker.height >= 44);
+      assert.ok(await header.locator("nav").evaluate((node) => node.scrollWidth <= node.clientWidth));
+      await select.selectOption(next);
+      await page.waitForURL(base + "/?lang=" + next);
+    }
+  });
+});
+
 test("portfolio only loads the Arc near the rail and restores the strip if WebGL is lost", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
