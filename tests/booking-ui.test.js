@@ -705,6 +705,72 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("a long saved business name leaves the narrow phone header controls reachable in both languages", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: "reduce",
+  });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const enlargeText = () => page.evaluate(async () => {
+    document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
+  });
+  const wordmark = page.locator(".client-header .logo > span:last-child");
+  const languageSelect = page.getByRole("combobox", { name: "Bahasa / Language" });
+  const controlSizes = new Map();
+  for (const locale of ["id", "en"]) {
+    await page.goto(base + "/?lang=" + locale);
+    await page.locator(".tubelight-nav").waitFor();
+    await enlargeText();
+    const { width, height } = await languageSelect.boundingBox();
+    controlSizes.set(locale, { width, height });
+  }
+
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  const { settings } = await (await page.request.get(base + "/api/studio")).json();
+  const businessName = "Synthetic Bridal Artistry and Special Occasion Makeup Studio";
+  assert.ok((await page.request.put(base + "/api/settings", { data: { ...settings, businessName } })).ok());
+
+  await page.goto(base + "/?lang=id");
+  for (const [locale, navName] of [["id", "Bagian halaman"], ["en", "Page sections"]]) {
+    await t.test(locale, async () => {
+      const nav = page.getByRole("navigation", { name: navName });
+      await nav.waitFor();
+      await wordmark.filter({ hasText: businessName }).waitFor();
+      await enlargeText();
+      await saveShot(page, `booking-320-long-name-${locale}`);
+      assert.equal(await languageSelect.inputValue(), locale);
+      const toggle = await languageSelect.boundingBox();
+      const brand = await wordmark.boundingBox();
+      assert.ok(brand.x + brand.width <= toggle.x, `${locale}: wordmark overlaps the language picker`);
+      assert.ok(toggle.x + toggle.width <= 320, `${locale}: language picker is offscreen: ${JSON.stringify(toggle)}`);
+      assert.deepEqual({ width: toggle.width, height: toggle.height }, controlSizes.get(locale));
+      assert.ok(await languageSelect.evaluate((select) => {
+        const style = getComputedStyle(select);
+        const text = document.createElement("canvas").getContext("2d");
+        text.font = `${style.fontSize} ${style.fontFamily}`;
+        const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return text.measureText(select.selectedOptions[0].text).width <= available;
+      }), `${locale}: selected language label is clipped`);
+      await languageSelect.click({ trial: true });
+      await nav.getByRole("link").first().click({ trial: true });
+    });
+    if (locale === "id") {
+      await Promise.all([
+        page.waitForURL("**/?lang=en"),
+        languageSelect.selectOption("en"),
+      ]);
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
