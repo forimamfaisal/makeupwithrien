@@ -705,6 +705,69 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("a long saved business name leaves header controls in place at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 60000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  let businessName = null;
+  await page.route("**/api/public", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (businessName) json.settings.businessName = businessName;
+    await route.fulfill({ response, json });
+  });
+  const longName = "Rien Diaa Bridal Makeup & Hairdo Atelier Jabodetabek Indonesia Official Studio";
+  const measure = async (width, language, name) => {
+    businessName = name;
+    await page.goto(base + "/?lang=" + language);
+    await page.locator(".client-app .hero-package p").waitFor();
+    if (width < 768) await page.locator(".tubelight-nav").waitFor();
+    return page.evaluate(async () => {
+      document.documentElement.style.fontSize = "200%";
+      await document.fonts.ready;
+      const box = (selector) => {
+        const node = document.querySelector(selector);
+        if (!node || !node.checkVisibility()) return null;
+        const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+        return { left, right, top, bottom, width, height };
+      };
+      const label = document.querySelector(".client-header .logo > span:last-child");
+      return {
+        name: box(".client-header .logo > span:last-child"),
+        lines: Math.round(label.getBoundingClientRect().height / parseFloat(getComputedStyle(label).lineHeight)),
+        controls: {
+          menu: box(".client-header .mobile-menu"),
+          language: box(".client-header .header-language select"),
+          book: box(".client-header .header-book"),
+        },
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+  };
+  for (const width of [320, 390, 900]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const language of ["en", "id"]) {
+      const short = await measure(width, language, null);
+      const long = await measure(width, language, longName);
+      assert.equal(long.scrollWidth, width, `${width}px ${language}: header scrolls sideways`);
+      assert.ok(long.lines <= 2, `${width}px ${language}: business name takes ${long.lines} lines`);
+      for (const [control, rect] of Object.entries(long.controls)) {
+        assert.deepEqual(rect && { width: rect.width, height: rect.height },
+          short.controls[control] && { width: short.controls[control].width, height: short.controls[control].height },
+          `${width}px ${language}: ${control} changed size`);
+        if (!rect) continue;
+        assert.ok(rect.left >= 0 && rect.right <= width + 1, `${width}px ${language}: ${control} is offscreen`);
+        assert.ok(long.name.right <= rect.left || long.name.bottom <= rect.top || long.name.top >= rect.bottom,
+          `${width}px ${language}: business name covers ${control}`);
+      }
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

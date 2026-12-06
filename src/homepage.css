@@ -135,8 +135,7 @@ body:has(#root:empty + #catalog-startup) {
   }
   .client-app .client-header nav { max-width: 100%; }
   .client-app .client-header nav > a,
-  .client-app .client-header nav > button,
-  .client-app .client-header .logo > span:last-child {
+  .client-app .client-header nav > button {
     white-space: nowrap;
   }
 }
@@ -223,6 +222,32 @@ body:has(#root:empty + #catalog-startup) {
 .client-app .client-header .language-picker select {
   appearance: none;
   min-width: 7.5rem;
+}
+
+/* A long saved studio name gives way to the header controls: it wraps to two lines, then truncates. */
+.client-app .client-header > a:first-child,
+.client-app .client-header .logo,
+.client-app .client-header .logo > span:last-child {
+  min-width: 0;
+}
+.client-app .client-header > a:first-child {
+  flex: 0 1 auto;
+}
+.client-app .client-header > :is(.mobile-menu, .header-language, .header-book) {
+  flex: none;
+}
+.client-app .client-header .logo {
+  max-width: 100%;
+}
+.client-app .client-header .logo > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: break-word;
+  padding-block-end: 0.08em;
 }
 
 /* Opening Campaign Gallery */
