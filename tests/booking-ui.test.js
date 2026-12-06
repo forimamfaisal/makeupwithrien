@@ -705,6 +705,55 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("a long saved business name leaves phone header controls full size at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base, password, setupKey, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort(),
+  );
+  const languageSelect = page.getByRole("combobox", { name: "Bahasa / Language" });
+  const wordmark = page.locator(".client-header .logo > span:last-child");
+  const businessName = "Synthetic Bridal Makeup SupercalifragilisticexpialidociousStudio";
+  const cases = [320, 360].flatMap((width) => ["en", "id"].map((language) => ({ width, language })));
+  async function loadHeader({ width, language }, name) {
+    await page.setViewportSize({ width, height: 568 });
+    await page.goto(`${base}/?lang=${language}`);
+    await wordmark.filter({ hasText: name }).waitFor();
+    await page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" }).waitFor();
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = "200%";
+      await document.fonts.ready;
+    });
+    assert.equal(await languageSelect.inputValue(), language);
+    return languageSelect.boundingBox();
+  }
+
+  const defaultControls = [];
+  for (const scenario of cases) defaultControls.push(await loadHeader(scenario, publicData.settings.businessName));
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", { data: { businessName } })).ok());
+  for (const [index, scenario] of cases.entries()) {
+    const { width, language } = scenario;
+    await t.test(`${width}px ${language}`, async () => {
+      const control = await loadHeader(scenario, businessName);
+      await saveShot(page, `phone-header-long-name-${width}-${language}`, { animations: "disabled" });
+      const name = await wordmark.boundingBox();
+      assert.ok(control.x >= 0 && control.x + control.width <= width + 1,
+        `language picker is offscreen: ${JSON.stringify(control)}`);
+      assert.equal(control.width, defaultControls[index].width);
+      assert.equal(control.height, defaultControls[index].height);
+      assert.ok(name.x >= 0 && name.x + name.width <= control.x,
+        `wordmark overlaps the language picker: ${JSON.stringify({ name, control })}`);
+      await languageSelect.click({ trial: true });
+    });
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
