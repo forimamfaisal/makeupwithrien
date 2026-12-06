@@ -280,6 +280,7 @@ export function createApp({
     return result;
   }
   const changeSlotUnavailable = "That time is no longer available. Please choose another time.";
+  const changeTimingStale = "The booking’s duration or ready-by time changed since this reschedule was requested. Decline it and ask the client to submit a new request.";
   const changeIneligible = "This booking is no longer eligible for changes.";
   async function newSession(res, req, tester = false) {
     const token = randomBytes(32).toString("hex");
@@ -618,15 +619,17 @@ export function createApp({
     }
     const id = randomBytes(16).toString("hex");
     const inserted = await db.prepare(`
-      INSERT INTO booking_change_requests (id, booking_id, kind, proposed_date, proposed_time, note)
-      SELECT ?, id, ?, ?, ?, ? FROM bookings
+      INSERT INTO booking_change_requests
+        (id, booking_id, kind, proposed_date, proposed_time, note, checked_duration, checked_ready_by)
+      SELECT ?, id, ?, ?, ?, ?, ?, ? FROM bookings
       WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?
-      ${reschedule ? `AND ${slotStillAvailable}` : ""}
+      ${reschedule ? `AND duration=? AND ready_by=? AND ${slotStillAvailable}` : ""}
       ON CONFLICT(booking_id) WHERE status='pending' DO NOTHING
     `).run(
       id, kind, reschedule ? date : null, reschedule ? time : null, note,
+      reschedule ? booking.duration : null, reschedule ? booking.ready_by : null,
       booking.id, booking.date, booking.time,
-      ...(reschedule ? slotCheckParams(date, time, booking.duration, s, booking.id) : []),
+      ...(reschedule ? [booking.duration, booking.ready_by, ...slotCheckParams(date, time, booking.duration, s, booking.id)] : []),
     );
     if (!inserted.meta.changes) {
       if ((await latestChange(booking.id))?.status === "pending") throw error(409, pending);
@@ -729,7 +732,8 @@ export function createApp({
         db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM services").bind(),
         db.prepare("SELECT date FROM blocked_dates ORDER BY date").bind(),
-        db.prepare("SELECT * FROM booking_change_requests WHERE status='pending'").bind(),
+        db.prepare(`SELECT id, booking_id, kind, proposed_date, proposed_time, note, status
+          FROM booking_change_requests WHERE status='pending'`).bind(),
         ...(isOwner ? [calendarTokenQuery().bind()] : []),
       ])).map(({ results }) => results);
     const s = parseSettings(rows);
@@ -771,12 +775,17 @@ export function createApp({
     if (!canRequestChange(booking, s)) throw error(409, changeIneligible);
     const { proposed_date: date, proposed_time: time } = request;
     const reschedule = request.kind === "reschedule";
+    const timingMatches = (b) => b?.duration === request.checked_duration && b?.ready_by === request.checked_ready_by;
+    if (reschedule && !timingMatches(booking)) throw error(409, changeTimingStale);
     if (reschedule && !(await changeAvailability(booking, date, s)).slots.includes(time))
       throw error(409, changeSlotUnavailable);
     const result = await db.prepare(`
       UPDATE booking_change_requests SET status='approved'
       WHERE id=? AND status='pending'
-        AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?)
+        AND EXISTS (
+          SELECT 1 FROM bookings WHERE id=? AND status IN ('pending','confirmed') AND date=? AND time=?
+          ${reschedule ? "AND duration=checked_duration AND ready_by=checked_ready_by" : ""}
+        )
         ${reschedule ? `AND ${slotStillAvailable}` : ""}
     `).run(
       request.id, booking.id, booking.date, booking.time,
@@ -785,6 +794,8 @@ export function createApp({
     if (!result.meta.changes) {
       const current = await db.prepare("SELECT status FROM booking_change_requests WHERE id=?").get(request.id);
       if (current?.status !== "pending") throw error(409, alreadyReviewed);
+      if (reschedule && !timingMatches(await db.prepare("SELECT duration, ready_by FROM bookings WHERE id=?").get(booking.id)))
+        throw error(409, changeTimingStale);
       throw error(409, reschedule ? changeSlotUnavailable : changeIneligible);
     }
     await googleSync.syncBooking(booking.id);

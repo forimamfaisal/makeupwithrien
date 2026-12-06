@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, invoice_id TEXT NOT NU
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, description TEXT NOT NULL, category TEXT NOT NULL, amount INTEGER NOT NULL, date TEXT NOT NULL);
 `);
 db.exec(readFileSync(join(root, "migrations/0005_booking_change_requests.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(booking_change_requests)").all().some(({ name }) => name === "checked_duration")) {
+  const changeTimingMigration = readFileSync(join(root, "migrations/0016_change_request_timing.sql"), "utf8");
+  db.exec(`BEGIN; ${changeTimingMigration} COMMIT;`);
+}
 db.exec(readFileSync(join(root, "migrations/0006_reschedule_invoice_due.sql"), "utf8"));
 const invoiceDeadlineMigration = readFileSync(join(root, "migrations/0007_reschedule_invoice_h7.sql"), "utf8");
 db.exec(`BEGIN; ${invoiceDeadlineMigration} COMMIT;`);
