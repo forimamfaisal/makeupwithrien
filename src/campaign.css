@@ -232,11 +232,11 @@
     --home-accent: #A22041;
     color: var(--home-ink);
     background: #EAE3D9;
-    max-height: calc(100dvh - 4.5rem);
+    max-height: calc(100dvh - var(--campaign-header-height, 4.5rem));
     overflow-y: auto;
   }
   .client-app > header :focus-visible { outline-color: var(--home-ink); }
-  .client-app :is(section[id], main[id]) { scroll-margin-top: 6rem; }
+  .client-app :is(section[id], main[id]) { scroll-margin-top: max(6rem, calc(var(--campaign-header-height, 4.5rem) + 1.5rem)); }
   .startup-header {
     position: absolute;
     inset: 0 0 auto;
@@ -246,7 +246,7 @@
     --home-ink: #FBFBFB;
   }
   .bridal-hero { min-height: max(38rem, 100svh); }
-  .bridal-hero .bridal-hero-content { padding-top: 7rem; }
+  .bridal-hero .bridal-hero-content { padding-top: max(7rem, calc(var(--campaign-header-height, 4.5rem) + 2rem)); }
 }
 @media (max-width: 1100px) and (prefers-reduced-motion: no-preference) {
   :root:not([data-input="keyboard"]) .client-app > header {
@@ -301,7 +301,7 @@
     background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 4.5rem, transparent 15rem),
       linear-gradient(0deg, rgb(24 17 14 / 94%), rgb(24 17 14 / 78%) 29%, transparent 65%);
   }
-  .bridal-hero .bridal-hero-content { justify-content: end; padding-block: 7rem 1.75rem; gap: 1.75rem; }
+  .bridal-hero .bridal-hero-content { justify-content: end; padding-block: max(7rem, calc(var(--campaign-header-height, 4.5rem) + 2rem)) 1.75rem; gap: 1.75rem; }
   .bridal-hero .gallery-intro h1 { font-size: clamp(2.5rem, 10vw, 3.75rem); max-width: 13ch; }
   .bridal-hero-bottom { align-items: center; gap: 0.75rem; }
   .bridal-hero .hero-book { padding: 0.875rem 1.125rem; gap: 1rem; font-size: 0.875rem; }

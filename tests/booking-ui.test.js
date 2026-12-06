@@ -705,6 +705,68 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("phone header keeps controls clear of a long saved business name at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 60000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  await page.route("**/api/public", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.settings.businessName = "Rien Diaa Bridal & Graduation Makeup Studio Jakarta Selatan";
+    await route.fulfill({ response, json });
+  });
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const language of ["en", "id"]) {
+      await page.goto(base + "/?lang=" + language);
+      await page.locator(".client-app .hero-package p").waitFor();
+      if (width < 768) await page.locator(".tubelight-nav").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
+      });
+      await page.waitForFunction(() => {
+        const app = document.querySelector(".client-app");
+        const height = app.querySelector(":scope > header").getBoundingClientRect().height;
+        return Math.abs(parseFloat(app.style.getPropertyValue("--campaign-header-height")) - height) < 1;
+      });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width,
+        `${width}px ${language}: header causes horizontal scrolling`);
+      const wordmark = await page.locator(".client-header > a:first-child").boundingBox();
+      assert.ok(wordmark.x >= 0 && wordmark.x + wordmark.width <= width + 1,
+        `${width}px ${language}: wordmark is clipped: ${JSON.stringify(wordmark)}`);
+      const controls = [page.locator(".client-header .header-language select")];
+      if (width >= 768) controls.push(page.locator(".client-header .mobile-menu"));
+      for (const control of controls) {
+        assert.ok(await control.isVisible());
+        const rect = await control.boundingBox();
+        assert.ok(rect.width >= 44 && rect.height >= 44, `${width}px ${language}: control shrank: ${JSON.stringify(rect)}`);
+        assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
+          `${width}px ${language}: control is offscreen: ${JSON.stringify(rect)}`);
+        const overlaps = rect.x < wordmark.x + wordmark.width && wordmark.x < rect.x + rect.width
+          && rect.y < wordmark.y + wordmark.height && wordmark.y < rect.y + rect.height;
+        assert.ok(!overlaps, `${width}px ${language}: wordmark covers a control`);
+      }
+      if (width >= 768) {
+        await page.locator(".client-header .mobile-menu").click();
+        const nav = page.locator("#booking-navigation");
+        await nav.waitFor();
+        const header = await page.locator(".client-header").boundingBox();
+        assert.ok((await nav.boundingBox()).y >= header.y + header.height - 1,
+          `${width}px ${language}: open menu starts inside the header`);
+        await page.locator(".client-header .mobile-menu").click();
+      }
+      const header = await page.locator(".client-header").boundingBox();
+      const heading = await page.locator(".client-app .bridal-hero h1").boundingBox();
+      assert.ok(header.y + header.height <= heading.y, `${width}px ${language}: header overlaps hero heading`);
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
