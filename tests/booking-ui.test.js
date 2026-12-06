@@ -705,6 +705,87 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("long saved business name does not cover or shrink header controls at 200% text size", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base, dir } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const baselineToggleWidths = new Map();
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 667 });
+    for (const language of ["en", "id"]) {
+      await page.goto(base + "/?lang=" + language);
+      await page.locator(".client-app .hero-package p").waitFor();
+      if (width < 768) await page.locator(".tubelight-nav").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
+      });
+      const toggle = await page.locator(".client-header .header-language select").boundingBox();
+      baselineToggleWidths.set(`${width}-${language}`, toggle.width);
+    }
+  }
+  const db = new DatabaseSync(join(dir, "studio.sqlite"));
+  try {
+    db.prepare("INSERT OR REPLACE INTO settings VALUES (?, ?)").run(
+      "businessName",
+      JSON.stringify("Makeup with Rien Bridal & Graduation Studio Jakarta Selatan & Pusat Official 80c"),
+    );
+  } finally {
+    db.close();
+  }
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 667 });
+    for (const language of ["en", "id"]) {
+      await page.goto(base + "/?lang=" + language);
+      await page.locator(".client-app .hero-package p").waitFor();
+      if (width < 768) await page.locator(".tubelight-nav").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
+      });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `${width}px ${language}: page overflows horizontally`);
+      assert.ok(await page.locator(".client-header").evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+        `${width}px ${language}: header overflows horizontally`);
+      const homeLink = await page.locator(".client-header > a:first-child").boundingBox();
+      const languageSelect = page.locator(".client-header .header-language select");
+      const toggle = await languageSelect.boundingBox();
+      assert.ok(homeLink.x >= 0 && homeLink.width >= 44 && homeLink.height >= 44,
+        `${width}px ${language}: home link target too small: ${JSON.stringify(homeLink)}`);
+      assert.ok(homeLink.x + homeLink.width <= toggle.x + 0.5,
+        `${width}px ${language}: business name overlaps language picker`);
+      assert.ok(toggle.x >= 0 && toggle.x + toggle.width <= width + 1 && toggle.height >= 44,
+        `${width}px ${language}: language picker offscreen or too short: ${JSON.stringify(toggle)}`);
+      assert.ok(toggle.width >= baselineToggleWidths.get(`${width}-${language}`) - 1,
+        `${width}px ${language}: language picker shrunk from ${baselineToggleWidths.get(`${width}-${language}`)} to ${toggle.width}`);
+      assert.ok(await languageSelect.evaluate((node) => {
+        const r = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return hit === node || node.contains(hit);
+      }), `${width}px ${language}: language picker is covered`);
+      if (width >= 768) {
+        const menu = page.locator(".client-header .mobile-menu");
+        const menuBox = await menu.boundingBox();
+        assert.ok(menuBox.x >= 0 && menuBox.x + menuBox.width <= width + 1 && menuBox.width >= 44 && menuBox.height >= 44,
+          `${width}px ${language}: menu button offscreen or shrunk: ${JSON.stringify(menuBox)}`);
+        assert.ok(await menu.evaluate((node) => {
+          const r = node.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return hit === node || node.contains(hit);
+        }), `${width}px ${language}: menu button is covered`);
+      } else {
+        const nav = page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" });
+        assert.ok(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+          `${width}px ${language}: bottom navigation requires horizontal scrolling`);
+      }
+    }
+  }
+});
+
 test("startup hero keeps light text before hydration and without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
