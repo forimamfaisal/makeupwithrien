@@ -35,6 +35,10 @@ db.exec(readFileSync(join(root, "migrations/0009_google_calendar.sql"), "utf8"))
 db.exec(readFileSync(join(root, "migrations/0010_studio_push.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0011_studio_reminder_days.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0012_delete_bookings.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(booking_change_requests)").all().some(({ name }) => name === "checked_duration")) {
+  const timingSnapshotMigration = readFileSync(join(root, "migrations/0016_reschedule_timing_snapshot.sql"), "utf8");
+  db.exec(`BEGIN; ${timingSnapshotMigration} COMMIT;`);
+}
 if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name === "transport_fee"))
   db.exec(readFileSync(join(root, "migrations/0013_booking_transport.sql"), "utf8"));
 if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name === "transport_fee"))

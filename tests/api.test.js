@@ -801,6 +801,54 @@ test("client change requests require the private link and studio review", async 
   assert.equal((await request(`/availability?service=${service.id}&date=${target.date}`)).data.slots.includes(target.time), true);
 });
 
+test("owner cannot approve a reschedule checked against stale booking timing", async () => {
+  const service = publicData.services.find(({ duration }) => duration === 120);
+  const time = "09:00";
+  const availableDates = [];
+  for (let offset = 50; offset < 57 && availableDates.length < 2; offset++) {
+    const date = tomorrow(offset);
+    const { data } = await request(`/availability?service=${service.id}&date=${date}`);
+    if (data.slots.includes(time)) availableDates.push(date);
+  }
+  assert.equal(availableDates.length, 2);
+  const [date, targetDate] = availableDates;
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time, ready_by: "12:00",
+    name: "TEST Stale reschedule", phone: "+6200000000", address: "Studio",
+  }, "POST", false, "192.0.2.13");
+  assert.equal(booked.res.status, 201);
+  const { id, token } = booked.data;
+  const link = `/booking/${token}`;
+  const studioBooking = async () =>
+    (await request("/studio")).data.bookings.find((item) => item.id === id);
+  const cases = [
+    { edit: { time }, before: [120, "12:00"], after: [180, "12:00"] },
+    { edit: { ready_by: "13:00" }, before: [180, "12:00"], after: [180, "13:00"] },
+  ];
+  for (const { edit, before, after } of cases) {
+    const original = await studioBooking();
+    assert.deepEqual([original.duration, original.ready_by], before);
+    const change = await request(link + "/change-requests", {
+      kind: "reschedule", date: targetDate, time, note: "Please reschedule.",
+    }, "POST", false);
+    assert.equal(change.res.status, 201);
+    const updated = await request(`/studio/bookings/${id}`, edit, "PATCH");
+    assert.equal(updated.res.status, 200, JSON.stringify(updated.data));
+    const beforeApproval = await studioBooking();
+    assert.deepEqual([beforeApproval.duration, beforeApproval.ready_by], after);
+    assert.deepEqual([beforeApproval.date, beforeApproval.time, beforeApproval.status], [date, time, "pending"]);
+    assert.ok((await request(`${link}/change-availability?date=${targetDate}`)).data.slots.includes(time));
+
+    const review = `/bookings/${id}/change-requests/${change.data.id}`;
+    const rejected = await request(review, { status: "approved" }, "PATCH");
+    assert.equal(rejected.res.status, 409);
+    assert.match(rejected.data.error, /duration or ready-by time/);
+    assert.deepEqual(await studioBooking(), beforeApproval);
+    assert.deepEqual((await request(link, undefined, "GET", false)).data.changeRequest, change.data);
+    assert.equal((await request(review, { status: "declined" }, "PATCH")).res.status, 200);
+  }
+});
+
 test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
   const settings = {
     ...publicData.settings,
