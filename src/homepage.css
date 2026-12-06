@@ -7,7 +7,6 @@
   --home-ink: var(--text, #2A211A);
   --home-muted: var(--text-muted, #61564D);
   --home-border: var(--border, #D3CFC7);
-  --home-warm: var(--border, #D3CFC7);
   --home-accent: var(--accent, #A22041);
   --home-display: "Neue Montreal", sans-serif;
   --home-font: "Neue Montreal", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -17,7 +16,6 @@
   --home-service-size: 1.25rem;
   --home-width: 85rem;
   --home-gutter: 1.375rem;
-  --home-gap: 1.5rem;
 }
 
 @layer homepage-base {
@@ -36,7 +34,7 @@ body:has(#root:empty + #catalog-startup) {
   margin: 0;
   background: var(--home-paper);
   color: var(--home-ink);
-  font: 1rem/1.6 var(--home-font);
+  font: 0.875rem/1.6 var(--home-font);
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
@@ -171,7 +169,7 @@ body:has(#root:empty + #catalog-startup) {
   background: var(--primary-action, #0E0D0C);
   color: var(--primary-action-fg, #FAF9F7);
   border-color: var(--primary-action, #0E0D0C);
-  border-radius: var(--radius-control, 2px);
+  border-radius: var(--radius-control, 12px);
   font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.6875rem 1.25rem;
@@ -186,8 +184,8 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .client-header .language-picker select {
-  border-radius: var(--radius-control, 2px);
-  border-color: var(--control-border, #6E6A63);
+  border-radius: var(--radius-control, 12px);
+  border-color: var(--control-border, #81776D);
   background: var(--home-surface);
   color: var(--home-ink);
   font-size: 0.8125rem;
@@ -372,7 +370,7 @@ body:has(#root:empty + #catalog-startup) {
 
 @media (hover: hover) and (pointer: fine) {
   .gallery-book:hover {
-    color: var(--accent-hover, #94152E);
+    color: var(--accent-hover, #801733);
     text-decoration: underline;
     text-underline-offset: 0.25em;
   }
@@ -430,7 +428,7 @@ body:has(#root:empty + #catalog-startup) {
 
 .client-app .filter {
   min-height: 44px;
-  border-radius: var(--radius-control, 2px);
+  border-radius: var(--radius-control, 12px);
   border: 1px solid var(--home-border);
   background: transparent;
   color: var(--home-muted);
@@ -538,12 +536,12 @@ body:has(#root:empty + #catalog-startup) {
 
 @media (hover: hover) and (pointer: fine) {
   .client-app .service-group-book:hover:not(:disabled) {
-    color: var(--accent-hover, #94152E);
+    color: var(--accent-hover, #801733);
   }
 }
 
 .client-app .service-group-book:active {
-  color: var(--accent-hover, #94152E);
+  color: var(--accent-hover, #801733);
 }
 
 .client-app .service-group-book:disabled {
@@ -636,8 +634,8 @@ body:has(#root:empty + #catalog-startup) {
   justify-self: end;
   background: var(--home-surface);
   color: var(--home-ink);
-  border: 1px solid var(--control-border, #6E6A63);
-  border-radius: var(--radius-control, 2px);
+  border: 1px solid var(--control-border, #81776D);
+  border-radius: var(--radius-control, 12px);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -716,7 +714,7 @@ body:has(#root:empty + #catalog-startup) {
 
 @media (hover: hover) and (pointer: fine) {
   .client-app .pricelist-card a:hover {
-    color: var(--accent-hover, #94152E);
+    color: var(--accent-hover, #801733);
   }
 }
 
@@ -750,7 +748,7 @@ body:has(#root:empty + #catalog-startup) {
   background: var(--ink-band-surface, #181716);
   color: var(--ink-band-text, #FAF9F7);
   border: 1px solid rgba(250, 249, 247, 0.34);
-  border-radius: var(--radius-control, 2px);
+  border-radius: var(--radius-control, 12px);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -945,7 +943,7 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .contact-band > .button {
-  border-radius: var(--radius-control, 2px);
+  border-radius: var(--radius-control, 12px);
 }
 
 /* Lacquer Black Editorial Footer */

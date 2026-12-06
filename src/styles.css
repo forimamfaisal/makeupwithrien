@@ -35,15 +35,12 @@
   --radius: 20px;
   --radius-control: 12px;
   --radius-frame: 16px;
+  --studio-ground: #F4F0EB;
 
   --display: "Neue Montreal", sans-serif;
   --font: "Neue Montreal", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Compatibility aliases mapped onto the new system */
-  --soft: var(--surface-subtle);
-  --pale: var(--bg);
-  --dark: var(--ink-band);
-  --warm: var(--border);
   --portrait-shade: rgba(14, 13, 12, 0.24);
   --portrait-scrim: rgba(14, 13, 12, 0.9);
 
@@ -118,9 +115,11 @@ select {
   -webkit-touch-callout: none;
 }
 
-:where(button:not(.button, .icon-button), a[href]:not(.button), summary, [role="button"], select, input[type="checkbox"], input[type="radio"]):active:not(:disabled) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+@media (pointer: coarse) {
+  :where(button:not(.button, .icon-button), a[href]:not(.button), summary, [role="button"], select, input[type="checkbox"], input[type="radio"]):active:not(:disabled) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 :where(button) {
@@ -186,6 +185,10 @@ label:has(> input[type="checkbox"], > input[type="radio"]) {
 :is(input, textarea, select):disabled {
   background: var(--bg);
   color: var(--text-muted);
+}
+
+.field :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--error);
 }
 
 input:focus,
@@ -342,7 +345,7 @@ img {
 
 .eyebrow {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.7;
@@ -395,7 +398,7 @@ img {
 
 .logo small {
   font-family: var(--font);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.08em;
   display: block;
@@ -698,7 +701,7 @@ img {
 }
 
 .modal-head .eyebrow {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .modal-head .icon-button {
@@ -1574,7 +1577,7 @@ img {
   }
 
   .experience-intro .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .experience-intro p {
@@ -1659,14 +1662,6 @@ img {
     min-height: 44px;
   }
 
-  .field input[type="date"] {
-    font-size: 12px;
-  }
-
-  .field input[type="number"] {
-    font-size: 14px;
-  }
-
   .toast {
     font-size: 12px;
     bottom: 15px;
@@ -1729,7 +1724,7 @@ img {
   .field select,
   .field textarea,
   .search input {
-    font-size: 16px !important;
+    font-size: 16px;
     min-width: 0;
   }
 

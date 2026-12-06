@@ -1,3 +1,18 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "home.html"
+        ],
+        "createdAt": "2026-12-06T12:11:39.478Z",
+        "reason": "agent triage: .bridal-hero is an intentional full-bleed photographic hero; inner .bridal-hero-content provides clamp(3rem, 6vw, 6rem) top and 2.5rem bottom inset"
+      }
+    ]
+  }
 }

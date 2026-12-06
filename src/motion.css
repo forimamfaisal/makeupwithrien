@@ -5,8 +5,6 @@
   --motion-feedback: 160ms;
   --motion-menu: 180ms;
   --motion-enter: 200ms;
-  --motion-gallery: 360ms;
-  --motion-gallery-reduced: 120ms;
 }
 
 /* Fast pointer feedback; campaign arrivals live in campaign-motion.js. */

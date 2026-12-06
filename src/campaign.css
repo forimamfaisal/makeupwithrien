@@ -22,8 +22,8 @@
   isolation: isolate;
   min-height: clamp(38rem, calc(100svh - 5rem), 52rem);
   display: grid;
-  background: #2A211A;
-  color: #FBFBFB;
+  background: var(--ink-band, #2A211A);
+  color: var(--bg, #FBFBFB);
 }
 .bridal-hero-photo, .bridal-hero-photo picture, .bridal-hero-photo img {
   position: absolute;
@@ -43,7 +43,7 @@
   object-position: center 2%;
   mask-image: linear-gradient(90deg, transparent, #000000 18%);
 }
-.hero-slide:not(:first-child) { background: #2A211A; }
+.hero-slide:not(:first-child) { background: var(--ink-band, #2A211A); }
 .bridal-hero-photo .hero-slide:not(:first-child) img {
   left: auto;
   right: 0;
@@ -104,9 +104,9 @@
   font-weight: 600;
   border-radius: 999px;
   padding: 1rem 1.5rem;
-  background: #FBFBFB;
-  border-color: #FBFBFB;
-  color: #2A211A;
+  background: var(--bg, #FBFBFB);
+  border-color: var(--bg, #FBFBFB);
+  color: var(--text, #2A211A);
   font-size: 1rem;
   gap: 2rem;
   max-width: 100%;
@@ -114,15 +114,15 @@
 }
 .hero-package { margin-inline-start: auto; text-align: right; font-size: 1rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .hero-package > span { font-family: var(--campaign-serif); font-style: normal; font-size: 1.75rem; }
-.client-app .bridal-hero :is(a, button, h1):focus-visible { outline-color: #FBFBFB; outline-offset: 6px; }
+.client-app .bridal-hero :is(a, button, h1):focus-visible { outline-color: var(--bg, #FBFBFB); outline-offset: 6px; }
 @media (hover: hover) and (pointer: fine) {
-  .bridal-hero .hero-book:hover { background: #EAE3D9; border-color: #EAE3D9; color: #2A211A; }
+  .bridal-hero .hero-book:hover { background: var(--surface-subtle, #EAE3D9); border-color: var(--surface-subtle, #EAE3D9); color: var(--text, #2A211A); }
 }
 
 /* Exact still of the supplied blend, replaced by its engine only on desktop. */
 .client-app .gallery-opening, #catalog-startup .gallery-opening { padding: 0 0 4rem; }
 .silk-intro { position: relative; isolation: isolate; overflow: hidden; margin-bottom: 3.5rem; }
-.silk-backdrop { position: absolute; inset: 0; z-index: -1; background: #EAE3D9 url("/silk-still.webp") center / cover; }
+.silk-backdrop { position: absolute; inset: 0; z-index: -1; background: var(--surface-subtle, #EAE3D9) url("/silk-still.webp") center / cover; }
 .silk-intro::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(251 251 251 / 84%); }
 .silk-intro > .container { padding-block: clamp(3rem, 6vw, 6rem); }
 .silk-intro p { max-width: 38ch; font-size: clamp(2rem, 4.1667vw, 3.75rem); line-height: 1.08; letter-spacing: -0.025em; margin: 0; text-align: left; }
@@ -135,17 +135,17 @@
   height: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid #FBFBFB;
+  border: 1px solid var(--bg, #FBFBFB);
   border-radius: 50%;
   background: rgb(24 17 14 / 32%);
-  color: #FBFBFB;
+  color: var(--bg, #FBFBFB);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
   .client-app .silk-motion-toggle:hover { background: rgb(251 251 251 / 16%); }
 }
 .client-app .package-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.gallery-look { background: #EAE3D9; border-radius: 20px; overflow: hidden; }
+.gallery-look { background: var(--surface-subtle, #EAE3D9); border-radius: var(--radius, 20px); overflow: hidden; }
 .gallery-photo, .client-app .gallery-photo img { border-radius: 0; }
 .gallery-caption { border: 0; margin: 0; padding: 1.25rem; gap: 0.4rem; grid-template-columns: 1fr; }
 .client-app .gallery-caption h2 { font: 400 clamp(1.25rem, 1.8vw, 1.625rem)/1.15 var(--home-font); }
@@ -153,47 +153,68 @@
 .gallery-book { font-size: 0.875rem; width: 100%; margin-top: 0.5rem; }
 
 /* Rounded service tiles on warm stone, with the complete rate menu visible. */
-.client-app .services-section { max-width: none; background: #D3CFC7; padding: 4.5rem max(var(--home-gutter), calc((100% - var(--home-width)) / 2 + var(--home-gutter))); }
-.client-app .filter { border-radius: 999px; border-color: #81776D; color: #2A211A; }
-.client-app .filter.active { background: #A22041; border-color: #A22041; color: #FBFBFB; box-shadow: none; }
+.client-app .services-section { max-width: none; background: var(--border, #D3CFC7); padding: 4.5rem max(var(--home-gutter), calc((100% - var(--home-width)) / 2 + var(--home-gutter))); }
+.client-app .filter { border-radius: 999px; border-color: var(--control-border, #81776D); color: var(--text, #2A211A); }
+.client-app .filter.active { background: var(--accent, #A22041); border-color: var(--accent, #A22041); color: var(--bg, #FBFBFB); box-shadow: none; }
 .client-app .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; border: 0; }
-.client-app .service-card { background: #FFFFFF; border-radius: 20px; border: 0; padding: 1.75rem; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2rem; }
+.client-app .service-card { background: var(--surface, #FFFFFF); border-radius: var(--radius, 20px); border: 0; padding: 1.75rem; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2rem; }
 .client-app .service-bottom:has(.service-art) { grid-template-columns: minmax(0, 1fr) 5rem; column-gap: 1rem; }
 .client-app .service-bottom h3, .client-app .service-bottom strong, .client-app .service-group-book { grid-column: 1; grid-row: auto; }
 .client-app .service-art { width: 5rem; grid-column: 2; grid-row: 1 / span 3; margin: 0; }
 .client-app .service-bottom h3 { font-size: clamp(1.5rem, 2.5vw, 2rem); }
-.client-app .service-art { border: 0; width: 5rem; border-radius: 12px; overflow: hidden; }
+.client-app .service-art { border: 0; width: 5rem; border-radius: var(--radius-control, 12px); overflow: hidden; }
 .client-app .service-variants li:last-child { border-bottom: 0; padding-bottom: 0; }
-.client-app .service-quotes { border-radius: 12px; background: #F4F0EB; padding: 1rem; }
+.client-app .service-quotes { border-radius: var(--radius-control, 12px); background: var(--studio-ground, #F4F0EB); padding: 1rem; }
 .client-app .service-variant-book { white-space: nowrap; }
-.client-app .booking-note { border-color: #81776D; }
+.client-app .booking-note { border-color: var(--control-border, #81776D); }
 .client-app :is(.section-heading, .experience-intro) h2 { max-width: 19ch; }
 
 /* The supporting pages share the same typography and component family. */
-.client-app .pricelist-band { background: #EAE3D9; }
-.client-app .pricelist-card { border: 0; border-radius: 20px; overflow: hidden; }
+.client-app .pricelist-band { background: var(--surface-subtle, #EAE3D9); }
+.client-app .pricelist-card { border: 0; border-radius: var(--radius, 20px); overflow: hidden; }
 .client-app .pricelist-card img { border-radius: 0; }
 .client-app .pricelist-card > div { padding: 1.5rem; }
 .client-app .pricelist-card strong { font-size: 1.25rem; line-height: 1.25; }
-.client-app .portrait-rail img { border-radius: 16px; }
-.client-app .portfolio-section { background: #2A211A; }
+.client-app .portrait-rail img { border-radius: var(--radius-frame, 16px); }
+.client-app .portfolio-section { background: var(--ink-band, #2A211A); }
 .client-app .step > span { border-radius: 50%; font-family: var(--home-font); font-size: 1rem; }
 .client-app .experience-section { padding-block: 4.5rem; }
 .client-app .contact-band { padding-block: 4rem; }
-.price-guide article > header { background: #EAE3D9; border: 0; }
+.price-guide article > header { background: var(--surface-subtle, #EAE3D9); border: 0; }
 .price-guide h1 { font-family: var(--font); letter-spacing: -0.04em; }
 .price-guide h2 { font-family: var(--font); }
-.price-guide .guide-rates > div { border: 0; background: #F4F0EB; }
+.price-guide .guide-rates > div { border: 0; background: var(--studio-ground, #F4F0EB); }
 .price-guide article > header em { font-family: var(--campaign-serif); font-style: italic; font-weight: 400; }
 .modal.editorial-title .modal-head h2 { font-family: "Neue Montreal", sans-serif; font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 500; line-height: 1.06; letter-spacing: -0.035em; }
 .modal.editorial-title .modal-head h2 em { font-family: "Editorial New", Georgia, serif; font-weight: 400; font-style: italic; letter-spacing: -0.01em; }
 
-@media (min-width: 681px) and (max-width: 1024px) {
-  .client-app .package-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bridal-hero .gallery-intro h1 { max-width: 10ch; font-size: clamp(3.25rem, 6vw, 4rem); }
-}
-@media (max-width: 900px) {
-  .client-app .service-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1101px) {
+  :root { --home-width: 90rem; --home-gutter: 2.5rem; }
+  .client-app > header, .startup-header {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 3;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    --home-ink: var(--bg, #FBFBFB);
+    --home-accent: var(--bg, #FBFBFB);
+    color: var(--bg, #FBFBFB);
+  }
+  .client-app .client-header { min-height: 5.875rem; }
+  .client-app > header .text-button { color: inherit; }
+  .client-app .client-header .language-picker select { background: transparent; border-color: var(--bg, #FBFBFB); }
+  .client-app .client-header .language-picker option { background: var(--surface, #FFFFFF); color: var(--text, #2A211A); }
+  .client-app > header :focus-visible { outline-color: var(--bg, #FBFBFB); }
+  .bridal-hero { min-height: max(42rem, 100svh); }
+  .bridal-hero .bridal-hero-content {
+    padding-top: max(9.375rem, calc(var(--campaign-header-height, 5.875rem) + 2rem));
+  }
+  .bridal-hero::after {
+    background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 6rem, transparent 22rem),
+      linear-gradient(90deg, rgb(24 17 14 / 82%), rgb(24 17 14 / 62%) 30%, transparent 68%),
+      linear-gradient(0deg, rgb(24 17 14 / 82%), transparent 32%);
+  }
 }
 @media (max-width: 1100px) {
   .client-app > header {
@@ -203,8 +224,8 @@
     isolation: isolate;
     background: transparent;
     border: 0;
-    --home-ink: #FBFBFB;
-    --home-accent: #FBFBFB;
+    --home-ink: var(--bg, #FBFBFB);
+    --home-accent: var(--bg, #FBFBFB);
     color: var(--home-ink);
   }
   .client-app > header::before {
@@ -216,9 +237,9 @@
     background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 55%, transparent);
   }
   .client-app > header:is([data-past-hero="true"], :has(nav.open)) {
-    background: #EAE3D9;
-    --home-ink: #2A211A;
-    --home-accent: #A22041;
+    background: var(--surface-subtle, #EAE3D9);
+    --home-ink: var(--text, #2A211A);
+    --home-accent: var(--accent, #A22041);
   }
   .client-app > header:is([data-past-hero="true"], :has(nav.open))::before { opacity: 0; }
   .client-app .client-header :is(.mobile-menu, .language-picker select) {
@@ -226,12 +247,12 @@
     background: transparent;
     border-color: currentColor;
   }
-  .client-app .client-header .language-picker option { color: #2A211A; background: #FFFFFF; }
+  .client-app .client-header .language-picker option { color: var(--text, #2A211A); background: var(--surface, #FFFFFF); }
   .client-app .client-header nav {
-    --home-ink: #2A211A;
-    --home-accent: #A22041;
+    --home-ink: var(--text, #2A211A);
+    --home-accent: var(--accent, #A22041);
     color: var(--home-ink);
-    background: #EAE3D9;
+    background: var(--surface-subtle, #EAE3D9);
     max-height: calc(100dvh - 4.5rem);
     overflow-y: auto;
   }
@@ -243,7 +264,7 @@
     z-index: 3;
     border: 0;
     background: transparent;
-    --home-ink: #FBFBFB;
+    --home-ink: var(--bg, #FBFBFB);
   }
   .bridal-hero { min-height: max(38rem, 100svh); }
   .bridal-hero .bridal-hero-content { padding-top: 7rem; }
@@ -254,33 +275,18 @@
   }
   :root:not([data-input="keyboard"]) .client-app > header::before { transition: opacity 160ms var(--ease-out); }
 }
-@media (min-width: 1101px) {
-  :root { --home-width: 90rem; --home-gutter: 2.5rem; }
-  .client-app > header, .startup-header {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 3;
-    width: 100%;
-    background: transparent;
-    border: 0;
-    --home-ink: #FBFBFB;
-    --home-accent: #FBFBFB;
-    color: #FBFBFB;
+@media (min-width: 681px) and (max-width: 1024px) {
+  .client-app .package-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bridal-hero .gallery-intro h1 { max-width: 10ch; font-size: clamp(3.25rem, 6vw, 4rem); }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023px) {
+  :root:not([data-input="keyboard"]) .studio-app .workspace-content {
+    animation: campaign-fade 180ms var(--ease-out);
   }
-  .client-app .client-header { min-height: 5.875rem; }
-  .client-app > header .text-button { color: inherit; }
-  .client-app .client-header .language-picker select { background: transparent; border-color: #FBFBFB; }
-  .client-app .client-header .language-picker option { background: #FFFFFF; color: #2A211A; }
-  .client-app > header :focus-visible { outline-color: #FBFBFB; }
-  .bridal-hero { min-height: max(42rem, 100svh); }
-  .bridal-hero .bridal-hero-content {
-    padding-top: max(9.375rem, calc(var(--campaign-header-height, 5.875rem) + 2rem));
-  }
-  .bridal-hero::after {
-    background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 6rem, transparent 22rem),
-      linear-gradient(90deg, rgb(24 17 14 / 82%), rgb(24 17 14 / 62%) 30%, transparent 68%),
-      linear-gradient(0deg, rgb(24 17 14 / 82%), transparent 32%);
-  }
+  @keyframes campaign-fade { from { opacity: 0.88; } to { opacity: 1; } }
+}
+@media (max-width: 900px) {
+  .client-app .service-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media screen and (pointer: coarse) {
   .client-app .client-header .language-picker select {
@@ -322,10 +328,4 @@
   .client-app .service-group-book { grid-column: 1; }
   .client-app .services-section { padding-block: 3rem; }
   .client-app .experience-section, .client-app .contact-band { padding-block: 3rem; }
-}
-@media (prefers-reduced-motion: no-preference) and (max-width: 1023px) {
-  :root:not([data-input="keyboard"]) .studio-app .workspace-content {
-    animation: campaign-fade 180ms var(--ease-out);
-  }
-  @keyframes campaign-fade { from { opacity: 0.88; } to { opacity: 1; } }
 }

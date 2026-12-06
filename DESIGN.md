@@ -53,6 +53,10 @@ typography:
     fontWeight: 600
     lineHeight: 1.5
     letterSpacing: "0em"
+  emphasis:
+    fontFamily: "Editorial New, Georgia, serif"
+    fontStyle: "italic"
+    fontWeight: 400
 rounded:
   control: "12px"
   frame: "16px"
