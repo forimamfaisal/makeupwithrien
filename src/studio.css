@@ -89,7 +89,7 @@
   --studio-booking-text: 1.0625rem;
   display: flex;
   min-height: 100dvh;
-  background: #F4F0EB;
+  background: var(--studio-ground);
 }
 
 .studio-app :is(h1, h2, h3) {
@@ -146,7 +146,7 @@
 }
 
 .sidebar-caption {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -195,7 +195,7 @@
 }
 
 .sidebar nav > button small {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
@@ -1214,18 +1214,18 @@
 
 .calendar-block-marker {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .calendar-google-marker {
   justify-content: center;
   flex: none;
-  min-width: 15px;
-  height: 15px;
+  min-width: 16px;
+  height: 16px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   color: var(--text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1241,7 +1241,7 @@
   background: var(--surface-subtle);
   color: var(--text);
   border-radius: var(--radius-control);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 17px;
 }
 
@@ -1253,7 +1253,7 @@
 .calendar-more,
 .calendar-day-count {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1458,7 +1458,7 @@
 
 .search > span {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
 }
@@ -1918,24 +1918,6 @@ td small {
 
 .blocked-list .icon-button {
   margin-left: auto;
-}
-
-@media screen and (max-width: 359px) {
-  .booking-payment {
-    column-gap: 12px;
-  }
-
-  .booking-payment > span {
-    flex: 1 1 0;
-  }
-
-  .booking-payment > .booking-total {
-    flex-basis: 100%;
-  }
-
-  .booking-payment strong {
-    font-size: 15px;
-  }
 }
 
 @media screen and (min-width: 360px) {
@@ -2488,7 +2470,7 @@ td small {
   }
 
   .workspace-footer {
-    font-size: 11px;
+    font-size: 12px;
     margin-top: 24px;
     padding-top: 16px;
     gap: 10px;
@@ -2544,7 +2526,7 @@ td small {
 
   .three .stat-card > small {
     width: 100%;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .income-toolbar {
@@ -2632,6 +2614,24 @@ td small {
 
   .stat-card {
     padding: 13px 11px;
+  }
+}
+
+@media screen and (max-width: 359px) {
+  .booking-payment {
+    column-gap: 12px;
+  }
+
+  .booking-payment > span {
+    flex: 1 1 0;
+  }
+
+  .booking-payment > .booking-total {
+    flex-basis: 100%;
+  }
+
+  .booking-payment strong {
+    font-size: 15px;
   }
 }
 
@@ -2803,7 +2803,7 @@ td small {
 }
 
 .today-status[data-status="confirmed"] {
-  color: #1f5e3b;
+  color: var(--success);
 }
 
 .today-status[data-status="pending"] {

@@ -116,7 +116,7 @@
 }
 
 .date-button span {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -242,10 +242,6 @@
 
 .booking-location > .small-copy {
   margin-bottom: 12px;
-}
-
-.booking-location input[aria-invalid="true"] {
-  border-color: var(--error);
 }
 
 .booking-terms {
@@ -425,8 +421,8 @@
   margin-top: 0;
 }
 
-.booking-status-hint {
-  text-align: center !important;
+.booking-success > .small-copy.booking-status-hint {
+  text-align: center;
 }
 
 /* Pricelist reader */
@@ -596,12 +592,12 @@
   max-width: 100%;
 }
 
-.guide-products-list {
+.price-guide ul.guide-products-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
   gap: 0.625rem;
   list-style: none;
-  padding: 0 !important;
+  padding: 0;
   margin: 1rem 0;
 }
 
@@ -613,7 +609,10 @@
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.45;
-  margin-top: 0 !important;
+}
+
+.price-guide .guide-products-list li + li {
+  margin-top: 0;
 }
 
 /* Public booking status & invoice view */
@@ -820,7 +819,6 @@
 .invoice-kind {
   display: block;
   margin: 0 0 8px;
-  color: inherit;
   font: 400 2.125rem/1 var(--font);
   color: var(--accent);
 }
@@ -999,26 +997,6 @@
   margin: 0 0 6px;
 }
 
-@media (max-width: 360px) {
-  .date-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(44px, 3.5rem)), 1fr));
-  }
-
-  .time-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media screen and (max-width: 359px) {
-  .modal .invoice-paper-top {
-    flex-direction: column;
-  }
-
-  .modal .invoice-identity {
-    text-align: left;
-  }
-}
-
 @media (max-width: 680px) {
   .date-grid {
     gap: 4px;
@@ -1124,6 +1102,26 @@
   .booking-contact {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .date-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(44px, 3.5rem)), 1fr));
+  }
+
+  .time-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 359px) {
+  .modal .invoice-paper-top {
+    flex-direction: column;
+  }
+
+  .modal .invoice-identity {
+    text-align: left;
   }
 }
 
