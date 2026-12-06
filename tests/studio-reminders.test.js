@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { reminderCron, reminderSendTime, reminderDates } from "../shared/studio-reminder-schedule.js";
-import { sqliteAdapter } from "../sqlite-adapter.js";
-import { reminderMessage, selectReminders, sendDailyReminders } from "../studio-reminders.js";
-import { encryptPush, studioPush, vapidToken } from "../studio-web-push.js";
-import { dispatchScheduled } from "../worker-scheduled.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
+import { reminderMessage, selectReminders, sendDailyReminders } from "../backend/studio-reminders.js";
+import { encryptPush, studioPush, vapidToken } from "../backend/studio-web-push.js";
+import { dispatchScheduled } from "../backend/worker-scheduled.js";
 
 const serverKey = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 const privateKey = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw";

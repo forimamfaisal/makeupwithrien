@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { createApp } from "../api.js";
-import { sqliteAdapter } from "../sqlite-adapter.js";
+import { createApp } from "../backend/api.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 import { hash, seed } from "./bench-fixture.js";
 
 const { values } = parseArgs({ options: {

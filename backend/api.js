@@ -1,15 +1,15 @@
 import express from "express";
 import helmet from "helmet";
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { currentBookingNote } from "./shared/catalog.js";
-import { addDays, todayAtStudio } from "./shared/studio-time.js";
+import { currentBookingNote } from "../shared/catalog.js";
+import { addDays, todayAtStudio } from "../shared/studio-time.js";
 import { allowedPushEndpoint, isPushKey } from "./studio-web-push.js";
-import { reminderSendTime } from "./shared/studio-reminder-schedule.js";
-import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter } from "./shared/booking-calendar.js";
-import { googleCalendar } from "./google-calendar.js";
-import { googleOAuth } from "./google.js";
-import { googleSheets } from "./google-sheets.js";
-import { paymentToConfirm } from "./src/money-alerts.js";
+import { reminderSendTime } from "../shared/studio-reminder-schedule.js";
+import { bookingCalendar, studioInstant, studioInterval, studioOffsetFormatter } from "../shared/booking-calendar.js";
+import { googleCalendar } from "./google/calendar.js";
+import { googleOAuth } from "./google/oauth.js";
+import { googleSheets } from "./google/sheets.js";
+import { paymentToConfirm } from "../shared/money-alerts.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`

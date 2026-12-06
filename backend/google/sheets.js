@@ -1,5 +1,5 @@
-import { DEFAULT_STUDIO_TIMEZONE } from "./shared/studio-time.js";
-import { googleScopes } from "./google.js";
+import { DEFAULT_STUDIO_TIMEZONE } from "../../shared/studio-time.js";
+import { googleScopes } from "./oauth.js";
 
 const driveFileScope = "https://www.googleapis.com/auth/drive.file";
 googleScopes.push(driveFileScope);

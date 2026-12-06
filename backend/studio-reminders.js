@@ -1,5 +1,5 @@
-import { reminderDates, tomorrowJobs } from "./shared/studio-reminder-schedule.js";
-import { balanceDeadline, bookingPayment, openBooking, paymentToConfirm } from "./src/money-alerts.js";
+import { reminderDates, tomorrowJobs } from "../shared/studio-reminder-schedule.js";
+import { balanceDeadline, bookingPayment, openBooking, paymentToConfirm } from "../shared/money-alerts.js";
 
 export function selectReminders({ bookings, invoices, today, tomorrow }) {
   const invoiceFor = new Map(invoices.map((invoice) => [invoice.booking_id, invoice]));

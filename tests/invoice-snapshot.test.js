@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { createApp } from "../api.js";
-import { sqliteAdapter } from "../sqlite-adapter.js";
+import { createApp } from "../backend/api.js";
+import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 
 test("a correction during public invoice loading keeps the balance and history consistent", async (t) => {
   const db = new DatabaseSync(":memory:");

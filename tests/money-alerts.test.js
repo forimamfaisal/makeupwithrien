@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyAlerts, monthHistory, monthTotals, shiftMonth } from "../src/money-alerts.js";
+import { moneyAlerts, monthHistory, monthTotals, shiftMonth } from "../shared/money-alerts.js";
 import { paymentReminderText, paymentThanksText } from "../src/studio-whatsapp.js";
 
 const today = "2026-12-02";

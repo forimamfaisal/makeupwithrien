@@ -1,10 +1,10 @@
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
 import { createServer } from "node:http";
-import { createApp } from "./api.js";
-import { studioPush } from "./studio-web-push.js";
-import { sendDailyReminders } from "./studio-reminders.js";
-import { dispatchScheduled } from "./worker-scheduled.js";
+import { createApp } from "./backend/api.js";
+import { studioPush } from "./backend/studio-web-push.js";
+import { sendDailyReminders } from "./backend/studio-reminders.js";
+import { dispatchScheduled } from "./backend/worker-scheduled.js";
 
 const app = createApp({
   database: env.DB,

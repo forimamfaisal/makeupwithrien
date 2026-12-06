@@ -28,9 +28,9 @@ flowchart TD
     Adapter -->|node:sqlite| SQLite
 ```
 
-Both HTML entries load [the React router](src/main.jsx), and its [API helper](src/ui-shared.jsx) uses same-origin `/api` requests. In production, [Wrangler](wrangler.jsonc) routes `/api` to [the Worker](worker.js) before asset handling, and [the root rewrite](public/_redirects) selects the catalog entry. [The Node preview](server.js) serves the catalog at `/`, falls back to the app shell for deep links, and uses [the SQLite adapter](sqlite-adapter.js) for the same [API](api.js). Optional [Vite hot reload](vite.config.js) serves the UI and proxies `/api` to the preview on port 3000.
+Both HTML entries load [the React router](src/main.jsx), and its [API helper](src/ui-shared.jsx) uses same-origin `/api` requests. In production, [Wrangler](wrangler.jsonc) routes `/api` to [the Worker](worker.js) before asset handling, and [the root rewrite](public/_redirects) selects the catalog entry. [The Node preview](server.js) serves the catalog at `/`, falls back to the app shell for deep links, and uses [the SQLite adapter](backend/sqlite-adapter.js) for the same [API](backend/api.js). Optional [Vite hot reload](vite.config.js) serves the UI and proxies `/api` to the preview on port 3000.
 
-The [cutover runbook](README.md#move-the-existing-production-address) keeps the existing app Worker and D1 binding. Once deployed at the old address, the separate [redirect Worker](redirect/worker.js) returns an HTTP 301 and preserves the path and query so existing booking, invoice, and calendar links still resolve.
+The [cutover runbook](docs/deploy.md#move-the-existing-production-address) keeps the existing app Worker and D1 binding. Once deployed at the old address, the separate [redirect Worker](redirect/worker.js) returns an HTTP 301 and preserves the path and query so existing booking, invoice, and calendar links still resolve.
 
 Studio operations require an HTTP-only session cookie. The private booking and invoice pages instead use the token in their URL. WhatsApp links open drafts in the browser; the app does not send messages. Google Calendar can fetch the token-protected `.ics` feed, while an event added with **Add to Google Calendar** is a separate, one-off copy. See [Studio](src/studio.jsx) and [calendar serialization](shared/booking-calendar.js).
 
@@ -75,7 +75,7 @@ sequenceDiagram
     end
 ```
 
-The [booking form](src/booking.jsx) requests a week of availability with `days=7` and fetches the selected date separately only when it is outside that week. The [API](api.js) accepts 1 to 14 days for a batch and returns availability keyed by date. It checks confirmed and completed bookings, studio hours, days off, the configured gap, and any ready-by deadline. If a date has slots without the deadline but the group cannot finish by that deadline even at opening time, the API reports `ready_by_too_early` so the form can explain what to change.
+The [booking form](src/booking.jsx) requests a week of availability with `days=7` and fetches the selected date separately only when it is outside that week. The [API](backend/api.js) accepts 1 to 14 days for a batch and returns availability keyed by date. It checks confirmed and completed bookings, studio hours, days off, the configured gap, and any ready-by deadline. If a date has slots without the deadline but the group cannot finish by that deadline even at opening time, the API reports `ready_by_too_early` so the form can explain what to change.
 
 After submission, the receipt links to the [private status page](src/public-booking.jsx), which reads the booking and its latest change request. Clients can request changes to future pending or confirmed appointments. Pending bookings and proposed times do not reserve a slot. Pending bookings older than 24 hours are cancelled on the next API request, not by a background job. See the [change-request triggers](migrations/0005_booking_change_requests.sql).
 
