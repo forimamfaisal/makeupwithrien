@@ -87,6 +87,8 @@
 /* Studio workspace shell (Operate mode) */
 .studio-app {
   --studio-booking-text: 1.0625rem;
+  --studio-selection-bg: #F7E9ED;
+  --studio-selection-fg: var(--accent);
   display: flex;
   min-height: 100dvh;
   background: var(--studio-ground);
@@ -100,9 +102,12 @@
 }
 
 .studio-app .filter.active {
-  background: var(--primary-action);
-  border-color: var(--primary-action);
-  color: var(--primary-action-fg);
+  background: var(--studio-selection-bg);
+  border-color: var(--studio-selection-fg);
+  color: var(--studio-selection-fg);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
 }
 
 .studio-app .status {
@@ -181,10 +186,24 @@
 }
 
 .sidebar nav > button.active {
-  background: var(--surface);
-  border-color: var(--surface);
-  color: var(--accent);
+  background: var(--studio-selection-bg);
+  border-color: var(--studio-selection-fg);
+  color: var(--studio-selection-fg);
   font-weight: 600;
+}
+
+.sidebar nav > button.active > span,
+.studio-tab-bar button[aria-current] > span,
+.studio-more-links .button[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.studio-more-links .button[aria-current] {
+  background: var(--studio-selection-bg);
+  border-color: var(--studio-selection-fg);
+  color: var(--studio-selection-fg);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -572,7 +591,7 @@
 }
 
 .stat-card svg {
-  color: var(--accent);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -899,6 +918,13 @@
   overflow-wrap: anywhere;
 }
 
+.studio-app .booking-card-contact .text-button,
+.studio-app .booking-info .booking-maps {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .booking-info p {
   font-size: 14px;
   line-height: 1.55;
@@ -1196,7 +1222,7 @@
 }
 
 .calendar-day:active { background: var(--surface-subtle); }
-.calendar-day[aria-pressed="true"] { background: var(--error-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.calendar-day[aria-pressed="true"] { background: var(--studio-selection-bg); box-shadow: inset 0 0 0 1px var(--studio-selection-fg); }
 .calendar-day:focus-visible { outline-offset: -3px; }
 
 .calendar-day-top { width: 100%; }
@@ -2238,8 +2264,8 @@ td small {
   }
 
   .studio-tab-bar button[aria-current] {
-    color: var(--primary-action-fg);
-    background: var(--primary-action);
+    color: var(--studio-selection-fg);
+    background: var(--studio-selection-bg);
   }
 
   .studio-tab-bar small {
