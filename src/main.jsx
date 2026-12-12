@@ -8,6 +8,7 @@ import Portfolio from "./portfolio.jsx";
 import HeroPhotographs, { usePackageHero } from "./package-hero.jsx";
 import HomeGallery from "./home-gallery.jsx";
 import CampaignHeadline from "./campaign-headline.jsx";
+import CompactHero from "./compact-hero.jsx";
 import EditorialHeading from "./editorial-heading.jsx";
 import SilkBackdrop from "./silk-backdrop.jsx";
 import useCampaignMotion from "./campaign-motion.js";
@@ -16,6 +17,8 @@ import "./fonts.css";
 import "./homepage.css";
 import "./campaign.css";
 
+const compactPreview = import.meta.env.MODE === "compact";
+const Hero = compactPreview ? CompactHero : "section";
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
 const BookingModal = lazy(() => import("./booking.jsx").then(({ BookingModal }) => ({ default: BookingModal })));
@@ -182,7 +185,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const menuToggle = useRef(null);
   const [phone, setPhone] = useState(() => matchMedia("(width < 768px)").matches);
   const [pastHero, setPastHero] = useState(false);
-  const hero = usePackageHero(services, !pastHero && !menu);
+  const hero = usePackageHero(services, !compactPreview && !pastHero && !menu);
   let recentBookings = [];
   try {
     const stored = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
@@ -340,10 +343,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       </header>
       {phone && <Suspense fallback={null}><TubelightNav items={phoneNav} header={headerRef} onNavigate={followSection} /></Suspense>}
       <main id="main-content" tabIndex={-1}>
-        <section className="bridal-hero" aria-labelledby="gallery-heading" onFocusCapture={(event) => {
+        <Hero className="bridal-hero" aria-labelledby="gallery-heading" onFocusCapture={(event) => {
           if (!event.target.closest(".silk-motion-toggle")) hero.setPaused(true);
         }}>
-          <HeroPhotographs hero={hero} />
+          {!compactPreview && <HeroPhotographs hero={hero} />}
           <div className="bridal-hero-content container">
             <div className="gallery-intro">
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
@@ -360,7 +363,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               <div className="hero-package"><span>{hero.slide.category}</span>
                 {heroService && <p>{t("From")} {money(heroService.price, s.currency)}</p>}
               </div>
-              {hero.eligible && <button className="silk-motion-toggle" type="button"
+              {!compactPreview && hero.eligible && <button className="silk-motion-toggle" type="button"
                 aria-label={t(hero.paused ? "Resume animation" : "Pause animation")}
                 title={t(hero.paused ? "Resume animation" : "Pause animation")}
                 onClick={() => hero.setPaused((current) => !current)}>
@@ -368,10 +371,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               </button>}
             </div>
           </div>
-        </section>
+        </Hero>
         <section className="gallery-opening" aria-label={t("The looks")}>
           <div className="silk-intro">
-            <SilkBackdrop paused={hero.paused} />
+            <SilkBackdrop paused={compactPreview || hero.paused} />
             <div className="container"><p><EditorialHeading text="Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta." /></p></div>
           </div>
           <div className="container">

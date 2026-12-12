@@ -9,6 +9,7 @@ export default function useCampaignMotion(catalog, category) {
 
   useEffect(() => {
     const hero = root.current.querySelector(".bridal-hero");
+    if (!hero.querySelector(".bridal-hero-photo")) return;
     const media = matchMedia("(prefers-reduced-motion: no-preference)");
     let disposed = false;
     const animations = [];

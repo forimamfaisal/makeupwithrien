@@ -57,11 +57,11 @@ export function mountCampaignDepth(root, seen, desktop) {
     running.clear();
   };
   root.addEventListener("focusin", stopReveals);
-  if (desktop) {
+  const photo = root.querySelector(".bridal-hero-photo");
+  if (desktop && photo) {
     import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
       if (disposed) return;
       gsap.registerPlugin(ScrollTrigger);
-      const photo = root.querySelector(".bridal-hero-photo");
       parallax = gsap.context(() => {
         gsap.fromTo(photo, { yPercent: 0 }, {
           yPercent: 9, force3D: true, ease: "none",

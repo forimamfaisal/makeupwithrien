@@ -1,0 +1,249 @@
+.client-app:has([data-compact]) > header {
+  --home-ink: var(--text, #2a211a);
+  --home-accent: var(--accent, #a22041);
+  color: var(--home-ink);
+}
+.client-app:has([data-compact]) > header::before { display: none; }
+@media (max-width: 1100px) {
+  .client-app:has([data-compact]) > header { background: #f7efe6; }
+}
+.client-app:has([data-compact]) .client-header .language-picker select { border-color: currentColor; }
+.client-app:has([data-compact]) > header :focus-visible,
+.client-app .bridal-hero[data-compact] :focus-visible { outline-color: var(--home-accent); }
+
+.bridal-hero[data-compact] {
+  display: block;
+  overflow: visible;
+  min-height: 0;
+  color: var(--home-ink);
+  background: var(--home-cream);
+}
+.bridal-hero[data-compact]::after { display: none; }
+
+.compact-stage {
+  position: sticky;
+  top: 0;
+  overflow: clip;
+  background:
+    linear-gradient(132deg, #fff6e955 23%, transparent 41% 68%, #fff7ee55 79%, transparent 89%),
+    radial-gradient(ellipse at 68% 19%, #fff9f1 5%, transparent 57%),
+    linear-gradient(115deg, #e9ddd0, #f9f2ea 35%, #ceb5a5);
+}
+.compact-layout {
+  display: grid;
+  grid-template-columns: 47% 53%;
+  align-items: center;
+  min-height: 100svh;
+  padding-block: var(--campaign-header-height, 6rem) 2rem;
+}
+.bridal-hero[data-compact] .bridal-hero-content {
+  padding: 0;
+  gap: clamp(1.5rem, 5svh, 3rem);
+}
+.bridal-hero[data-compact] .gallery-intro h1 {
+  max-width: none;
+  font-size: clamp(2.5rem, 5.4vw, 5.1rem);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+[data-compact] h1 em { color: var(--home-accent); }
+[data-compact] .bridal-hero-bottom { align-items: center; justify-content: start; }
+[data-compact] .hero-package { margin: 0; text-align: left; font-size: .875rem; }
+[data-compact] .hero-package p { margin: 0; }
+[data-compact] .hero-package > span { line-height: 1.05; font-size: 1.475rem; }
+.bridal-hero[data-compact] .hero-book {
+  color: var(--home-paper);
+  background: var(--home-accent);
+  border-color: var(--home-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .bridal-hero[data-compact] .hero-book:hover { background: #801733; }
+  .compact-display:hover .compact-hint { color: var(--home-accent); }
+}
+
+.compact-display {
+  position: relative;
+  min-height: 17rem;
+  min-width: 0;
+  align-self: stretch;
+}
+.compact-toggle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.compact-hint {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  font-size: .9375rem;
+  font-weight: 500;
+}
+.compact-hint svg { transform: rotate(90deg); }
+[aria-expanded="true"] .compact-hint svg { transform: rotate(-90deg); }
+
+.compact-scene {
+  position: absolute;
+  inset: 0 0 2rem;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.compact-case {
+  --gold: conic-gradient(from 20deg, #bc8653, #fff2c3 10%, #ad713c 20%, #ffeec2 26%, #734022 32%, #eac28b 40%, #fff5d8 52%, #a86336 62%, #e5ab6b 67%, #fffadb 74%, #89572e 82%, #e4ad6a 95%, #bc8653);
+  --edge: linear-gradient(90deg, #56301f, #f5c687 4%, #94603a 8%, #ffebbd 19%, #fff7dc 22%, #c59056 30%, #e7bd87 44%, #774527 63%, #e2aa70 74%, #845233 84%, #ffdea1 95%, #593524);
+  --pitch: calc(31deg + 28deg * var(--open));
+  --lid-angle: calc(var(--pitch) + 111deg * var(--open));
+  --hinge: calc(50% - 50% * cos(var(--pitch)));
+  width: min(83cqw, 78cqh, 36rem);
+  aspect-ratio: 1;
+  position: relative;
+  container-type: inline-size;
+  transform: translateY(calc(-3% + 35% * var(--open))) rotate(calc(-14deg + 14deg * var(--open))) scale(calc(1 - var(--shrink, .29) * var(--open)));
+}
+.compact-case span { position: absolute; display: block; border-radius: 50%; }
+.compact-case svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.compact-base, .compact-lid { inset: 0; }
+.compact-case .compact-base { transform: translateY(1%); }
+
+/* The hinge stays on the back rim. Project the metal sidewalls between the
+   two elliptical edges so the lid keeps its thickness even edge-on. */
+.compact-base::before, .compact-lid::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: var(--hinge);
+  height: calc(2 * var(--radius) + var(--depth));
+  border-radius: 50% / var(--radius);
+  background: var(--edge);
+}
+.compact-base {
+  --radius: calc(50cqi * cos(var(--pitch)));
+  --depth: calc(13cqi * sin(var(--pitch)));
+}
+.compact-base::before {
+  box-shadow: inset 0 -1.6cqi 1.5cqi #45181090, 0 1.2cqi 1.1cqi #441e1280,
+    1cqi 4cqi 4cqi #63291366, 4cqi 10cqi 10cqi #4d190e40;
+}
+.compact-pan, .compact-cover, .compact-mirror {
+  inset: 0;
+  background: var(--gold);
+  box-shadow: inset 0 0 0 .28cqi #77441d, inset 0 0 0 .47cqi #fff2cd;
+}
+.compact-pan { transform: rotateX(var(--pitch)); }
+.compact-pan::before {
+  content: "";
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 70%, #ac2f48, #4e111c);
+  box-shadow: inset 0 1.2cqi 1cqi #340a14, 0 .4cqi .4cqi #fff6d2;
+}
+.compact-powder {
+  inset: 11%;
+  background: repeating-radial-gradient(circle, #fff0dc15 0 .3cqi, transparent .35cqi .7cqi),
+    linear-gradient(160deg, #a75249, #f5ad92 55%, #db8471);
+  box-shadow: 0 0 0 1cqi #efbc8b, 0 0 0 1.5cqi #6d331d, inset 0 3cqi 4cqi #813f39;
+  color: #964f4477;
+}
+.compact-powder svg { filter: drop-shadow(0 .4cqi .1cqi #ffd8b9); }
+.compact-case .compact-latch, .compact-case .compact-hinge {
+  left: 40%;
+  width: 20%;
+  border-radius: 1.3cqi;
+  background: var(--edge);
+  box-shadow: inset 0 .5cqi .6cqi #fff5d6, inset 0 -.5cqi .5cqi #522817, 0 .7cqi 1cqi #3f190c88;
+}
+.compact-latch { top: calc(50% + var(--radius) - 1%); height: var(--depth); }
+.compact-hinge { top: calc(var(--hinge) - 2%); height: 5%; }
+
+.compact-lid {
+  --projection: calc(50cqi * cos(var(--lid-angle)));
+  --radius: max(var(--projection), -1 * var(--projection));
+  --depth: calc(6cqi * sin(var(--lid-angle)));
+  transform: translateY(calc(var(--projection) - 50cqi * cos(var(--pitch))));
+}
+.compact-lid::before { top: calc(50% - var(--radius) - var(--depth)); }
+.compact-cover, .compact-mirror { backface-visibility: hidden; }
+.compact-cover { transform: translateY(calc(-1 * var(--depth))) rotateX(var(--lid-angle)); }
+.compact-enamel {
+  inset: 2.25%;
+  padding-top: 42%;
+  text-align: center;
+  font: 500 11cqi/1 var(--home-font);
+  letter-spacing: -.04em;
+  color: #ffedc5;
+  text-shadow: 0 .35cqi .45cqi #410719;
+  background:
+    linear-gradient(115deg, transparent 28%, #fff9ed4a 38%, #ffddc51a 42%, transparent 48%)
+      calc(50% - 140% * var(--open)) 0 / 170% 100% no-repeat,
+    radial-gradient(ellipse at 33% 20%, #cd5267, #991b3c 45%, #600b23 79%, #c25d62);
+  box-shadow: inset 0 0 0 .45cqi #60122b, inset 0 0 2.5cqi #33030f, 0 .4cqi .4cqi #fff0c0;
+}
+.compact-enamel svg { color: #ffdfa6; filter: drop-shadow(0 .2cqi .2cqi #611228); }
+.compact-mirror { transform: rotateX(calc(var(--lid-angle) - 180deg)); }
+.compact-mirror picture {
+  display: block;
+  position: absolute;
+  inset: 4%;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 .6cqi #5f351e, 0 0 0 1cqi #fff2cb;
+}
+.compact-mirror img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  transform: scale(1.14) scaleY(clamp(1, -1 / cos(var(--lid-angle)), 3));
+}
+.compact-mirror picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #fff9df99, transparent 35% 73%, #fff8e955),
+    rgb(255 249 237 / clamp(0, 2.8 - var(--open) * 4, 1));
+  box-shadow: inset 0 .8cqi 2cqi #36231999;
+}
+
+@media (max-width: 1100px) and (orientation: portrait) {
+  .compact-layout {
+    grid-template-columns: 100%;
+    grid-template-rows: auto 1fr;
+    gap: 1.5svh;
+    padding-block: calc(var(--campaign-header-height, 4.5rem) + 2svh) calc(var(--tubelight-clearance, 2rem) + 1svh);
+  }
+  .bridal-hero[data-compact] .gallery-intro h1 { font-size: min(9.75vw, 6.2svh); text-align: center; }
+  .client-app .bridal-hero[data-compact] .bridal-hero-content.container { gap: 2svh; padding: 0; }
+  [data-compact] .bridal-hero-bottom { justify-content: center; gap: 1rem; }
+  [data-compact] .hero-package { font-size: .75rem; }
+  [data-compact] .hero-package > span { font-size: 1.25rem; }
+  .compact-display { min-height: 13rem; }
+  .compact-case { --shrink: .16; width: min(90cqw, 68cqh); }
+  .compact-hint { font-size: .875rem; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .compact-layout { padding-bottom: var(--tubelight-clearance, .75rem); }
+  .bridal-hero[data-compact] .gallery-intro h1 { font-size: 4.35vw; }
+  .compact-display { min-height: 12rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bridal-hero[data-compact]::after { display: block; position: static; height: 90svh; background: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compact-toggle { display: none; }
+  .compact-scene { bottom: 0; }
+}
