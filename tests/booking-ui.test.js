@@ -494,7 +494,7 @@ Transport Rp 75.000
       if (width === 390) {
         await page.getByRole("button", { name: "Edit pasted chat" }).click();
         assert.equal(await textarea.inputValue(), chat);
-        await textarea.fill(chat + "\nTransport: Rp 90.000");
+        await textarea.fill(chat + "\nTransport: Rp 90.000 ya kak");
         await page.getByRole("button", { name: "Review draft" }).click();
         assert.equal(await fee.inputValue(), "");
         assert.ok(await page.getByText(/Multiple transport fees found/).isVisible());

@@ -272,10 +272,11 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
     });
     collectHere("notes", notes.join("\n"));
     for (const line of details.split("\n")) {
-      const quote = line.match(/^(?:biaya\s+)?transport(?:asi|\s+fee)?\b\s*[:=：]?\s*((?:rp\.?|idr)?\s*\d[\d.,]*)$/i);
-      if (quote) {
-        const fee = parseWholeMoney(quote[1]);
-        if (fee && Number(fee) <= 1000000000) collectHere("transport", fee);
+      if (/\btransport(?:asi|nya)?\b.*\d/i.test(line)) {
+        const quote = line.match(/^(?:biaya\s+)?transport(?:asi|nya|\s+fee)?\b\s*[:=：]?\s*((?:rp\.?|idr)?\s*\d(?:[\d.,]*\d)?)[.,!]?(?:\s+(?:ya|kak)){0,2}[.,!]?$/i);
+        const fee = quote && parseWholeMoney(quote[1]);
+        collectHere("transport", fee && Number(fee) <= 1000000000
+          ? fee : { key: "transport", check: "Check the transport fee in the chat" });
       }
       const name = line.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^,.;!?]+)/i)?.[1]?.trim();
       if (name && name.length <= 100) collectHere("name", name);

@@ -58,8 +58,11 @@ test("suggests only explicit whole transport amounts, never choosing among confl
   assert.deepEqual(parse("Biaya transportasi: 75000\nTransport fee IDR 75.000").fields.transport,
     { value: "75000", message: 1 });
   assert.deepEqual(parse("Transport: Rp 75.000\nTransport: Rp 90.000").fields.transport, { conflict: true });
+  assert.deepEqual(parse("Transport Rp 75.000\nTransport Rp 90.000 ya kak,").fields.transport, { conflict: true });
+  assert.deepEqual(parse("Transport Rp 75.000\nRalat transport 90rb").fields.transport, { conflict: true });
+  assert.equal(parse("Transport Rp 90.000 ya kak").fields.transport.value, "90000");
   for (const text of ["DP Rp 75.000", "Transport 75.00", "Transport Rp 75.000 atau 90.000", "Transport -700", "Transport 2000000000"]) {
-    assert.equal(parse(text).fields.transport, undefined);
+    assert.equal(parse(text).fields.transport?.value, undefined);
   }
 });
 
