@@ -434,6 +434,7 @@ Makeup untuk: wisuda
 Pax: 2
 + Hairdo/ Hijabdo: tidak
 + Retouch: tidak
+Transport Rp 75.000
 [${publicData.today} 14.05] Nara Demo: No. WA: +62 800-0000-0001`;
 
   for (const width of [390, 1440]) {
@@ -467,6 +468,10 @@ Pax: 2
       const heading = page.getByRole("heading", { name: "Review booking draft" });
       assert.ok(await heading.evaluate((node) => node === document.activeElement));
       assert.equal(await page.getByLabel("Client name").inputValue(), name);
+      assert.ok(await page.getByLabel("Client name").evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom < innerHeight;
+      }));
       assert.equal(await page.getByLabel("WhatsApp number").inputValue(), "+6280000000001");
       assert.equal(await page.getByLabel("Service package").inputValue(), "");
       assert.equal(await page.getByLabel("Date", { exact: false }).inputValue(), date);
@@ -482,9 +487,24 @@ Pax: 2
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(posts.length, 0);
       await saveShot(page, `whatsapp-review-${width}`, { fullPage: true });
+      const fee = page.getByLabel(/Transport fee/);
+      assert.equal(await fee.inputValue(), "");
+      await page.getByRole("button", { name: /Use Rp\s?75\.000 from message 1/ }).click();
+      assert.equal(await fee.inputValue(), "75.000");
       if (width === 390) {
         await page.getByRole("button", { name: "Edit pasted chat" }).click();
         assert.equal(await textarea.inputValue(), chat);
+        await textarea.fill(chat + "\nTransport: Rp 90.000 ya kak");
+        await page.getByRole("button", { name: "Review draft" }).click();
+        assert.equal(await fee.inputValue(), "");
+        assert.ok(await page.getByText(/Multiple transport fees found/).isVisible());
+        await page.getByLabel("Service package").selectOption(String(service.id));
+        await page.getByLabel("Ready by").fill("11:00");
+        const save = page.getByRole("button", { name: "Save pending booking" });
+        assert.ok(await save.isDisabled());
+        await fee.fill("0");
+        assert.ok(await save.isEnabled());
+        await page.getByRole("button", { name: "Edit pasted chat" }).click();
         await page.getByRole("button", { name: "Back to bookings" }).click();
         assert.ok(await page.getByRole("button", { name: "Paste from WhatsApp" }).evaluate((node) => node === document.activeElement));
         assert.equal(posts.length, 0);
@@ -500,9 +520,23 @@ Pax: 2
         assert.equal(await time.inputValue(), "08:15");
         assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
         await phone.fill("+6280000000001");
-        await page.getByLabel(/Transport fee/).fill("65.000");
+        await fee.focus();
+        await fee.fill("65.000");
+        await page.setViewportSize({ width: 390, height: 844 });
         await page.getByRole("button", { name: "Save pending booking" }).click();
         await page.getByText("Pending booking saved", { exact: true }).waitFor();
+        const detail = page.getByRole("region", { name: "Booking details" });
+        await detail.getByRole("heading", { name }).waitFor();
+        const dp = detail.getByRole("button", { name: "Record DP" });
+        assert.ok(await dp.evaluate((node) => node.getBoundingClientRect().bottom < innerHeight));
+        await saveShot(page, "saved-booking-390");
+        await detail.getByRole("button", { name: "View invoice" }).click();
+        await page.getByRole("button", { name: "Back to Bookings" }).click();
+        await dp.click();
+        assert.ok(await page.getByPlaceholder("Amount received").evaluate((node) => node === document.activeElement));
+        await page.getByRole("button", { name: "Back to Bookings" }).click();
+        await detail.getByRole("button", { name: "All bookings" }).click();
+        await page.getByRole("button", { name: "Paste from WhatsApp" }).waitFor();
         const { bookings, invoices } = await (await page.request.get(base + "/api/studio")).json();
         const booking = bookings.find((item) => item.name === name);
         assert.equal(booking.status, "pending");
@@ -3383,6 +3417,9 @@ test("browser booking and Studio regressions", {
           { ...job, id: "test-deadline", name: "TEST Deadline", date: addDays(data.today, 7) },
           { ...job, id: "test-near-term", name: "TEST Near-term", date: addDays(data.today, 6) },
           { ...job, id: "test-cancelled", name: "TEST Cancelled", status: "cancelled" },
+          { ...job, id: "test-pending", name: "TEST Pending", status: "pending", date: addDays(data.today, 9) },
+          { ...job, id: "test-change", name: "TEST Change", date: addDays(data.today, 10),
+            changeRequest: { id: "change", kind: "cancel" } },
           { ...job, id: "test-tomorrow", name: "TEST Tomorrow", date: addDays(data.today, 1),
             party_size: 2, service_name: `${service.name} · 2 people` },
           { ...job, id: "test-overdue", name: "TEST Overdue", date: addDays(data.today, 2) },
@@ -3393,14 +3430,14 @@ test("browser booking and Studio regressions", {
           { id: "test-invoice-deadline", client: "TEST Deadline", booking_id: "test-deadline", amount: 800000, paid: 0, due: data.today },
           { id: "test-invoice-near-term", client: "TEST Near-term", booking_id: "test-near-term", amount: 600000, paid: 0, due: data.today },
           { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
-        ];
+        ].map((invoice) => ({ description: service.name, date: data.today, ...invoice }));
         data.settings.bankDetails = "TEST current studio account, not the issued invoice snapshot";
         await route.fulfill({ response, json: data });
       });
       await page.goto(base + "/studio");
       await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
       const nav = studioNav(page);
-      assert.deepEqual(await nav.getByRole("button").allTextContents(), ["Today", "Bookings", "Invoices", "Income", "More"]);
+      assert.deepEqual(await nav.locator("button > span").allTextContents(), ["Today", "Bookings", "Invoices", "Income", "More"]);
       for (const button of await nav.getByRole("button").all()) {
         const { width, height } = await button.boundingBox();
         assert.ok(width >= 44 && height >= 44);
@@ -3415,6 +3452,12 @@ test("browser booking and Studio regressions", {
       const maps = jobs.getByRole("link", { name: "Open Maps for TEST Today" });
       assert.equal(new URL(await maps.getAttribute("href")).searchParams.get("query"), "TEST Maple Lane");
       assert.ok((await maps.boundingBox()).height >= 44);
+      const contact = jobs.getByRole("link", { name: "WhatsApp TEST Today about booking" });
+      const url = new URL(await contact.getAttribute("href"));
+      assert.equal(url.pathname, "/6281200000000");
+      assert.match(url.searchParams.get("text"), /TEST Today/);
+      assert.doesNotMatch(url.searchParams.get("text"), /transfer|payment|pelunasan/i);
+      assert.ok((await contact.boundingBox()).height >= 44);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
       const mainTextSize = () => jobs.locator(".today-job-detail > p").first().evaluate((node) => getComputedStyle(node).fontSize);
       assert.equal(await mainTextSize(), "17px");
@@ -3449,6 +3492,22 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       const overdue = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem").filter({ hasText: "TEST Overdue" });
       assert.match(await overdue.locator("p").innerText(), /Balance due · Rp\s?900\.000 outstanding/);
       assert.ok(await page.getByRole("button", { name: "View invoice for TEST Balance" }).isVisible());
+      const openBooking = jobs.getByRole("button", { name: "Open booking for TEST Today" });
+      assert.ok((await openBooking.boundingBox()).height >= 44);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await saveShot(page, "today-actions-360");
+      await openBooking.click();
+      const detail = page.getByRole("region", { name: "Booking details" });
+      assert.ok(await detail.getByRole("heading", { name: "TEST Today" }).isVisible());
+      await tapSection(page, "Overview");
+      await page.getByRole("listitem").filter({ hasText: "TEST Pending" }).getByRole("button", { name: "Review" }).click();
+      assert.deepEqual(await page.locator("[data-booking-name]").allTextContents(), ["TEST Pending"]);
+      assert.ok(await detail.getByRole("button", { name: "Confirm", exact: true }).isVisible());
+      await tapSection(page, "Overview");
+      await page.getByRole("listitem").filter({ hasText: "TEST Change" }).getByRole("button", { name: "Review" }).click();
+      assert.deepEqual(await page.locator("[data-booking-name]").allTextContents(), ["TEST Change"]);
+      assert.ok(await detail.getByRole("button", { name: "Approve" }).isVisible());
+      await tapSection(page, "Today");
       await page.getByRole("button", { name: "Edit booking for TEST Today" }).click();
       await page.getByRole("dialog", { name: "Edit booking" }).getByLabel("Service package").waitFor();
     } finally {

@@ -85,6 +85,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     [importBooking, setImportBooking] = useState(false),
     [service, setService] = useState(null),
     [viewInvoice, setViewInvoice] = useState(null),
+    [bookingId, setBookingId] = useState(null),
     [editBooking, setEditBooking] = useState(null),
     [pendingReminder, setPendingReminder] = useState(null),
     [settingsDraft, setSettingsDraft] = useState({}),
@@ -102,6 +103,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const settingsDirty = Object.keys(settingsDraft).length > 0;
   function changePage(title, fromTabBar = false) {
     setViewInvoice(null);
+    setBookingId(null);
     const url = new URL(location.href);
     const current = sectionFromURL(url) ?? page;
     if (title !== current) {
@@ -117,9 +119,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     setPage(title);
     setError("");
   }
-  function openInvoice(id) {
+  function openBooking(id) {
+    changePage("Bookings");
+    setBookingId(id);
+  }
+  function openInvoice(id, recordPayment = false) {
     invoiceOpener.current = document.activeElement;
-    setViewInvoice(id);
+    setViewInvoice({ id, recordPayment });
   }
   function closeInvoice() {
     setViewInvoice(null);
@@ -133,6 +139,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
       if (!["/studio", "/studio/"].includes(location.pathname)) return;
       const title = sectionFromURL(new URL(location.href));
       if (!title || title === page) return;
+      setBookingId(null);
       setImportBooking(false);
       setNewBooking(false);
       setInvoice(null);
@@ -265,6 +272,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   }
   async function logout() {
     await api("/logout", {});
+    setBookingId(null);
     setImportBooking(false);
     setSettingsDraft({});
     setData(null);
@@ -308,6 +316,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     );
   const s = data.settings,
     today = data.today;
+  const selectedBooking = data.bookings.find((b) => b.id === bookingId);
   const currencyLocked = data.bookings.length > 0 || data.invoices.length > 0 || data.expenses.length > 0;
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
@@ -316,10 +325,10 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
     restoreImportFocus.current = true;
     setImportBooking(false);
   }
-  function invoiceFromBooking(b) {
+  function invoiceFromBooking(b, recordPayment = false) {
     const existing = data.invoices.find((i) => i.booking_id === b.id);
     if (existing) {
-      openInvoice(existing.id);
+      openInvoice(existing.id, recordPayment);
       return;
     }
     setEditBooking(data.bookings.find((item) => item.id === b.id));
@@ -383,10 +392,11 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
         <div className="workspace-content">
           {viewInvoice && (
             <InvoiceDetail
-              key={viewInvoice}
-              invoice={data.invoices.find((i) => i.id === viewInvoice)}
+              key={viewInvoice.id}
+              recordPayment={viewInvoice.recordPayment}
+              invoice={data.invoices.find((i) => i.id === viewInvoice.id)}
               settings={s}
-              payments={(data.paymentHistory || data.payments).filter((p) => p.invoice_id === viewInvoice)}
+              payments={(data.paymentHistory || data.payments).filter((p) => p.invoice_id === viewInvoice.id)}
               onClose={closeInvoice}
               origin={page}
               action={action}
@@ -394,7 +404,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             />
           )}
           <div hidden={!!viewInvoice}>
-          <div className="workspace-title" hidden={page === "Bookings" && importBooking}>
+          <div className="workspace-title" hidden={page === "Bookings" && (importBooking || !!selectedBooking)}>
             <div>
               <h1 ref={heading} tabIndex={-1}>{page === "Overview" ? "Welcome to your studio." : page}</h1>
               <p>
@@ -478,12 +488,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             </section>
           )}
           {page === "Today" && (
-            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={openInvoice} />
+            <StudioToday data={data} jobDate={jobDate} onToday={() => setJobDate(null)} invoiceFromBooking={invoiceFromBooking} onViewInvoice={openInvoice} onOpenBooking={openBooking} />
           )}
           {page === "Overview" && (
             <Overview
               data={data}
               setPage={changePage}
+              onOpenBooking={openBooking}
               action={action}
               invoiceFromBooking={invoiceFromBooking}
               onViewInvoice={openInvoice}
@@ -496,8 +507,10 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               today={today}
               onClose={closeImport}
               onSave={async (values, onError) => {
-                if (await action("/studio/bookings", values, "POST", "Pending booking saved", onError)) {
-                  closeImport();
+                const saved = await action("/studio/bookings", values, "POST", "Pending booking saved", onError);
+                if (saved) {
+                  setImportBooking(false);
+                  setBookingId(saved.id);
                   return true;
                 }
                 return false;
@@ -506,11 +519,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           ) : (
             <>
               <Bookings
+                selected={selectedBooking}
+                onShowAll={() => changePage("Bookings")}
                 data={data}
                 action={action}
                 invoiceFromBooking={invoiceFromBooking}
               />
-              {Object.hasOwn(data, "calendarPath") && (
+              {!selectedBooking && Object.hasOwn(data, "calendarPath") && (
                 <BookingCalendar path={data.calendarPath} action={action} />
               )}
             </>
@@ -699,7 +714,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             await load();
             changePage("Invoices");
             invoiceOpener.current = null;
-            setViewInvoice(d.id);
+            setViewInvoice({ id: d.id });
             showToast("Invoice created");
           }}
         />
@@ -907,7 +922,7 @@ function Stats({ data }) {
     </div>
   );
 }
-function DecisionQueue({ data, setPage }) {
+function DecisionQueue({ data, setPage, onOpenBooking }) {
   const zone = timezoneLabel(data.settings.timezone);
   const changeRequests = data.bookings.filter((b) => b.changeRequest);
   const pendingRequests = data.bookings.filter((b) => b.status === "pending" && !b.changeRequest);
@@ -919,7 +934,7 @@ function DecisionQueue({ data, setPage }) {
       status: "pending",
       badgeText: b.changeRequest.kind === "cancel" ? "Cancel request" : "Reschedule",
       cta: "Review",
-      target: "Bookings",
+      bookingId: b.id,
     })),
     ...pendingRequests.slice(0, 3).map((b) => {
       const inv = data.invoices.find((i) => i.booking_id === b.id);
@@ -931,7 +946,7 @@ function DecisionQueue({ data, setPage }) {
         status: "pending",
         badgeText: "Awaiting confirmation",
         cta: "Review",
-        target: "Bookings",
+        bookingId: b.id,
       };
     }),
   ];
@@ -957,7 +972,7 @@ function DecisionQueue({ data, setPage }) {
                 <strong>{item.name}</strong>
                 <span className="small-copy muted">{item.meta}</span>
               </div>
-              <button type="button" className="button secondary small" onClick={() => setPage(item.target)}>
+              <button type="button" className="button secondary small" onClick={() => onOpenBooking(item.bookingId)}>
                 {item.cta}
               </button>
             </li>
@@ -978,7 +993,7 @@ function paymentReminderLink(phone, amount, currency, bankDetails, isDeposit) {
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
 
-function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice }) {
+function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice, onOpenBooking }) {
   const { bookings, invoices, settings, today } = data;
   const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
   const datedAgenda = jobDate && jobDate !== today;
@@ -1047,12 +1062,22 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
                       <div className="today-location">
                         <p>{job.address || (mapLink ? "Location shared as a Maps link" : "No address provided")}</p>
                         {job.patokan && <p>Patokan: {job.patokan}</p>}
-                        {mapLink && (
-                          <a className="today-action" href={mapLink} target="_blank" rel="noreferrer" aria-label={`Open Maps for ${job.name}`}>
-                            <MapPin size={16} aria-hidden="true" /> Open Maps
-                          </a>
-                        )}
                       </div>
+                    </div>
+                    <div className="today-job-actions">
+                      <button type="button" className="today-action" onClick={() => onOpenBooking(job.id)} aria-label={`Open booking for ${job.name}`}>
+                        Open booking
+                      </button>
+                      {validWhatsApp(job.phone) && (
+                        <a className="today-action" href={bookingContactLink(job, settings.timezone)} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${job.name} about booking`}>
+                          <MessageCircle size={16} aria-hidden="true" /> WhatsApp
+                        </a>
+                      )}
+                      {mapLink && (
+                        <a className="today-action" href={mapLink} target="_blank" rel="noreferrer" aria-label={`Open Maps for ${job.name}`}>
+                          <MapPin size={16} aria-hidden="true" /> Open Maps
+                        </a>
+                      )}
                     </div>
                   </li>
                 );
@@ -1254,6 +1279,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
 function Overview({
   data,
   setPage,
+  onOpenBooking,
   action,
   invoiceFromBooking,
   onViewInvoice,
@@ -1270,7 +1296,7 @@ function Overview({
   return (
     <>
       <div className="overview-action-grid">
-        <DecisionQueue data={data} setPage={setPage} />
+        <DecisionQueue data={data} setPage={setPage} onOpenBooking={onOpenBooking} />
         <ReminderQueue data={data} />
       </div>
       <MoneyAlerts data={data} onViewInvoice={onViewInvoice} invoiceFromBooking={invoiceFromBooking} />
@@ -1558,7 +1584,7 @@ function DeleteBookingDialog({ booking, settings, details, busy, error, onClose,
     </Modal>
   );
 }
-function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
+function BookingList({ rows, data, action, invoiceFromBooking, empty, focused = false }) {
   const list = useRef(null);
   const [focusCandidates, setFocusCandidates] = useState(null);
   function focusAfterStatus(id) {
@@ -1578,13 +1604,13 @@ function BookingList({ rows, data, action, invoiceFromBooking, empty }) {
   return (
     <div className="booking-list" ref={list}>
       {rows.map((booking) => (
-        <BookingCard key={booking.id} booking={booking} data={data} action={action}
+        <BookingCard key={booking.id} booking={booking} data={data} action={action} focused={focused}
           invoiceFromBooking={invoiceFromBooking} onStatusSaved={focusAfterStatus} />
       ))}
     </div>
   );
 }
-function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved }) {
+function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved, focused }) {
   const [editing, setEditing] = useState(false);
   const [confirmationTransport, setConfirmationTransport] = useState("0");
   const [statusDialog, setStatusDialog] = useState(false);
@@ -1600,6 +1626,7 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
   const active = b.status === "pending" || confirmed;
   const canDelete = Object.hasOwn(data, "calendarPath");
   const primary = confirmed ? "Complete" : "Confirm";
+  const Name = focused ? "h1" : "h3";
   const needsQuote = !invoice && b.transport_fee === null && !confirmed;
   const statusControls = { disabled: busy, "aria-busy": busy || undefined };
   function openDelete() {
@@ -1654,6 +1681,8 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
   const tomorrow = b.date === addDays(data.today, 1);
   const reminderNext = confirmed && tomorrow && validWhatsApp(b.phone);
   const paymentNext = !reminderNext && active && paid < total;
+  const depositDue = focused && paid < depositMinimum(total) && balanceDeadline(b.date) > data.today;
+  const canMessageInvoice = invoice && b.status !== "cancelled" && validWhatsApp(invoice.phone);
   const reminder = confirmed && (
     <BookingUtilityGroup label="Client">
       <BookingUtilityAction icon={BellRing} href={reminderLink(b, data.settings, tomorrow)} next={reminderNext}>
@@ -1671,13 +1700,26 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
       </div>
       <div className="booking-info">
         <div className="booking-identity">
-          <h3 tabIndex={-1} data-booking-name={b.id}>{b.name}</h3>
+          <Name tabIndex={-1} data-booking-name={b.id}>{b.name}</Name>
           <Badge status={b.status} />
         </div>
         <span>
           {b.service_name} · {b.time} {timezoneLabel(data.settings.timezone)}
           {" · "}{durationLabel(b.duration)}
         </span>
+        {b.changeRequest && (
+          <BookingChangeReview key={b.changeRequest.id} booking={b} action={action} paid={paid} settings={data.settings} />
+        )}
+        {focused && invoice && (
+          <div className="booking-invoice-actions">
+            <Button secondary onClick={fromTrigger(() => invoiceFromBooking(b))}>View invoice</Button>
+            {active && paid < total && (
+              <Button onClick={fromTrigger(() => invoiceFromBooking(b, true))}>
+                {depositDue ? "Record DP" : "Record payment"}
+              </Button>
+            )}
+          </div>
+        )}
         <div className="booking-card-contact">
           <a
             className="text-button"
@@ -1707,9 +1749,6 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             </a>
           </p>
         )}
-        {b.changeRequest && (
-          <BookingChangeReview key={b.changeRequest.id} booking={b} action={action} paid={paid} settings={data.settings} />
-        )}
       </div>
       <div className="booking-actions">
         <div className="booking-payment">
@@ -1733,16 +1772,16 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             </Button>
           )}
           {reminderNext && reminder}
-          {invoice && (
+          {invoice && (!focused || canMessageInvoice) && (
             <BookingUtilityGroup label="Payment">
-              <BookingUtilityAction
+              {!focused && <BookingUtilityAction
                 icon={ReceiptText}
                 next={paymentNext}
                 onClick={fromTrigger(() => invoiceFromBooking(b))}
               >
                 View invoice
-              </BookingUtilityAction>
-              {b.status !== "cancelled" && validWhatsApp(invoice.phone) && (
+              </BookingUtilityAction>}
+              {canMessageInvoice && (
                 <BookingUtilityAction
                   icon={MessageCircle}
                   aria-label={`Send invoice on WhatsApp to ${b.name}`}
@@ -1861,11 +1900,27 @@ function BookingCalendar({ path, action }) {
   );
 }
 
-function Bookings({ data, action, invoiceFromBooking }) {
+function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
   const [view, setView] = useState("List");
   const [filter, setFilter] = useState("All"),
     [search, setSearch] = useState("");
   const all = useRef(null);
+  const detail = useRef(null);
+  useLayoutEffect(() => {
+    if (!selected) return;
+    detail.current.querySelector("[data-booking-name]")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [selected?.id]);
+  if (selected) return (
+    <section ref={detail} aria-label="Booking details">
+      <button type="button" className="text-button booking-back" onClick={onShowAll}>
+        <ArrowLeft size={16} aria-hidden="true" /> All bookings
+      </button>
+      <div className="panel">
+        <BookingList focused rows={[selected]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
+      </div>
+    </section>
+  );
   const rows = data.bookings.filter(
     (b) =>
       (filter === "All" || (filter === "Change requests" ? b.changeRequest : b.status === filter.toLowerCase())) &&
@@ -2302,7 +2357,7 @@ async function openInvoiceWhatsApp(i, s, action, reportError) {
     reportError,
   );
 }
-function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking }) {
+function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking, recordPayment }) {
   const [payment, setPayment] = useState(""),
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
@@ -2313,9 +2368,11 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     [correction, setCorrection] = useState(null),
     [confirmNote, setConfirmNote] = useState("");
   const heading = useRef(null);
+  const paymentForm = useRef(null);
   useLayoutEffect(() => {
-    heading.current?.focus();
     window.scrollTo(0, 0);
+    const amount = recordPayment && paymentForm.current?.querySelector("input");
+    (amount || heading.current)?.focus();
   }, [preview]);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
@@ -2367,7 +2424,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
         {cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
         {i.paid < i.amount && (
-          <form className="payment-form" onSubmit={pay}>
+          <form ref={paymentForm} className="payment-form" onSubmit={pay}>
             <MoneyField label={`Record payment (${s.currency})`} currency={s.currency}
               min="1" step="1" max={i.amount - i.paid} value={payment}
               onChange={(e) => setPayment(e.target.value)} placeholder="Amount received" required />

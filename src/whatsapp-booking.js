@@ -1,4 +1,5 @@
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
+import { parseWholeMoney } from "./money.js";
 
 const months = [
   "jan januari january", "feb februari february", "mar maret march",
@@ -209,6 +210,24 @@ function templatePackage({ occasion, hair, retouch, party }, services) {
   };
 }
 
+function transportQuote(line) {
+  const label = /\btransport(?:asi|nya|\s+fee)?\b\s*[:=：]?\s*/i.exec(line);
+  if (!label) return;
+  const rest = line.slice(label.index + label[0].length);
+  const amount = rest.match(/^((?:rp\.?|idr)?\s*\d(?:[\d.,]*\d)?)[.,!]?(?:\s+(?:ya|kak)){0,2}[.,!]?$/i);
+  if (amount && /^(?:biaya\s+)?$/i.test(line.slice(0, label.index))) {
+    const fee = parseWholeMoney(amount[1]);
+    if (fee && Number(fee) <= 1000000000) return fee;
+  }
+  const currency = /\b(?:rp\.?|idr)\s*\d/i.test(rest);
+  const thousands = /\b(?:\d{1,3}[.,]\d{3}|\d[\d.,]*\s*(?:k|rb|ribu))\b/i.test(rest);
+  const revised = rest.replace(/^(?:(?:jadi|menjadi|ralat|sekarang|is|now|instead)\s+)*/i, "");
+  const priceOrWaiver = /^(?:\d{4,}|gratis|free|waived|nol|0)(?:\s+(?:ya|kak))*[.,!]?$/i.test(revised);
+  if (amount || currency || thousands || priceOrWaiver) {
+    return { key: "transport", check: "Check the transport fee in the chat" };
+  }
+}
+
 function splitAddress(value) {
   return value.split(/(?:\s*,\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)|\s+(?:patokan(?:nya)?|landmark)\s*[:=：]\s*)/i, 2);
 }
@@ -271,6 +290,7 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
     });
     collectHere("notes", notes.join("\n"));
     for (const line of details.split("\n")) {
+      collectHere("transport", transportQuote(line));
       const name = line.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^,.;!?]+)/i)?.[1]?.trim();
       if (name && name.length <= 100) collectHere("name", name);
       for (const value of dates(line, date || today)) collectHere("date", value);

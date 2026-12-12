@@ -25,6 +25,7 @@ Transport Rp 75.000`);
     address: { value: "Jalan Uji Coba 12", message: 2 },
     patokan: { value: "Gedung Contoh", message: 2 },
     notes: { value: "Tolong gunakan produk tanpa pewangi.", message: 3 },
+    transport: { value: "75000", message: 3 },
     readyBy: { value: "10:30", message: 3 },
   });
   assert.equal(result.messages.length, 3);
@@ -46,11 +47,32 @@ test("leaves overlapping suggestions and invalid or absent data blank", () => {
 02/12/26, 14:05 - Demo: The Graduate. Siap jam 25:10. Acara jam 14.00.
 Nomor WA: 082
 Transport: Rp 150.000`);
-  assert.deepEqual(fields, { date: { conflict: true } });
+  assert.deepEqual(fields, { date: { conflict: true }, transport: { value: "150000", message: 2 } });
   assert.deepEqual(parse("Tanggal 31 Feb").fields, {});
   assert.deepEqual(parse("Catatan: Jangan booking besok.").fields, {
     notes: { value: "Jangan booking besok.", message: 1 },
   });
+});
+
+test("suggests only explicit whole transport amounts, never choosing among conflicting fees", () => {
+  assert.deepEqual(parse("Biaya transportasi: 75000\nTransport fee IDR 75.000").fields.transport,
+    { value: "75000", message: 1 });
+  assert.deepEqual(parse("Transport: Rp 75.000\nTransport: Rp 90.000").fields.transport, { conflict: true });
+  assert.deepEqual(parse("Transport Rp 75.000\nTransport Rp 90.000 ya kak,").fields.transport, { conflict: true });
+  for (const correction of ["Ralat transport 90rb", "Transportnya jadi 90 ribu", "Transport jadi 90.000", "Transportnya gratis"]) {
+    assert.deepEqual(parse("Transport Rp 75.000\n" + correction).fields.transport, { conflict: true });
+  }
+  assert.equal(parse("Transport Rp 90.000 ya kak").fields.transport.value, "90000");
+  for (const text of ["DP Rp 75.000", "Transport 75.00", "Transport Rp 75.000 atau 90.000", "Transport -700", "Transport 2000000000"]) {
+    assert.equal(parse(text).fields.transport?.value, undefined);
+  }
+});
+
+test("travel directions neither require a fee nor override a quote", () => {
+  for (const directions of ["Transport parkir di lantai 2", "Transport: free parking", "Transport to Jalan Merdeka 12345"]) {
+    assert.equal(parse(directions).fields.transport, undefined);
+    assert.deepEqual(parse(directions + "\nTransport Rp 75.000").fields.transport, { value: "75000", message: 1 });
+  }
 });
 
 test("matches active exact packages including retouch, not a shorter package prefix", () => {
