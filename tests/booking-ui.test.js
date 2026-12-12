@@ -1077,6 +1077,50 @@ test("the rotated desktop hero restores the Bride when rotation becomes unavaila
   }
 });
 
+test("landing choreography loads on scroll and stays out of reduced motion, save-data and Studio", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const viewport = { width: 390, height: 844 };
+  const loaded = () => performance.getEntriesByType("resource").some(({ name }) => /campaign-depth-/.test(name));
+  const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+  await page.goto(base + "/?lang=en");
+  const portfolioTitle = page.locator("#portfolio-title");
+  await portfolioTitle.waitFor();
+  assert.equal(await page.evaluate(loaded), false);
+  await page.evaluate(() => window.scrollTo(0, 160));
+  await page.waitForFunction(loaded);
+  assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => node.style.transform), "");
+  await portfolioTitle.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForFunction(() => document.querySelector("#portfolio-title").style.transform !== "");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => {
+    const title = document.querySelector("#portfolio-title");
+    return title.style.transform === "" && title.style.opacity === "";
+  });
+  assert.equal(await page.locator("#portrait-rail li").count(), 8);
+  await page.close();
+
+  for (const mode of ["reduce", "save-data", "studio"]) {
+    const page = await browser.newPage({ viewport, reducedMotion: mode === "reduce" ? "reduce" : "no-preference" });
+    if (mode === "save-data") {
+      await page.addInitScript(() => Object.defineProperty(navigator.connection, "saveData", { value: true }));
+    }
+    await page.goto(base + (mode === "studio" ? "/studio?lang=en" : "/?lang=en"));
+    if (mode === "studio") {
+      await page.getByLabel("Studio password").waitFor();
+    } else {
+      await page.locator("#portfolio-title").evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    }
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.evaluate(loaded), false, mode);
+    await page.close();
+  }
+});
+
 test("browser booking and Studio regressions", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 180000,

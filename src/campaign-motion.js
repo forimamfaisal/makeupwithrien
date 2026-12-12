@@ -38,58 +38,50 @@ export default function useCampaignMotion(catalog, category) {
   }, []);
 
   useEffect(() => {
-    const media = matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
-    const photo = root.current.querySelector(".bridal-hero-photo");
-    const hero = photo.closest(".bridal-hero");
-    const running = new Set();
-    let observer;
-    let stopScroll;
+    const media = matchMedia("(prefers-reduced-motion: no-preference)");
+    const desktop = matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine)");
+    const connection = navigator.connection;
     let generation = 0;
-    const clear = () => {
-      for (const animation of running) animation.cancel();
-      running.clear();
-      photo.style.transform = "";
-    };
-    const stop = () => {
+    let cleanup;
+    let starting = false;
+    function stop() {
       generation++;
-      observer?.disconnect();
-      stopScroll?.();
-      clear();
-    };
-    const update = async () => {
-      stop();
-      if (!media.matches || navigator.connection?.saveData) return;
+      cleanup?.();
+      cleanup = undefined;
+      starting = false;
+    }
+    async function start() {
+      if (starting || cleanup || !window.scrollY || !media.matches || !allowed()) return;
+      starting = true;
       const current = generation;
-      const [{ scroll }, { animate }] = await Promise.all([import("motion"), import("motion/mini")]);
-      if (current !== generation) return;
-      observer = new IntersectionObserver((entries) => {
-        entries.filter(({ isIntersecting }) => isIntersecting).forEach(({ target }, index) => {
-          observer.unobserve(target);
-          if (seen.current.has(target)) return;
-          seen.current.add(target);
-          if (!allowed()) return;
-          const animation = animate(target, {
-            opacity: [0.75, 1], transform: ["translateY(16px)", "none"],
-          }, { duration: 0.56, delay: Math.min(index * 0.05, 0.15), ease });
-          running.add(animation);
-          animation.then(() => running.delete(animation), () => running.delete(animation));
-        });
-      }, { threshold: 0.08 });
-      root.current.querySelectorAll(".gallery-look, .service-card, .pricelist-card, .silk-intro p").forEach((node) => observer.observe(node));
-      stopScroll = scroll((progress) => {
-        photo.style.transform = allowed() && progress > 0 && progress < 1 ? `translate3d(0, ${progress * 12}%, 0)` : "";
-      }, { target: hero, offset: ["start start", "end start"] });
-    };
-    const refresh = () => { update().catch(stop); };
-    refresh();
+      try {
+        const { mountCampaignDepth } = await import("./campaign-depth.js");
+        if (current === generation && media.matches && allowed()) {
+          cleanup = mountCampaignDepth(root.current, seen.current, desktop.matches);
+        }
+      } catch {
+        // The campaign is visible without animation.
+      } finally {
+        if (current === generation) starting = false;
+      }
+    }
+    function refresh() {
+      stop();
+      start();
+    }
+    start();
+    window.addEventListener("scroll", start, { passive: true });
     media.addEventListener("change", refresh);
-    navigator.connection?.addEventListener("change", refresh);
-    document.addEventListener("keydown", clear);
+    desktop.addEventListener("change", refresh);
+    connection?.addEventListener("change", refresh);
+    document.addEventListener("keydown", stop);
     return () => {
       stop();
+      window.removeEventListener("scroll", start);
       media.removeEventListener("change", refresh);
-      navigator.connection?.removeEventListener("change", refresh);
-      document.removeEventListener("keydown", clear);
+      desktop.removeEventListener("change", refresh);
+      connection?.removeEventListener("change", refresh);
+      document.removeEventListener("keydown", stop);
     };
   }, [catalog, category]);
   return root;
