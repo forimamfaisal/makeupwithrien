@@ -18,9 +18,7 @@
 /* Real package photographs lead; phones keep the priority bride portrait. */
 @media (scripting: enabled) {
   /* Don't flash the revealed portrait before the compact mounts. */
-  #catalog-startup[data-mode="compact"] { min-height: 100svh; background: var(--home-cream); }
-  #catalog-startup[data-mode="compact"] .bridal-hero { display: none; }
-  #catalog-startup[data-mode="compact"] .startup-header { --home-ink: #2A211A; }
+  #catalog-startup[data-mode="compact"] .bridal-hero-photo { display: none; }
 }
 .bridal-hero {
   position: relative;
