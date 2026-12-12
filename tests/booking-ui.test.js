@@ -818,6 +818,47 @@ test("startup pricelist action reaches an original PDF while the app cannot load
   }
 });
 
+test("compact preview keeps booking available before the scroll reveal", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 60000,
+}, async (t) => {
+  const { base, dir } = await startStudio(t);
+  const { build } = await import("vite");
+  const outDir = join(dir, "compact");
+  await build({ mode: "compact", logLevel: "error", build: { outDir, copyPublicDir: false } });
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
+  // Serve only the opt-in bundle from the isolated build, keeping the normal dist intact.
+  await page.route(base + "/", (route) => route.fulfill({ path: join(outDir, "home.html") }));
+  await page.route(base + "/assets/*", (route) =>
+    route.fulfill({ path: join(outDir, new URL(route.request().url()).pathname) }));
+  await page.route("**/assets/*.js", (route) => route.abort());
+  await page.goto(base + "/");
+  assert.ok(await page.locator("#catalog-startup .hero-book").isVisible());
+  await page.unroute("**/assets/*.js");
+  await page.reload();
+  const book = page.locator("button.hero-book");
+  await book.waitFor();
+  assert.ok(await book.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight));
+  const scene = page.locator("#bridal-compact");
+  assert.equal(await scene.getAttribute("aria-hidden"), "true");
+  await book.click();
+  await page.locator("#booking-request").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#booking-request").waitFor({ state: "hidden" });
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 0.8));
+  await page.locator('.compact-toggle[aria-expanded="true"]').waitFor();
+  assert.equal(await scene.getAttribute("aria-hidden"), "false");
+  await scene.locator("img").evaluate((image) => image.decode());
+  await page.locator(".compact-toggle").click();
+  await page.waitForFunction(() => window.scrollY === 0);
+  await page.locator('#bridal-compact[aria-hidden="true"]').waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator('#bridal-compact[aria-hidden="false"]').waitFor();
+  assert.equal(await page.locator(".compact-toggle").isVisible(), false);
+});
+
 test("mobile navigation overlays the hero then becomes cream after it, including reduced motion", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
