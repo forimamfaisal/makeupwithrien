@@ -96,7 +96,7 @@ export default function CompactHero({ children, ...props }) {
         <div className="compact-layout container">
           {children}
           <div className="compact-display">
-            <div className="compact-scene" id="bridal-compact"><Compact /></div>
+            <div className="compact-scene" id="bridal-compact" aria-hidden={!open}><Compact /></div>
             <button type="button" className="compact-toggle" onClick={toggle}
               aria-expanded={open} aria-controls="bridal-compact">
               <span className="compact-hint"><ArrowRight size={20} />{hint}</span>
