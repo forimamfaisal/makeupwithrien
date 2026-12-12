@@ -220,9 +220,10 @@ function transportQuote(line) {
     if (fee && Number(fee) <= 1000000000) return fee;
   }
   const currency = /\b(?:rp\.?|idr)\s*\d/i.test(rest);
-  const priceLike = /\b(?:\d{4,}|\d{1,3}[.,]\d{3}|\d[\d.,]*\s*(?:k|rb|ribu))\b/i.test(rest);
-  const waiver = /\b(?:gratis|free|waived|nol|0)\b/i.test(rest);
-  if (amount || currency || priceLike || waiver) {
+  const thousands = /\b(?:\d{1,3}[.,]\d{3}|\d[\d.,]*\s*(?:k|rb|ribu))\b/i.test(rest);
+  const revised = rest.replace(/^(?:(?:jadi|menjadi|ralat|sekarang|is|now|instead)\s+)*/i, "");
+  const priceOrWaiver = /^(?:\d{4,}|gratis|free|waived|nol|0)(?:\s+(?:ya|kak))*[.,!]?$/i.test(revised);
+  if (amount || currency || thousands || priceOrWaiver) {
     return { key: "transport", check: "Check the transport fee in the chat" };
   }
 }

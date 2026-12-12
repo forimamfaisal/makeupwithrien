@@ -68,10 +68,11 @@ test("suggests only explicit whole transport amounts, never choosing among confl
   }
 });
 
-test("parking directions with numbers neither require a fee nor override a quote", () => {
-  const directions = "Transport parkir di lantai 2";
-  assert.equal(parse(directions).fields.transport, undefined);
-  assert.deepEqual(parse(directions + "\nTransport Rp 75.000").fields.transport, { value: "75000", message: 1 });
+test("travel directions neither require a fee nor override a quote", () => {
+  for (const directions of ["Transport parkir di lantai 2", "Transport: free parking", "Transport to Jalan Merdeka 12345"]) {
+    assert.equal(parse(directions).fields.transport, undefined);
+    assert.deepEqual(parse(directions + "\nTransport Rp 75.000").fields.transport, { value: "75000", message: 1 });
+  }
 });
 
 test("matches active exact packages including retouch, not a shorter package prefix", () => {
