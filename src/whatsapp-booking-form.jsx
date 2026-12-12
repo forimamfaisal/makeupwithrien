@@ -29,7 +29,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const time = startOverride ?? (service && validGroup ? offsetBookingTime(values.readyBy, -service.duration * party) : "");
   const timeInOrder = Boolean(values.readyBy && time && time < values.readyBy);
   const canSave = Boolean(service && validGroup && !needsGroupQuote && timeInOrder &&
-    values.date >= today && values.name?.trim() && values.phone?.trim());
+    values.date >= today && values.name?.trim() && values.phone?.trim() && (!quote || transport !== ""));
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -198,7 +198,9 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
               </div>
             </fieldset>
             <div className="wa-save">
-              {quote?.conflict && <p>Multiple transport fees found. Check the chat and enter the agreed amount.</p>}
+              {quote && !transport && (
+                <p>{quote.conflict ? "Multiple transport fees found. Check the chat and enter the agreed amount." : "Verify the transport fee before saving."} Enter 0 if waived.</p>
+              )}
               {quote?.value && !transport && (
                 <div className="wa-actions">
                   <Button secondary disabled={busy} onClick={() => setTransport(quote.value)}>
@@ -206,7 +208,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
                   </Button>
                 </div>
               )}
-              <MoneyField label={`Transport fee (${settings.currency}, optional)`} currency={settings.currency}
+              <MoneyField label={`Transport fee (${settings.currency}, ${quote ? "required" : "optional"})`} currency={settings.currency} required={!!quote}
                 value={transport} onChange={(event) => setTransport(event.target.value)} disabled={busy} />
               {service && validGroup && <strong>Total: {money(service.price * party + Number(transport), settings.currency)}</strong>}
               <p>Saving adds a pending booking without messaging the client.</p>

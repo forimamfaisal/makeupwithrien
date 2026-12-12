@@ -494,8 +494,16 @@ Transport Rp 75.000
       if (width === 390) {
         await page.getByRole("button", { name: "Edit pasted chat" }).click();
         assert.equal(await textarea.inputValue(), chat);
+        await textarea.fill(chat + "\nTransport: Rp 90.000");
         await page.getByRole("button", { name: "Review draft" }).click();
         assert.equal(await fee.inputValue(), "");
+        assert.ok(await page.getByText(/Multiple transport fees found/).isVisible());
+        await page.getByLabel("Service package").selectOption(String(service.id));
+        await page.getByLabel("Ready by").fill("11:00");
+        const save = page.getByRole("button", { name: "Save pending booking" });
+        assert.ok(await save.isDisabled());
+        await fee.fill("0");
+        assert.ok(await save.isEnabled());
         await page.getByRole("button", { name: "Edit pasted chat" }).click();
         await page.getByRole("button", { name: "Back to bookings" }).click();
         assert.ok(await page.getByRole("button", { name: "Paste from WhatsApp" }).evaluate((node) => node === document.activeElement));
