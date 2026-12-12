@@ -334,7 +334,8 @@
   padding-bottom: 24px;
 }
 
-.wa-booking .wa-back {
+.wa-booking .wa-back,
+.booking-back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -854,7 +855,7 @@
   min-width: 0;
 }
 
-.booking-info h3 {
+.booking-info [data-booking-name] {
   font-weight: 600;
   font-size: var(--studio-booking-text);
   margin: 0 0 4px;
@@ -867,6 +868,18 @@
   font-size: var(--studio-booking-text);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.booking-invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.booking-invoice-actions .button {
+  min-height: 44px;
+  padding-inline: 12px;
 }
 
 .booking-card-contact {
@@ -958,7 +971,7 @@
   margin-bottom: 4px;
 }
 
-.booking-identity h3 {
+.booking-identity [data-booking-name] {
   margin: 0;
 }
 
@@ -2814,8 +2827,8 @@ td small {
   margin-top: 9px;
 }
 
-.today-location .today-action {
-  margin-top: 7px;
+.today-job-actions {
+  grid-column: 1 / -1;
 }
 
 .today-list > li {
@@ -2824,6 +2837,7 @@ td small {
   gap: 7px 12px;
 }
 
+.today-job-actions,
 .today-payment-actions {
   display: flex;
   flex-wrap: wrap;
