@@ -4194,6 +4194,7 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
       start, offsetBookingTime(start, 60),
       "Sample " + i, "sample-token-" + i);
   }
+  db.exec("UPDATE bookings SET status='pending' WHERE id='BK-0'");
   db.close();
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
@@ -4209,6 +4210,11 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
     description: services[0].name, amount: 600000, date: today,
   } })).ok());
   await page.goto(base + "/studio?section=today");
+  await page.getByRole("button", { name: "Payments for Sample 0" }).tap();
+  const pending = page.getByRole("dialog", { name: "Payments for Sample 0" });
+  await pending.getByRole("button", { name: "Review booking" }).tap();
+  await page.getByRole("region", { name: "Booking details" }).getByRole("button", { name: "Confirm", exact: true }).waitFor();
+  await tapSection(page, "Today");
   const trigger = page.getByRole("button", { name: "Payments for Sample 4" });
   await trigger.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const top = await page.evaluate(() => scrollY);

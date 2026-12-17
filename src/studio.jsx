@@ -1055,8 +1055,8 @@ function StudioToday({ action, data, jobDate, onToday, invoiceFromBooking, onVie
       id: job.id,
       name: job.name,
       label: job.status === "completed" ? "No invoice" : "No DP recorded",
-      action: "Edit booking",
-      open: () => invoiceFromBooking(job),
+      action: job.status === "pending" ? "Review booking" : "Edit booking",
+      open: () => job.status === "pending" ? onOpenBooking(job.id) : invoiceFromBooking(job),
     });
   }
   const reminders = tomorrowReminders(data);
@@ -2488,6 +2488,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState(null);
   const [recording, setRecording] = useState(true);
+  const needsConfirmation = !invoice && booking.status === "pending";
   const awaitingBalance = receipt && invoice && invoice.paid < receipt.expectedPaid;
   const outstanding = invoice && invoice.paid < invoice.amount;
   const showForm = recording && outstanding;
@@ -2500,7 +2501,10 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
         <Button secondary disabled={busy} onClick={onClose}>Done</Button>
       </header>
       <p>{booking.service_name} · {dateLabel(booking.date)} · {booking.time}</p>
-      {!invoice ? <>
+      {needsConfirmation ? <>
+        <p>Review the transport fee and confirm this request to issue an invoice before recording a payment.</p>
+        <Button onClick={onOpen}>Review booking</Button>
+      </> : !invoice ? <>
         <p>Set the transport fee to issue an invoice before recording a payment.</p>
         <Button onClick={onEdit}>Edit booking</Button>
       </> : invoice.cancelled_at ? <p>This invoice was cancelled.</p> : awaitingBalance ?
@@ -2525,7 +2529,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
         </> : <p>No valid WhatsApp number. Open the booking to access the invoice link.</p>}
         {outstanding && !recording && <Button secondary onClick={() => setRecording(true)}>Record another payment</Button>}
       </>}
-      <button type="button" className="text-button" disabled={busy} onClick={onOpen}>Open full booking</button>
+      {!needsConfirmation && <button type="button" className="text-button" disabled={busy} onClick={onOpen}>Open full booking</button>}
     </section>
   </BottomSheet>;
 }
