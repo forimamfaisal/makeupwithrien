@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import EditorialHeading from "./editorial-heading.jsx";
-import { ArrowLeft, ArrowRight } from "./icons.jsx";
+import { ArrowLeft, ArrowRight, X } from "./icons.jsx";
 import { t } from "./i18n.jsx";
 import usePortraitDrag from "./portrait-drag.js";
 
@@ -38,6 +39,74 @@ export function Portrait({ name, alt, hero = false, eager = false, size, draggab
       {image}
     </picture>
   ) : image;
+}
+
+function PortraitViewer({ photos, start, onClose }) {
+  const dialog = useRef(null);
+  const touch = useRef(null);
+  const [index, setIndex] = useState(start);
+  const photo = photos[index];
+  const move = (delta) => setIndex((i) => Math.min(photos.length - 1, Math.max(0, i + delta)));
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+  return createPortal(<dialog ref={dialog} className="photo-viewer" aria-label={t("Full screen")}
+    onClose={() => onClose(index)}
+    onKeyDown={(event) => {
+      // Portal events would otherwise scroll the underlying keyboard-controlled rail.
+      event.stopPropagation();
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        move(event.key === "ArrowRight" ? 1 : -1);
+      }
+    }}>
+    <header>
+      <output>{index + 1} / {photos.length}</output>
+      <button type="button" aria-label={t("Close dialog")} onClick={() => dialog.current.close()}><X size={22} /></button>
+    </header>
+    <figure
+      onTouchStart={(e) => { touch.current = e.touches.length === 1 ? e.touches[0] : null; }}
+      onTouchEnd={(e) => {
+        if (!touch.current || window.visualViewport?.scale > 1) return;
+        const dx = e.changedTouches[0].clientX - touch.current.clientX;
+        const dy = e.changedTouches[0].clientY - touch.current.clientY;
+        touch.current = null;
+        if (Math.abs(dx) > Math.max(45, Math.abs(dy))) move(dx < 0 ? 1 : -1);
+      }}>
+      <Portrait key={photo.key} name={photo.key} alt={photo.alt} eager size="100vw" />
+    </figure>
+    <footer>
+      <button type="button" disabled={!index} aria-label={t("Previous portrait")} onClick={() => move(-1)}><ArrowLeft size={22} /></button>
+      <strong>{t(photo.title)}</strong>
+      <button type="button" disabled={index === photos.length - 1} aria-label={t("Next portrait")} onClick={() => move(1)}><ArrowRight size={22} /></button>
+    </footer>
+  </dialog>, document.body);
+}
+
+export function PortraitButton({ photos, index, rail, children }) {
+  const [open, setOpen] = useState(false);
+  function restorePortrait(current) {
+    setOpen(false);
+    const list = rail.current;
+    const card = list.children[current];
+    if (current !== index) {
+      list.scrollTo({ left: card.offsetLeft - list.firstElementChild.offsetLeft, behavior: "instant" });
+    }
+    card.querySelector(".portrait-open").focus({ preventScroll: true });
+  }
+  return <>
+    <button type="button" className="portrait-open" aria-haspopup="dialog"
+      aria-label={t("Full screen") + ": " + t(photos[index].title)} onClick={() => setOpen(true)}>
+      {children}
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15" />
+      </svg>
+    </button>
+    {open && <PortraitViewer photos={photos} start={index} onClose={restorePortrait} />}
+  </>;
 }
 
 export default function Portfolio() {
@@ -157,7 +226,9 @@ export default function Portfolio() {
         <ul className="portrait-rail" id="portrait-rail" ref={rail} tabIndex={0} aria-label={t("Rien’s makeup portfolio")} aria-describedby="portfolio-hint" onKeyDown={browseWithKeys}>
           {portraits.map((portrait, index) => <li key={portrait.key}>
             <figure>
-              <Portrait name={portrait.key} alt={portrait.alt} eager={ready} draggable={false} />
+              <PortraitButton photos={portraits} index={index} rail={rail}>
+                <Portrait name={portrait.key} alt={portrait.alt} eager={ready} draggable={false} />
+              </PortraitButton>
               <figcaption><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{t(portrait.title)}</p></figcaption>
             </figure>
           </li>)}

@@ -151,6 +151,59 @@
 .client-app .gallery-caption h2 { font: 400 clamp(1.25rem, 1.8vw, 1.625rem)/1.15 var(--home-font); }
 .gallery-price { font-size: 0.875rem; }
 .gallery-book { font-size: 0.875rem; width: 100%; margin-top: 0.5rem; }
+.look-position { display: none; }
+
+/* Both galleries open the same unfiltered, full-viewport portrait viewer. */
+.client-app .portrait-open {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bg);
+  cursor: zoom-in;
+}
+.gallery-photo .portrait-open { height: 100%; }
+.portrait-open:focus-visible { outline: 3px solid var(--bg); outline-offset: -5px; }
+.portrait-open svg {
+  position: absolute;
+  right: .875rem;
+  top: .875rem;
+  padding: .5rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  z-index: 1;
+  border-radius: 50%;
+  color: var(--bg);
+  background: rgb(42 33 26 / 68%);
+}
+html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
+.photo-viewer {
+  position: fixed;
+  margin: 0;
+  inset: 0;
+  border: none;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: max(.75rem, env(safe-area-inset-top)) 0 max(.75rem, env(safe-area-inset-bottom));
+  background: var(--ink-band-surface);
+  color: var(--ink-band-text);
+}
+.photo-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.photo-viewer :is(header,footer) { display: flex; align-items: center; justify-content: space-between; padding: 0 1rem; }
+.photo-viewer output { margin-left: .5rem; font-variant-numeric: tabular-nums; }
+.photo-viewer strong { font-size: 1.25rem; font-weight: 500; text-align: center; }
+.photo-viewer button {
+  display: grid; place-items: center; width: 44px; height: 44px; flex: none;
+  border-radius: 50%; background: transparent; color: inherit;
+  border: 1px solid rgb(255 255 255 / 42%);
+}
+.photo-viewer button:disabled { opacity: .35; }
+.photo-viewer figure { margin: 0; min-height: 0; }
+.photo-viewer .portrait-image { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 /* Rounded service tiles on warm stone, with the complete rate menu visible. */
 .client-app .services-section { max-width: none; background: var(--border, #D3CFC7); padding: 4.5rem max(var(--home-gutter), calc((100% - var(--home-width)) / 2 + var(--home-gutter))); }
@@ -166,6 +219,20 @@
 .client-app .service-variants li:last-child { border-bottom: 0; padding-bottom: 0; }
 .client-app .service-quotes { border-radius: var(--radius-control, 12px); background: var(--studio-ground, #F4F0EB); padding: 1rem; }
 .client-app .service-variant-book { white-space: nowrap; }
+.package-detail summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 500;
+  color: var(--accent);
+  font-size: .9375rem;
+}
+.package-detail summary::-webkit-details-marker { display: none; }
+.package-detail[open] summary svg { transform: rotate(180deg); }
+.package-detail .service-variant-description { margin-top: 0; }
 .client-app .booking-note { border-color: var(--control-border, #81776D); }
 .client-app :is(.section-heading, .experience-intro) h2 { max-width: 19ch; }
 
@@ -301,6 +368,16 @@
   .client-app .client-header .logo { font-size: 1.375rem; }
   .bridal-hero { min-height: max(38rem, 100svh); }
   .bridal-hero-photo img { object-position: 50% 12%; }
+  .bridal-hero-photo::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: min(42%, 21rem);
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / 55%) 35%, black 72%);
+  }
   .bridal-hero-photo .hero-slide:first-child img,
   #catalog-startup .bridal-hero-photo img { width: 100%; object-position: 50% 12%; mask-image: none; }
   .bridal-hero::after {
@@ -317,8 +394,22 @@
   .silk-intro p { text-align: left; font-size: 1.625rem; }
   .modal.editorial-title .modal-head h2 { font-size: 1.5rem; }
   .client-app .gallery-opening { padding-bottom: 2.5rem; }
-  .client-app .package-gallery { display: grid; grid-auto-flow: column; grid-auto-columns: 80%; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 1rem; }
+  .client-app .package-gallery { display: grid; grid-auto-flow: column; grid-auto-columns: 80%; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 1rem; }
   .gallery-look { scroll-snap-align: start; }
+  .client-app .look-position {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    color: var(--text);
+  }
+  .look-position output {
+    font: 500 1rem var(--home-font);
+    font-variant-numeric: tabular-nums;
+    margin-right: .75rem;
+  }
+  .look-position button { display: grid; align-items: center; flex: 1; background: none; border: none; min-height: 44px; padding: 0; }
+  .look-position button::before { content: ""; height: 3px; background: var(--border); border-radius: 1rem; }
+  .look-position button[aria-current]::before { background: var(--accent); }
   .gallery-caption { grid-template-columns: 1fr; }
   .client-app .gallery-caption h2 { font-size: 1.5rem; }
   .client-app .service-card { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; gap: 1.25rem; }
