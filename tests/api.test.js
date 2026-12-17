@@ -423,6 +423,7 @@ test("tester sessions cannot see or rotate an existing owner calendar link", { s
     assert.equal(studio.status, 200);
     const workspace = await studio.text();
     assert.equal(Object.hasOwn(JSON.parse(workspace), "calendarPath"), false);
+    assert.equal((await fetch(base + "/api/invoices/INV-TEST/cancel", { method: "POST", headers })).status, 403);
     assert.ok(!workspace.includes(calendarPath));
     assert.equal((await fetch(base + "/api/studio/calendar", { method: "POST", headers })).status, 403);
     assert.equal((await request("/studio")).data.calendarPath, calendarPath);
@@ -2022,6 +2023,7 @@ test("only the owner can permanently delete a booking and its linked financial r
     });
     assert.equal(issued.res.status, 201);
     const invoiceId = issued.data.id;
+    assert.equal((await request("/invoices/" + invoiceId + "/cancel", { releaseSchedule: true })).res.status, 404);
     assert.equal((await request("/invoices/" + invoiceId + "/share", {})).res.status, 200);
     const linked = (await request("/studio")).data.invoices.find((i) => i.id === invoiceId);
     const body = { expectedPaid: paid, expectedPaymentCount: paid ? 1 : 0 };
@@ -2116,6 +2118,7 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.deepEqual(await pub(), shared);
   assert.equal((await request(path + "/payment", { amount: bill.amount, date: before.today }, "PATCH")).res.status, 200);
   assert.equal((await pub()).paid, bill.amount);
+  assert.equal((await request(path + "/cancel", {})).res.status, 409);
   const single = await request("/invoices", {
     ...body, shoot: null, collaboration: { brand: "TEST", items: [{ description: "Makeup + video", amount: 800000 }] },
   });
@@ -2126,4 +2129,58 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.equal(pkg.collaboration.issuerAddress, "");
   assert.equal(pkg.collaboration.paymentTerms, "");
   assert.deepEqual(await slots(posting), postingSlots);
+  const pkgPath = "/invoices/" + pkg.id;
+  assert.equal((await request(pkgPath + "/payment", { amount: 100 }, "PATCH")).res.status, 200);
+  assert.equal((await request(pkgPath + "/cancel", { releaseSchedule: true })).res.status, 409);
+  const paid = (await request("/studio")).data;
+  assert.equal(paid.invoices.find((i) => i.id === pkg.id).posting_date, posting);
+  const payment = paid.payments.find((p) => p.invoice_id === pkg.id);
+  assert.equal((await request("/payments/" + payment.id + "/void", { reason: "TEST correction" })).res.status, 200);
+  assert.equal((await request(pkgPath + "/cancel", {})).res.status, 200);
+  const cancelled = (await request("/studio")).data;
+  assert.equal(cancelled.paymentHistory.find((p) => p.id === payment.id).void_reason, "TEST correction");
+  assert.equal(cancelled.invoices.find((i) => i.id === bill.id).paid, bill.amount);
+});
+
+test("cancelling a collaboration keeps the schedule unless explicitly released and retires payment actions", async () => {
+  const { data: before } = await request("/studio");
+  const service = before.services.find((item) => item.active && item.duration <= 120);
+  let date = addDays(before.today, 190);
+  while (!before.settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date, 1);
+  const slots = async () => (await request(`/availability?service=${service.id}&date=${date}`)).data.slots;
+  const available = await slots();
+  assert.ok(available.length > 3);
+  const shoot = { date, start: available[0], end: available[2] };
+  const body = {
+    client: "TEST Agency", date: before.today, due: before.today, shoot, posting_date: date,
+    collaboration: { brand: "TEST", paymentTerms: "Pay by transfer", items: [{ description: "Video", amount: 500000 }] },
+  };
+  for (const release of [true, false]) {
+    const issued = await request("/invoices", body);
+    assert.equal(issued.res.status, 201);
+    const path = "/invoices/" + issued.data.id;
+    assert.equal((await request(path + "/cancel", {}, "POST", false)).res.status, 401);
+    assert.equal((await request(path + "/cancel", { releaseSchedule: "false" })).res.status, 400);
+    assert.equal((await request(path + "/cancel", release ? { releaseSchedule: true } : {})).res.status, 200);
+    assert.equal((await request(path + "/cancel", { releaseSchedule: true })).res.status, 409);
+    assert.equal((await request(path + "/payment", { amount: 100 }, "PATCH")).res.status, 409);
+    assert.equal((await request(path + "/share", {})).res.status, 404);
+    assert.equal((await request(path + "/shoot", { shoot }, "PATCH")).res.status, 409);
+    const { data: after } = await request("/studio");
+    const bill = after.invoices.find((i) => i.id === issued.data.id);
+    assert.ok(bill.cancelled_at);
+    assert.equal(bill.collaboration.paymentTerms, body.collaboration.paymentTerms);
+    assert.equal(bill.amount, 500000);
+    assert.equal(bill.paid, 0);
+    assert.equal(bill.posting_date, release ? undefined : date);
+    assert.deepEqual(bill.shoot, release ? undefined : shoot);
+    assert.equal((await slots()).includes(shoot.start), release);
+    assert.deepEqual(after.bookings, before.bookings);
+    assert.deepEqual(after.paymentHistory, before.paymentHistory);
+    const shared = (await request("/invoice/" + bill.token, undefined, "GET", false)).data.invoice;
+    assert.ok(shared.cancelled_at);
+    assert.equal(shared.bank_details, null);
+    assert.equal(shared.collaboration.paymentTerms, undefined);
+    assert.deepEqual(shared.collaboration.items, body.collaboration.items);
+  }
 });

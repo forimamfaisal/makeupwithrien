@@ -56,7 +56,7 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
       groups.due.push({ ...item, kind: "due", days: daysBetween(today, due) });
   }
   for (const i of invoices) {
-    if (counted.has(i.id) || i.paid >= i.amount || i.booking_status === "cancelled") continue;
+    if (counted.has(i.id) || i.paid >= i.amount || i.cancelled_at || i.booking_status === "cancelled") continue;
     const item = {
       id: i.id,
       name: i.client,

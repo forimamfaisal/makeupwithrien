@@ -4,6 +4,7 @@ import { bookingMessage, localize } from "./i18n.jsx";
 import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, Logo, Badge } from "./ui-shared.jsx";
 
 export const invoiceCancellationNotice = "This booking is cancelled or expired. Please do not make a payment for this invoice.";
+export const collaborationCancellationNotice = "This invoice has been cancelled. Please do not make a payment.";
 
 // Keep issued names and line items verbatim when localizing the surrounding labels.
 function InvoiceText({ value }) {
@@ -13,7 +14,7 @@ function InvoiceText({ value }) {
 export function InvoicePaper({ invoice: i, settings: s, payments = [], standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
   const [copyStatus, setCopyStatus] = useState("");
-  const cancelled = i.booking_status === "cancelled";
+  const cancelled = i.cancelled_at || i.booking_status === "cancelled";
   const collab = i.collaboration;
   const deduction = collab?.deduction;
   const receipt = messageText(collab
@@ -65,7 +66,9 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
         <strong>Collaboration</strong> · <InvoiceText value={collab.brand} />
         {collab.campaign && <> · <InvoiceText value={collab.campaign} /></>}
       </p>}
-      {cancelled && <p className="small-copy invoice-cancelled-notice">{invoiceCancellationNotice}</p>}
+      {cancelled && <p className="small-copy invoice-cancelled-notice">
+        {i.cancelled_at ? collaborationCancellationNotice : invoiceCancellationNotice}
+      </p>}
       <table className="invoice-items">
         <thead>
           <tr>
@@ -94,7 +97,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           <p><span>Subtotal</span><span>{money(i.amount + deduction.amount, s.currency)}</span></p>
           <p><span><InvoiceText value={deduction.label} /></span><span>−{money(deduction.amount, s.currency)}</span></p>
         </>}
-        {(!collab || i.paid > 0) && <>
+        {(!collab || i.paid > 0 || cancelled) && <>
           <p>
             <span>Total</span>
             <strong>{money(i.amount, s.currency)}</strong>
@@ -111,7 +114,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           </p>
         )}
       </div>
-      {collab?.paymentTerms && (
+      {!cancelled && collab?.paymentTerms && (
         <div className="invoice-terms">
           <SectionHeading className="invoice-history-title">Payment terms</SectionHeading>
           <p className="invoice-lines"><InvoiceText value={collab.paymentTerms} /></p>

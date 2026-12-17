@@ -4001,3 +4001,74 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   await paper.getByText("Thank you for your trust and collaboration.", { exact: false }).waitFor();
   assert.match(await paper.innerText(), /Payment terms\s+Payment by bank transfer\./);
 });
+
+test("Studio cancels a collaboration invoice without asking the client to pay", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", {
+    data: { openDays: [0, 1, 2, 3, 4, 5, 6], bankDetails: "TEST BANK" },
+  })).ok());
+  const studio = async () => (await page.request.get(base + "/api/studio")).json();
+  const { today } = await studio();
+  const shoot = { date: addDays(today, 2), start: "10:00", end: "11:30" };
+  const data = {
+    client: "TEST Agency", date: today, due: today, posting_date: today, shoot,
+    collaboration: { brand: "TEST Beauty", paymentTerms: "Pay by transfer", items: [{ description: "Video", amount: 700000 }] },
+  };
+  assert.ok((await page.request.post(base + "/api/invoices", { data })).ok());
+  const [invoice] = (await studio()).invoices;
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Agency" }).click();
+  const cancel = page.getByRole("group", { name: "Invoice actions" }).getByRole("button", { name: "Cancel invoice" });
+  await cancel.waitFor();
+  await saveShot(page, "invoice-actions-mobile");
+  await cancel.click();
+  const dialog = page.getByRole("dialog", { name: "Cancel invoice?" });
+  const release = dialog.getByRole("checkbox", { name: /Release the shoot.*remove the posting deadline/ });
+  assert.equal(await release.isChecked(), false);
+  await release.check();
+  await dialog.getByRole("button", { name: "Keep invoice" }).click();
+  assert.ok(await cancel.evaluate((el) => el === document.activeElement));
+  await cancel.click();
+  assert.equal(await release.isChecked(), false);
+  await saveShot(page, "cancel-invoice-mobile");
+  await release.check();
+  await dialog.getByRole("button", { name: "Cancel invoice" }).click();
+  const detail = page.locator(".owner-invoice");
+  await detail.getByText("Cancelled", { exact: true }).waitFor();
+  assert.doesNotMatch(await detail.innerText(), /Record payment|Balance due|WhatsApp|Cancel invoice|Post by|10:00|Reserve shoot/);
+  await saveShot(page, "cancelled-invoice-mobile");
+  await detail.getByRole("button", { name: "Back to Invoices" }).click();
+  const filters = page.getByRole("group", { name: "Invoice status" });
+  await filters.getByRole("button", { name: "Unpaid" }).click();
+  await page.getByText("No matching invoices", { exact: true }).waitFor();
+  await filters.getByRole("button", { name: "Cancelled" }).click();
+  await page.getByRole("button", { name: "View invoice for TEST Agency" }).waitFor();
+  assert.doesNotMatch(await page.locator(".invoice-mobile").innerText(), /Balance due|Due /);
+  assert.match(await page.locator(".invoice-summary").innerText(), /\b0 outstanding/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.locator(".invoice-desktop").getByText("Cancelled", { exact: true }).waitFor();
+  await saveShot(page, "cancelled-invoice-desktop");
+  await page.goto(base + "/invoice/" + invoice.token);
+  const paper = page.locator(".invoice-paper");
+  await paper.getByText(/Invoice ini sudah dibatalkan/).waitFor();
+  await page.goto(base + "/invoice/" + invoice.token + "?lang=en");
+  await paper.getByText(/This invoice has been cancelled/).waitFor();
+  assert.doesNotMatch(await paper.innerText(), /TEST BANK|Pay by transfer|Total payable|Balance due|Due |booking/i);
+  assert.ok((await page.request.post(base + "/api/invoices", {
+    data: { ...data, client: "TEST Deposit", paid: 50000 },
+  })).ok());
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Deposit" }).click();
+  await cancel.waitFor();
+  assert.ok(await cancel.isDisabled());
+  assert.match(await detail.innerText(), /can’t cancel an invoice with a recorded payment/);
+});

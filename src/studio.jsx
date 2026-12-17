@@ -7,7 +7,7 @@ import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { calendarDetails } from "../shared/booking-calendar.js";
 import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
-import { CollaborationFields, CollaborationSchedule, collaborationPayload, emptyCollaboration } from "./collaboration.jsx";
+import { CancelCollaborationDialog, CollaborationFields, CollaborationSchedule, collaborationPayload, emptyCollaboration } from "./collaboration.jsx";
 import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
@@ -395,6 +395,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
             <InvoiceDetail
               key={viewInvoice.id}
               recordPayment={viewInvoice.recordPayment}
+              isOwner={Object.hasOwn(data, "calendarPath")}
               invoice={data.invoices.find((i) => i.id === viewInvoice.id)}
               settings={s}
               payments={(data.paymentHistory || data.payments).filter((p) => p.invoice_id === viewInvoice.id)}
@@ -868,6 +869,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
 
 function Stats({ data }) {
   const { invoices, bookings, payments, settings: s, today } = data;
+  const unpaid = invoices.filter((i) => !i.cancelled_at && i.paid < i.amount);
   const current = payments.filter((i) => i.date.startsWith(today.slice(0, 7)));
   const changeCount = bookings.filter((b) => b.changeRequest).length;
   const pendingCount = bookings.filter((b) => b.status === "pending").length;
@@ -887,10 +889,10 @@ function Stats({ data }) {
           ReceiptText,
           "Unpaid invoice balance",
           money(
-            invoices.reduce((n, i) => n + i.amount - i.paid, 0),
+            unpaid.reduce((n, i) => n + i.amount - i.paid, 0),
             s.currency,
           ),
-          `${plural(invoices.filter((i) => i.paid < i.amount).length, "unpaid or part-paid invoice")}; excludes uninvoiced bookings`,
+          `${plural(unpaid.length, "unpaid or part-paid invoice")}; excludes uninvoiced bookings`,
         ],
         [
           CalendarDays,
@@ -1010,7 +1012,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
   const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
   const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
   const payments = invoices.filter((invoice) =>
-    invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
+    !invoice.cancelled_at && invoice.booking_status !== "cancelled" && invoice.paid < invoice.amount &&
     (jobIds.has(invoice.booking_id) || invoice.due <= today),
   ).map((invoice) => {
     const booking = bookingsById.get(invoice.booking_id);
@@ -2033,14 +2035,12 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
     </section>
   );
 }
-const invoiceStatus = (i, today) =>
-  i.paid >= i.amount
-    ? "paid"
-    : i.paid > 0
-      ? "partial"
-      : i.due < today
-        ? "overdue"
-        : "unpaid";
+function invoiceStatus(i, today) {
+  if (i.cancelled_at) return "cancelled";
+  if (i.paid >= i.amount) return "paid";
+  if (i.paid > 0) return "partial";
+  return i.due < today ? "overdue" : "unpaid";
+}
 function InvoiceTable({ rows, currency, onView, today }) {
   return (
     <>
@@ -2067,11 +2067,11 @@ function InvoiceTable({ rows, currency, onView, today }) {
                 </td>
                 <td>
                   {dateLabel(i.date)}
-                  <small>Due {dateLabel(i.due)}</small>
+                  {!i.cancelled_at && <small>Due {dateLabel(i.due)}</small>}
                 </td>
                 <td><Badge status={invoiceStatus(i, today)} /></td>
                 <td className="number">{money(i.amount, currency)}</td>
-                <td className="number">{money(i.amount - i.paid, currency)}</td>
+                <td className="number">{money(i.cancelled_at ? 0 : i.amount - i.paid, currency)}</td>
                 <td>
                   <button
                     type="button"
@@ -2094,16 +2094,16 @@ function InvoiceTable({ rows, currency, onView, today }) {
               <strong>{i.client}</strong>
               <Badge status={invoiceStatus(i, today)} />
             </div>
-            <small>{i.id}{i.collaboration && " · " + i.collaboration.brand} · {dateLabel(i.date)} · Due {dateLabel(i.due)}</small>
+            <small>{i.id}{i.collaboration && " · " + i.collaboration.brand} · {dateLabel(i.date)}{!i.cancelled_at && " · Due " + dateLabel(i.due)}</small>
             <dl>
               <div>
                 <dt>Total</dt>
                 <dd>{money(i.amount, currency)}</dd>
               </div>
-              <div>
+              {!i.cancelled_at && <div>
                 <dt>Balance due</dt>
                 <dd>{money(i.amount - i.paid, currency)}</dd>
-              </div>
+              </div>}
             </dl>
             <Button
               type="button"
@@ -2124,10 +2124,11 @@ function Invoices({ data, onView, onNew }) {
   const [filter, setFilter] = useState("All"),
     [search, setSearch] = useState("");
   const all = useRef(null);
+  const active = data.invoices.filter((i) => !i.cancelled_at);
   const rows = data.invoices.filter(
     (i) =>
       (filter === "All" ||
-        (filter === "Unpaid" ? i.paid < i.amount : i.paid >= i.amount)) &&
+        filter === (i.cancelled_at ? "Cancelled" : i.paid < i.amount ? "Unpaid" : "Paid")) &&
       `${i.client} ${i.id} ${i.collaboration?.brand || ""} ${i.collaboration?.campaign || ""}`.toLowerCase().includes(search.toLowerCase()),
   );
   return (
@@ -2136,11 +2137,11 @@ function Invoices({ data, onView, onNew }) {
         <span>{plural(data.invoices.length, "invoice")}</span>
         <span>
           <i className="dot" aria-hidden="true" />{" "}
-          {data.invoices.filter((i) => i.paid >= i.amount).length} paid
+          {active.filter((i) => i.paid >= i.amount).length} paid
         </span>
         <span>
           {money(
-            data.invoices.reduce((n, i) => n + i.amount - i.paid, 0),
+            active.reduce((n, i) => n + i.amount - i.paid, 0),
             data.settings.currency,
           )}{" "}
           outstanding
@@ -2149,7 +2150,7 @@ function Invoices({ data, onView, onNew }) {
       <section className="panel">
         <div className="list-toolbar">
           <div className="filter-row compact" role="group" aria-label="Invoice status">
-            {["All", "Unpaid", "Paid"].map((x) => (
+            {["All", "Unpaid", "Paid", "Cancelled"].map((x) => (
               <button
                 type="button"
                 className={"filter " + (filter === x ? "active" : "")}
@@ -2400,7 +2401,7 @@ async function openInvoiceWhatsApp(i, s, action, reportError) {
     reportError,
   );
 }
-function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking, recordPayment }) {
+function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking, recordPayment, isOwner }) {
   const [payment, setPayment] = useState(""),
     [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone)),
     [error, setError] = useState(""),
@@ -2408,6 +2409,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     [thanks, setThanks] = useState(false),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState(false),
+    [confirmCancel, setConfirmCancel] = useState(false),
     [correction, setCorrection] = useState(null),
     [confirmNote, setConfirmNote] = useState("");
   const heading = useRef(null);
@@ -2419,7 +2421,8 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
   }, [preview]);
   if (!i) return null;
   const url = `${location.origin}/invoice/${i.token}`;
-  const cancelled = i.booking_status === "cancelled";
+  const cancelled = i.cancelled_at || i.booking_status === "cancelled";
+  const hasPayments = i.paid > 0 || payments.some((p) => !p.voided_at);
   const share = () => openInvoiceWhatsApp(i, s, action, setError);
   async function pay(e) {
     e.preventDefault();
@@ -2462,12 +2465,26 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         <h1 ref={heading} tabIndex={-1}>Invoice details.</h1>
         <p>{i.client} · {i.id}</p>
       </div>
-      {i.collaboration && <CollaborationSchedule invoice={i} action={action} />}
+      {i.collaboration && <>
+        <div className="button-row" role="group" aria-label="Invoice actions">
+          <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>
+          {isOwner && !cancelled && <button type="button" className="text-button" disabled={busy || hasPayments}
+            aria-describedby={hasPayments ? "invoice-payment-lock" : undefined}
+            onClick={fromTrigger(() => setConfirmCancel(true))}>Cancel invoice</button>}
+        </div>
+        {isOwner && !cancelled && hasPayments && <p className="small-copy muted" id="invoice-payment-lock">
+          You can’t cancel an invoice with a recorded payment.
+        </p>}
+        {confirmCancel && !cancelled && <CancelCollaborationDialog invoice={i} currency={s.currency} hasPayments={hasPayments}
+          action={action} onClose={() => setConfirmCancel(false)} />}
+        <CollaborationSchedule invoice={i} action={action} />
+      </>}
       {i.booking_id && <Button type="button" secondary onClick={fromTrigger(() => onEditBooking(i.booking_id))}>Edit booking</Button>}
       <section className="panel padded owner-invoice-summary" aria-label="Invoice summary">
         <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
-        {cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
-        {i.paid < i.amount && (
+        {i.cancelled_at ? <p>The client link shows this invoice as cancelled. No payment is due.</p>
+          : cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
+        {!i.cancelled_at && i.paid < i.amount && (
           <form ref={paymentForm} className="payment-form" onSubmit={pay}>
             <MoneyField label={`Record payment (${s.currency})`} currency={s.currency}
               min="1" step="1" max={i.amount - i.paid} value={payment}
@@ -2482,7 +2499,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         {error && <p className="error" role="alert">{error}</p>}
         {confirmNote && <p className="studio-warning-note" role="status">{confirmNote}</p>}
       </section>
-      <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>
+      {!i.collaboration && <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>}
       <InvoicePaymentHistory
         currency={s.currency}
         payments={payments}
@@ -2497,7 +2514,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
           setThanks(false);
           setCorrection(null);
         }} />}
-      <div className="invoice-share">
+      {!i.cancelled_at && <div className="invoice-share">
         <h3>Send it with a personal touch.</h3>
         <p>
           Open your client’s WhatsApp with the invoice details and link ready to
@@ -2540,8 +2557,8 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
           You still tap Send in WhatsApp. Delivery is not tracked. These invoice
           links are private. Share them only with the intended client.
         </p>
-      </div>
-      {thanks && validWhatsApp(i.phone) && (
+      </div>}
+      {!i.cancelled_at && thanks && validWhatsApp(i.phone) && (
         <div className="payment-thanks" role="status">
           <p>
             <strong>Payment recorded.</strong> Let {i.client} know it arrived.
@@ -2698,7 +2715,7 @@ function Income({ data, onView, action }) {
   const rows = data.invoices.filter((i) => i.date.startsWith(month));
   const expenses = data.expenses.filter((e) => e.date.startsWith(month));
   const payments = data.payments.filter((p) => p.date.startsWith(month));
-  const total = rows.reduce((n, i) => n + i.amount, 0);
+  const total = rows.filter((i) => !i.cancelled_at).reduce((n, i) => n + i.amount, 0);
   function exportCSV() {
     const escape = (v) =>
       '"' +

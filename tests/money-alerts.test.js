@@ -30,6 +30,7 @@ test("money alerts place each unpaid job in one group", () => {
       invoice("I4", "paid", 1000000, 1000000, "2026-12-03"),
       invoice("I5", "past", 900000, 450000, "2026-11-13"),
       invoice("I6", null, 300000, 0, "2026-11-30"),
+      invoice("I7", null, 500000, 0, "2026-11-30", { cancelled_at: "2026-11-29 10:00:00" }),
     ],
   });
   assert.deepEqual(overdue.map((x) => [x.id, x.days]), [["past", 19], ["late", 4], ["I6", 2]]);

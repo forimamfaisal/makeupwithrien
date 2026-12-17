@@ -50,7 +50,7 @@ export async function sheetsSnapshot(database, now = new Date()) {
     rows(database, `SELECT id, date, time, status, name, phone, email, service_name, party_size, price,
       duration, ready_by, address, patokan, maps_url, notes, created_at FROM bookings ORDER BY date, time, id`),
     rows(database, `SELECT id, booking_id, client, phone, email, description, date, due, amount, paid,
-      shared_at, created_at FROM invoices ORDER BY date, created_at, id`),
+      shared_at, created_at, cancelled_at FROM invoices ORDER BY date, created_at, id`),
     rows(database, `SELECT p.id, p.invoice_id, i.client, p.date, p.amount, p.voided_at, p.void_reason
       FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id ORDER BY p.date, p.id`),
     rows(database, "SELECT id, date, category, description, amount FROM expenses ORDER BY date, id"),
@@ -77,9 +77,9 @@ export async function sheetsSnapshot(database, now = new Date()) {
       title: "Invoices",
       values: [
         ["Invoice", "Booking", "Client", "Phone", "Email", "Description", "Invoice date", "Due",
-          "Amount", "Paid", "Balance", "Shared at", "Created at"],
+          "Amount", "Paid", "Balance", "Shared at", "Created at", "Cancelled at"],
         ...invoices.map((i) => [i.id, i.booking_id || "", i.client, i.phone, i.email, i.description, i.date,
-          i.due, i.amount, i.paid, i.amount - i.paid, at(i.shared_at), at(i.created_at)]),
+          i.due, i.amount, i.paid, i.cancelled_at ? 0 : i.amount - i.paid, at(i.shared_at), at(i.created_at), at(i.cancelled_at)]),
       ],
     },
     {
