@@ -18,7 +18,7 @@ export default function HomeGallery({ groups, currency, onChoose, languageQuery 
     const variants = groups.get(look.category) || [];
     const lowest = variants.reduce((current, item) => !current || item.price < current.price ? item : current, null);
     return <article className="gallery-look" key={look.category}>
-      <div className="gallery-photo">
+      <div className="gallery-photo" data-guide={look.guide}>
         <Portrait name={look.name} alt={look.alt}
           size="(max-width: 680px) 78vw, (max-width: 1024px) 45vw, 25vw" />
       </div>

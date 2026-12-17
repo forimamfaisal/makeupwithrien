@@ -206,16 +206,20 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   useEffect(() => {
     const root = campaignRoot.current;
     const hero = root.querySelector(".bridal-hero");
+    let observer;
     const syncHeaderHeight = () => {
-      root.style.setProperty("--campaign-header-height", `${headerRef.current.getBoundingClientRect().height}px`);
+      const height = headerRef.current.getBoundingClientRect().height;
+      root.style.setProperty("--campaign-header-height", `${height}px`);
+      // Switch contrast as soon as page content reaches the fixed header.
+      observer?.disconnect();
+      observer = new IntersectionObserver(([entry]) => {
+        setPastHero(entry.boundingClientRect.bottom <= height);
+      }, { rootMargin: `-${height}px 0px 0px` });
+      observer.observe(hero);
     };
     const headerObserver = new ResizeObserver(syncHeaderHeight);
     headerObserver.observe(headerRef.current);
     syncHeaderHeight();
-    const observer = new IntersectionObserver(([entry]) => {
-      setPastHero(entry.boundingClientRect.bottom <= 0);
-    });
-    observer.observe(hero);
     return () => { observer.disconnect(); headerObserver.disconnect(); };
   }, [campaignRoot]);
   const heroService = hero.slide.service;
@@ -346,6 +350,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
           <HeroPhotographs hero={hero} />
           <div className="bridal-hero-content container">
             <div className="gallery-intro">
+              <p className="hero-location">{t("South & Central Jakarta")}</p>
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 <CampaignHeadline text={s.tagline} />
               </h1>
