@@ -278,6 +278,14 @@ const id = {
   "Print / save as PDF": "Cetak / simpan PDF",
   "Book again / browse services": "Pesan lagi / lihat layanan",
   "Billed to": "Ditagihkan kepada",
+  "Hello {studio}, please confirm receipt of our payment for invoice {ref}. Thank you.":
+    "Yth. {studio}, mohon konfirmasi penerimaan pembayaran kami untuk invoice {ref}. Terima kasih.",
+  "Please include the invoice number with your payment confirmation.":
+    "Mohon cantumkan nomor invoice saat mengirimkan bukti pembayaran.",
+  "Issued by": "Diterbitkan oleh",
+  Collaboration: "Kolaborasi",
+  "Total payable": "Total yang harus dibayar",
+  "Thank you for the collaboration.": "Terima kasih atas kerja samanya.",
   Appointment: "Jadwal",
   "Transport fee": "Biaya transportasi",
   Invoice: "Tagihan",

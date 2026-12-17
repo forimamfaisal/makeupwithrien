@@ -3857,3 +3857,68 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
     }
   });
 });
+
+test("mobile Studio issues an itemized collaboration invoice as a single printable page", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", {
+    data: { openDays: [0, 1, 2, 3, 4, 5, 6], phone: "+6200000000", email: "studio@example.test", bankDetails: "TEST BANK\nTEST Account" },
+  })).ok());
+  const { today } = await (await page.request.get(base + "/api/studio")).json();
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "New invoice" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button", { name: "Kolaborasi" }).click();
+  await form.getByLabel("Billed to").fill("TEST Agency");
+  await form.getByLabel("Brand").fill("TEST Beauty");
+  await form.getByLabel("Campaign").fill("TEST Campaign");
+  await form.locator("summary").click();
+  await form.getByLabel("Billing address").fill("TEST address, Jakarta");
+  await form.getByLabel("PO number").fill("TEST-PO");
+  await form.getByLabel("Package and included services").fill("Makeup Only");
+  await form.getByLabel("Fee (").fill("700000");
+  await form.getByRole("button", { name: "Tambah item" }).click();
+  await form.getByLabel("Item 2", { exact: true }).fill("1 video + 30 days of ad rights");
+  await form.getByLabel("Fee (").last().fill("500000");
+  await form.getByLabel("Apply an agreed deduction").check();
+  await form.getByLabel("Deduction reason").fill("TEST deduction");
+  await form.getByLabel("Deduction (").fill("100000");
+  await form.getByLabel("Posting deadline").fill(today);
+  await form.getByLabel("Reserve shoot time").check();
+  await form.getByLabel("Shoot date").fill(addDays(today, 2));
+  await form.getByLabel("Start time").fill("10:00");
+  await form.getByLabel("End time").fill("11:30");
+  await form.getByLabel("Due date").fill(addDays(today, 30));
+  if (evidenceDir) await form.locator(".collaboration-item").last().evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await saveShot(page, "collaboration-form");
+  assert.ok(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await form.getByRole("button", { name: "Create invoice" }).click();
+  await page.getByRole("button", { name: "Edit shoot time" }).waitFor();
+  await page.getByText(/10:00–11:30/).first().waitFor();
+  const { invoices } = await (await page.request.get(base + "/api/studio")).json();
+  assert.equal(invoices.length, 1);
+  assert.equal(invoices[0].amount, 1100000);
+  await page.goto(base + "/invoice/" + invoices[0].token);
+  const paper = page.locator(".invoice-paper");
+  await paper.waitFor();
+  const text = await paper.innerText();
+  for (const value of ["TEST Agency", "TEST Beauty", "TEST-PO", "Makeup Only", "TEST deduction", "1.100.000"])
+    assert.ok(text.includes(value), text);
+  assert.doesNotMatch(text, /ya kak|H-7|booking|10:00|11:30/i);
+  assert.equal(await paper.locator(".invoice-item").count(), 2);
+  assert.equal(await page.locator(".public-invoice-actions").count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await saveShot(page, "collaboration-mobile", { fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.emulateMedia({ media: "print" });
+  await saveShot(page, "collaboration-invoice", { fullPage: true });
+  const pdf = await page.pdf({ format: "A4", printBackground: true });
+  assert.equal(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
+});

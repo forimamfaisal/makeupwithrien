@@ -10,7 +10,7 @@ import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 
 test("a reschedule approval does not move a booking after a concurrent duration or ready-by edit", async (t) => {
   const db = new DatabaseSync(":memory:");
-  for (const name of ["0001_studio", "0005_booking_change_requests"]) {
+  for (const name of ["0001_studio", "0005_booking_change_requests", "0016_collaboration_invoices"]) {
     db.exec(readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8"));
   }
   const session = "synthetic-studio-session";

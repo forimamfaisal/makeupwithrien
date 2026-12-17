@@ -856,6 +856,15 @@
   font-weight: 700;
 }
 
+.invoice-lines {
+  white-space: pre-line;
+}
+
+.invoice-campaign {
+  margin-bottom: 12px;
+  break-after: avoid;
+}
+
 .invoice-dates {
   justify-self: end;
   text-align: right;
@@ -1164,5 +1173,20 @@
 
   .invoice-history-title {
     break-after: avoid;
+  }
+
+  .invoice-paper[data-collaboration] {
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  .invoice-paper[data-collaboration] :is(.invoice-address, .invoice-items td, .invoice-items th) {
+    padding-block: 6pt;
+  }
+
+  .invoice-paper[data-collaboration] :is(.bank-details, .invoice-thanks, .payment-history) {
+    margin-top: 8pt;
+    padding-top: 6pt;
+    break-inside: avoid;
   }
 }

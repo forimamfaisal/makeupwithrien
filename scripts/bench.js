@@ -144,6 +144,13 @@ function scenarios(db, f) {
     ...auth, body: {}, after: () => run("UPDATE invoices SET shared_at=NULL WHERE id='INV-1'"),
   });
   row("GET", "/invoice/:token", "/invoice/" + f.token(1), 14);
+  row("PATCH", "/invoices/:id/shoot", "/invoices/INV-SHOOT/shoot", 0, {
+    ...auth, body: { shoot: { date: f.day(6), start: "09:00", end: "11:00" } },
+    before: () => run(`INSERT INTO invoices (id,client,email,description,amount,date,due,token,collaboration)
+      VALUES ('INV-SHOOT','Synthetic agency','','Video',200000,?,?,?,?)`,
+      dates.date, dates.due, f.token(60000), JSON.stringify({ brand: "Synthetic", items: [{ description: "Video", amount: 200000 }] })),
+    after: () => removeInvoice({ id: "INV-SHOOT" }),
+  });
   row("PATCH", "/invoices/:id/payment", "/invoices/INV-1/payment", 6, {
     ...auth, body: { amount: 10000, date: f.today },
     before: () => run("UPDATE invoices SET paid=amount-10000 WHERE id='INV-1'"),

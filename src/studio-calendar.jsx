@@ -40,11 +40,11 @@ function CalendarStatusIcon({ status }) {
 function AgendaEntries({ bookings, busy, renderBooking }) {
   const [expanded, setExpanded] = useState(null);
   const entries = [...bookings.map((booking) => ({ booking, time: booking.time })),
-    ...busy.map(({ start, end }) => ({ time: start, end }))]
+    ...busy.map(({ start, end, brand }) => ({ time: start, end, brand }))]
     .sort((a, b) => a.time.localeCompare(b.time));
   return entries.length ? (
     <ul className="calendar-agenda-list">
-      {entries.map(({ booking, time, end }, index) => booking ? (
+      {entries.map(({ booking, time, end, brand }, index) => booking ? (
         <li key={booking.id}>
           <details className="calendar-agenda-booking" open={expanded === booking.id} onToggle={(event) => {
             if (event.currentTarget.open) setExpanded(booking.id);
@@ -67,7 +67,7 @@ function AgendaEntries({ bookings, busy, renderBooking }) {
       ) : (
         <li className="calendar-agenda-busy" key={`busy-${time}-${end}-${index}`}>
           <LockKeyhole size={16} aria-hidden="true" />
-          <span><small>{time === "00:00" && end === "24:00" ? "All day" : `${time}–${end}`}</small><strong>Busy · Google</strong></span>
+          <span><small>{time === "00:00" && end === "24:00" ? "All day" : `${time}–${end}`}</small><strong>{brand ? "Shoot · " + brand : "Busy · Google"}</strong></span>
         </li>
       ))}
     </ul>
@@ -98,7 +98,8 @@ export function StudioMonthCalendar({ data, renderBooking }) {
   const last = addDays(shiftMonth(month, 1), -1);
   const weeks = Math.ceil((weekdayIndex(month) + dayDate(last).getUTCDate()) / 7);
   const bookings = groupByDate(data.bookings.filter((booking) => Object.hasOwn(statuses, booking.status)));
-  const busy = groupByDate(data.googleBusy ?? []);
+  const shoots = data.invoices.filter((i) => i.shoot).map((i) => ({ ...i.shoot, brand: i.collaboration.brand }));
+  const busy = groupByDate([...(data.googleBusy ?? []), ...shoots]);
   const blocked = new Set(data.blockedDates);
   const isClosed = (day) => !data.settings.openDays.includes(dayDate(day).getUTCDay());
 
@@ -140,7 +141,8 @@ export function StudioMonthCalendar({ data, renderBooking }) {
                 const day = addDays(first, week * 7 + index);
                 if (monthStart(day) !== month) return <td key={weekday} className="calendar-outside" />;
                 const appointments = [...(bookings.get(day) || [])].sort((a, b) => a.time.localeCompare(b.time));
-                const hasBusy = busy.has(day);
+                const hasBusy = busy.get(day)?.some((slot) => !slot.brand);
+                const hasShoot = busy.get(day)?.some((slot) => slot.brand);
                 const closed = isClosed(day);
                 const isBlocked = blocked.has(day);
                 const label = [
@@ -149,7 +151,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
                     const count = appointments.filter((booking) => booking.status === status).length;
                     return count ? count + " " + status : "";
                   }),
-                  isBlocked && "Blocked date", closed && "Studio closed", hasBusy && "Busy · Google",
+                  isBlocked && "Blocked date", closed && "Studio closed", hasBusy && "Busy · Google", hasShoot && "Shoot",
                 ].filter(Boolean).join(", ");
                 return (
                   <td key={weekday} className={closed ? "calendar-closed" : undefined}>
@@ -159,6 +161,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
                       <span className="calendar-day-top">
                         <span className="calendar-day-number">{dayDate(day).getUTCDate()}</span>
                         {isBlocked && <span className="calendar-block-marker" aria-hidden="true"><LockKeyhole size={13} /> <span>Blocked</span></span>}
+                        {hasShoot && <span className="calendar-google-marker" aria-hidden="true">S</span>}
                         {hasBusy && <span className="calendar-google-marker" aria-hidden="true">G</span>}
                       </span>
                       <span className="calendar-day-chips" aria-hidden="true">
@@ -169,7 +172,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
                           </span>
                         ))}
                         {appointments.length > 2 && <span className="calendar-more">+{appointments.length - 2} more</span>}
-                        {closed && !appointments.length && !isBlocked && !hasBusy && <span className="calendar-more">Closed</span>}
+                        {closed && !appointments.length && !isBlocked && !hasBusy && !hasShoot && <span className="calendar-more">Closed</span>}
                       </span>
                       {appointments.length > 0 && (
                         <span className="calendar-day-count" aria-hidden="true">
@@ -190,7 +193,8 @@ export function StudioMonthCalendar({ data, renderBooking }) {
           {Object.keys(statuses).map((status) => <li key={status}><CalendarStatusIcon status={status} />{statusLabels[status]}</li>)}
           <li><LockKeyhole size={13} aria-hidden="true" />Blocked</li>
           <li><span className="calendar-closed-swatch" aria-hidden="true" />Closed</li>
-          {busy.size > 0 && <li><span className="calendar-google-marker" aria-hidden="true">G</span>Busy · Google</li>}
+          {shoots.length > 0 && <li><span className="calendar-google-marker" aria-hidden="true">S</span>Shoot</li>}
+          {!!data.googleBusy?.length && <li><span className="calendar-google-marker" aria-hidden="true">G</span>Busy · Google</li>}
         </ul>
       </div>
       <DayAgenda day={selected} bookings={bookings.get(selected) || []} busy={busy.get(selected) || []}

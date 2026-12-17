@@ -5,14 +5,25 @@ import { money, dateLabel, timezoneLabel, whatsapp, validWhatsApp, messageText, 
 
 export const invoiceCancellationNotice = "This booking is cancelled or expired. Please do not make a payment for this invoice.";
 
+// Keep issued names and line items verbatim when localizing the surrounding labels.
+function InvoiceText({ value }) {
+  return value;
+}
+
 export function InvoicePaper({ invoice: i, settings: s, payments = [], standalone = false }) {
   const [copyState, setCopyState] = useState("Copy payment details");
   const [copyStatus, setCopyStatus] = useState("");
   const cancelled = i.booking_status === "cancelled";
+  const collab = i.collaboration;
+  const deduction = collab?.deduction;
+  const receipt = messageText(collab
+    ? "Hello {studio}, please confirm receipt of our payment for invoice {ref}. Thank you."
+    : "Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.",
+    { studio: s.businessName, ref: i.id });
   const Title = standalone ? "h1" : "span";
   const SectionHeading = standalone ? "h2" : "h3";
   return localize(
-    <article className="invoice-paper">
+    <article className="invoice-paper" data-collaboration={collab ? "true" : undefined}>
       <div className="invoice-paper-top">
         <Logo name={s.businessName} />
         <div className="invoice-identity">
@@ -27,8 +38,15 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
       <div className="invoice-address">
         <div>
           <SectionHeading className="invoice-meta-label">Billed to</SectionHeading>
-          <p className="invoice-client">{i.client}</p>
+          <p className="invoice-client">{collab ? <InvoiceText value={i.client} /> : i.client}</p>
+          {collab?.address && <p className="invoice-lines"><InvoiceText value={collab.address} /></p>}
+          {collab?.contact && <p>PIC: <InvoiceText value={collab.contact} /></p>}
+          {collab?.po && <p>PO: <InvoiceText value={collab.po} /></p>}
         </div>
+        {collab && <div>
+          <SectionHeading className="invoice-meta-label">Issued by</SectionHeading>
+          <p className="invoice-lines"><InvoiceText value={collab.issuer || s.businessName} /></p>
+        </div>}
         {i.appointment_date && (
           <div>
             <SectionHeading className="invoice-meta-label">Appointment</SectionHeading>
@@ -42,6 +60,10 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           {!cancelled && <p>Due {dateLabel(i.due, { year: "numeric" })}</p>}
         </div>
       </div>
+      {collab && <p className="invoice-campaign">
+        <strong>Collaboration</strong> · <InvoiceText value={collab.brand} />
+        {collab.campaign && <> · <InvoiceText value={collab.campaign} /></>}
+      </p>}
       {cancelled && <p className="small-copy invoice-cancelled-notice">{invoiceCancellationNotice}</p>}
       <table className="invoice-items">
         <thead>
@@ -51,10 +73,15 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           </tr>
         </thead>
         <tbody>
-          <tr className="invoice-item">
+          {collab ? collab.items.map((item, index) => (
+            <tr key={index} className="invoice-item">
+              <td><InvoiceText value={item.description} /></td>
+              <td><strong>{money(item.amount, s.currency)}</strong></td>
+            </tr>
+          )) : <tr className="invoice-item">
             <td>{i.description}</td>
             <td><strong>{money(i.amount - (i.transport_fee ?? 0), s.currency)}</strong></td>
-          </tr>
+          </tr>}
           {i.transport_fee > 0 && <tr className="invoice-item">
             <td>Transport fee</td>
             <td><strong>{money(i.transport_fee, s.currency)}</strong></td>
@@ -62,17 +89,23 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
         </tbody>
       </table>
       <div className="invoice-calculation">
-        <p>
-          <span>Total</span>
-          <strong>{money(i.amount, s.currency)}</strong>
-        </p>
-        <p>
-          <span>Payment received</span>
-          <span>{money(i.paid, s.currency)}</span>
-        </p>
+        {deduction && <>
+          <p><span>Subtotal</span><span>{money(i.amount + deduction.amount, s.currency)}</span></p>
+          <p><span><InvoiceText value={deduction.label} /></span><span>−{money(deduction.amount, s.currency)}</span></p>
+        </>}
+        {(!collab || i.paid > 0) && <>
+          <p>
+            <span>Total</span>
+            <strong>{money(i.amount, s.currency)}</strong>
+          </p>
+          <p>
+            <span>Payment received</span>
+            <span>{money(i.paid, s.currency)}</span>
+          </p>
+        </>}
         {!cancelled && (
           <p className="balance">
-            <span>Balance due</span>
+            <span>{collab && !i.paid ? "Total payable" : "Balance due"}</span>
             <strong>{money(i.amount - i.paid, s.currency)}</strong>
           </p>
         )}
@@ -99,15 +132,16 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
             <Copy size={15} aria-hidden="true" /> {copyState}
           </button>
           <span className="sr-only" role="status">{copyStatus}</span>
-          <p className="small-copy">
-            {messageText("After transferring, send your receipt with invoice {id} to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.", { id: i.id })}
+          <p className={collab ? "small-copy no-print" : "small-copy"}>
+            {collab ? "Please include the invoice number with your payment confirmation." :
+              messageText("After transferring, send your receipt with invoice {id} to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.", { id: i.id })}
           </p>
           {validWhatsApp(s.phone) && (
             <a
               className="button secondary small no-print"
               target="_blank"
               rel="noreferrer"
-              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(messageText("Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.", { studio: s.businessName, ref: i.id }))}`}
+              href={`https://wa.me/${whatsapp(s.phone)}?text=${encodeURIComponent(receipt)}`}
             >
               <MessageCircle size={15} aria-hidden="true" /> Contact studio about payment
             </a>
@@ -116,7 +150,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
       )}
       <InvoicePaymentHistory payments={payments} currency={s.currency} heading={SectionHeading} />
       <div className="invoice-thanks">
-        {messageText("Thank you for choosing {businessName}.", { businessName: s.businessName })}<br />
+        {collab ? "Thank you for the collaboration." : messageText("Thank you for choosing {businessName}.", { businessName: s.businessName })}<br />
         <small>{s.email || s.phone || s.location}</small>
       </div>
     </article>,

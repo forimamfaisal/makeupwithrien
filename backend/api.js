@@ -192,7 +192,7 @@ export function createApp({
     }
     const bookings = await db
       .prepare(
-        "SELECT time, duration FROM bookings WHERE date=? AND status IN ('confirmed','completed') AND id != ?",
+        "SELECT time, duration FROM reserved_slots WHERE date=? AND id != ?",
       )
       .all(date, excludeId);
     const result = [];
@@ -236,8 +236,7 @@ export function createApp({
       WHERE settings.value != snapshot.value
     )
     AND NOT EXISTS (
-      SELECT 1 FROM bookings
-      WHERE date=? AND status IN ('confirmed','completed') AND id != ?
+      SELECT 1 FROM reserved_slots WHERE date=? AND id != ?
       AND (substr(time,1,2)*60 + substr(time,4,2)) < ?
       AND (substr(time,1,2)*60 + substr(time,4,2) + duration + ?) > ?
     )
@@ -736,7 +735,7 @@ export function createApp({
     const changesByBooking = new Map(changeRequests.map((request) => [request.booking_id, request]));
     res.json({
       bookings: bookings.map((booking) => ({ ...booking, changeRequest: changesByBooking.get(booking.id) || null })),
-      invoices,
+      invoices: invoices.map(readInvoice),
       payments: paymentHistory.filter((p) => p.voided_at === null),
       paymentHistory,
       expenses,
@@ -982,14 +981,72 @@ export function createApp({
     await googleSync.syncDeletedBooking(id);
     res.json({ ok: true });
   });
+  function readInvoice(row) {
+    const { collaboration, posting_date, shoot_date, shoot_time, shoot_duration, ...invoice } = row;
+    if (!collaboration) return invoice;
+    invoice.collaboration = JSON.parse(collaboration);
+    if (posting_date) invoice.posting_date = posting_date;
+    if (shoot_date) invoice.shoot = { date: shoot_date, start: shoot_time, end: timeString(minutes(shoot_time) + shoot_duration) };
+    return invoice;
+  }
+  function collaborationDetails(value) {
+    if (!Array.isArray(value.items) || !value.items.length || value.items.length > 10)
+      throw error(400, "Enter between 1 and 10 items.");
+    const items = value.items.map((item) => ({
+      description: string(item?.description, "item description", 300),
+      amount: amount(item?.amount),
+    }));
+    const subtotal = amount(items.reduce((sum, item) => sum + item.amount, 0));
+    if (value.deduction?.amount >= subtotal)
+      throw error(400, "The deduction must be less than the subtotal.");
+    const deduction = value.deduction == null ? null : {
+      label: string(value.deduction.label, "deduction label", 80),
+      amount: amount(value.deduction.amount, subtotal - 1),
+    };
+    return {
+      brand: string(value.brand, "brand", 100),
+      campaign: string(value.campaign ?? "", "campaign", 120, false),
+      address: string(value.address ?? "", "billing address", 300, false),
+      contact: string(value.contact ?? "", "billing contact", 100, false),
+      po: string(value.po ?? "", "purchase order", 80, false),
+      issuer: string(value.issuer ?? "", "issuer details", 200, false),
+      items, deduction,
+    };
+  }
+  async function shootReservation(shoot, s, excludeId = "") {
+    if (shoot == null) return { date: null, start: null, duration: null, params: [] };
+    const { date, start, end } = shoot;
+    const duration = minutes(end) - minutes(start);
+    if (!validDate(date) || duration <= 0) throw error(400, "Choose a valid shoot date and end time after the start.");
+    const { slots, reason } = await availability(date, duration, s, "", excludeId, { exactTime: start });
+    if (!slots.includes(start)) throw error(409, reason || "The shoot time is unavailable.");
+    return { date, start, duration, params: slotCheckParams(date, start, duration, s, excludeId) };
+  }
+  app.patch("/api/invoices/:id/shoot", auth, async (req, res) => {
+    if (!Object.hasOwn(req.body, "shoot")) throw error(400, "Specify the shoot time or release it.");
+    const id = req.params.id;
+    const shoot = await shootReservation(req.body.shoot, await settings(), id);
+    const result = await db.prepare(`
+      UPDATE invoices SET shoot_date=?, shoot_time=?, shoot_duration=?
+      WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND ${slotStillAvailable}` : ""}
+    `).run(shoot.date, shoot.start, shoot.duration, id, ...shoot.params);
+    if (!result.meta.changes) throw error(409, "The invoice or shoot time is unavailable.");
+    res.json({ ok: true });
+  });
   app.post("/api/invoices", auth, async (req, res) => {
     const b = req.body;
+    const collaboration = b.collaboration == null ? null : collaborationDetails(b.collaboration);
+    if (collaboration && b.booking_id) throw error(400, "A collaboration does not need a booking.");
+    if (!collaboration && (b.shoot || b.posting_date)) throw error(400, "Choose a collaboration invoice first.");
+    if (b.posting_date && !validDate(b.posting_date)) throw error(400, "Choose a valid posting date.");
     const client = string(b.client, "client name", 100),
       email = string(b.email || "", "email", 200, false),
-      description = string(b.description, "description", 1000);
+      description = collaboration ? collaboration.items.map((item) => item.description).join("\n") : string(b.description, "description", 1000);
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw error(400, "Please enter a valid email address.");
-    const total = amount(b.amount),
+    const total = collaboration
+      ? collaboration.items.reduce((sum, item) => sum + item.amount, 0) - (collaboration.deduction?.amount ?? 0)
+      : amount(b.amount),
       paid = b.paid ?? 0;
     if (!Number.isSafeInteger(paid) || paid < 0 || paid > total)
       throw error(400, "Payment must be between zero and the invoice total.");
@@ -1011,13 +1068,16 @@ export function createApp({
     const phone = string(b.phone || "", "phone number", 40, false);
     if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone))
       throw error(400, "Please enter a valid phone number.");
-    const { bankDetails } = await settings();
+    const s = await settings();
+    if (collaboration && !collaboration.issuer) collaboration.issuer = s.businessName;
+    const shoot = await shootReservation(b.shoot, s);
     const statements = [
       db.prepare(`
-        INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details)
-        SELECT ?,?,?,?,?,?,?,?,COALESCE(MIN(?,cap),cap,?),?,?,?
+        INSERT INTO invoices (id,booking_id,client,email,description,amount,paid,date,due,phone,token,bank_details,
+          collaboration,posting_date,shoot_date,shoot_time,shoot_duration)
+        SELECT ?,?,?,?,?,?,?,?,COALESCE(MIN(?,cap),cap,?),?,?,?,?,?,?,?,?
         FROM (SELECT (SELECT MAX(?, DATE(date, '-7 days')) FROM bookings WHERE id=?) AS cap)
-        WHERE 1
+        WHERE ${shoot.date ? slotStillAvailable : "1"}
         ON CONFLICT(booking_id) DO NOTHING
       `).bind(
         id,
@@ -1032,9 +1092,12 @@ export function createApp({
         b.due ?? null,
         phone,
         randomBytes(24).toString("hex"),
-        bankDetails,
+        s.bankDetails,
+        collaboration ? JSON.stringify(collaboration) : null,
+        b.posting_date || null, shoot.date, shoot.start, shoot.duration,
         b.date,
         bookingId,
+        ...shoot.params,
       ),
     ];
     if (paid > 0)
@@ -1044,7 +1107,7 @@ export function createApp({
         ),
       );
     const [inserted] = await db.batch(statements);
-    if (!inserted.meta.changes) throw error(409, "This booking already has an invoice.");
+    if (!inserted.meta.changes) throw error(409, shoot.date ? "The shoot time is unavailable." : "This booking already has an invoice.");
     res.status(201).json({ id });
   });
   app.post("/api/payments/:id/void", auth, async (req, res) => {
@@ -1078,7 +1141,7 @@ export function createApp({
   });
   app.get("/api/invoice/:token", async (req, res) => {
     const row = await db.prepare(`
-      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.transport_fee,
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.transport_fee,i.collaboration,
         CASE WHEN b.status='cancelled' THEN NULL ELSE i.bank_details END AS bank_details,
         ${invoiceBookingFields},
         (
@@ -1091,7 +1154,7 @@ export function createApp({
     const { payment_history, ...invoice } = row;
     const s = await settings();
     res.json({
-      invoice,
+      invoice: readInvoice(invoice),
       payments: JSON.parse(payment_history),
       settings: {
         businessName: s.businessName,
