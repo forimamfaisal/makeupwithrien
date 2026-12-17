@@ -759,6 +759,51 @@ test("phone navigation and header keep every control reachable at 200% text size
   }
 });
 
+test("saved brand handles keep supplied artwork after settings load without changing custom names", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 45000,
+}, async (t) => {
+  const { base, dir } = await startStudio(t);
+  const db = new DatabaseSync(join(dir, "studio.sqlite"));
+  t.after(() => db.close());
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const names = [
+    { name: "byriendiaa", artwork: true },
+    { name: "@byriendiaa", artwork: true },
+    { name: "  @BYRIENDIAA  ", artwork: true },
+    { name: "Custom Bridal Studio", artwork: false },
+    { name: "@byriendiaa Studio", artwork: false },
+    { name: "@@byriendiaa", artwork: false },
+  ];
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const { name, artwork } of names) {
+      db.prepare("UPDATE settings SET value = ? WHERE key = 'businessName'").run(JSON.stringify(name));
+      await page.goto(base);
+      await page.locator(".client-app .hero-package p").waitFor();
+      for (const [selector, asset] of [
+        [".client-header .logo", "/brand/wordmark-light.svg"],
+        [".client-footer .logo", "/brand/logo-light.svg"],
+      ]) {
+        const logo = page.locator(selector);
+        assert.equal(await logo.locator(".logo-art").count(), artwork ? 1 : 0,
+          `${width}px ${name}: unexpected logo after settings loaded`);
+        if (artwork) {
+          const image = logo.locator(".logo-art");
+          assert.equal(await image.getAttribute("src"), asset);
+          assert.equal(await image.getAttribute("alt"), name);
+          await image.evaluate((node) => node.decode());
+        } else {
+          assert.equal(await logo.locator(".logo-name").textContent(), name);
+        }
+      }
+      assert.equal(JSON.parse(db.prepare("SELECT value FROM settings WHERE key = 'businessName'").get().value), name);
+    }
+  }
+});
+
 test("public and Studio pages only request local fonts and stylesheets", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
