@@ -41,6 +41,8 @@ if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name ===
   db.exec(readFileSync(join(root, "migrations/0014_invoice_transport.sql"), "utf8"));
 if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name === "collaboration"))
   db.exec(readFileSync(join(root, "migrations/0016_collaboration_invoices.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name === "cancelled_at"))
+  db.exec(readFileSync(join(root, "migrations/0017_invoice_cancellation.sql"), "utf8"));
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")

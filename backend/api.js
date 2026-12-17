@@ -1037,10 +1037,30 @@ export function createApp({
     const shoot = await shootReservation(req.body.shoot, await settings(), id);
     const result = await db.prepare(`
       UPDATE invoices SET shoot_date=?, shoot_time=?, shoot_duration=?
-      WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND ${slotStillAvailable}` : ""}
+      WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND cancelled_at IS NULL AND ${slotStillAvailable}` : ""}
       ${shoot.keepStart ? "AND shoot_date=? AND shoot_time=? AND shoot_duration>?" : ""}
     `).run(shoot.date, shoot.start, shoot.duration, id, ...shoot.params);
     if (!result.meta.changes) throw error(409, "The invoice or shoot time is unavailable.");
+    res.json({ ok: true });
+  });
+  app.post("/api/invoices/:id/cancel", auth, async (req, res) => {
+    if (res.locals.studioSession.is_tester)
+      throw error(403, "Only the studio owner can cancel invoices.");
+    const { releaseSchedule = false } = req.body ?? {};
+    if (typeof releaseSchedule !== "boolean") throw error(400, "Choose whether to release the schedule.");
+    const result = await db.prepare(`
+      UPDATE invoices SET cancelled_at=CURRENT_TIMESTAMP
+        ${releaseSchedule ? ", shoot_date=NULL, shoot_time=NULL, shoot_duration=NULL, posting_date=NULL" : ""}
+      WHERE id=? AND collaboration IS NOT NULL AND booking_id IS NULL AND cancelled_at IS NULL AND paid=0
+        AND NOT EXISTS (SELECT 1 FROM payments WHERE invoice_id=invoices.id AND voided_at IS NULL)
+    `).run(req.params.id);
+    if (!result.meta.changes) {
+      const invoice = await db.prepare("SELECT cancelled_at FROM invoices WHERE id=? AND collaboration IS NOT NULL AND booking_id IS NULL")
+        .get(req.params.id);
+      if (!invoice) throw error(404, "Collaboration invoice not found.");
+      if (invoice.cancelled_at) throw error(409, "This invoice has already been cancelled.");
+      throw error(409, "A payment has been recorded. Refresh Studio to review the invoice.");
+    }
     res.json({ ok: true });
   });
   app.post("/api/invoices", auth, async (req, res) => {
@@ -1139,20 +1159,15 @@ export function createApp({
     res.json({ ok: true });
   });
   app.post("/api/invoices/:id/share", auth, async (req, res) => {
-    const row = await db
-      .prepare("SELECT * FROM invoices WHERE id=?")
-      .get(req.params.id);
-    if (!row) throw error(404, "Invoice not found.");
-    await db.prepare("UPDATE invoices SET shared_at=? WHERE id=?").run(
-      new Date().toISOString(),
-      row.id,
-    );
+    const result = await db.prepare("UPDATE invoices SET shared_at=? WHERE id=? AND cancelled_at IS NULL")
+      .run(new Date().toISOString(), req.params.id);
+    if (!result.meta.changes) throw error(404, "Active invoice not found.");
     res.json({ ok: true });
   });
   app.get("/api/invoice/:token", async (req, res) => {
     const row = await db.prepare(`
-      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.transport_fee,i.collaboration,
-        CASE WHEN b.status='cancelled' THEN NULL ELSE i.bank_details END AS bank_details,
+      SELECT i.id,i.client,i.description,i.amount,i.paid,i.date,i.due,i.transport_fee,i.collaboration,i.cancelled_at,
+        CASE WHEN b.status='cancelled' OR i.cancelled_at IS NOT NULL THEN NULL ELSE i.bank_details END AS bank_details,
         ${invoiceBookingFields},
         (
           SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
@@ -1161,10 +1176,12 @@ export function createApp({
       FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?
     `).get(req.params.token);
     if (!row) throw error(404, "This invoice link is not valid.");
-    const { payment_history, ...invoice } = row;
+    const { payment_history, ...fields } = row;
+    const invoice = readInvoice(fields);
+    if (invoice.cancelled_at && invoice.collaboration) delete invoice.collaboration.paymentTerms;
     const s = await settings();
     res.json({
-      invoice: readInvoice(invoice),
+      invoice,
       payments: JSON.parse(payment_history),
       settings: {
         businessName: s.businessName,
@@ -1181,6 +1198,7 @@ export function createApp({
       .prepare("SELECT * FROM invoices WHERE id=?")
       .get(req.params.id);
     if (!invoice) throw error(404, "Invoice not found.");
+    if (invoice.cancelled_at) throw error(409, "This invoice has been cancelled.");
     const payment = amount(req.body.amount);
     if (invoice.paid + payment > invoice.amount)
       throw error(400, "Payment exceeds the remaining balance.");
@@ -1188,7 +1206,7 @@ export function createApp({
     if (!validDate(date)) throw error(400, "Choose a valid payment date.");
     const paymentId = "PAY-" + randomBytes(6).toString("hex");
     const [inserted] = await db.batch([
-      db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=? AND paid+?<=amount")
+      db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=? AND cancelled_at IS NULL AND paid+?<=amount")
         .bind(paymentId, payment, date, invoice.id, payment),
       db.prepare("UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=?)")
         .bind(payment, invoice.id, paymentId),

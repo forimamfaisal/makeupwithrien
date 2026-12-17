@@ -89,6 +89,16 @@ test("snapshot covers bookings, invoices, payments and expenses without private 
   for (const secret of ["tok-secret", "inv-secret", "BCA 123"]) assert.ok(!flat.includes(secret));
 });
 
+test("cancelled invoices keep their original amount but no outstanding balance in Sheets", async () => {
+  const database = studioDatabase();
+  await database.prepare(`INSERT INTO invoices (id, client, email, description, amount, date, due, cancelled_at)
+    VALUES ('INV-2', 'Demo Agency', '', 'Campaign', 750000, '2026-12-03', '2026-12-04', '2026-12-03 02:00:00')`).run();
+  const invoices = (await sheetsSnapshot(database)).find((tab) => tab.title === "Invoices");
+  assert.equal(invoices.values[0].at(-1), "Cancelled at");
+  assert.deepEqual(invoices.values[2].slice(8, 11), [750000, 0, 0]);
+  assert.equal(invoices.values[2].at(-1), "2026-12-03 09:00");
+});
+
 test("stays off until Google is configured and connected with Sheets access", async () => {
   const database = studioDatabase();
   const { fetch, calls } = fakeGoogle();

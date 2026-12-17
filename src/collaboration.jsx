@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, Field, MoneyField, dateLabel, money } from "./ui-shared.jsx";
+import { Button, Field, Modal, MoneyField, dateLabel, money } from "./ui-shared.jsx";
 import { Plus, Trash2 } from "./icons.jsx";
 
 const blankShoot = { date: "", start: "", end: "" };
@@ -101,6 +101,41 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
   </>;
 }
 
+export function CancelCollaborationDialog({ invoice, currency, hasPayments, action, onClose }) {
+  const [releaseSchedule, setReleaseSchedule] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { shoot, posting_date: posting } = invoice;
+  async function cancel() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (await action("/invoices/" + invoice.id + "/cancel", { releaseSchedule }, "POST",
+        "Invoice cancelled", setError)) onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <Modal title="Cancel invoice?" pending={busy} onClose={busy ? () => {} : onClose}>
+    <div className="status-dialog-body">
+      <p className="status-dialog-summary">{invoice.client} · {invoice.id} · {money(invoice.amount, currency)}</p>
+      <p>The invoice will stay in Studio. The client link will show “Cancelled” without payment instructions. You can’t undo this.</p>
+      {(shoot || posting) && <label className="checkbox-field">
+        <input type="checkbox" checked={releaseSchedule} disabled={busy} onChange={(e) => setReleaseSchedule(e.target.checked)} />
+        <span>
+          {shoot && <>Release the shoot on {dateLabel(shoot.date)} at {shoot.start}</>}
+          {posting && <>{shoot ? " and remove" : "Remove"} the posting deadline on {dateLabel(posting)}</>}
+        </span>
+      </label>}
+      {(error || hasPayments) && <p className="error" role="alert">{error || "A payment was recorded. This invoice can’t be cancelled."}</p>}
+      <div className="button-row">
+        <Button secondary disabled={busy} onClick={onClose}>Keep invoice</Button>
+        <Button disabled={busy || hasPayments} onClick={cancel}>{busy ? "Cancelling…" : "Cancel invoice"}</Button>
+      </div>
+    </div>
+  </Modal>;
+}
+
 export function CollaborationSchedule({ invoice, action }) {
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
@@ -120,14 +155,14 @@ export function CollaborationSchedule({ invoice, action }) {
     <h2>{collaboration.brand}{collaboration.campaign && " · " + collaboration.campaign}</h2>
     {posting && <p>Post by {dateLabel(posting, { year: "numeric" })}</p>}
     {shoot && <p>Shoot: {dateLabel(shoot.date, { year: "numeric" })} · {shoot.start}–{shoot.end}</p>}
-    {editing ? <form onSubmit={(e) => { e.preventDefault(); save(editing); }}>
+    {editing && !invoice.cancelled_at ? <form onSubmit={(e) => { e.preventDefault(); save(editing); }}>
       <ShootFields value={editing} onChange={setEditing} />
       <div className="button-row">
         <Button type="submit" disabled={busy}>Save shoot time</Button>
         <Button secondary disabled={busy} onClick={() => { setEditing(null); setError(""); }}>Cancel</Button>
       </div>
-    </form> : <div className="button-row">
-      <Button secondary disabled={busy} onClick={() => setEditing(shoot || blankShoot)}>{shoot ? "Edit shoot time" : "Reserve shoot time"}</Button>
+    </form> : (!invoice.cancelled_at || shoot) && <div className="button-row">
+      {!invoice.cancelled_at && <Button secondary disabled={busy} onClick={() => setEditing(shoot || blankShoot)}>{shoot ? "Edit shoot time" : "Reserve shoot time"}</Button>}
       {shoot && <button type="button" className="text-button" disabled={busy}
         onClick={() => { if (confirm("Release this shoot time? The invoice stays unchanged.")) save(null); }}>Release shoot time</button>}
     </div>}
