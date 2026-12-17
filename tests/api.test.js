@@ -2067,6 +2067,7 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   const collaboration = {
     brand: "TEST brand", contact: "Billing team", po: "PO-123", privateNote: "never share",
     issuerAddress: "Studio Example\nJakarta",
+    paymentTerms: "Agreed payment terms.\nSecond line.",
     items: [{ description: "Makeup", amount: 500000 }, { description: "Video", amount: 750000 }],
     deduction: { label: "Agreed withholding", amount: 50000 },
   };
@@ -2078,6 +2079,7 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
     { booking_id: "fake" }, { paid: 1200001 }, { shoot: { ...shoot, end: shoot.start } },
     { collaboration: { ...collaboration, items: [] } },
     { collaboration: { ...collaboration, issuerAddress: "x".repeat(301) } },
+    { collaboration: { ...collaboration, paymentTerms: "x".repeat(601) } },
     { collaboration: { ...collaboration, items: [{ description: "Video", amount: -1 }] } },
     { collaboration: { ...collaboration, deduction: { label: "Too much", amount: 1250000 } } },
   ]) assert.equal((await request("/invoices", { ...body, ...patch })).res.status, 400);
@@ -2103,6 +2105,7 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.equal(shared.collaboration.privateNote, undefined);
   assert.equal(shared.collaboration.po, collaboration.po);
   assert.equal(shared.collaboration.issuerAddress, collaboration.issuerAddress);
+  assert.equal(shared.collaboration.paymentTerms, collaboration.paymentTerms);
   assert.deepEqual(shared.collaboration.items, collaboration.items);
   assert.deepEqual(shared.collaboration.deduction, collaboration.deduction);
   const path = "/invoices/" + bill.id;
@@ -2121,5 +2124,6 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.equal(pkg.amount, 800000);
   assert.equal(pkg.collaboration.deduction, null);
   assert.equal(pkg.collaboration.issuerAddress, "");
+  assert.equal(pkg.collaboration.paymentTerms, "");
   assert.deepEqual(await slots(posting), postingSlots);
 });

@@ -6,7 +6,7 @@ const blankShoot = { date: "", start: "", end: "" };
 const blankItem = { description: "", amount: "" };
 export const emptyCollaboration = {
   brand: "", campaign: "", address: "", contact: "", po: "", issuer: "", issuerAddress: "",
-  items: [{ ...blankItem, key: 0 }], deduction: null,
+  items: [{ ...blankItem, key: 0 }], deduction: null, paymentTerms: "",
 };
 
 export function collaborationPayload(draft) {
@@ -87,6 +87,10 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
     <div className="invoice-total" aria-live="polite">
       <span>Total payable</span><strong>{money(subtotal - Number(deduction?.amount || 0), currency)}</strong>
     </div>
+    <Field label="Payment terms (optional)">
+      <textarea rows={3} maxLength={600} {...field("paymentTerms")} />
+    </Field>
+    <p className="field-hint">Shown on the invoice and PDF. Terms do not change the total.</p>
     <Field label="Posting deadline (optional)" type="date" value={posting} onChange={(e) => onPosting(e.target.value)} />
     <p className="field-hint">Private to Studio. A posting deadline never blocks appointments.</p>
     <label className="checkbox-field">

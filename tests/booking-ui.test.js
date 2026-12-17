@@ -3893,6 +3893,7 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   await form.getByLabel("Apply an agreed deduction").check();
   await form.getByLabel("Deduction reason").fill("TEST deduction");
   await form.getByLabel("Deduction (").fill("100000");
+  await form.getByLabel("Payment terms").fill("Payment by bank transfer.");
   await form.getByLabel("Posting deadline").fill(today);
   await form.getByLabel("Reserve shoot time").check();
   await form.getByLabel("Shoot date").fill(addDays(today, 2));
@@ -3918,6 +3919,8 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   assert.equal(await paper.locator(".invoice-item").count(), 2);
   const issuer = paper.locator(".invoice-address > div").nth(1);
   assert.match(await issuer.innerText(), /byriendiaa\s+Jl\. Studio Contoh No\. 8\s+Jakarta Selatan/);
+  assert.match(text, /Ketentuan pembayaran\s+Payment by bank transfer\./);
+  assert.ok(text.includes("Terima kasih atas kepercayaan dan kerja samanya."));
   assert.equal(await page.locator(".public-invoice-actions").count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await saveShot(page, "collaboration-mobile", { fullPage: true });
@@ -3926,4 +3929,7 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   await saveShot(page, "collaboration-invoice", { fullPage: true });
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   assert.equal(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
+  await page.goto(base + "/invoice/" + invoices[0].token + "?lang=en");
+  await paper.getByText("Thank you for your trust and collaboration.", { exact: false }).waitFor();
+  assert.match(await paper.innerText(), /Payment terms\s+Payment by bank transfer\./);
 });

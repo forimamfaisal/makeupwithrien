@@ -111,6 +111,12 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           </p>
         )}
       </div>
+      {collab?.paymentTerms && (
+        <div className="invoice-terms">
+          <SectionHeading className="invoice-history-title">Payment terms</SectionHeading>
+          <p className="invoice-lines"><InvoiceText value={collab.paymentTerms} /></p>
+        </div>
+      )}
       {i.booking_status === "pending" && <p className="small-copy invoice-pending-notice">{bookingMessage("bookingConfirmation")}</p>}
       {!cancelled && i.bank_details && (
         <div className="bank-details">
@@ -151,7 +157,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
       )}
       <InvoicePaymentHistory payments={payments} currency={s.currency} heading={SectionHeading} />
       <div className="invoice-thanks">
-        {collab ? "Thank you for the collaboration." : messageText("Thank you for choosing {businessName}.", { businessName: s.businessName })}<br />
+        {collab ? "Thank you for your trust and collaboration." : messageText("Thank you for choosing {businessName}.", { businessName: s.businessName })}<br />
         <small>{s.email || s.phone || s.location}</small>
       </div>
     </article>,

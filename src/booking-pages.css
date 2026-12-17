@@ -959,6 +959,7 @@
   margin-top: 16px;
 }
 
+.invoice-terms,
 .bank-details,
 .payment-history,
 .invoice-thanks {
@@ -1184,7 +1185,7 @@
     padding-block: 6pt;
   }
 
-  .invoice-paper[data-collaboration] :is(.bank-details, .invoice-thanks, .payment-history) {
+  .invoice-paper[data-collaboration] :is(.invoice-terms, .bank-details, .invoice-thanks, .payment-history) {
     margin-top: 8pt;
     padding-top: 6pt;
     break-inside: avoid;
