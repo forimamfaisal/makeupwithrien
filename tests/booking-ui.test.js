@@ -1503,6 +1503,28 @@ test("browser booking and Studio regressions", {
     }
   });
 
+  await t.test("tablet photo viewer returns to the selected row of the package grid", async () => {
+    const page = await newPage(820, { viewport: { width: 820, height: 600 } });
+    try {
+      await page.goto(base + "/?lang=en");
+      const photos = page.locator(".package-gallery .portrait-open");
+      await photos.first().evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
+      assert.ok((await photos.nth(2).boundingBox()).y >= 600);
+      await photos.first().click();
+      const viewer = page.getByRole("dialog", { name: "Full screen" });
+      await viewer.waitFor();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      await viewer.getByText("The Guest").waitFor();
+      await page.keyboard.press("Escape");
+      await photos.nth(2).and(page.locator(":focus")).waitFor();
+      const box = await photos.nth(2).boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= 600);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   await t.test("phone package comparisons leave prices, durations and booking actions visible", async () => {
     const page = await newPage(390);
     try {

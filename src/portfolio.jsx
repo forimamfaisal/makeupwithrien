@@ -92,10 +92,15 @@ export function PortraitButton({ photos, index, rail, children }) {
     setOpen(false);
     const list = rail.current;
     const card = list.children[current];
+    const trigger = card.querySelector(".portrait-open");
     if (current !== index) {
-      list.scrollTo({ left: card.offsetLeft - list.firstElementChild.offsetLeft, behavior: "instant" });
+      if (list.scrollWidth > list.clientWidth) {
+        list.scrollTo({ left: card.offsetLeft - list.firstElementChild.offsetLeft, behavior: "instant" });
+      } else if (card.offsetTop !== list.children[index].offsetTop) {
+        trigger.scrollIntoView({ block: "center", behavior: "instant" });
+      }
     }
-    card.querySelector(".portrait-open").focus({ preventScroll: true });
+    trigger.focus({ preventScroll: true });
   }
   return <>
     <button type="button" className="portrait-open" aria-haspopup="dialog"
