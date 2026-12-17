@@ -1019,9 +1019,15 @@ export function createApp({
     const duration = minutes(end) - minutes(start);
     if (!validDate(date) || duration <= 0) throw error(400, "Choose a valid shoot date and end time after the start.");
     await googleSync.refreshIfStale(s);
-    const { slots, reason } = await availability(date, duration, s, "", excludeId, { exactTime: start });
+    const now = nowAtStudio(s.timezone);
+    const keepStart = Boolean(excludeId) && date === todayAtStudio(s.timezone) && start <= now && now < end;
+    const { slots, reason } = await availability(date, duration, s, "", excludeId, {
+      exactTime: start, allowElapsed: keepStart,
+    });
     if (!slots.includes(start)) throw error(409, reason || "The shoot time is unavailable.");
-    return { date, start, duration, params: slotCheckParams(date, start, duration, s, excludeId) };
+    const params = slotCheckParams(date, start, duration, s, excludeId);
+    if (keepStart) params.push(date, start, minutes(now) - minutes(start));
+    return { date, start, duration, params, keepStart };
   }
   app.patch("/api/invoices/:id/shoot", auth, async (req, res) => {
     if (!Object.hasOwn(req.body, "shoot")) throw error(400, "Specify the shoot time or release it.");
@@ -1030,6 +1036,7 @@ export function createApp({
     const result = await db.prepare(`
       UPDATE invoices SET shoot_date=?, shoot_time=?, shoot_duration=?
       WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND ${slotStillAvailable}` : ""}
+      ${shoot.keepStart ? "AND shoot_date=? AND shoot_time=? AND shoot_duration>?" : ""}
     `).run(shoot.date, shoot.start, shoot.duration, id, ...shoot.params);
     if (!result.meta.changes) throw error(409, "The invoice or shoot time is unavailable.");
     res.json({ ok: true });
