@@ -65,11 +65,11 @@ export default function PublicInvoice({ token }) {
             settings={data.settings}
             payments={data.payments}
           />
-          <div className="public-invoice-actions no-print">
+          {!data.invoice.collaboration && <div className="public-invoice-actions no-print">
             <a className="button secondary" href={`/${clientLanguageQuery}#services`}>
               Book again / browse services <ArrowRight size={16} aria-hidden="true" />
             </a>
-          </div>
+          </div>}
           <p className="muted small-copy no-print">
             To save a copy, choose “Save as PDF” in your print options. On a
             phone, use your browser’s print or share menu. Turn off “Headers and

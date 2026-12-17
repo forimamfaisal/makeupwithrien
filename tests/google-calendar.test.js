@@ -276,6 +276,52 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
   });
 });
 
+test("only a running shoot can keep an elapsed start while changing its end", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-05-05T09:00:00+07:00") });
+  const { owner } = await studio(t, {});
+  const shoot = { date: date(0), start: "10:00", end: "11:00" };
+  const invoice = {
+    client: "TEST Agency", date: date(0), due: date(7), shoot,
+    collaboration: { brand: "TEST", items: [{ description: "Video", amount: 800000 }] },
+  };
+  const issue = (body) => owner("/invoices", { method: "POST", body });
+  const saved = await issue(invoice);
+  assert.equal(saved.status, 201);
+  const path = "/invoices/" + (await saved.json()).id + "/shoot";
+  const change = (update) => owner(path, { method: "PATCH", body: { shoot: { ...shoot, ...update } } });
+  assert.equal((await issue({ ...invoice, shoot: { ...shoot, start: "13:00", end: "14:00" } })).status, 201);
+  t.mock.timers.tick(90 * 60000);
+  assert.equal((await change({ end: "12:00" })).status, 200);
+  assert.equal((await change({ end: "13:30" })).status, 409);
+  assert.equal((await change({ start: "09:30" })).status, 409);
+  assert.equal((await change({ end: "10:15" })).status, 409);
+  t.mock.timers.tick(100 * 60000);
+  assert.equal((await change({ end: "12:30" })).status, 409);
+});
+
+test("shoot reservations refresh expired Google busy times before checking for overlap", async (t) => {
+  const fake = await fakeGoogle(t);
+  const instance = await studio(t, fake.config);
+  await connect(fake, instance);
+  const { db, owner } = instance;
+  const shoot = { date: date(3), start: "10:00", end: "11:00" };
+  const invoice = {
+    client: "TEST Agency", date: date(0), due: date(7), shoot,
+    collaboration: { brand: "TEST", items: [{ description: "Makeup and video", amount: 800000 }] },
+  };
+  const expire = () => db.exec("DELETE FROM settings WHERE key='auth_google_busy_updated'");
+  fake.busy = [{ start: instant(3, "10:00"), end: instant(3, "12:00") }];
+  expire();
+  assert.equal((await owner("/invoices", { method: "POST", body: invoice })).status, 409);
+  const saved = await owner("/invoices", { method: "POST", body: { ...invoice, shoot: null } });
+  assert.equal(saved.status, 201);
+  const path = "/invoices/" + (await saved.json()).id + "/shoot";
+  fake.busy = [];
+  expire();
+  assert.equal((await owner(path, { method: "PATCH", body: { shoot } })).status, 200);
+  assert.equal(fake.events.size, 0);
+});
+
 test("confirming a booking beyond the Google busy cache requires a successful lookup", async (t) => {
   const fake = await fakeGoogle(t);
   const instance = await studio(t, fake.config);

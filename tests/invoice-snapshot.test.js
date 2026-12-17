@@ -11,6 +11,7 @@ test("a correction during public invoice loading keeps the balance and history c
   db.exec(readFileSync(new URL("../migrations/0001_studio.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0013_booking_transport.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0014_invoice_transport.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0016_collaboration_invoices.sql", import.meta.url), "utf8"));
   db.exec(`
     INSERT INTO invoices (id,client,email,description,amount,paid,date,due,token)
     VALUES ('INV-TEST','Synthetic Client','','Test service',200,100,'2026-01-01','2026-01-02','test-invoice');

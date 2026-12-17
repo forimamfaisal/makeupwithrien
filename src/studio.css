@@ -3290,3 +3290,46 @@ td small {
   margin: 0 0 12px;
   color: var(--error);
 }
+
+.collaboration-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 30%) auto;
+  align-items: start;
+  gap: 10px;
+}
+
+.collaboration-item .icon-button {
+  margin-top: 24px;
+}
+
+.collaboration-billing,
+.collaboration-billing summary,
+.collaboration-billing > p,
+.collaboration-item + .button {
+  margin-bottom: 16px;
+}
+
+.collaboration-billing summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding-block: 10px;
+}
+
+.collaboration-schedule {
+  overflow-wrap: anywhere;
+}
+
+.collaboration-schedule > :not(:first-child) {
+  margin-top: 12px;
+}
+
+@media (max-width: 580px) {
+  .collaboration-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+  }
+
+  .collaboration-item > .field {
+    grid-column: 1 / -1;
+  }
+}

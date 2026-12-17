@@ -7,6 +7,7 @@ import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { calendarDetails } from "../shared/booking-calendar.js";
 import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
+import { CollaborationFields, CollaborationSchedule, collaborationPayload, emptyCollaboration } from "./collaboration.jsx";
 import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
@@ -988,7 +989,9 @@ function tomorrowReminders(data) {
   return tomorrowJobs(data.bookings, addDays(data.today, 1));
 }
 
-function paymentReminderLink(phone, amount, currency, bankDetails, isDeposit) {
+function paymentReminderLink(phone, amount, currency, bankDetails, isDeposit, invoice) {
+  if (invoice.collaboration)
+    return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(invoiceWhatsAppText(invoice, { currency }, true))}`;
   const text = paymentReminderText(money(amount, currency, "id-ID"), bankDetails, isDeposit);
   return `https://wa.me/${whatsapp(phone)}?text=${encodeURIComponent(text)}`;
 }
@@ -997,7 +1000,12 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
   const { bookings, invoices, settings, today } = data;
   const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
   const datedAgenda = jobDate && jobDate !== today;
-  const agenda = datedAgenda ? bookings.filter((booking) => booking.date === jobDate && booking.status !== "cancelled") : jobs;
+  const day = datedAgenda ? jobDate : today;
+  const agenda = [
+    ...(datedAgenda ? bookings.filter((booking) => booking.date === day && booking.status !== "cancelled") : jobs),
+    ...invoices.filter((i) => i.shoot?.date === day).map((i) => ({ invoice: i, time: i.shoot.start })),
+    ...invoices.filter((i) => i.posting_date === day).map((i) => ({ invoice: i, time: "Post" })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
   const jobIds = new Set(jobs.map((booking) => booking.id));
   const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
   const invoicedBookings = new Set(invoices.map((invoice) => invoice.booking_id));
@@ -1018,7 +1026,7 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
       label: unpaidDeposit ? "DP not paid" : "Balance due",
       action: "View invoice",
       open: () => onViewInvoice(invoice.id),
-      reminder: settings.currency === "IDR" && validWhatsApp(phone) ? paymentReminderLink(phone, amount, settings.currency, invoice.bank_details, unpaidDeposit) : null,
+      reminder: settings.currency === "IDR" && validWhatsApp(phone) ? paymentReminderLink(phone, amount, settings.currency, invoice.bank_details, unpaidDeposit, invoice) : null,
     };
   });
   for (const job of jobs) {
@@ -1046,6 +1054,17 @@ function StudioToday({ data, jobDate, onToday, invoiceFromBooking, onViewInvoice
           {agenda.length ? (
             <ol className="today-agenda" role="list">
               {agenda.map((job) => {
+                if (job.invoice) {
+                  const i = job.invoice;
+                  return <li key={i.id + job.time} className="today-job">
+                    <span className="today-job-time">{job.time}</span>
+                    <div className="today-job-detail">
+                      <h3>{i.collaboration.brand}</h3>
+                      <p>{job.time === "Post" ? "Posting deadline" : "Shoot until " + i.shoot.end}</p>
+                    </div>
+                    <button type="button" className="today-action" onClick={() => onViewInvoice(i.id)}>View invoice</button>
+                  </li>;
+                }
                 const mapLink = job.maps_url || (job.address
                   ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.address)}`
                   : null);
@@ -1246,7 +1265,7 @@ function MoneyAlerts({ data, onViewInvoice, invoiceFromBooking, limit = 4 }) {
                       </span>
                       <div className="money-alert-actions">
                         {item.invoice && validWhatsApp(item.phone) && (
-                          <a className="button secondary small" href={paymentReminderLink(item.phone, amount, currency, item.invoice.bank_details?.trim() || data.settings.bankDetails, isDeposit)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
+                          <a className="button secondary small" href={paymentReminderLink(item.phone, amount, currency, item.invoice.bank_details?.trim() || data.settings.bankDetails, isDeposit, item.invoice)} target="_blank" rel="noreferrer" aria-label={`WhatsApp payment draft for ${item.name}`}>
                             <MessageCircle size={16} aria-hidden="true" /> Draft
                           </a>
                         )}
@@ -2044,7 +2063,7 @@ function InvoiceTable({ rows, currency, onView, today }) {
                   <button type="button" className="table-link" onClick={fromTrigger(() => onView(i.id))}>
                     {i.client}
                   </button>
-                  <small>{i.id}</small>
+                  <small>{i.id}{i.collaboration && " · " + i.collaboration.brand}</small>
                 </td>
                 <td>
                   {dateLabel(i.date)}
@@ -2075,7 +2094,7 @@ function InvoiceTable({ rows, currency, onView, today }) {
               <strong>{i.client}</strong>
               <Badge status={invoiceStatus(i, today)} />
             </div>
-            <small>{i.id} · {dateLabel(i.date)} · Due {dateLabel(i.due)}</small>
+            <small>{i.id}{i.collaboration && " · " + i.collaboration.brand} · {dateLabel(i.date)} · Due {dateLabel(i.due)}</small>
             <dl>
               <div>
                 <dt>Total</dt>
@@ -2109,7 +2128,7 @@ function Invoices({ data, onView, onNew }) {
     (i) =>
       (filter === "All" ||
         (filter === "Unpaid" ? i.paid < i.amount : i.paid >= i.amount)) &&
-      `${i.client} ${i.id}`.toLowerCase().includes(search.toLowerCase()),
+      `${i.client} ${i.id} ${i.collaboration?.brand || ""} ${i.collaboration?.campaign || ""}`.toLowerCase().includes(search.toLowerCase()),
   );
   return (
     <>
@@ -2198,6 +2217,11 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const change = (key, value) => setValues((v) => ({ ...v, [key]: value }));
+  const [collab, setCollab] = useState(false);
+  const [draft, setDraft] = useState(emptyCollaboration);
+  const [posting, setPosting] = useState("");
+  const [shoot, setShoot] = useState(null);
+  const [agreedDue, setAgreedDue] = useState("");
   const invoiceDates = (
       <div className="form-grid">
         <Field
@@ -2210,10 +2234,10 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
         <Field
           label="Due date"
           type="date"
-          value={values.due}
+          value={collab ? agreedDue : values.due}
           min={values.date}
           required
-          onChange={(e) => change("due", e.target.value)}
+          onChange={(e) => collab ? setAgreedDue(e.target.value) : change("due", e.target.value)}
         />
       </div>
   );
@@ -2222,7 +2246,11 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     setBusy(true);
     setError("");
     try {
-      await onSave({
+      await onSave(collab ? {
+        client: values.client, phone: values.phone, email: values.email,
+        date: values.date, due: agreedDue, collaboration: collaborationPayload(draft),
+        shoot, posting_date: posting,
+      } : {
         ...values,
         amount: Number(values.amount),
         paid: Number(values.paid),
@@ -2234,11 +2262,19 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     }
   }
   return (
-    <Modal title="A new invoice." onClose={onClose}>
+    <Modal title={collab ? "Invoice Kolaborasi" : "A new invoice."} onClose={onClose}>
+      <div className="filter-row" role="group" aria-label="Invoice type">
+        {["Standard", "Kolaborasi"].map((name) => (
+          <button key={name} type="button" className={"filter" + (collab === (name === "Kolaborasi") ? " active" : "")}
+            aria-pressed={collab === (name === "Kolaborasi")} onClick={() => { setCollab(name === "Kolaborasi"); setError(""); }}>
+            {name}
+          </button>
+        ))}
+      </div>
       <form onSubmit={submit}>
         <div className="form-grid">
           <Field
-            label="Client name"
+            label={collab ? "Billed to (company or agency)" : "Client name"}
             value={values.client}
             maxLength={100}
             required
@@ -2262,49 +2298,55 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
           value={values.email}
           onChange={(e) => change("email", e.target.value)}
         />
-        <Field label="Service / invoice items">
-          <textarea
-            value={values.description}
-            placeholder={"Bridal makeup: 1 session\nTravel fee: included"}
-            maxLength={1000}
-            required
-            onChange={(e) => change("description", e.target.value)}
-          />
-        </Field>
-        <div className="form-grid">
-          <MoneyField
-            label={`Invoice total (${currency})`}
-            currency={currency}
-            type="number"
-            min="1"
-            step="1"
-            max="1000000000"
-            value={values.amount}
-            required
-            onChange={(e) => change("amount", e.target.value)}
-          />
-          <MoneyField
-            label={`Already paid (${currency})`}
-            currency={currency}
-            type="number"
-            min="0"
-            step="1"
-            max={values.amount || 1000000000}
-            value={values.paid}
-            required
-            onChange={(e) => change("paid", e.target.value)}
-          />
-        </div>
-        {invoiceDates}
-        <div className="invoice-total">
-          <span>Balance due</span>
-          <strong>
-            {money(
-              Math.max(0, Number(values.amount) - Number(values.paid)),
-              currency,
-            )}
-          </strong>
-        </div>
+        {collab ? <>
+          <CollaborationFields draft={draft} onChange={setDraft} currency={currency}
+            shoot={shoot} onShoot={setShoot} posting={posting} onPosting={setPosting} />
+          {invoiceDates}
+        </> : <>
+          <Field label="Service / invoice items">
+            <textarea
+              value={values.description}
+              placeholder={"Bridal makeup: 1 session\nTravel fee: included"}
+              maxLength={1000}
+              required
+              onChange={(e) => change("description", e.target.value)}
+            />
+          </Field>
+          <div className="form-grid">
+            <MoneyField
+              label={`Invoice total (${currency})`}
+              currency={currency}
+              type="number"
+              min="1"
+              step="1"
+              max="1000000000"
+              value={values.amount}
+              required
+              onChange={(e) => change("amount", e.target.value)}
+            />
+            <MoneyField
+              label={`Already paid (${currency})`}
+              currency={currency}
+              type="number"
+              min="0"
+              step="1"
+              max={values.amount || 1000000000}
+              value={values.paid}
+              required
+              onChange={(e) => change("paid", e.target.value)}
+            />
+          </div>
+          {invoiceDates}
+          <div className="invoice-total">
+            <span>Balance due</span>
+            <strong>
+              {money(
+                Math.max(0, Number(values.amount) - Number(values.paid)),
+                currency,
+              )}
+            </strong>
+          </div>
+        </>}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -2322,12 +2364,13 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     </Modal>
   );
 }
-function invoiceWhatsAppText(i, s) {
+function invoiceWhatsAppText(i, s, reminder = false) {
   const isIndonesian = clientLanguage === "id";
   const amount = (value) => money(value, s.currency, isIndonesian ? "id-ID" : undefined);
   return invoiceDraftText({
     client: i.client, studio: s.businessName, ref: i.id,
-    items: clientText(i.description),
+    brand: i.collaboration?.brand, reminder,
+    items: i.collaboration ? "" : clientText(i.description),
     schedule: i.appointment_date && i.appointment_time
       ? `${isIndonesian ? indonesianDateLabel(i.appointment_date) + " pukul " : i.appointment_date + " "}${i.appointment_time} ${timezoneLabel(s.timezone)}`
       : "",
@@ -2419,6 +2462,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         <h1 ref={heading} tabIndex={-1}>Invoice details.</h1>
         <p>{i.client} · {i.id}</p>
       </div>
+      {i.collaboration && <CollaborationSchedule invoice={i} action={action} />}
       {i.booking_id && <Button type="button" secondary onClick={fromTrigger(() => onEditBooking(i.booking_id))}>Edit booking</Button>}
       <section className="panel padded owner-invoice-summary" aria-label="Invoice summary">
         <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
@@ -2504,7 +2548,9 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
           </p>
           <a
             className="button secondary small"
-            href={`https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(paymentThanksText)}`}
+            href={`https://wa.me/${whatsapp(i.phone)}?text=${encodeURIComponent(i.collaboration
+              ? clientLanguage === "id" ? `Terima kasih, pembayaran untuk invoice ${i.id} telah kami terima.` : `Thank you, we received your payment for invoice ${i.id}.`
+              : paymentThanksText)}`}
             target="_blank"
             rel="noreferrer"
           >

@@ -71,8 +71,17 @@ export function bookingFollowUpText({ client, service, schedule, ref, status }, 
   );
 }
 
-export function invoiceDraftText({ client, studio, ref, items, schedule, total, paid, balance, due, bank, status, url }, locale, cancellationNotice) {
+export function invoiceDraftText({ client, studio, ref, items, schedule, total, paid, balance, due, bank, status, url, brand, reminder }, locale, cancellationNotice) {
   const id = locale === "id";
+  if (brand) return sections(
+    id ? `Yth. ${client},` : `Dear ${client},`,
+    reminder
+      ? id ? `Kami ingin mengingatkan pembayaran invoice ${ref} untuk kolaborasi dengan ${brand}.` : `A reminder about invoice ${ref} for the collaboration with ${brand}.`
+      : id ? `Berikut invoice ${ref} dari ${studio} untuk kolaborasi dengan ${brand}.` : `Here is invoice ${ref} from ${studio} for the collaboration with ${brand}.`,
+    [field("Total", total), field(id ? "Sisa tagihan" : "Balance due", balance), field(id ? "Jatuh tempo" : "Due", due)],
+    [id ? "Rincian dan PDF:" : "Invoice details and PDF:", url],
+    id ? "Terima kasih." : "Thank you.",
+  );
   const cancelled = status === "cancelled";
   return sections(
     id

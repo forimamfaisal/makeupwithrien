@@ -56,3 +56,15 @@ test("the booking follow-up and quote request identify the appointment and depos
   assert.doesNotMatch(confirmed, /DP 50%/);
   assert.match(quote, /total biaya termasuk transport/);
 });
+
+test("collaboration drafts and reminders use business language, not booking terms", () => {
+  for (const locale of ["id", "en"]) {
+    for (const reminder of [true, false]) {
+      const draft = invoiceDraftText({ ...common, brand: "TEST Brand", reminder }, locale);
+      neat(draft);
+      for (const value of [common.client, common.ref, "TEST Brand", common.balance, common.due, common.url])
+        assert.ok(draft.includes(value));
+      assert.doesNotMatch(draft, /kak|dear🤍|DP|H-7|appointment|makeup/i);
+    }
+  }
+});

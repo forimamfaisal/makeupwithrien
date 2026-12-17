@@ -11,6 +11,7 @@ import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 test("concurrent settings patches cannot leave incompatible working hours", async (t) => {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../migrations/0001_studio.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0016_collaboration_invoices.sql", import.meta.url), "utf8"));
   const session = "synthetic-studio-session";
   db.prepare("INSERT INTO sessions (hash, expires) VALUES (?,?)")
     .run(createHash("sha256").update(session).digest("hex"), Date.now() + 60000);
