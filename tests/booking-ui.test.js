@@ -797,6 +797,11 @@ test("startup hero keeps light text before hydration and without JavaScript", {
     await page.goto(base + "/", { waitUntil: "domcontentloaded" });
     const heading = page.locator("#catalog-startup h1");
     assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(251, 251, 251)");
+    const wordmark = page.locator("#catalog-startup .logo-art");
+    await wordmark.evaluate((image) => image.decode());
+    const bounds = await wordmark.boundingBox();
+    assert.ok(Math.abs(bounds.width / bounds.height - 500 / 124) < 0.01,
+      "Startup wordmark must keep its intrinsic proportions, not the portrait crop");
     await context.close();
   }
 });
@@ -1205,11 +1210,18 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en", { waitUntil: "domcontentloaded" });
       const startup = page.locator("#catalog-startup");
       await startup.waitFor();
-      await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
-      assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-portrait-480\.webp 480w/);
-      const startupSource = await startup.locator("img").evaluate((image) => image.currentSrc);
+      await page.waitForFunction(() => [...document.querySelectorAll("[data-catalog-style]")].every((sheet) => sheet.media === "all"));
+      const wordmark = startup.locator(".logo-art");
+      await wordmark.evaluate((image) => image.decode());
+      const wordmarkBounds = await wordmark.boundingBox();
+      assert.ok(Math.abs(wordmarkBounds.width / wordmarkBounds.height - 500 / 124) < 0.01,
+        "The wordmark must keep its proportions while catalog data loads");
+      const portrait = startup.locator(".bridal-hero-photo img");
+      await page.waitForFunction(() => document.querySelector("#catalog-startup .bridal-hero-photo img")?.naturalWidth > 0);
+      assert.match(await portrait.getAttribute("srcset"), /the-bride-portrait-480\.webp 480w/);
+      const startupSource = await portrait.evaluate((image) => image.currentSrc);
       assert.match(startupSource, /the-bride-portrait-1365\.avif$/);
-      const portraitSize = await startup.locator("img").evaluate(async (image) => {
+      const portraitSize = await portrait.evaluate(async (image) => {
         const source = new Image();
         source.src = image.currentSrc;
         await source.decode();

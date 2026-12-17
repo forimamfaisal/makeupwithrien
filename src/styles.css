@@ -864,7 +864,7 @@ img {
 }
 
 .hero-image,
-#catalog-startup img {
+#catalog-startup .bridal-hero-photo img {
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 5;
