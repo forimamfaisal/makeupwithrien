@@ -4002,6 +4002,59 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   assert.match(await paper.innerText(), /Payment terms\s+Payment by bank transfer\./);
 });
 
+test("Studio cancels a standalone invoice without a booking or schedule action", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.route("**/*", (route) => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", { data: { bankDetails: "TEST BANK" } })).ok());
+  const studio = async () => (await page.request.get(base + "/api/studio")).json();
+  const { today } = await studio();
+  const data = { client: "TEST Standalone", description: "Makeup", amount: 500000, date: today, due: today };
+  assert.ok((await page.request.post(base + "/api/invoices", { data })).ok());
+  const [invoice] = (await studio()).invoices;
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Standalone" }).click();
+  const detail = page.locator(".owner-invoice");
+  await detail.getByRole("heading", { name: "Invoice details." }).waitFor();
+  const cancel = detail.getByRole("group", { name: "Invoice actions" }).getByRole("button", { name: "Cancel invoice" });
+  assert.ok(await cancel.isVisible());
+  await saveShot(page, "standalone-actions-mobile");
+  await cancel.click();
+  const dialog = page.getByRole("dialog", { name: "Cancel invoice?" });
+  await dialog.getByText(/You can’t undo this/).waitFor();
+  assert.equal(await dialog.getByRole("checkbox").count(), 0);
+  assert.ok((await dialog.innerText()).includes(invoice.id));
+  await dialog.getByRole("button", { name: "Keep invoice" }).click();
+  assert.ok(await cancel.evaluate((el) => el === document.activeElement));
+  await cancel.click();
+  await saveShot(page, "standalone-confirm-mobile", { animations: "disabled" });
+  await dialog.getByRole("button", { name: "Cancel invoice" }).click();
+  await detail.getByText("Cancelled", { exact: true }).waitFor();
+  assert.doesNotMatch(await detail.innerText(), /Record payment|Balance due|WhatsApp|Cancel invoice|Edit booking/);
+  await saveShot(page, "standalone-cancelled-mobile");
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await detail.getByRole("button", { name: "Preview client invoice" }).click();
+  const paper = page.locator(".invoice-paper");
+  await paper.getByText(/This invoice has been cancelled/).waitFor();
+  await page.goto(base + "/invoice/" + invoice.token + "?lang=en");
+  await paper.getByText(/This invoice has been cancelled/).waitFor();
+  assert.doesNotMatch(await paper.innerText(), /TEST BANK|Balance due|Due |booking/i);
+  await saveShot(page, "standalone-client-desktop");
+  assert.ok((await page.request.post(base + "/api/invoices", {
+    data: { ...data, client: "TEST Paid", paid: data.amount },
+  })).ok());
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Paid" }).click();
+  assert.ok(await cancel.isDisabled());
+  assert.match(await detail.innerText(), /can’t cancel an invoice with a recorded payment/);
+});
+
 test("Studio cancels a collaboration invoice without asking the client to pay", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

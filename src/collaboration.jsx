@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, Field, Modal, MoneyField, dateLabel, money } from "./ui-shared.jsx";
+import { Button, Field, MoneyField, dateLabel, money } from "./ui-shared.jsx";
 import { Plus, Trash2 } from "./icons.jsx";
 
 const blankShoot = { date: "", start: "", end: "" };
@@ -99,41 +99,6 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
     </label>
     {shoot && <ShootFields value={shoot} onChange={onShoot} />}
   </>;
-}
-
-export function CancelCollaborationDialog({ invoice, currency, hasPayments, action, onClose }) {
-  const [releaseSchedule, setReleaseSchedule] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const { shoot, posting_date: posting } = invoice;
-  async function cancel() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      if (await action("/invoices/" + invoice.id + "/cancel", { releaseSchedule }, "POST",
-        "Invoice cancelled", setError)) onClose();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <Modal title="Cancel invoice?" pending={busy} onClose={busy ? () => {} : onClose}>
-    <div className="status-dialog-body">
-      <p className="status-dialog-summary">{invoice.client} · {invoice.id} · {money(invoice.amount, currency)}</p>
-      <p>The invoice will stay in Studio. The client link will show “Cancelled” without payment instructions. You can’t undo this.</p>
-      {(shoot || posting) && <label className="checkbox-field">
-        <input type="checkbox" checked={releaseSchedule} disabled={busy} onChange={(e) => setReleaseSchedule(e.target.checked)} />
-        <span>
-          {shoot && <>Release the shoot on {dateLabel(shoot.date)} at {shoot.start}</>}
-          {posting && <>{shoot ? " and remove" : "Remove"} the posting deadline on {dateLabel(posting)}</>}
-        </span>
-      </label>}
-      {(error || hasPayments) && <p className="error" role="alert">{error || "A payment was recorded. This invoice can’t be cancelled."}</p>}
-      <div className="button-row">
-        <Button secondary disabled={busy} onClick={onClose}>Keep invoice</Button>
-        <Button disabled={busy || hasPayments} onClick={cancel}>{busy ? "Cancelling…" : "Cancel invoice"}</Button>
-      </div>
-    </div>
-  </Modal>;
 }
 
 export function CollaborationSchedule({ invoice, action }) {
