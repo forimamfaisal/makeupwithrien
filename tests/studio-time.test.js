@@ -3,6 +3,29 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { addDays, todayAtStudio } from "../shared/studio-time.js";
+import { daySchedule } from "../src/studio-booking-time.js";
+
+test("schedule preview excludes this booking and pending requests, but includes retained shoots and Google busy times", () => {
+  const date = "2026-12-17";
+  const booking = { id: "self", date, name: "Client", time: "10:00", duration: 60, status: "confirmed" };
+  const data = {
+    settings: { hoursStart: "08:00", hoursEnd: "18:00", openDays: [4], bufferMinutes: 15 },
+    blockedDates: [],
+    bookings: [booking, { ...booking, id: "request", status: "pending" }],
+    invoices: [{
+      cancelled_at: "2026-12-01", collaboration: { brand: "Demo" },
+      shoot: { date, start: "11:15", end: "12:00" },
+    }],
+    googleBusy: [{ date, start: "09:00", end: "09:45" }],
+  };
+  const preview = (start, end) => daySchedule(data, "self", date, start, end);
+  assert.deepEqual(preview("10:00", "11:00").conflicts, []);
+  assert.deepEqual(preview("09:59", "11:01").conflicts, [
+    "Google Calendar · 09:00–09:45", "Demo · Shoot · 11:15–12:00",
+  ]);
+  data.blockedDates.push(date);
+  assert.deepEqual(preview("10:00", "11:00").conflicts, ["Blocked date"]);
+});
 
 test("Jakarta changes date at 17:00 UTC, not at 16:00 UTC like Makassar", () => {
   const beforeMidnight = new Date("2026-12-31T16:59:59Z");
