@@ -968,6 +968,10 @@ body:has(#root:empty + #catalog-startup) {
   color: var(--ink-band-text, #FAF9F7);
 }
 
+.client-app .client-footer .logo-full {
+  width: 224px;
+}
+
 .client-app .client-footer :is(.logo-mark, .logo small) {
   display: none;
 }
