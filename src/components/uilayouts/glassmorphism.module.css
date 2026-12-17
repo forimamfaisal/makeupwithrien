@@ -1,0 +1,44 @@
+.panel {
+  position: relative;
+  isolation: isolate;
+}
+
+.panel[data-expandable="true"] { cursor: pointer; }
+.panel[data-draggable="true"] { cursor: grab; }
+.panel[data-draggable="true"]:active { cursor: grabbing; }
+
+.filter,
+.layer,
+.toggle {
+  position: absolute;
+  pointer-events: none;
+}
+
+.layer,
+.toggle {
+  inset: 0;
+  border-radius: inherit;
+}
+
+.layer { z-index: -1; }
+.layer[data-blur="sm"] { --glass-blur: 4px; }
+.layer[data-blur="md"] { --glass-blur: 12px; }
+.layer[data-blur="lg"] { --glass-blur: 16px; }
+.layer[data-blur="xl"] { --glass-blur: 24px; }
+
+.layer[data-blur] {
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+.toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
