@@ -2484,7 +2484,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
         {i.cancelled_at ? <p>The client link shows this invoice as cancelled. No payment is due.</p>
           : cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
-        {!i.cancelled_at && i.paid < i.amount && (
+        {!cancelled && i.paid < i.amount && (
           <form ref={paymentForm} className="payment-form" onSubmit={pay}>
             <MoneyField label={`Record payment (${s.currency})`} currency={s.currency}
               min="1" step="1" max={i.amount - i.paid} value={payment}
@@ -2508,7 +2508,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
           setCorrection(p);
         }}
       />
-      {correction && <CorrectPaymentDialog payment={correction} currency={s.currency} action={action}
+      {correction && <CorrectPaymentDialog payment={correction} currency={s.currency} cancelled={cancelled} action={action}
         onClose={() => setCorrection(null)}
         onSaved={() => {
           setThanks(false);
@@ -2578,7 +2578,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     </section>
   );
 }
-function CorrectPaymentDialog({ payment, currency, action, onClose, onSaved }) {
+function CorrectPaymentDialog({ payment, currency, cancelled, action, onClose, onSaved }) {
   const [reason, setReason] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -2595,20 +2595,22 @@ function CorrectPaymentDialog({ payment, currency, action, onClose, onSaved }) {
         setError("");
         try {
           if (await action("/payments/" + payment.id + "/void", { reason: reason.trim() }, "POST",
-            "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
+            cancelled ? "Payment entry voided." : "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
         } finally {
           setBusy(false);
         }
       }}>
         <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
-        <p>The original entry stays in the audit history. After correcting it, record the right payment if needed.</p>
+        <p>The original entry stays in the audit history. {cancelled
+          ? "You can’t record a replacement payment after cancellation. Only void an entry that should not count as income."
+          : "After correcting it, record the right payment if needed."}</p>
         <Field label="Correction reason">
           <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={200} disabled={busy} />
         </Field>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="button-row">
           <Button secondary disabled={busy} onClick={onClose}>Keep payment</Button>
-          <Button type="submit" disabled={busy}>Correct payment</Button>
+          <Button type="submit" disabled={busy}>{cancelled ? "Void payment entry" : "Correct payment"}</Button>
         </div>
       </form>
     </Modal>
