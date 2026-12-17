@@ -4209,6 +4209,9 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
     window.open = (url) => { window.draft = url; return {}; };
   });
   assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", { data: {
+    phone: "+6280000000002", bankDetails: "Sample bank",
+  } })).ok());
   assert.ok((await page.request.post(base + "/api/invoices", { data: {
     booking_id: "BK-4", client: "Sample 4", phone: "+6280000000001",
     description: services[0].name, amount: 600000, date: today,
