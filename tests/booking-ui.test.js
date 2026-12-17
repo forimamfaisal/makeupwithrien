@@ -1384,6 +1384,10 @@ test("browser booking and Studio regressions", {
           await pause.waitFor();
           await page.waitForFunction(() => document.querySelector(".silk-backdrop canvas")?.width === 240);
           assert.notEqual(await frameHash(), await frameHash(), "Keyboard resume advances the rendered silk");
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          await page.locator(".silk-backdrop canvas").waitFor({ state: "detached" });
+          await page.evaluate(() => window.scrollTo(0, 350));
+          await page.locator(".silk-backdrop canvas").waitFor();
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.locator(".silk-backdrop canvas").waitFor({ state: "detached" });
         } else {
