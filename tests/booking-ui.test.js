@@ -682,6 +682,12 @@ test("desktop navigation keeps every control visible at 200% text size", {
         document.documentElement.style.fontSize = "200%";
         await document.fonts.ready;
       });
+      // ResizeObserver reserves the resized header before clearance is measured.
+      await page.waitForFunction(() => {
+        const root = document.querySelector(".client-app");
+        const reserved = parseFloat(root.style.getPropertyValue("--campaign-header-height"));
+        return Math.abs(reserved - root.querySelector(".client-header").getBoundingClientRect().height) < 1;
+      });
       const controls = page.locator(".client-header .logo, .client-header nav > a, .client-header .header-language select, .client-header .header-book");
       for (const control of await controls.all()) {
         assert.ok(await control.isVisible());
