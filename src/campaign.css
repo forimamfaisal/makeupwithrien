@@ -78,6 +78,7 @@
   gap: 3rem;
   padding-block: clamp(3rem, 6vw, 6rem) 2.5rem;
 }
+.hero-location { display: none; }
 .bridal-hero .gallery-intro { display: block; margin: 0; }
 .bridal-hero .gallery-intro h1,
 #catalog-startup .bridal-hero .gallery-intro h1 {
@@ -147,9 +148,11 @@
 .client-app .package-gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .gallery-look { background: var(--surface-subtle, #EAE3D9); border-radius: var(--radius, 20px); overflow: hidden; }
 .gallery-photo, .client-app .gallery-photo img { border-radius: 0; }
+.gallery-photo[data-guide="bride"] img { scale: 1.52; transform-origin: 55% 30%; }
 .gallery-caption { border: 0; margin: 0; padding: 1.25rem; gap: 0.4rem; grid-template-columns: 1fr; }
 .client-app .gallery-caption h2 { font: 400 clamp(1.25rem, 1.8vw, 1.625rem)/1.15 var(--home-font); }
-.gallery-price { font-size: 0.875rem; }
+.gallery-caption .gallery-price { font-size: 1rem; }
+.gallery-price span { font-size: 0.875rem; }
 .gallery-book { font-size: 0.875rem; width: 100%; margin-top: 0.5rem; }
 
 /* Rounded service tiles on warm stone, with the complete rate menu visible. */
@@ -208,8 +211,43 @@
   .client-app > header :focus-visible { outline-color: var(--bg, #FBFBFB); }
   .bridal-hero { min-height: max(42rem, 100svh); }
   .bridal-hero .bridal-hero-content {
+    justify-content: center;
+    gap: clamp(2rem, 4vw, 4rem);
     padding-top: max(9.375rem, calc(var(--campaign-header-height, 5.875rem) + 2rem));
   }
+  .gallery-intro > .hero-location {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0 0 1.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--surface-subtle, #EAE3D9);
+  }
+  .hero-location::before {
+    content: "";
+    width: 3rem;
+    height: 1px;
+    background: currentColor;
+  }
+  .bridal-hero .gallery-intro h1,
+  #catalog-startup .bridal-hero .gallery-intro h1 {
+    max-width: min(51vw, 48rem);
+    font-size: clamp(3rem, 5.1vw, 4.75rem);
+    line-height: 1.05;
+    text-wrap: balance;
+  }
+  .bridal-hero-bottom { justify-content: flex-start; align-items: center; }
+  .hero-package {
+    margin-inline-start: 0;
+    padding-inline-start: 1.5rem;
+    border-inline-start: 1px solid rgb(255 255 255 / 45%);
+    text-align: left;
+  }
+  .hero-package > span { line-height: 1.1; }
+  .bridal-hero-bottom .silk-motion-toggle { margin-inline-start: auto; }
   .bridal-hero::after {
     background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 6rem, transparent 22rem),
       linear-gradient(90deg, rgb(24 17 14 / 82%), rgb(24 17 14 / 62%) 30%, transparent 68%),
