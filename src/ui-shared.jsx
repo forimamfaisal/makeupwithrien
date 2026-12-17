@@ -62,7 +62,7 @@ export const messageText = (template, values, translate = t) =>
   );
 export function Logo({ name, variant = "wordmark", tone = "dark" }) {
   const businessName = name || "byriendiaa";
-  const suppliedBrand = businessName.trim().toLowerCase() === "byriendiaa";
+  const suppliedBrand = businessName.trim().toLowerCase().replace(/^@/, "") === "byriendiaa";
   const full = variant === "full";
   return (
     <span className={`logo logo-${variant}${suppliedBrand ? "" : " logo-custom"}`}>
