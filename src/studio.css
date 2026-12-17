@@ -405,11 +405,31 @@
   line-height: 1.55;
 }
 
+.wa-booking[data-docked] {
+  padding-inline-end: min(32vw, 26rem);
+}
+
 .wa-review {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.wa-toggle {
+  justify-self: start;
+  min-height: 2.75rem;
+}
+
+.wa-missing {
+  color: var(--warning);
+  background: var(--warning-bg);
+  padding: .875rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-control);
+}
+
+.wa-field[data-missing] > label {
+  color: var(--accent);
 }
 
 .wa-pane fieldset {
@@ -490,50 +510,26 @@
 }
 
 .wa-source {
-  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.55 var(--font);
+}
+
+.wa-source header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
 }
 
 .wa-source summary {
-  min-height: 44px;
-  align-content: center;
   cursor: pointer;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-.wa-source summary > span {
-  margin-inline-start: 8px;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.wa-source ol {
-  max-height: 540px;
-  overflow: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wa-source li {
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
-.wa-source li strong {
-  font-size: 0.8125rem;
-}
-
-.wa-source li p {
-  margin-top: 4px;
+.wa-source > p {
+  margin-top: 1rem;
   white-space: pre-wrap;
-}
-
-@media (max-width: 900px) {
-  .wa-review {
-    grid-template-columns: 1fr;
-  }
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 680px) {
@@ -3332,4 +3328,168 @@ td small {
   .collaboration-item > .field {
     grid-column: 1 / -1;
   }
+}
+
+.today-appointment {
+  position: relative;
+  grid-template-columns: minmax(0, 6rem) minmax(0, 1fr);
+}
+
+.today-appointment .today-job-time {
+  display: grid;
+  align-content: start;
+  font-size: .875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.today-appointment time {
+  font-size: 1.5rem;
+  letter-spacing: -.025em;
+}
+
+.today-appointment small {
+  color: var(--today-muted);
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.today-appointment .today-job-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+}
+
+.today-appointment .today-action {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.today-quick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.today-appointment .today-action:not(.today-quick) {
+  position: relative;
+}
+
+.today-appointment .today-quick {
+  color: var(--accent);
+  background: var(--studio-selection-bg);
+  border-color: transparent;
+}
+
+.booking-sheet,
+.studio-confirm {
+  display: grid;
+  gap: .875rem;
+  max-width: 32rem;
+  margin-inline: auto;
+  color: var(--text);
+  font: 1rem/1.4 var(--font);
+  overflow-wrap: anywhere;
+}
+
+.booking-sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.booking-sheet > header h2,
+.studio-confirm h2 {
+  font-size: 1.375rem;
+}
+
+.booking-sheet small,
+.booking-sheet > p:not([role]) {
+  color: var(--text-muted);
+  font-size: .9375rem;
+}
+
+.booking-sheet .payment-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.booking-sheet .field input {
+  font-size: 1rem;
+}
+
+.invoice-balance {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: .375rem 1rem;
+  font-size: 1rem;
+  margin-block: .5rem;
+}
+
+.invoice-balance dd {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.invoice-balance dd:last-child {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.schedule-check {
+  min-width: 0;
+  margin-block: 1rem;
+  padding-block: .875rem;
+  border-block: thin solid var(--border);
+  color: var(--text);
+  font-size: .9375rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.schedule-check dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .25rem .75rem;
+  margin-block: .5rem;
+}
+
+.schedule-check dt {
+  color: var(--text-muted);
+}
+
+.schedule-check dd {
+  margin: 0;
+}
+
+.schedule-check summary {
+  padding-block: .75rem;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.schedule-check details {
+  overflow: auto;
+}
+
+.schedule-check details > section {
+  padding-top: .75rem;
+}
+
+.cancel-schedule {
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  padding: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-confirm .checkbox-field {
+  min-height: 2.75rem;
 }

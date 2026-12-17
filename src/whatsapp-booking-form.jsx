@@ -1,4 +1,5 @@
-import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Drawer } from "@astryxdesign/core/Drawer";
 import { ArrowLeft, ArrowRight, Check, ClipboardPaste } from "./icons.jsx";
 import { DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
 import { Button, MoneyField, money, timezoneLabel } from "./ui-shared.jsx";
@@ -9,6 +10,15 @@ const fields = ["name", "phone", "serviceId", "date", "partySize", "readyBy", "a
 const maxChatLength = 20000;
 
 export function WhatsAppBooking({ services, settings, today, onClose, onSave }) {
+  const [desktop, setDesktop] = useState(false);
+  const [showChat, setShowChat] = useState(true);
+  useLayoutEffect(() => {
+    const media = matchMedia("(min-width: 64rem)");
+    const sync = () => setDesktop(media.matches && "showPopover" in HTMLElement.prototype);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const [chat, setChat] = useState("");
   const [draft, setDraft] = useState(null);
   const [values, setValues] = useState({});
@@ -31,7 +41,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
   const canSave = Boolean(service && validGroup && !needsGroupQuote && timeInOrder &&
     values.date >= today && values.name?.trim() && values.phone?.trim() && (!quote || transport !== ""));
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [reviewing]);
@@ -43,6 +53,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
       return;
     }
     const parsed = parseWhatsAppBooking(chat, activeServices);
+    setShowChat(true);
     setDraft(parsed);
     setTransport("");
     setValues(Object.fromEntries(fields.map((field) => [field, parsed.fields[field]?.value ?? ""])));
@@ -85,7 +96,8 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
     const edited = values[fieldName] !== (source?.value ?? "");
     const needsCheck = !edited && (source?.conflict || source?.check);
     return (
-      <div className={"field wa-field" + (wide ? " wa-field-wide" : "")}>
+      <div className={"field wa-field" + (wide ? " wa-field-wide" : "")}
+        data-missing={missing.some(([key]) => key === fieldName) || undefined}>
         <label htmlFor={id}>{label}{required ? " (required)" : ""}</label>
         <Input
           id={id}
@@ -105,9 +117,14 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
     );
   }
 
+  const missing = [
+    ["name", "client name"], ["phone", "WhatsApp number"], ["serviceId", "package"],
+    ["date", "date"], ["partySize", "number of people"], ["readyBy", "ready-by time"],
+    ["address", "makeup address"],
+  ].filter(([field]) => !values[field]?.trim());
   const zone = timezoneLabel(settings.timezone);
   return (
-    <section className="wa-booking" aria-labelledby={baseId + "heading"}>
+    <section className="wa-booking" data-docked={desktop && reviewing && showChat || undefined} aria-labelledby={baseId + "heading"}>
       <button
         className="text-button wa-back"
         type="button"
@@ -150,8 +167,25 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
           </div>
         </form>
       ) : (
-        <div className="wa-review">
+        <section className="wa-review">
+          {desktop ? <>
+            <button type="button" className="text-button wa-toggle" aria-expanded={showChat}
+              onClick={() => setShowChat(!showChat)}>{showChat ? "Hide" : "Show"} original chat</button>
+            <Drawer isOpen={showChat} onOpenChange={setShowChat} label="Original WhatsApp chat"
+              hasScrim={false} width="min(32vw, 26rem)" padding={5}>
+              <aside className="wa-source">
+                <header><h2>Original chat</h2><Button secondary onClick={() => setShowChat(false)}>Close</Button></header>
+                <p>{chat}</p>
+              </aside>
+            </Drawer>
+          </> : <details className="wa-source wa-pane">
+            <summary>Pasted chat · {draft.messages.length} {draft.messages.length === 1 ? "message" : "messages"}</summary>
+            <p>{chat}</p>
+          </details>}
           <form className="wa-pane" onSubmit={save}>
+            {missing.length > 0 && <p className="wa-missing" role="status">
+              <strong>Check with the client:</strong> {missing.map(([, label]) => label).join(", ")}.
+            </p>}
             <fieldset disabled={busy}>
               <legend>Client details</legend>
               <div className="wa-grid">
@@ -219,20 +253,7 @@ export function WhatsAppBooking({ services, settings, today, onClose, onSave }) 
               </div>
             </div>
           </form>
-          <aside className="wa-pane wa-source" aria-label="Pasted chat">
-            <details open>
-              <summary>Pasted chat <span>{draft.messages.length} {draft.messages.length === 1 ? "message" : "messages"}</span></summary>
-              <ol>
-                {draft.messages.map(({ sender, text }, index) => (
-                  <li key={index}>
-                    <strong>Message {index + 1}{sender ? " · " + sender : ""}</strong>
-                    <p>{text}</p>
-                  </li>
-                ))}
-              </ol>
-            </details>
-          </aside>
-        </div>
+        </section>
       )}
     </section>
   );

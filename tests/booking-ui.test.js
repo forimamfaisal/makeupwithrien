@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { offsetBookingTime } from "../src/studio-booking-time.js";
 import { bookingPolicy, currentBookingNote, engagementCategory } from "../shared/catalog.js";
 
 const chrome = [
@@ -23,7 +24,7 @@ const evidenceDir = process.env.UI_SCREENSHOTS_DIR;
 const studioNav = (page) => page.getByRole("navigation", { name: "Studio sections" });
 async function tapSection(page, title) {
   const name = title === "Bookings" ? /^Bookings/ : title;
-  if (["Today", "Bookings", "Invoices", "Income"].includes(title)) {
+  if (["Today", "Bookings", "Calendar", "Invoices"].includes(title)) {
     await studioNav(page).getByRole("button", { name }).click();
   } else {
     await studioNav(page).getByRole("button", { name: "More", exact: true }).click();
@@ -287,6 +288,10 @@ test("Studio offers installation help and per-device notification controls", {
   const draftDate = addDays(today, -1);
   await payment.fill("50000");
   await paymentDate.fill(draftDate);
+  await page.getByRole("button", { name: "Preview client invoice" }).click();
+  await page.getByRole("button", { name: "Back to invoice details" }).click();
+  assert.equal(await payment.inputValue(), "50.000");
+  assert.equal(await paymentDate.inputValue(), draftDate);
   await deliver();
   assert.equal(await payment.inputValue(), "50.000");
   assert.equal(await paymentDate.inputValue(), draftDate);
@@ -486,6 +491,13 @@ Transport Rp 75.000
       assert.equal(await page.getByRole("button", { name: "Save pending booking" }).isDisabled(), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(posts.length, 0);
+      assert.match(await page.locator(".wa-missing").innerText(), /package, ready-by time/);
+      if (width === 1440) {
+        const source = page.locator(".wa-source");
+        assert.equal(await source.locator("p").textContent(), chat);
+        const form = await page.locator(".wa-review form").boundingBox();
+        assert.ok(form.x + form.width < (await source.boundingBox()).x);
+      }
       await saveShot(page, `whatsapp-review-${width}`, { fullPage: true });
       const fee = page.getByLabel(/Transport fee/);
       assert.equal(await fee.inputValue(), "");
@@ -610,13 +622,19 @@ test("Studio can invoice a completed booking from Today", {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
   await page.goto(base + "/studio?section=today");
-  await page.getByRole("button", { name: "Edit booking for TEST Completed booking" }).click();
+  await page.getByRole("button", { name: "Payments for TEST Completed booking" }).click();
+  await page.getByRole("dialog", { name: "Payments for TEST Completed booking" })
+    .getByRole("button", { name: "Edit booking" }).click();
   const editor = page.getByRole("dialog", { name: "Edit booking" });
   assert.ok(await editor.getByLabel("Service package").isEnabled());
   const transport = editor.getByLabel(/Transport fee/);
   assert.ok(await transport.isEnabled());
   await transport.fill("25.000");
   await saveShot(page, "studio-completed-booking-editor");
+  await editor.getByText(/Check busy times/).click();
+  await editor.getByText("No other busy times shown.").waitFor();
+  await saveShot(page, "studio-busy-calendar");
+  await editor.getByText(/Check busy times/).click();
   await editor.getByRole("button", { name: "Save booking" }).click();
   await editor.waitFor({ state: "hidden" });
   const followUp = page.getByRole("region", { name: "Payments to follow up" }).getByRole("listitem")
@@ -3526,7 +3544,7 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/studio");
       await page.getByRole("heading", { name: "Today", level: 1 }).waitFor();
       const nav = studioNav(page);
-      assert.deepEqual(await nav.locator("button > span").allTextContents(), ["Today", "Bookings", "Invoices", "Income", "More"]);
+      assert.deepEqual(await nav.locator("button > span").allTextContents(), ["Today", "Bookings", "Calendar", "Invoices", "More"]);
       for (const button of await nav.getByRole("button").all()) {
         const { width, height } = await button.boundingBox();
         assert.ok(width >= 44 && height >= 44);
@@ -4119,8 +4137,11 @@ test("Studio cancels a collaboration invoice without asking the client to pay", 
   assert.ok(await cancel.evaluate((el) => el === document.activeElement));
   await cancel.click();
   assert.equal(await release.isChecked(), false);
-  await saveShot(page, "cancel-invoice-mobile");
+  assert.match(await dialog.innerText(), /TEST Beauty · Keep schedule/);
+  assert.match(await dialog.innerText(), /10:00–11:30/);
+  await saveShot(page, "cancel-invoice-mobile", { animations: "disabled" });
   await release.check();
+  assert.match(await dialog.innerText(), /TEST Beauty · Release schedule/);
   await dialog.getByRole("button", { name: "Cancel invoice" }).click();
   const detail = page.locator(".owner-invoice");
   await detail.getByText("Cancelled", { exact: true }).waitFor();
@@ -4157,4 +4178,93 @@ test("Studio cancels a collaboration invoice without asking the client to pay", 
   await cancel.waitFor();
   assert.ok(await cancel.isDisabled());
   assert.match(await detail.innerText(), /can’t cancel an invoice with a recorded payment/);
+});
+
+test("Today records a deposit, prepares the updated invoice draft and keeps the appointment in place", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, dir, setupKey, password, publicData } = await startStudio(t);
+  const db = new DatabaseSync(join(dir, "studio.sqlite"));
+  const insert = db.prepare(`
+    INSERT INTO bookings (id, service_id, service_name, price, duration, date, time, ready_by,
+      name, phone, email, notes, address, status, token)
+    VALUES (?, ?, ?, 600000, 60, ?, ?, ?, ?, '+6280000000001', '', '', 'Jalan Contoh 15', 'confirmed', ?)
+  `);
+  const { today, services } = publicData;
+  for (let i = 0; i < 6; i++) {
+    const start = offsetBookingTime("09:00", i * 75);
+    insert.run("BK-" + i, services[0].id, services[0].name, today,
+      start, offsetBookingTime(start, 60),
+      "Sample " + i, "sample-token-" + i);
+  }
+  db.exec("UPDATE bookings SET status='pending' WHERE id='BK-0'");
+  db.close();
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.context().route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  await page.addInitScript(() => {
+    window.open = (url) => { window.draft = url; return {}; };
+  });
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", { data: {
+    phone: "+6280000000002", bankDetails: "Sample bank",
+  } })).ok());
+  assert.ok((await page.request.post(base + "/api/invoices", { data: {
+    booking_id: "BK-4", client: "Sample 4", phone: "+6280000000001",
+    description: services[0].name, amount: 600000, date: today,
+  } })).ok());
+  await page.goto(base + "/studio?section=today");
+  await page.getByRole("button", { name: "Payments for Sample 0" }).tap();
+  const pending = page.getByRole("dialog", { name: "Payments for Sample 0" });
+  await pending.getByRole("button", { name: "Review booking" }).tap();
+  await page.getByRole("region", { name: "Booking details" }).getByRole("button", { name: "Confirm", exact: true }).waitFor();
+  await tapSection(page, "Today");
+  const trigger = page.getByRole("button", { name: "Payments for Sample 4" });
+  await trigger.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const top = await page.evaluate(() => scrollY);
+  assert.ok(top > 0);
+  await saveShot(page, "today-schedule");
+  await trigger.tap();
+  const sheet = page.getByRole("dialog", { name: "Payments for Sample 4" });
+  await sheet.getByLabel("Record payment").fill("300000");
+  await sheet.getByLabel("Payment date").fill(addDays(today, -1));
+  await saveShot(page, "today-deposit", { animations: "disabled" });
+  await sheet.getByRole("button", { name: "Record payment" }).click();
+  await sheet.getByText("Payment recorded.", { exact: true }).waitFor();
+  assert.deepEqual((await sheet.locator("dd").allTextContents()).map((x) => x.replace(/\s/g, "")), ["Rp300.000", "Rp300.000"]);
+  await saveShot(page, "today-invoice", { animations: "disabled" });
+  const shared = page.waitForResponse((r) => r.url().endsWith("/share"));
+  await sheet.getByRole("button", { name: "Open invoice in WhatsApp" }).click();
+  assert.ok((await shared).ok());
+  const draft = new URL(await page.evaluate(() => window.draft));
+  assert.equal(draft.origin + draft.pathname, "https://wa.me/6280000000001");
+  const message = draft.searchParams.get("text");
+  assert.match(message, /Sudah dibayar:.*300\.000/);
+  assert.match(message, /Sisa tagihan:.*300\.000/);
+  const { invoices, payments } = await (await page.request.get(base + "/api/studio")).json();
+  assert.ok(message.includes(base + "/invoice/" + invoices[0].token));
+  assert.deepEqual(payments.map((p) => p.amount), [300000]);
+  assert.equal(payments[0].date, addDays(today, -1));
+  await sheet.getByRole("button", { name: "Record another payment" }).tap();
+  assert.equal(await sheet.getByLabel("Payment date").inputValue(), today);
+  await sheet.getByRole("button", { name: "Done" }).tap();
+  await sheet.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => scrollY), top);
+  assert.ok(await trigger.evaluate((node) => document.activeElement === node));
+  await tapSection(page, "Calendar");
+  const agenda = page.getByRole("region", { name: "Day agenda" });
+  await agenda.getByText("Sample 4", { exact: true }).click();
+  await agenda.locator(".booking-row").filter({ hasText: "Sample 4" })
+    .getByRole("button", { name: "Edit booking" }).click();
+  const editor = page.getByRole("dialog", { name: "Edit booking" });
+  const schedule = editor.getByRole("region", { name: "Schedule check" });
+  assert.doesNotMatch(await schedule.innerText(), /Conflict:/);
+  await editor.getByLabel("Ready by").fill("15:30");
+  assert.match(await schedule.innerText(), /Original[\s\S]*14:00–15:00[\s\S]*Proposed[\s\S]*14:00–15:30/);
+  assert.match(await schedule.innerText(), /Conflict: Sample 5 · 15:15–16:15/);
+  await schedule.scrollIntoViewIfNeeded();
+  await saveShot(page, "studio-conflict");
 });
