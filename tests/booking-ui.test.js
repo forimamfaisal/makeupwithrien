@@ -3812,6 +3812,9 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
         await studio.getByRole("button", { name: "Invoices", exact: true }).click();
         await studio.getByRole("button", { name, exact: true }).click();
         const dialog = studio.getByRole("main");
+        await dialog.getByRole("region", { name: "Invoice summary" }).waitFor();
+        assert.equal(await dialog.getByRole("button", { name: "Record payment" }).count(), cancelled ? 0 : 1, status);
+        if (cancelled) await saveShot(studio, "studio-cancelled-booking-invoice", { fullPage: true });
         await dialog.getByRole("button", { name: "Preview client invoice" }).click();
         assert.equal((await dialog.locator(".invoice-paper").innerText()).includes(policy), showPolicy, status);
         const studioInvoice = await dialog.locator(".invoice-paper").innerText();
@@ -3894,6 +3897,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       await row.getByRole("button", { name: "View invoice", exact: true }).click();
       const main = page.getByRole("main");
       assert.ok(await main.getByRole("button", { name: "Correct entry" }).isVisible());
+      assert.equal(await main.locator(".payment-form").count(), 0);
       await main.getByRole("button", { name: "Preview client invoice" }).click();
       const paper = main.locator(".invoice-paper");
       await paper.getByText("Cancelled", { exact: true }).waitFor();

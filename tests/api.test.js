@@ -830,6 +830,9 @@ test("client change requests require the private link and studio review", async 
 });
 
 test("invoice deposits, payments, sharing and bearer-link privacy", async () => {
+  const { id: cancelledId, ...details } = booking;
+  const active = await request("/bookings", details, "POST", false, "192.0.2.42");
+  assert.equal(active.res.status, 201);
   const settings = {
     ...publicData.settings,
     bankDetails: "Sample Bank\n123456\nTest Studio",
@@ -845,8 +848,9 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
     paid: 100000,
     date: tomorrow(),
     due: tomorrow(7),
-    booking_id: booking.id,
+    booking_id: active.data.id,
   };
+  assert.equal((await request("/invoices", { ...body, booking_id: cancelledId })).res.status, 409);
   assert.equal(
     (await request("/invoices", { ...body, paid: 700000 })).res.status,
     400,
@@ -855,6 +859,7 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
   assert.equal(created.res.status, 201);
   assert.equal((await request("/invoices", body)).res.status, 409);
   const studio = (await request("/studio")).data;
+  assert.ok(!studio.invoices.some((i) => i.booking_id === cancelledId));
   invoice = studio.invoices.find((i) => i.id === created.data.id);
   assert.ok(invoice.token.length >= 40);
   assert.equal(invoice.paid, 100000);
@@ -892,6 +897,7 @@ test("invoice deposits, payments, sharing and bearer-link privacy", async () => 
     (await request("/invoices/" + invoice.id + "/share", {})).res.status,
     200,
   );
+  assert.equal((await request(`/bookings/${body.booking_id}`, { status: "cancelled" }, "PATCH")).res.status, 200);
   const shared = (
     await request("/invoice/" + invoice.token, undefined, undefined, false)
   ).data;
@@ -1108,6 +1114,7 @@ test("booking links are private, group slots require a quote, stale quotes are r
       .run(booked.id);
     connection.close();
   }
+  assert.equal((await request(`/invoices/${issued.data.id}/payment`, { amount: 10000 }, "PATCH")).res.status, 409);
   const expiredInvoice = await readInvoice();
   assert.equal(expiredInvoice.invoice.booking_status, "cancelled");
   assert.equal(expiredInvoice.invoice.bank_details, null);
@@ -1343,6 +1350,12 @@ test("payment corrections retain an audit trail and restore the invoice balance"
   );
   assert.ok(after.payments.length > 0);
   assert.deepEqual(after.payments, after.paymentHistory.filter((p) => p.voided_at === null));
+  const rejected = await request(`/invoices/${invoice.id}/payment`, { amount: 10000 }, "PATCH");
+  assert.equal(rejected.res.status, 409);
+  assert.match(rejected.data.error, /cancelled/i);
+  const unchanged = (await request("/studio")).data;
+  assert.deepEqual(unchanged.paymentHistory, after.paymentHistory);
+  assert.equal(unchanged.invoices.find((i) => i.id === invoice.id).paid, after.invoices.find((i) => i.id === invoice.id).paid);
 });
 
 test("expense entries can be corrected without losing the selected record", async () => {

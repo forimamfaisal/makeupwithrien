@@ -2484,7 +2484,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
         {i.cancelled_at ? <p>The client link shows this invoice as cancelled. No payment is due.</p>
           : cancelled ? <p>{invoiceCancellationNotice}</p> : <p>Balance due <strong>{money(i.amount - i.paid, s.currency)}</strong></p>}
-        {!i.cancelled_at && i.paid < i.amount && (
+        {!cancelled && i.paid < i.amount && (
           <form ref={paymentForm} className="payment-form" onSubmit={pay}>
             <MoneyField label={`Record payment (${s.currency})`} currency={s.currency}
               min="1" step="1" max={i.amount - i.paid} value={payment}
