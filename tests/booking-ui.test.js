@@ -3912,18 +3912,21 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       await correct.click();
       const dialog = page.getByRole("dialog", { name: "Correct payment" });
       assert.match(await dialog.innerText(), /not a refund/);
+      assert.match(await dialog.innerText(), /can’t record a replacement payment after cancellation/);
       await dialog.getByRole("button", { name: "Keep payment" }).click();
       assert.ok(await correct.evaluate((node) => node === document.activeElement));
       await correct.click();
       const reason = dialog.getByLabel("Correction reason");
       await reason.fill("x");
-      const submit = dialog.getByRole("button", { name: "Correct payment" });
+      const submit = dialog.getByRole("button", { name: "Void payment entry" });
       await submit.click();
       await dialog.getByRole("alert").getByText("Please explain the correction.").waitFor();
       await reason.fill("Synthetic duplicate");
       await submit.click();
       await dialog.waitFor({ state: "hidden" });
       await main.getByText("Corrected / voided", { exact: false }).waitFor();
+      await page.getByText("Payment entry voided.", { exact: true }).waitFor();
+      assert.equal(await main.locator(".payment-form").count(), 0);
     } finally {
       await page.context().close();
     }
