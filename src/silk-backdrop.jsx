@@ -1,6 +1,6 @@
 import React, { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
 
-const MeltGradient = lazy(() => import("./untitled-blend.jsx"));
+const SilkFlow = lazy(() => import("./silk-flow.jsx"));
 
 class GradientFallback extends Component {
   state = { failed: false };
@@ -34,7 +34,7 @@ export default function SilkBackdrop({ paused = false }) {
   return <>
     <div className="silk-backdrop" ref={backdrop} aria-hidden="true">
       {animate && <GradientFallback onFailure={() => setAnimate(false)}><Suspense fallback={null}>
-        <MeltGradient speed={8} paused={paused} style={{ width: "100%", height: "100%", aspectRatio: "auto" }} />
+        <SilkFlow paused={paused} />
       </Suspense></GradientFallback>}
     </div>
   </>;

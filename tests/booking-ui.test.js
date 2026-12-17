@@ -1069,7 +1069,12 @@ test("desktop package hero progressively rotates real photographs and shares pau
   await page.clock.runFor(15000);
   assert.equal(await name.textContent(), "The Graduate", "Pause stops the slideshow as well as the silk");
   await page.getByRole("button", { name: "Resume animation", exact: true }).evaluate((node) => node.click());
-  for (const category of ["The Guest", "The Moments", "The Bride"]) {
+  for (const [category, photo] of [
+    ["The Guest", "the-guest-portrait"],
+    ["The Moments", "the-moment-portrait"],
+    ["The Bride", "the-bride-portrait"],
+  ]) {
+    await page.locator(`.hero-slide[data-photo="${photo}"] img`).waitFor({ state: "attached" });
     await page.waitForFunction(() => [...document.querySelectorAll(".hero-slide img")].every((image) => image.complete));
     await page.clock.runFor(5010);
     assert.equal(await name.textContent(), category);
@@ -1339,11 +1344,19 @@ test("browser booking and Studio regressions", {
     }
   });
 
-  await t.test("silk and parallax run only on motion-capable desktop, never mobile, reduced motion or Studio", async () => {
-    for (const [width, reducedMotion] of [[390, "no-preference"], [1440, "reduce"], [1440, "no-preference"]]) {
-      const page = await newPage(width, { reducedMotion });
-      const desktopMotion = width === 1440 && reducedMotion === "no-preference";
+  await t.test("silk and parallax run only on motion-capable desktop, never on Save-Data or in Studio", async () => {
+    const silkBytes = () => performance.getEntriesByType("resource")
+      .find(({ name }) => /silk-flow-.*\.js$/.test(name))?.decodedBodySize;
+    for (const { width = 1440, saveData, desktopMotion, ...options } of [
+      { width: 390 },
+      { reducedMotion: "reduce" },
+      { hasTouch: true },
+      { saveData: true },
+      { desktopMotion: true },
+    ]) {
+      const page = await newPage(width, { reducedMotion: "no-preference", ...options });
       try {
+        if (saveData) await page.addInitScript(() => Object.defineProperty(navigator.connection, "saveData", { value: true }));
         await page.goto(base + "/?lang=en");
         await page.locator(".hero-package p").waitFor();
         await page.evaluate(() => window.scrollTo(0, 350));
@@ -1351,10 +1364,13 @@ test("browser booking and Studio regressions", {
           assert.equal(await page.locator(".silk-intro").evaluate((node) => getComputedStyle(node, "::after").backgroundColor), "rgba(251, 251, 251, 0.94)", "Desktop overlay keeps the silk faint");
           await page.waitForFunction(() => document.querySelector(".client-app .bridal-hero-photo").style.transform.includes("translate3d"));
           await page.locator(".silk-backdrop canvas").waitFor();
+          const bytes = await page.evaluate(silkBytes);
+          assert.ok(bytes > 0 && bytes < 16 * 1024, "Only the lightweight FLOW renderer should ship");
           const pause = page.getByRole("button", { name: "Pause animation", exact: true });
           await pause.click();
           const resume = page.getByRole("button", { name: "Resume animation", exact: true });
           await resume.waitFor();
+          await page.waitForFunction(() => document.querySelector(".silk-backdrop canvas")?.width === 640);
           const frameHash = async () => {
             const data = await page.locator(".silk-backdrop canvas").evaluate(async (canvas) => {
               await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1366,19 +1382,20 @@ test("browser booking and Studio regressions", {
           assert.equal(await frameHash(), still, "Pause freezes the rendered silk");
           await resume.press("Enter");
           await pause.waitFor();
-          assert.notEqual(await frameHash(), still, "Keyboard resume advances the rendered silk");
+          await page.waitForFunction(() => document.querySelector(".silk-backdrop canvas")?.width === 240);
+          assert.notEqual(await frameHash(), await frameHash(), "Keyboard resume advances the rendered silk");
           await page.emulateMedia({ reducedMotion: "reduce" });
           await page.locator(".silk-backdrop canvas").waitFor({ state: "detached" });
         } else {
           assert.equal(await page.locator(".silk-backdrop canvas").count(), 0);
-          assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /untitled-blend/.test(entry.name))), false);
+          assert.equal(await page.evaluate(silkBytes), undefined);
         }
         assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => getComputedStyle(node).transform), "none");
         assert.equal(await page.locator(".silk-motion-toggle").count(), 0);
         assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /silk-still\.webp/);
         await page.goto(base + "/studio?lang=en");
         await page.getByLabel("Studio password").waitFor();
-        assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some((entry) => /untitled-blend/.test(entry.name))), false);
+        assert.equal(await page.evaluate(silkBytes), undefined);
       } finally { await page.context().close(); }
     }
   });
