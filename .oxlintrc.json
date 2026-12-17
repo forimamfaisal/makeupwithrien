@@ -3,6 +3,6 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["src/untitled-blend.jsx", ".devin/skills/impeccable/scripts/**"],
+  "ignorePatterns": [".devin/skills/impeccable/scripts/**"],
   "rules": {}
 }

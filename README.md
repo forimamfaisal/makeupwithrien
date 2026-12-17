@@ -21,7 +21,7 @@ Run `npm test` for unit, API integration and browser regression tests with isola
 
 ## Lint
 
-Run `npm run lint` to check correctness with Oxlint. [`.oxlintrc.json`](.oxlintrc.json) excludes the generated silk engine and vendored Impeccable scripts.
+Run `npm run lint` to check correctness with Oxlint. [`.oxlintrc.json`](.oxlintrc.json) excludes vendored Impeccable scripts.
 
 ## Frontend components
 
