@@ -1081,14 +1081,15 @@ export function createApp({
     if (!Number.isSafeInteger(paid) || paid < 0 || paid > total)
       throw error(400, "Payment must be between zero and the invoice total.");
     const bookingId = b.booking_id || null;
+    const initialBookingPayment = bookingId && paid > 0;
     const defaultDue = bookingId && b.due === undefined;
     if (!validDate(b.date) || (!defaultDue && (!validDate(b.due) || b.due < b.date)))
       throw error(400, "Choose a due date on or after the invoice date.");
-    if (
-      bookingId &&
-      !await db.prepare("SELECT id FROM bookings WHERE id=?").get(bookingId)
-    )
-      throw error(400, "Booking not found.");
+    if (bookingId) {
+      const booking = await db.prepare("SELECT status FROM bookings WHERE id=?").get(bookingId);
+      if (!booking) throw error(400, "Booking not found.");
+      if (initialBookingPayment && booking.status === "cancelled") throw error(409, "This booking has been cancelled.");
+    }
     if (
       bookingId &&
       await db.prepare("SELECT id FROM invoices WHERE booking_id=?").get(bookingId)
@@ -1108,6 +1109,7 @@ export function createApp({
         SELECT ?,?,?,?,?,?,?,?,COALESCE(MIN(?,cap),cap,?),?,?,?,?,?,?,?,?
         FROM (SELECT (SELECT MAX(?, DATE(date, '-7 days')) FROM bookings WHERE id=?) AS cap)
         WHERE ${shoot.date ? slotStillAvailable : "1"}
+          ${initialBookingPayment ? "AND EXISTS (SELECT 1 FROM bookings WHERE id=? AND status!='cancelled')" : ""}
         ON CONFLICT(booking_id) DO NOTHING
       `).bind(
         id,
@@ -1128,6 +1130,7 @@ export function createApp({
         b.date,
         bookingId,
         ...shoot.params,
+        ...(initialBookingPayment ? [bookingId] : []),
       ),
     ];
     if (paid > 0)
@@ -1137,6 +1140,8 @@ export function createApp({
         ),
       );
     const [inserted] = await db.batch(statements);
+    if (!inserted.meta.changes && initialBookingPayment)
+      throw error(409, "The booking or invoice changed. Refresh Studio before recording a payment.");
     if (!inserted.meta.changes) throw error(409, shoot.date ? "The shoot time is unavailable." : "This booking already has an invoice.");
     res.status(201).json({ id });
   });
@@ -1195,10 +1200,12 @@ export function createApp({
   });
   app.patch("/api/invoices/:id/payment", auth, async (req, res) => {
     const invoice = await db
-      .prepare("SELECT * FROM invoices WHERE id=?")
+      .prepare(`SELECT i.*, b.status AS booking_status FROM invoices i
+        LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.id=?`)
       .get(req.params.id);
     if (!invoice) throw error(404, "Invoice not found.");
     if (invoice.cancelled_at) throw error(409, "This invoice has been cancelled.");
+    if (invoice.booking_status === "cancelled") throw error(409, "This booking has been cancelled.");
     const payment = amount(req.body.amount);
     if (invoice.paid + payment > invoice.amount)
       throw error(400, "Payment exceeds the remaining balance.");
@@ -1206,12 +1213,16 @@ export function createApp({
     if (!validDate(date)) throw error(400, "Choose a valid payment date.");
     const paymentId = "PAY-" + randomBytes(6).toString("hex");
     const [inserted] = await db.batch([
-      db.prepare("INSERT INTO payments (id,invoice_id,amount,date) SELECT ?,id,?,? FROM invoices WHERE id=? AND cancelled_at IS NULL AND paid+?<=amount")
+      db.prepare(`
+        INSERT INTO payments (id,invoice_id,amount,date)
+        SELECT ?,id,?,? FROM invoices WHERE id=? AND cancelled_at IS NULL AND paid+?<=amount
+          AND NOT EXISTS (SELECT 1 FROM bookings WHERE id=invoices.booking_id AND status='cancelled')
+      `)
         .bind(paymentId, payment, date, invoice.id, payment),
       db.prepare("UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=?)")
         .bind(payment, invoice.id, paymentId),
     ]);
-    if (!inserted.meta.changes) throw error(400, "Payment exceeds the remaining balance.");
+    if (!inserted.meta.changes) throw error(409, "The invoice changed. Refresh Studio before recording a payment.");
     try {
       const b = invoice.booking_id &&
         (await db.prepare("SELECT * FROM bookings WHERE id=? AND status='pending'").get(invoice.booking_id));
