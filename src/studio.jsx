@@ -2466,6 +2466,7 @@ function PaymentForm({ invoice: i, settings: s, action, paymentForm, draft, busy
       );
       if (ok) {
         setPayment("");
+        setPaymentDate(todayAtStudio(s.timezone));
         onRecorded(ok.confirmError ? `Payment recorded, but the booking is still pending: ${ok.confirmError}` : "", i.paid + Number(payment));
       }
     } catch (e) {

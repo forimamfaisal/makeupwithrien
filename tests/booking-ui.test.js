@@ -4227,6 +4227,7 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
   await trigger.tap();
   const sheet = page.getByRole("dialog", { name: "Payments for Sample 4" });
   await sheet.getByLabel("Record payment").fill("300000");
+  await sheet.getByLabel("Payment date").fill(addDays(today, -1));
   await saveShot(page, "today-deposit", { animations: "disabled" });
   await sheet.getByRole("button", { name: "Record payment" }).click();
   await sheet.getByText("Payment recorded.", { exact: true }).waitFor();
@@ -4243,6 +4244,9 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
   const { invoices, payments } = await (await page.request.get(base + "/api/studio")).json();
   assert.ok(message.includes(base + "/invoice/" + invoices[0].token));
   assert.deepEqual(payments.map((p) => p.amount), [300000]);
+  assert.equal(payments[0].date, addDays(today, -1));
+  await sheet.getByRole("button", { name: "Record another payment" }).tap();
+  assert.equal(await sheet.getByLabel("Payment date").inputValue(), today);
   await sheet.getByRole("button", { name: "Done" }).tap();
   await sheet.waitFor({ state: "hidden" });
   assert.equal(await page.evaluate(() => scrollY), top);
