@@ -3078,7 +3078,10 @@ td small {
     border-radius: var(--radius) var(--radius) 0 0;
     border: 0;
     --modal-padding: 20px;
-    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .modal:has(.expense-form) .modal-scroll {
+    padding-bottom: calc(var(--modal-padding) + env(safe-area-inset-bottom));
   }
 
   .modal:has(.expense-form) .modal-head { padding-block: 16px; }

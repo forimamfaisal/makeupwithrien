@@ -4366,6 +4366,11 @@ test("Studio can reveal a sign-in password, switch booking views and save an exp
   assert.equal(sheet.width, phone.width);
   assert.ok(Math.abs(sheet.y + sheet.height - phone.height) <= 1);
   await saveShot(page, "studio-expense-sheet");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } });
+  await page.touchscreen.tap(phone.width / 2, phone.height - 16);
+  assert.ok(await dialog.isVisible(), "Tapping the bottom safe area must not discard the expense draft");
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
   await page.setViewportSize({ width: 1280, height: 900 });
   const desktop = await dialog.boundingBox();
   assert.ok(desktop.width < 1280 && Math.abs(desktop.y * 2 + desktop.height - 900) <= 1);
