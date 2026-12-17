@@ -682,6 +682,12 @@ test("desktop navigation keeps every control visible at 200% text size", {
         document.documentElement.style.fontSize = "200%";
         await document.fonts.ready;
       });
+      // ResizeObserver reserves the resized header before clearance is measured.
+      await page.waitForFunction(() => {
+        const root = document.querySelector(".client-app");
+        const reserved = parseFloat(root.style.getPropertyValue("--campaign-header-height"));
+        return Math.abs(reserved - root.querySelector(".client-header").getBoundingClientRect().height) < 1;
+      });
       const controls = page.locator(".client-header .logo, .client-header nav > a, .client-header .header-language select, .client-header .header-book");
       for (const control of await controls.all()) {
         assert.ok(await control.isVisible());
@@ -701,7 +707,7 @@ test("phone navigation and header keep every control reachable at 200% text size
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 45000,
 }, async (t) => {
-  const { base } = await startStudio(t);
+  const { base, publicData } = await startStudio(t);
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce" });
@@ -717,15 +723,13 @@ test("phone navigation and header keep every control reachable at 200% text size
       const nav = page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" });
       await nav.waitFor();
       const languageSelect = page.locator(".client-header .header-language select");
-      const wordmark = await page.locator(".client-header .logo").evaluate((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node.lastElementChild);
-        const lines = [...range.getClientRects()];
-        return { lines: lines.length, left: lines[0].left, right: lines.at(-1).right };
-      });
-      assert.equal(wordmark.lines, 1, `${width}px ${language}: wordmark wraps`);
+      const logoImage = page.locator(".client-header .logo-art");
+      await logoImage.evaluate((image) => image.decode());
+      const wordmark = await logoImage.boundingBox();
+      assert.ok(Math.abs(wordmark.width / wordmark.height - 500 / 124) < 0.01,
+        `${width}px ${language}: wordmark is distorted`);
       const toggle = await languageSelect.boundingBox();
-      assert.ok(wordmark.left >= 0 && wordmark.right <= toggle.x,
+      assert.ok(wordmark.x >= 0 && wordmark.x + wordmark.width <= toggle.x,
         `${width}px ${language}: wordmark collides with language picker`);
       assert.ok(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
         `${width}px ${language}: menu requires horizontal scrolling`);
@@ -735,8 +739,14 @@ test("phone navigation and header keep every control reachable at 200% text size
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
           `${width}px ${language}: offscreen menu control ${await control.textContent()}`);
       }
-      await page.locator(".client-header .logo > span:last-child").evaluate((node) => {
-        node.firstChild.textContent = "byriendiaa Bridal Makeup and Moments Studio Jakarta";
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, settings: { ...publicData.settings, businessName: "byriendiaa Bridal Makeup and Moments Studio Jakarta" } },
+      }));
+      await page.reload();
+      await page.locator(".client-header .logo-name").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
       });
       const longNameToggle = await languageSelect.boundingBox();
       assert.ok(longNameToggle.x >= 0 && longNameToggle.x + longNameToggle.width <= width + 1 && longNameToggle.width >= 44,
@@ -744,6 +754,7 @@ test("phone navigation and header keep every control reachable at 200% text size
       const longName = await page.locator(".client-header .logo").boundingBox();
       assert.ok(longName.x + longName.width <= longNameToggle.x,
         `${width}px ${language}: long business name overlaps language picker`);
+      await page.unroute(base + "/api/public");
     }
   }
 });
@@ -792,6 +803,11 @@ test("startup hero keeps light text before hydration and without JavaScript", {
     await page.goto(base + "/", { waitUntil: "domcontentloaded" });
     const heading = page.locator("#catalog-startup h1");
     assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(251, 251, 251)");
+    const wordmark = page.locator("#catalog-startup .logo-art");
+    await wordmark.evaluate((image) => image.decode());
+    const bounds = await wordmark.boundingBox();
+    assert.ok(Math.abs(bounds.width / bounds.height - 500 / 124) < 0.01,
+      "Startup wordmark must keep its intrinsic proportions, not the portrait crop");
     await context.close();
   }
 });
@@ -1200,11 +1216,18 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en", { waitUntil: "domcontentloaded" });
       const startup = page.locator("#catalog-startup");
       await startup.waitFor();
-      await page.waitForFunction(() => document.querySelector("#catalog-startup img")?.naturalWidth > 0);
-      assert.match(await startup.locator("img").getAttribute("srcset"), /the-bride-portrait-480\.webp 480w/);
-      const startupSource = await startup.locator("img").evaluate((image) => image.currentSrc);
+      await page.waitForFunction(() => [...document.querySelectorAll("[data-catalog-style]")].every((sheet) => sheet.media === "all"));
+      const wordmark = startup.locator(".logo-art");
+      await wordmark.evaluate((image) => image.decode());
+      const wordmarkBounds = await wordmark.boundingBox();
+      assert.ok(Math.abs(wordmarkBounds.width / wordmarkBounds.height - 500 / 124) < 0.01,
+        "The wordmark must keep its proportions while catalog data loads");
+      const portrait = startup.locator(".bridal-hero-photo img");
+      await page.waitForFunction(() => document.querySelector("#catalog-startup .bridal-hero-photo img")?.naturalWidth > 0);
+      assert.match(await portrait.getAttribute("srcset"), /the-bride-portrait-480\.webp 480w/);
+      const startupSource = await portrait.evaluate((image) => image.currentSrc);
       assert.match(startupSource, /the-bride-portrait-1365\.avif$/);
-      const portraitSize = await startup.locator("img").evaluate(async (image) => {
+      const portraitSize = await portrait.evaluate(async (image) => {
         const source = new Image();
         source.src = image.currentSrc;
         await source.decode();
@@ -1550,7 +1573,7 @@ test("browser booking and Studio regressions", {
           assert.equal(await menu.isVisible(), width >= 768 && width <= 1100);
           assert.equal(await nav.isVisible(), width > 1100);
           if (width > 1100) {
-            assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo > span:last-child").evaluateAll((labels) =>
+            assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo-name").evaluateAll((labels) =>
               labels.every((label) => [...label.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).every((node) => {
                 const range = document.createRange();
                 range.selectNode(node);

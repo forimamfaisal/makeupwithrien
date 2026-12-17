@@ -381,29 +381,29 @@ img {
   letter-spacing: -0.025em;
   line-height: 1.15;
   overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.logo-mark {
-  width: 38px;
-  height: 42px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  background: var(--surface);
-  flex-shrink: 0;
+.logo-wordmark {
+  width: 168px;
 }
 
-.logo small {
-  font-family: var(--font);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+.logo-full {
+  width: 224px;
+}
+
+.logo-art {
   display: block;
-  margin-top: 5px;
-  color: var(--text-muted);
+  width: 100%;
+  height: auto;
+}
+
+.logo-custom .logo-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .skip-link {
@@ -864,7 +864,7 @@ img {
 }
 
 .hero-image,
-#catalog-startup img {
+#catalog-startup .bridal-hero-photo img {
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 5;

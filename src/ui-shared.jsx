@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useId } from "react";
 import EditorialHeading from "./editorial-heading.jsx";
-import { CalendarDays, Flower2, X } from "./icons.jsx";
+import { CalendarDays, X } from "./icons.jsx";
 import { clientLocale, t } from "./i18n.jsx";
 import { parseWholeMoney } from "./money.js";
 import { DEFAULT_STUDIO_TIMEZONE } from "../shared/studio-time.js";
@@ -60,16 +60,22 @@ export const messageText = (template, values, translate = t) =>
   translate(template).replace(/\{(\w+)\}/g, (match, key) =>
     Object.hasOwn(values, key) ? String(values[key]) : match,
   );
-export function Logo({ name }) {
+export function Logo({ name, variant = "wordmark", tone = "dark" }) {
+  const businessName = name || "byriendiaa";
+  const suppliedBrand = businessName.trim().toLowerCase() === "byriendiaa";
+  const full = variant === "full";
   return (
-    <span className="logo">
-      <span className="logo-mark" aria-hidden="true">
-        <Flower2 size={22} strokeWidth={1.4} aria-hidden="true" />
-      </span>
-      <span>
-        {name || "byriendiaa"}
-        <small>MAKEUP & MOMENTS</small>
-      </span>
+    <span className={`logo logo-${variant}${suppliedBrand ? "" : " logo-custom"}`}>
+      {suppliedBrand ? (
+        <img
+          className="logo-art"
+          src={`/brand/${full ? "logo" : "wordmark"}-${tone}.svg`}
+          alt={businessName}
+          width={500}
+          height={full ? 458 : 124}
+          decoding="async"
+        />
+      ) : <span className="logo-name">{businessName}</span>}
     </span>
   );
 }
