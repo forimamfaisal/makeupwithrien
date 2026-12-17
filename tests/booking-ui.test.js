@@ -1486,6 +1486,13 @@ test("browser booking and Studio regressions", {
       assert.equal(await viewer.locator("img").evaluate((el) => getComputedStyle(el).filter), "none");
       await page.keyboard.press("ArrowRight");
       await viewer.getByText("The Guest").waitFor();
+      const next = viewer.getByRole("button", { name: "Potret berikutnya" });
+      await next.click();
+      await viewer.getByText("The Moments").waitFor();
+      assert.ok(await next.isDisabled());
+      assert.ok(await next.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("ArrowLeft");
+      await viewer.getByText("The Guest").waitFor();
       assert.equal(await counter.textContent(), "2 / 4");
       await page.keyboard.press("Escape");
       await counter.filter({ hasText: "3 / 4" }).waitFor();

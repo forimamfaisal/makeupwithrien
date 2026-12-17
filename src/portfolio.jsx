@@ -79,9 +79,9 @@ function PortraitViewer({ photos, start, onClose }) {
       <Portrait key={photo.key} name={photo.key} alt={photo.alt} eager size="100vw" />
     </figure>
     <footer>
-      <button type="button" disabled={!index} aria-label={t("Previous portrait")} onClick={() => move(-1)}><ArrowLeft size={22} /></button>
+      <button type="button" aria-disabled={!index} aria-label={t("Previous portrait")} onClick={() => move(-1)}><ArrowLeft size={22} /></button>
       <strong>{t(photo.title)}</strong>
-      <button type="button" disabled={index === photos.length - 1} aria-label={t("Next portrait")} onClick={() => move(1)}><ArrowRight size={22} /></button>
+      <button type="button" aria-disabled={index === photos.length - 1} aria-label={t("Next portrait")} onClick={() => move(1)}><ArrowRight size={22} /></button>
     </footer>
   </dialog>, document.body);
 }
