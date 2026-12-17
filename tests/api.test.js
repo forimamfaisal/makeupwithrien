@@ -2184,3 +2184,23 @@ test("cancelling a collaboration keeps the schedule unless explicitly released a
     assert.deepEqual(shared.collaboration.items, body.collaboration.items);
   }
 });
+
+test("a concurrent payment and cancellation cannot both succeed", async () => {
+  const { today } = (await request("/studio")).data;
+  const issued = await request("/invoices", {
+    client: "TEST Agency", date: today, due: today,
+    collaboration: { brand: "TEST", items: [{ description: "Video", amount: 500000 }] },
+  });
+  assert.equal(issued.res.status, 201);
+  const path = "/invoices/" + issued.data.id;
+  const [payment, cancel] = await Promise.all([
+    request(path + "/payment", { amount: 10000 }, "PATCH"),
+    request(path + "/cancel", {}),
+  ]);
+  assert.notEqual(payment.res.ok, cancel.res.ok);
+  const studio = (await request("/studio")).data;
+  const bill = studio.invoices.find((i) => i.id === issued.data.id);
+  assert.equal(Boolean(bill.cancelled_at), cancel.res.ok);
+  assert.equal(bill.paid, payment.res.ok ? 10000 : 0);
+  assert.equal(studio.payments.some((p) => p.invoice_id === bill.id), payment.res.ok);
+});

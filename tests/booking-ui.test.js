@@ -4062,7 +4062,12 @@ test("Studio cancels a collaboration invoice without asking the client to pay", 
   await paper.getByText(/Invoice ini sudah dibatalkan/).waitFor();
   await page.goto(base + "/invoice/" + invoice.token + "?lang=en");
   await paper.getByText(/This invoice has been cancelled/).waitFor();
+  await page.emulateMedia({ media: "print" });
+  assert.ok(await paper.getByText(/This invoice has been cancelled/).isVisible());
   assert.doesNotMatch(await paper.innerText(), /TEST BANK|Pay by transfer|Total payable|Balance due|Due |booking/i);
+  const pdf = await page.pdf({ format: "A4", printBackground: true });
+  assert.equal(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
+  await page.emulateMedia({ media: "screen" });
   assert.ok((await page.request.post(base + "/api/invoices", {
     data: { ...data, client: "TEST Deposit", paid: 50000 },
   })).ok());
