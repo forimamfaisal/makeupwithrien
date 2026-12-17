@@ -1018,6 +1018,7 @@ export function createApp({
     const { date, start, end } = shoot;
     const duration = minutes(end) - minutes(start);
     if (!validDate(date) || duration <= 0) throw error(400, "Choose a valid shoot date and end time after the start.");
+    await googleSync.refreshIfStale(s);
     const { slots, reason } = await availability(date, duration, s, "", excludeId, { exactTime: start });
     if (!slots.includes(start)) throw error(409, reason || "The shoot time is unavailable.");
     return { date, start, duration, params: slotCheckParams(date, start, duration, s, excludeId) };
