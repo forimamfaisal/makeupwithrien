@@ -296,7 +296,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             }}
             aria-label="Home"
           >
-            <Logo name={s.businessName} />
+            <Logo name={s.businessName} tone={pastHero || menu ? "dark" : "light"} />
           </a>
           <button
             type="button"
@@ -623,7 +623,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       </main>
       <footer className="footer-band">
         <div className="client-footer container">
-          <Logo name={s.businessName} />
+          <Logo name={s.businessName} variant="full" tone="light" />
           <span>Made with care. Worn with confidence.</span>
           <a
             href="/studio"

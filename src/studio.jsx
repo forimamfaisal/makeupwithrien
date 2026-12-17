@@ -784,7 +784,7 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
       </div>
       <div className="login-sheet">
         <div className="login-brand">
-          <Logo name={name} />
+          <Logo name={name} variant="full" />
           <span className="lock-circle" aria-hidden="true">
             <LockKeyhole size={18} strokeWidth={1.5} />
           </span>

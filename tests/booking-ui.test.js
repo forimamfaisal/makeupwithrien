@@ -701,7 +701,7 @@ test("phone navigation and header keep every control reachable at 200% text size
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 45000,
 }, async (t) => {
-  const { base } = await startStudio(t);
+  const { base, publicData } = await startStudio(t);
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
   const page = await browser.newPage({ reducedMotion: "reduce" });
@@ -717,15 +717,13 @@ test("phone navigation and header keep every control reachable at 200% text size
       const nav = page.getByRole("navigation", { name: language === "en" ? "Page sections" : "Bagian halaman" });
       await nav.waitFor();
       const languageSelect = page.locator(".client-header .header-language select");
-      const wordmark = await page.locator(".client-header .logo").evaluate((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node.lastElementChild);
-        const lines = [...range.getClientRects()];
-        return { lines: lines.length, left: lines[0].left, right: lines.at(-1).right };
-      });
-      assert.equal(wordmark.lines, 1, `${width}px ${language}: wordmark wraps`);
+      const logoImage = page.locator(".client-header .logo-art");
+      await logoImage.evaluate((image) => image.decode());
+      const wordmark = await logoImage.boundingBox();
+      assert.ok(Math.abs(wordmark.width / wordmark.height - 500 / 124) < 0.01,
+        `${width}px ${language}: wordmark is distorted`);
       const toggle = await languageSelect.boundingBox();
-      assert.ok(wordmark.left >= 0 && wordmark.right <= toggle.x,
+      assert.ok(wordmark.x >= 0 && wordmark.x + wordmark.width <= toggle.x,
         `${width}px ${language}: wordmark collides with language picker`);
       assert.ok(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
         `${width}px ${language}: menu requires horizontal scrolling`);
@@ -735,8 +733,14 @@ test("phone navigation and header keep every control reachable at 200% text size
         assert.ok(rect.x >= 0 && rect.x + rect.width <= width + 1,
           `${width}px ${language}: offscreen menu control ${await control.textContent()}`);
       }
-      await page.locator(".client-header .logo > span:last-child").evaluate((node) => {
-        node.firstChild.textContent = "byriendiaa Bridal Makeup and Moments Studio Jakarta";
+      await page.route(base + "/api/public", (route) => route.fulfill({
+        json: { ...publicData, settings: { ...publicData.settings, businessName: "byriendiaa Bridal Makeup and Moments Studio Jakarta" } },
+      }));
+      await page.reload();
+      await page.locator(".client-header .logo-name").waitFor();
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = "200%";
+        await document.fonts.ready;
       });
       const longNameToggle = await languageSelect.boundingBox();
       assert.ok(longNameToggle.x >= 0 && longNameToggle.x + longNameToggle.width <= width + 1 && longNameToggle.width >= 44,
@@ -744,6 +748,7 @@ test("phone navigation and header keep every control reachable at 200% text size
       const longName = await page.locator(".client-header .logo").boundingBox();
       assert.ok(longName.x + longName.width <= longNameToggle.x,
         `${width}px ${language}: long business name overlaps language picker`);
+      await page.unroute(base + "/api/public");
     }
   }
 });
@@ -1550,7 +1555,7 @@ test("browser booking and Studio regressions", {
           assert.equal(await menu.isVisible(), width >= 768 && width <= 1100);
           assert.equal(await nav.isVisible(), width > 1100);
           if (width > 1100) {
-            assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo > span:last-child").evaluateAll((labels) =>
+            assert.ok(await page.locator(".client-header nav > a, .client-header nav > button, .client-header .logo-name").evaluateAll((labels) =>
               labels.every((label) => [...label.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).every((node) => {
                 const range = document.createRange();
                 range.selectNode(node);
