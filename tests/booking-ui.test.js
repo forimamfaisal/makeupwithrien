@@ -4202,7 +4202,9 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
   db.close();
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, timezoneId: publicData.settings.timezone,
+  });
   await page.context().route("**/*", (route) =>
     route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
   await page.addInitScript(() => {
@@ -4229,6 +4231,14 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
   await saveShot(page, "today-schedule");
   await trigger.tap();
   const sheet = page.getByRole("dialog", { name: "Payments for Sample 4" });
+  await sheet.getByLabel("Record payment").fill("100,50");
+  const invalid = sheet.locator('[aria-invalid="true"]');
+  assert.equal(await invalid.getAttribute("aria-describedby"), await sheet.getByRole("alert").getAttribute("id"));
+  assert.ok(await invalid.evaluate((node) => {
+    const css = getComputedStyle(node);
+    return css.fontSize === "16px" && css.borderColor === getComputedStyle(document.getElementById(node.getAttribute("aria-describedby"))).color;
+  }));
+  await saveShot(page, "studio-invalid-payment", { animations: "disabled" });
   await sheet.getByLabel("Record payment").fill("300000");
   await sheet.getByLabel("Payment date").fill(addDays(today, -1));
   await saveShot(page, "today-deposit", { animations: "disabled" });
@@ -4267,4 +4277,78 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
   assert.match(await schedule.innerText(), /Conflict: Sample 5 · 15:15–16:15/);
   await schedule.scrollIntoViewIfNeeded();
   await saveShot(page, "studio-conflict");
+  const proposal = await schedule.locator("dl").innerText();
+  await schedule.locator("summary").tap();
+  const selected = schedule.locator("button[data-selected]");
+  await selected.waitFor();
+  assert.equal(await selected.getAttribute("aria-current"), "date");
+  const style = await selected.evaluate((node) => {
+    const css = getComputedStyle(node);
+    return [css.fontFamily, css.getPropertyValue("--font-family-heading"), css.fontSize,
+      css.textDecorationLine, css.borderStyle];
+  });
+  assert.match(style[0], /Neue Montreal/);
+  assert.match(style[1], /Neue Montreal/);
+  assert.deepEqual(style.slice(2), ["16px", "underline", "solid"]);
+  await schedule.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const step = Number(today.slice(-2)) > 25 ? -1 : 1;
+  const arrow = step > 0 ? "ArrowRight" : "ArrowLeft";
+  await selected.press(arrow);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press(arrow);
+  assert.equal(await selected.getAttribute("data-date"), addDays(today, step));
+  const focused = schedule.locator("button:focus-visible");
+  assert.equal(await focused.getAttribute("data-date"), addDays(today, step * 2));
+  assert.ok(await focused.evaluate((node) => {
+    const css = getComputedStyle(node);
+    return css.outlineStyle === "solid" && css.outlineColor !== css.backgroundColor;
+  }));
+  assert.equal(await schedule.locator("dl").innerText(), proposal);
+  assert.match(await schedule.innerText(), /Conflict: Sample 5/);
+  await saveShot(page, "studio-schedule-browser", { animations: "disabled" });
+  await page.setViewportSize({ width: 320, height: 700 });
+  assert.ok(await schedule.locator("details").evaluate((node) => node.scrollWidth <= node.clientWidth));
+  const current = schedule.locator('button[aria-current="date"]');
+  assert.ok(await current.evaluate((node) => node.offsetWidth >= 32 && node.offsetHeight >= 32));
+  await current.tap();
+  assert.equal(await selected.getAttribute("data-date"), today);
+  assert.equal(await schedule.locator("dl").innerText(), proposal);
+  assert.ok(await editor.getByRole("button", { name: "Close dialog" }).evaluate((node) =>
+    node.offsetWidth >= 44 && node.offsetHeight >= 44));
+});
+
+test("Studio income bars retain labeled amounts and month selection on a phone", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password, publicData: { today } } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.context().route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", { data: {
+    phone: "+6280000000002", bankDetails: "Sample bank",
+  } })).ok());
+  const invoice = await page.request.post(base + "/api/invoices", { data: {
+    client: "Sample", description: "Sample service", amount: 600000, paid: 300000, date: today, due: today,
+  } });
+  assert.ok(invoice.ok());
+  assert.ok((await page.request.post(base + "/api/expenses", {
+    data: { amount: 75000, date: today, category: "Transport", description: "Sample trip" },
+  })).ok());
+  await page.goto(base + "/studio?section=income");
+  const trend = page.getByRole("table", { name: "Money in and money out for the last six months" });
+  await trend.waitFor();
+  const row = trend.locator("tr.selected");
+  assert.deepEqual((await row.locator(".month-value").allTextContents()).map((s) => s.replace(/\s/g, "")), ["Rp300.000", "Rp75.000"]);
+  const bars = await row.locator(".month-bar i").evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
+  assert.equal(bars.length, 2);
+  assert.notEqual(bars[0], bars[1]);
+  assert.deepEqual(bars, await trend.locator(".month-key").evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor)));
+  await trend.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await saveShot(page, "studio-income");
+  await trend.locator("tr:not(.selected) button").first().tap();
+  assert.notEqual(await page.getByLabel("Month", { exact: true }).inputValue(), today.slice(0, 7));
 });

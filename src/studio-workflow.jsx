@@ -8,18 +8,85 @@ import { dateLabel, timezoneLabel } from "./ui-shared.jsx";
 import { offsetBookingTime, daySchedule } from "./studio-booking-time.js";
 import { gsap } from "gsap";
 
+const studioType = {
+  "--font-family-body": "var(--font)",
+  "--font-family-heading": "var(--font)",
+  "--font-weight-semibold": "700",
+  "--text-heading-1-size": "1.75rem",
+  "--text-heading-1-weight": "700",
+  "--text-heading-1-leading": "1.25",
+  "--text-heading-2-size": "1.375rem",
+  "--text-heading-2-weight": "700",
+  "--text-heading-2-leading": "1.25",
+  "--text-heading-3-size": "1.0625rem",
+  "--text-heading-3-weight": "700",
+  "--text-heading-3-leading": "1.35",
+  "--text-large-size": "1.0625rem",
+  "--text-large-weight": "500",
+  "--text-large-leading": "1.4",
+  "--text-body-weight": "400",
+  "--text-body-leading": "1.6",
+  "--text-label-size": ".875rem",
+  "--text-label-weight": "500",
+  "--text-label-leading": "1.4",
+  "--text-supporting-size": ".8125rem",
+  "--text-supporting-weight": "400",
+  "--text-supporting-leading": "1.5",
+};
+
+function statusTokens(role, ink, tint) {
+  return {
+    [`--color-text-${role}`]: ink,
+    [`--color-icon-${role}`]: ink,
+    [`--color-border-${role}`]: ink,
+    [`--color-${role}-muted`]: tint,
+    [`--color-on-${role}-muted`]: ink,
+  };
+}
+
 const studioTheme = defineTheme({
   name: "studio",
   extends: neutralTheme,
+  adaptations: {
+    rules: [{
+      when: { pointer: "coarse", width: { below: "lg" } },
+      // Keep Neutral's larger mobile body scale without restoring its font families.
+      value: { tokens: studioType },
+    }],
+  },
   tokens: {
-    "--font-family-body": "var(--font)",
-    "--font-family-heading": "var(--font)",
+    ...studioType,
+    ...statusTokens("info", "var(--text)", "var(--surface-subtle)"),
+    ...statusTokens("success", "var(--success)", "var(--success-bg)"),
+    ...statusTokens("warning", "var(--warning)", "var(--warning-bg)"),
+    ...statusTokens("error", "var(--error)", "var(--error-bg)"),
+    "--color-background-body": "var(--studio-ground)",
+    "--color-background-muted": "var(--surface-subtle)",
+    "--color-neutral": "var(--surface)",
+    "--color-overlay": "var(--overlay)",
+    "--color-overlay-hover": "color-mix(in srgb, var(--text) 5%, transparent)",
+    "--color-overlay-pressed": "color-mix(in srgb, var(--text) 10%, transparent)",
+    "--color-border-control": "var(--control-border)",
+    "--color-border-emphasized": "var(--control-border)",
     "--color-background-surface": "var(--studio-ground)",
     "--color-text-primary": "var(--text)",
     "--color-text-secondary": "var(--text-muted)",
     "--color-border": "var(--border)",
-    "--color-accent": "var(--surface-subtle)",
-    "--color-on-accent": "var(--accent)",
+    "--color-accent": "var(--primary-action)",
+    "--color-on-accent": "var(--primary-action-fg)",
+    "--color-accent-muted": "var(--studio-selection-bg)",
+    "--color-text-accent": "var(--accent)",
+    "--color-text-disabled": "var(--text-muted)",
+    "--color-icon-accent": "var(--accent)",
+    "--color-icon-primary": "var(--text)",
+    "--color-icon-secondary": "var(--text-muted)",
+    "--color-icon-disabled": "var(--text-muted)",
+    "--color-track": "var(--surface-subtle)",
+    "--color-data-categorical-green": "var(--success)",
+    "--color-data-neutral": "var(--control-border)",
+    "--radius-element": "var(--radius-control)",
+    "--radius-container": "var(--radius)",
+    "--shadow-high": "var(--shadow)",
   },
 });
 

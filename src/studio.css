@@ -84,14 +84,19 @@
   margin: 18px 0 0;
 }
 
-/* Studio workspace shell (Operate mode) */
-.studio-app {
-  --studio-booking-text: 1.0625rem;
+[data-astryx-theme="studio"] {
+  --focus-outline-color: var(--accent);
+  --focus-outline-offset: .125rem;
   --studio-selection-bg: #F7E9ED;
   --studio-selection-fg: var(--accent);
+}
+
+/* Studio workspace shell (Operate mode) */
+.studio-app {
+  --studio-booking-text: var(--text-large-size);
   display: flex;
   min-height: 100dvh;
-  background: var(--studio-ground);
+  background: var(--color-background-body);
 }
 
 .studio-app :is(h1, h2, h3) {
@@ -112,6 +117,52 @@
 
 .studio-app .status {
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.studio-app .status:is(.pending, .partial, .unpaid):not(.invoice-paper *) {
+  background: var(--color-warning-muted);
+  color: var(--color-on-warning-muted);
+}
+
+.studio-app .status:is(.confirmed, .paid, .active, .completed):not(.invoice-paper *) {
+  background: var(--color-success-muted);
+  color: var(--color-on-success-muted);
+}
+
+.studio-app .status:is(.cancelled, .overdue):not(.invoice-paper *) {
+  background: var(--color-error-muted);
+  color: var(--color-on-error-muted);
+}
+
+[data-astryx-theme="studio"] .field > span {
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-leading);
+  font-weight: var(--text-label-weight);
+}
+
+[data-astryx-theme="studio"] .field :is(input, select, textarea) {
+  border-color: var(--color-border-control);
+  border-radius: var(--radius-element);
+  font-size: var(--text-body-size);
+}
+
+[data-astryx-theme="studio"] .field :is(input, select, textarea):disabled {
+  background-color: var(--color-background-muted);
+  color: var(--color-text-disabled);
+  opacity: 1;
+}
+
+[data-astryx-theme="studio"] .field :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--color-border-error);
+}
+
+[data-astryx-theme="studio"] :is(p, div).error {
+  color: var(--color-on-error-muted);
+  background: var(--color-error-muted);
+  border-color: var(--color-border-error);
+  font-size: max(.875rem, var(--text-body-size));
+  line-height: var(--text-body-leading);
+  overflow-wrap: anywhere;
 }
 
 .sidebar {
@@ -186,10 +237,26 @@
 }
 
 .sidebar nav > button.active {
-  background: var(--studio-selection-bg);
+  background: var(--color-accent-muted);
   border-color: var(--studio-selection-fg);
   color: var(--studio-selection-fg);
   font-weight: 600;
+}
+
+:is(.sidebar nav, .studio-tab-bar) button svg {
+  color: var(--color-icon-secondary);
+}
+
+.studio-app :is(.text-button, .button.secondary):disabled svg {
+  color: var(--color-icon-disabled);
+}
+
+.studio-app .modal-head .icon-button svg {
+  color: var(--color-icon-primary);
+}
+
+:is(.sidebar nav, .studio-tab-bar) button:is(.active, [aria-current]) svg {
+  color: var(--color-icon-accent);
 }
 
 .sidebar nav > button.active > span,
@@ -319,7 +386,9 @@
 }
 
 .workspace-title h1 {
-  font-size: 28px;
+  font-size: var(--text-heading-1-size);
+  line-height: var(--text-heading-1-leading);
+  font-weight: var(--text-heading-1-weight);
   letter-spacing: -0.02em;
 }
 
@@ -421,8 +490,8 @@
 }
 
 .wa-missing {
-  color: var(--warning);
-  background: var(--warning-bg);
+  color: var(--color-on-warning-muted);
+  background: var(--color-warning-muted);
   padding: .875rem;
   margin-bottom: 1rem;
   border-radius: var(--radius-control);
@@ -480,11 +549,15 @@
 }
 
 .wa-field small.wa-found {
-  color: var(--success);
+  color: var(--color-text-success);
+}
+
+.wa-found svg {
+  color: var(--color-icon-success);
 }
 
 .wa-field small.wa-check {
-  color: var(--warning);
+  color: var(--color-text-warning);
 }
 
 .wa-save {
@@ -1064,7 +1137,7 @@
 }
 
 .booking-action-groups .booking-cancel .booking-utility-button {
-  color: var(--error);
+  color: var(--color-text-error);
 }
 
 .booking-row svg {
@@ -1113,9 +1186,9 @@
 }
 
 .studio-warning-note {
-  background: var(--warning-bg);
-  color: var(--warning);
-  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  background: var(--color-warning-muted);
+  color: var(--color-on-warning-muted);
+  border: thin solid var(--color-border-warning);
   border-radius: var(--radius);
   padding: 12px 14px;
   font-size: 14px;
@@ -1218,8 +1291,14 @@
 }
 
 .calendar-day:active { background: var(--surface-subtle); }
-.calendar-day[aria-pressed="true"] { background: var(--studio-selection-bg); box-shadow: inset 0 0 0 1px var(--studio-selection-fg); }
-.calendar-day:focus-visible { outline-offset: -3px; }
+.calendar-day[aria-pressed="true"] { background: var(--color-accent-muted); }
+.calendar-day[aria-pressed="true"] .calendar-day-number {
+  color: var(--color-text-accent);
+  text-decoration: underline;
+  text-decoration-thickness: .125rem;
+  text-underline-offset: .15em;
+}
+.calendar-day:focus-visible { outline-offset: calc(-1 * var(--focus-outline-offset)); }
 
 .calendar-day-top { width: 100%; }
 
@@ -1234,8 +1313,7 @@
 }
 
 .calendar-day[aria-current="date"] .calendar-day-number {
-  background: var(--accent);
-  color: var(--accent-fg);
+  border: thin solid var(--color-border-emphasized);
 }
 
 .calendar-block-marker,
@@ -1332,6 +1410,7 @@
 
 .calendar-agenda-head p { margin: 2px 0 0; }
 .calendar-agenda .calendar-day-note { margin: 10px 0 0; font-weight: 700; }
+.calendar-agenda-busy svg { color: var(--color-icon-info); }
 .calendar-agenda-empty { margin: 14px 0 0; }
 
 .calendar-agenda-list {
@@ -2966,11 +3045,11 @@ td small {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--warning);
+  background: var(--color-icon-warning);
 }
 
 .money-alert-group.overdue h3::before {
-  background: var(--error);
+  background: var(--color-icon-error);
 }
 
 .money-alerts .money-alert-list {
@@ -2998,7 +3077,7 @@ td small {
 }
 
 .money-alert-group.overdue .money-alert-amount {
-  color: var(--error);
+  color: var(--color-text-error);
 }
 
 .money-alert-actions {
@@ -3039,11 +3118,18 @@ td small {
   border-left: 1px solid var(--border);
 }
 
-.month-summary-totals dt,
-.month-summary h3 {
-  font-size: 13px;
-  font-weight: 500;
+.month-summary-totals dt {
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-leading);
   color: var(--text-muted);
+}
+
+.month-summary h3 {
+  font-size: var(--text-heading-3-size);
+  font-weight: var(--text-heading-3-weight);
+  line-height: var(--text-heading-3-leading);
+  color: var(--text);
 }
 
 .month-summary-totals dd {
@@ -3091,8 +3177,8 @@ td small {
 .month-bar {
   display: block;
   height: 6px;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-control);
+  background: var(--color-track);
+  border-radius: var(--radius-inner);
   overflow: hidden;
 }
 
@@ -3104,12 +3190,12 @@ td small {
 
 .month-bar.in i,
 .month-key.in {
-  background: var(--success);
+  background: var(--color-data-categorical-green);
 }
 
 .month-bar.out i,
 .month-key.out {
-  background: var(--control-border);
+  background: var(--color-data-neutral);
 }
 
 .month-key {
@@ -3141,12 +3227,18 @@ td small {
 }
 
 .month-value {
-  font-size: 12px;
+  font-size: var(--text-supporting-size);
+  font-weight: var(--text-supporting-weight);
+  line-height: var(--text-supporting-leading);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
 .month-trend tr.selected th button {
-  font-weight: 700;
+  color: var(--color-text-accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  font-weight: var(--font-weight-semibold);
 }
 
 @media (max-width: 960px) {
@@ -3225,8 +3317,9 @@ td small {
   gap: 12px;
   margin-top: 16px;
   padding: 14px 16px;
-  background: var(--success-bg);
-  border: 1px solid var(--border);
+  background: var(--color-success-muted);
+  color: var(--color-on-success-muted);
+  border: thin solid var(--color-border-success);
   border-radius: var(--radius-control);
   font-size: 14px;
 }
@@ -3284,7 +3377,7 @@ td small {
 
 .sheets-copy-error {
   margin: 0 0 12px;
-  color: var(--error);
+  color: var(--color-text-error);
 }
 
 .collaboration-item {
@@ -3400,7 +3493,9 @@ td small {
 
 .booking-sheet > header h2,
 .studio-confirm h2 {
-  font-size: 1.375rem;
+  font-size: var(--text-heading-2-size);
+  line-height: var(--text-heading-2-leading);
+  font-weight: var(--text-heading-2-weight);
 }
 
 .booking-sheet small,
@@ -3417,8 +3512,14 @@ td small {
   border: none;
 }
 
-.booking-sheet .field input {
-  font-size: 1rem;
+.booking-sheet .button.secondary:not(:hover, :active) {
+  background: var(--color-neutral);
+  border-color: var(--color-border-control);
+}
+
+.booking-sheet .button:not(.secondary, :hover, :active) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 .invoice-balance {
@@ -3426,7 +3527,9 @@ td small {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   gap: .375rem 1rem;
-  font-size: 1rem;
+  font-size: var(--text-large-size);
+  line-height: var(--text-large-leading);
+  font-weight: var(--text-large-weight);
   margin-block: .5rem;
 }
 
@@ -3439,7 +3542,15 @@ td small {
 
 .invoice-balance dd:last-child {
   font-size: 1.375rem;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
+}
+
+.invoice-balance dt {
+  color: var(--color-text-secondary);
+}
+
+.booking-sheet [role="status"]:not(.studio-warning-note) {
+  color: var(--color-text-success);
 }
 
 .schedule-check {
@@ -3477,6 +3588,55 @@ td small {
 
 .schedule-check details {
   overflow: auto;
+  container-type: inline-size;
+}
+
+.schedule-check details > p {
+  color: var(--color-text-info);
+  font-weight: var(--text-body-weight);
+}
+
+.schedule-check .astryx-calendar {
+  --size-element-md: min(2.75rem, calc((100cqi - .75rem) / 7));
+  --size-element-sm: calc(var(--size-element-md) - .25rem);
+  display: block;
+  padding-inline: .375rem;
+  max-width: 20rem;
+  margin-inline: auto;
+}
+
+.schedule-check .astryx-calendar-day {
+  font-size: var(--text-body-size);
+}
+
+.schedule-check .astryx-calendar-day[aria-current="date"] {
+  border: thin solid var(--color-border-emphasized);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.schedule-check .astryx-calendar-day[data-selected] {
+  background-color: var(--color-accent-muted);
+  color: var(--color-text-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: .125rem;
+  text-underline-offset: .2em;
+}
+
+.schedule-check .astryx-calendar-day:focus-visible {
+  outline: .125rem solid var(--focus-outline-color);
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  .schedule-check .astryx-calendar-day[data-selected] {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  .schedule-check .astryx-calendar-day:focus-visible {
+    outline-color: CanvasText;
+  }
 }
 
 .schedule-check details > section {
@@ -3484,7 +3644,9 @@ td small {
 }
 
 .cancel-schedule {
-  background: var(--surface);
+  background: var(--color-info-muted);
+  color: var(--color-on-info-muted);
+  border: thin solid var(--color-border-info);
   border-radius: var(--radius-control);
   padding: 1rem;
   font-variant-numeric: tabular-nums;
