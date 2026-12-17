@@ -665,7 +665,7 @@
 }
 
 .device-panel-heading svg {
-  color: #4a2a20;
+  color: var(--text);
   margin-top: 2px;
 }
 
@@ -676,7 +676,7 @@
 
 .device-panel p,
 .device-instructions dd {
-  color: #4a2a20;
+  color: var(--text);
 }
 
 .panel.device-panel > p {
@@ -706,7 +706,7 @@
 }
 
 .device-preview {
-  background: #f3f1ea;
+  background: var(--studio-ground);
   padding: 10px 12px;
 }
 
@@ -724,7 +724,7 @@
 }
 
 .device-panel .device-error {
-  color: #49252f;
+  color: var(--error);
   font-weight: 700;
 }
 
