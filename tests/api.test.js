@@ -2155,6 +2155,54 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.equal(cancelled.invoices.find((i) => i.id === bill.id).paid, bill.amount);
 });
 
+test("cancelling an unpaid standalone invoice retires payment actions but keeps its client link", async () => {
+  const { today } = (await request("/studio")).data;
+  const issued = await request("/invoices", {
+    client: "TEST Standalone", description: "Makeup", amount: 500000, date: today, due: today,
+  });
+  assert.equal(issued.res.status, 201);
+  const path = "/invoices/" + issued.data.id;
+  assert.equal((await request(path + "/share", {})).res.status, 200);
+  const before = (await request("/studio")).data;
+  const invoice = before.invoices.find((i) => i.id === issued.data.id);
+  assert.equal((await request(path + "/cancel", {}, "POST", false)).res.status, 401);
+  assert.equal((await request(path + "/cancel", {})).res.status, 200);
+  assert.equal((await request(path + "/cancel", {})).res.status, 409);
+  assert.equal((await request(path + "/payment", { amount: 100 }, "PATCH")).res.status, 409);
+  assert.equal((await request(path + "/share", {})).res.status, 404);
+  const after = (await request("/studio")).data;
+  const cancelled = after.invoices.find((i) => i.id === invoice.id);
+  assert.ok(cancelled.cancelled_at);
+  assert.deepEqual(cancelled, { ...invoice, cancelled_at: cancelled.cancelled_at });
+  assert.deepEqual(after.bookings, before.bookings);
+  assert.deepEqual(after.paymentHistory, before.paymentHistory);
+  const shared = (await request("/invoice/" + invoice.token, undefined, "GET", false)).data.invoice;
+  assert.equal(shared.cancelled_at, cancelled.cancelled_at);
+  assert.equal(shared.bank_details, null);
+  assert.equal(shared.amount, invoice.amount);
+});
+
+test("standalone cancellation blocks active payments and preserves corrected entries", async () => {
+  const { today } = (await request("/studio")).data;
+  for (const paid of [100000, 500000]) {
+    const issued = await request("/invoices", {
+      client: "TEST Payment", description: "Makeup", amount: 500000, paid, date: today, due: today,
+    });
+    assert.equal(issued.res.status, 201);
+    const id = issued.data.id;
+    const cancel = () => request("/invoices/" + id + "/cancel", {});
+    assert.equal((await cancel()).res.status, 409);
+    const studio = (await request("/studio")).data;
+    assert.equal(studio.invoices.find((i) => i.id === id).paid, paid);
+    const payment = studio.payments.find((p) => p.invoice_id === id);
+    assert.equal(payment.amount, paid);
+    assert.equal((await request("/payments/" + payment.id + "/void", { reason: "TEST correction" })).res.status, 200);
+    assert.equal((await cancel()).res.status, 200);
+    const after = (await request("/studio")).data;
+    assert.equal(after.paymentHistory.find((p) => p.id === payment.id).void_reason, "TEST correction");
+  }
+});
+
 test("cancelling a collaboration keeps the schedule unless explicitly released and retires payment actions", async () => {
   const { data: before } = await request("/studio");
   const service = before.services.find((item) => item.active && item.duration <= 120);

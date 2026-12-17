@@ -7,7 +7,7 @@ import { tomorrowJobs } from "../shared/studio-reminder-schedule.js";
 import { calendarDetails } from "../shared/booking-calendar.js";
 import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, Logo, Button, Field, MoneyField, Badge, Empty, fromTrigger, Modal } from "./ui-shared.jsx";
 import { BookingModal, BookingLocationFields } from "./booking.jsx";
-import { CancelCollaborationDialog, CollaborationFields, CollaborationSchedule, collaborationPayload, emptyCollaboration } from "./collaboration.jsx";
+import { CollaborationFields, CollaborationSchedule, collaborationPayload, emptyCollaboration } from "./collaboration.jsx";
 import { InvoicePaper, InvoicePaymentHistory, invoiceCancellationNotice } from "./invoice-paper.jsx";
 import StudioAppSettings from "./studio-app-settings.jsx";
 import { StudioMonthCalendar, GoogleCalendarSync } from "./studio-calendar.jsx";
@@ -2465,7 +2465,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         <h1 ref={heading} tabIndex={-1}>Invoice details.</h1>
         <p>{i.client} · {i.id}</p>
       </div>
-      {i.collaboration && <>
+      {!i.booking_id && <>
         <div className="button-row" role="group" aria-label="Invoice actions">
           <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>
           {isOwner && !cancelled && <button type="button" className="text-button" disabled={busy || hasPayments}
@@ -2475,9 +2475,9 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         {isOwner && !cancelled && hasPayments && <p className="small-copy muted" id="invoice-payment-lock">
           You can’t cancel an invoice with a recorded payment.
         </p>}
-        {confirmCancel && !cancelled && <CancelCollaborationDialog invoice={i} currency={s.currency} hasPayments={hasPayments}
+        {isOwner && confirmCancel && !cancelled && <CancelInvoiceDialog invoice={i} currency={s.currency} hasPayments={hasPayments}
           action={action} onClose={() => setConfirmCancel(false)} />}
-        <CollaborationSchedule invoice={i} action={action} />
+        {i.collaboration && <CollaborationSchedule invoice={i} action={action} />}
       </>}
       {i.booking_id && <Button type="button" secondary onClick={fromTrigger(() => onEditBooking(i.booking_id))}>Edit booking</Button>}
       <section className="panel padded owner-invoice-summary" aria-label="Invoice summary">
@@ -2499,7 +2499,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         {error && <p className="error" role="alert">{error}</p>}
         {confirmNote && <p className="studio-warning-note" role="status">{confirmNote}</p>}
       </section>
-      {!i.collaboration && <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>}
+      {i.booking_id && <Button secondary onClick={() => setPreview(true)}>Preview client invoice</Button>}
       <InvoicePaymentHistory
         currency={s.currency}
         payments={payments}
@@ -2578,6 +2578,41 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     </section>
   );
 }
+function CancelInvoiceDialog({ invoice, currency, hasPayments, action, onClose }) {
+  const [releaseSchedule, setReleaseSchedule] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { shoot, posting_date: posting } = invoice;
+  async function cancel() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (await action("/invoices/" + invoice.id + "/cancel", invoice.collaboration ? { releaseSchedule } : {}, "POST",
+        "Invoice cancelled", setError)) onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <Modal title="Cancel invoice?" pending={busy} onClose={busy ? () => {} : onClose}>
+    <div className="status-dialog-body">
+      <p className="status-dialog-summary">{invoice.client} · {invoice.id} · {money(invoice.amount, currency)}</p>
+      <p>The invoice will stay in Studio. The client link will show “Cancelled” without payment instructions. You can’t undo this.</p>
+      {(shoot || posting) && <label className="checkbox-field">
+        <input type="checkbox" checked={releaseSchedule} disabled={busy} onChange={(e) => setReleaseSchedule(e.target.checked)} />
+        <span>
+          {shoot && <>Release the shoot on {dateLabel(shoot.date)} at {shoot.start}</>}
+          {posting && <>{shoot ? " and remove" : "Remove"} the posting deadline on {dateLabel(posting)}</>}
+        </span>
+      </label>}
+      {(error || hasPayments) && <p className="error" role="alert">{error || "A payment was recorded. This invoice can’t be cancelled."}</p>}
+      <div className="button-row">
+        <Button secondary disabled={busy} onClick={onClose}>Keep invoice</Button>
+        <Button disabled={busy || hasPayments} onClick={cancel}>{busy ? "Cancelling…" : "Cancel invoice"}</Button>
+      </div>
+    </div>
+  </Modal>;
+}
+
 function CorrectPaymentDialog({ payment, currency, cancelled, action, onClose, onSaved }) {
   const [reason, setReason] = useState(""),
     [error, setError] = useState(""),

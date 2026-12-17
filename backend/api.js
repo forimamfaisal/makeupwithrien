@@ -1051,13 +1051,13 @@ export function createApp({
     const result = await db.prepare(`
       UPDATE invoices SET cancelled_at=CURRENT_TIMESTAMP
         ${releaseSchedule ? ", shoot_date=NULL, shoot_time=NULL, shoot_duration=NULL, posting_date=NULL" : ""}
-      WHERE id=? AND collaboration IS NOT NULL AND booking_id IS NULL AND cancelled_at IS NULL AND paid=0
+      WHERE id=? AND booking_id IS NULL AND cancelled_at IS NULL AND paid=0
         AND NOT EXISTS (SELECT 1 FROM payments WHERE invoice_id=invoices.id AND voided_at IS NULL)
     `).run(req.params.id);
     if (!result.meta.changes) {
-      const invoice = await db.prepare("SELECT cancelled_at FROM invoices WHERE id=? AND collaboration IS NOT NULL AND booking_id IS NULL")
+      const invoice = await db.prepare("SELECT cancelled_at FROM invoices WHERE id=? AND booking_id IS NULL")
         .get(req.params.id);
-      if (!invoice) throw error(404, "Collaboration invoice not found.");
+      if (!invoice) throw error(404, "Standalone invoice not found.");
       if (invoice.cancelled_at) throw error(409, "This invoice has already been cancelled.");
       throw error(409, "A payment has been recorded. Refresh Studio to review the invoice.");
     }
