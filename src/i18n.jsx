@@ -351,6 +351,8 @@ const id = {
   "No other times are available on this date.": "Tidak ada jam lain yang tersedia pada tanggal ini.",
   "Contact studio": "Hubungi studio",
   "Close dialog": "Tutup dialog",
+  "Full screen": "Layar penuh",
+  "Show photo": "Tampilkan foto",
   "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":
     "Pilih “Simpan sebagai PDF” pada menu cetak atau berbagi browser. Matikan “Header dan footer” agar tautan pribadi tagihan tidak ikut dicetak. Siapa pun yang memiliki tautan dapat melihat tagihan ini.",
 };

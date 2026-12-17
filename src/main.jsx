@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
+import { ArrowUpRight, ChevronDown, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
@@ -425,10 +425,9 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                   item.price < lowest.price ? item : lowest,
                 );
                 const quotes = Object.hasOwn(guideQuotes, key) ? guideQuotes[key] : [];
-                const stockDescriptionIds = new Set(variants.filter((variant) => rienCatalog.some((item) =>
+                const allStock = quotes.length > 0 && variants.every((variant) => rienCatalog.some((item) =>
                   item.category === key && item.name === variant.name && item.description === variant.description,
-                )).map((item) => item.id));
-                const allStock = quotes.length > 0 && stockDescriptionIds.size === variants.length;
+                ));
                 const exclusions = allStock ? t(packageExclusions[key === "The Bride" ? "bridal" : "standard"]) : null;
                 const cover = serviceGuideCovers.get(key);
                 return (
@@ -456,8 +455,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                     <div className="service-content">
                       <ul className="service-variants">
                         {variants.map((item) => {
-                          const showDescription = item.id === service.id || !stockDescriptionIds.has(item.id);
-                          const description = showDescription ? t(item.description) : null;
+                          const description = t(item.description);
                           const rowDescription = description && exclusions ? description.replace(` ${exclusions} `, " ") : description;
                           return (
                             <li key={item.id}>
@@ -476,7 +474,12 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                                   Check dates
                                 </button>
                               </div>
-                              {rowDescription && <p className="service-variant-description">{rowDescription}</p>}
+                              {rowDescription && <details className="package-detail">
+                                <summary>
+                                  {t("Package details")}<ChevronDown size={16} aria-hidden="true" />
+                                </summary>
+                                <p className="service-variant-description">{rowDescription}</p>
+                              </details>}
                             </li>
                           );
                         })}

@@ -1043,6 +1043,10 @@ test("desktop portrait dragging tracks the mouse and snaps after release without
   assert.equal(await rail.getAttribute("data-clicked"), null);
   await page.mouse.click(x, y);
   assert.equal(await rail.getAttribute("data-clicked"), "true");
+  const viewer = page.getByRole("dialog", { name: "Full screen" });
+  await viewer.waitFor();
+  await page.keyboard.press("Escape");
+  await viewer.waitFor({ state: "detached" });
   await saveShot(page, "desktop-portrait-after-mouse-drag");
 
   await rail.evaluate((node) => { node.scrollLeft = 0; });
@@ -1448,11 +1452,100 @@ test("browser booking and Studio regressions", {
       assert.ok(await page.locator(".portrait-rail").isVisible());
       assert.equal(await page.locator(".pricelist-card a[download]").count(), 4);
       assert.equal(await page.locator(".service-card").count(), 0);
-      assert.equal(await page.locator(".package-gallery button, .gallery-price").count(), 0);
+      assert.equal(await page.locator(".package-gallery button.gallery-book, .gallery-price").count(), 0);
+      assert.equal(await page.locator(".package-gallery .portrait-open").count(), 4);
       assert.equal(await page.locator(".package-gallery a").count(), 4);
       await page.unroute(base + "/api/public");
       await page.getByRole("button", { name: "Try again" }).click();
       await page.locator(".service-card").first().waitFor();
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("phone look counter follows the rail and full-screen photos return to the selected look", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base);
+      const hero = page.locator(".client-app .bridal-hero-photo");
+      assert.ok(await hero.evaluate((el) => {
+        const mask = getComputedStyle(el, "::after");
+        return mask.backdropFilter.includes("blur") && parseFloat(mask.height) < el.clientHeight / 2 &&
+          getComputedStyle(el.querySelector("img")).filter === "none";
+      }));
+      const counter = page.locator(".look-position output");
+      const gallery = page.locator(".package-gallery");
+      assert.equal(await counter.innerText(), "1 / 4");
+      await gallery.evaluate((el) => el.scrollTo({ left: el.scrollWidth, behavior: "instant" }));
+      await counter.filter({ hasText: "4 / 4" }).waitFor();
+      await page.getByRole("button", { name: "Tampilkan foto: The Graduate" }).tap();
+      await counter.filter({ hasText: "2 / 4" }).waitFor();
+      await gallery.locator(".portrait-open").nth(1).tap();
+      const viewer = page.getByRole("dialog", { name: "Layar penuh" });
+      await viewer.getByText("The Graduate").waitFor();
+      assert.equal(await viewer.locator("img").evaluate((el) => getComputedStyle(el).filter), "none");
+      await page.keyboard.press("ArrowRight");
+      await viewer.getByText("The Guest").waitFor();
+      const next = viewer.getByRole("button", { name: "Potret berikutnya" });
+      await next.click();
+      await viewer.getByText("The Moments").waitFor();
+      assert.ok(await next.isDisabled());
+      assert.ok(await next.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("ArrowLeft");
+      await viewer.getByText("The Guest").waitFor();
+      assert.equal(await counter.textContent(), "2 / 4");
+      await page.keyboard.press("Escape");
+      await counter.filter({ hasText: "3 / 4" }).waitFor();
+      await gallery.locator(".portrait-open:focus").waitFor();
+      assert.ok(await gallery.locator(".portrait-open").nth(2).evaluate((el) => el === document.activeElement));
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("tablet photo viewer returns to the selected row of the package grid", async () => {
+    const page = await newPage(820, { viewport: { width: 820, height: 600 } });
+    try {
+      await page.goto(base + "/?lang=en");
+      const photos = page.locator(".package-gallery .portrait-open");
+      await photos.first().evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
+      assert.ok((await photos.nth(2).boundingBox()).y >= 600);
+      await photos.first().click();
+      const viewer = page.getByRole("dialog", { name: "Full screen" });
+      await viewer.waitFor();
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      await viewer.getByText("The Guest").waitFor();
+      await page.keyboard.press("Escape");
+      await photos.nth(2).and(page.locator(":focus")).waitFor();
+      const box = await photos.nth(2).boundingBox();
+      assert.ok(box.y >= 0 && box.y + box.height <= 600);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  await t.test("phone package comparisons leave prices, durations and booking actions visible", async () => {
+    const page = await newPage(390);
+    try {
+      await page.goto(base);
+      const card = page.locator(".service-card").first();
+      const rows = card.locator(".service-variants li");
+      await rows.first().waitFor();
+      assert.equal(await rows.count(), 2);
+      for (const row of await rows.all()) {
+        assert.ok(await row.locator(".service-variant-description").isHidden());
+        await row.getByText("Rincian paket").tap();
+      }
+      for (const row of await rows.all()) {
+        assert.ok(await row.locator(".service-variant-description").isVisible());
+        assert.match(await row.locator(".service-variant-summary").innerText(), /Rp.*[\s\S]+jam/);
+        assert.ok(await row.locator(".service-variant-book").isVisible());
+      }
+      await rows.first().getByText("Rincian paket").tap();
+      assert.ok(await rows.last().locator(".service-variant-description").isVisible());
+      await rows.last().locator(".service-variant-book").tap();
+      await page.getByRole("dialog").waitFor();
     } finally {
       await page.context().close();
     }
@@ -1488,6 +1581,17 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.getElementById("portrait-rail").scrollLeft > 0);
       await previous.waitFor({ state: "visible" });
       await page.waitForFunction(() => !document.querySelector('[aria-label="Previous portrait"]').disabled);
+      const second = rail.locator(".portrait-open").nth(1);
+      await second.scrollIntoViewIfNeeded();
+      const railPosition = () => rail.evaluate((list) => [list.scrollLeft, window.scrollY]);
+      const initial = await railPosition();
+      await second.tap();
+      const viewer = page.getByRole("dialog", { name: "Full screen" });
+      await viewer.getByText("Soft definition").waitFor();
+      await viewer.getByRole("button", { name: "Close dialog" }).tap();
+      await rail.locator(".portrait-open:focus").waitFor();
+      assert.deepEqual(await railPosition(), initial);
+      assert.ok(await second.evaluate((el) => el === document.activeElement));
       assert.equal(await rail.locator("img").first().evaluate((image) => getComputedStyle(image).transitionDuration), "0s");
       await rail.evaluate((list) => list.scrollTo({ left: list.scrollWidth, behavior: "instant" }));
       await page.waitForFunction(() => document.querySelector('[aria-label="Next portrait"]').disabled);
@@ -2301,6 +2405,7 @@ test("browser booking and Studio regressions", {
       const card = page.locator(".service-card").filter({ has: heading });
       assert.equal(await card.locator(".service-variants li").count(), 4);
       const custom = card.locator(".service-variants li").filter({ hasText: "Custom copy" });
+      await custom.locator("summary").click();
       assert.match(await custom.innerText(), /Makeup only[\s\S]*Custom copy/);
       await card.getByRole("button", { name: `Check dates for ${title}` }).click();
       await page.getByLabel("Choose your package").waitFor();
@@ -2327,17 +2432,19 @@ test("browser booking and Studio regressions", {
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Guest", exact: true }) });
       const inclusion = "Hairdo or hijabdo is included and provided by a professional stylist.";
       const rows = card.locator(".service-variants li");
-      const description = card.getByText(inclusion, { exact: false });
-      await description.waitFor();
-      const stylingRow = rows.filter({ hasText: inclusion });
+      const stylingRow = rows.filter({ hasText: inclusion }).filter({ hasNotText: "Retouch" });
       assert.equal(await stylingRow.count(), 1);
+      await stylingRow.locator("summary").click();
+      await stylingRow.getByText(inclusion, { exact: false }).waitFor();
       assert.match(await stylingRow.innerText(), /^Makeup \+ Hairdo \/ Hijabdo\s/);
+      await rows.first().locator("summary").click();
       assert.doesNotMatch(await rows.first().innerText(), /Hairdo or hijabdo is included/);
       const exclusions = "Accessories, attire, melati and soft lenses are not included.";
       assert.ok(await card.locator(".service-quotes").getByText(exclusions, { exact: true }).isVisible());
       assert.equal(await card.getByText(exclusions).count(), 1);
       const customRow = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "Custom makeup", exact: true }) })
         .locator(".service-variants li").filter({ hasText: "Afternoon sessions include a skin consultation." });
+      await customRow.locator("summary").click();
       assert.match(await customRow.innerText(), /^Afternoon\s/);
       await card.getByRole("button", { name: "Check dates for The Guest" }).click();
       const dialog = page.getByRole("dialog");
@@ -2365,12 +2472,16 @@ test("browser booking and Studio regressions", {
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Bride", exact: true }) });
       const exclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
       await page.goto(base + "/?lang=en");
+      await card.locator("summary").first().click();
       await card.getByText(customCopy, { exact: true }).waitFor();
-      assert.equal(await card.getByText(exclusions).count(), 0);
+      assert.equal(await card.locator(".service-variants li").first().getByText(exclusions).count(), 0);
+      assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
       edited = bride[1];
       await page.reload();
+      await card.locator("summary").first().click();
       await card.locator(".service-variant-description").filter({ hasText: exclusions }).waitFor();
       const retouch = card.getByRole("listitem").filter({ hasText: "With Retouch (max 3 hours)" });
+      await retouch.locator("summary").click();
       assert.ok(await retouch.getByText(customCopy, { exact: true }).isVisible());
       assert.equal(await retouch.getByText(exclusions).count(), 0);
       assert.equal(await card.locator(".service-quotes").getByText(exclusions).count(), 0);
