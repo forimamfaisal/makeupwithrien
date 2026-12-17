@@ -2443,9 +2443,14 @@ function InvoiceBalance({ invoice, currency }) {
   </dl>;
 }
 
-function PaymentForm({ invoice: i, settings: s, action, paymentForm, busy, setBusy, setError, onRecorded }) {
+function usePaymentDraft(timezone) {
   const [payment, setPayment] = useState("");
-  const [paymentDate, setPaymentDate] = useState(() => todayAtStudio(s.timezone));
+  const [paymentDate, setPaymentDate] = useState(() => todayAtStudio(timezone));
+  return { payment, setPayment, paymentDate, setPaymentDate };
+}
+
+function PaymentForm({ invoice: i, settings: s, action, paymentForm, draft, busy, setBusy, setError, onRecorded }) {
+  const { payment, setPayment, paymentDate, setPaymentDate } = draft;
   async function pay(e) {
     e.preventDefault();
     if (busy) return;
@@ -2484,6 +2489,7 @@ function PaymentForm({ invoice: i, settings: s, action, paymentForm, busy, setBu
 }
 
 function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onOpen }) {
+  const draft = usePaymentDraft(settings.timezone);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState(null);
@@ -2514,7 +2520,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
         {receipt && <p role="status" className={receipt.note ? "studio-warning-note" : undefined}>
           {receipt.note || "Payment recorded."}
         </p>}
-        {showForm && <PaymentForm invoice={invoice} settings={settings} action={action}
+        {showForm && <PaymentForm invoice={invoice} settings={settings} action={action} draft={draft}
           busy={busy} setBusy={setBusy} setError={setError} onRecorded={(note, expectedPaid) => {
             setReceipt({ note, expectedPaid });
             setRecording(false);
@@ -2535,6 +2541,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
 }
 
 function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking, recordPayment, isOwner }) {
+  const draft = usePaymentDraft(s.timezone);
   const [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
     [thanks, setThanks] = useState(false),
@@ -2593,7 +2600,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
         {i.cancelled_at ? <p>The client link shows this invoice as cancelled. No payment is due.</p>
           : cancelled ? <p>{invoiceCancellationNotice}</p> : <InvoiceBalance invoice={i} currency={s.currency} />}
         {!cancelled && i.paid < i.amount && (
-          <PaymentForm invoice={i} settings={s} action={action} paymentForm={paymentForm}
+          <PaymentForm invoice={i} settings={s} action={action} paymentForm={paymentForm} draft={draft}
             busy={busy} setBusy={setBusy} setError={setError} onRecorded={(note) => {
               setThanks(true);
               setConfirmNote(note);

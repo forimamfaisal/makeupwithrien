@@ -288,6 +288,10 @@ test("Studio offers installation help and per-device notification controls", {
   const draftDate = addDays(today, -1);
   await payment.fill("50000");
   await paymentDate.fill(draftDate);
+  await page.getByRole("button", { name: "Preview client invoice" }).click();
+  await page.getByRole("button", { name: "Back to invoice details" }).click();
+  assert.equal(await payment.inputValue(), "50.000");
+  assert.equal(await paymentDate.inputValue(), draftDate);
   await deliver();
   assert.equal(await payment.inputValue(), "50.000");
   assert.equal(await paymentDate.inputValue(), draftDate);
