@@ -760,6 +760,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
 function StudioLogin({ auth, onLogin, navigate, name }) {
   const tester = new URLSearchParams(location.search).get("tester") === "1";
   const signingIn = tester || auth.configured;
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState(""),
     [setupKey, setSetupKey] = useState(""),
     [confirm, setConfirm] = useState(""),
@@ -835,17 +836,30 @@ function StudioLogin({ auth, onLogin, navigate, name }) {
                 required
               />
             )}
-            <Field
-              label={signingIn ? "Studio password" : "Create a studio password"}
-              type="password"
-              autoComplete={signingIn ? "current-password" : "new-password"}
-              enterKeyHint={signingIn ? "go" : "next"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
-              maxLength={200}
-              required
-            />
+            <section className={signingIn ? "login-password" : undefined}>
+              <Field
+                id="studio-password"
+                label={signingIn ? "Studio password" : "Create a studio password"}
+                type={signingIn && showPassword ? "text" : "password"}
+                autoComplete={signingIn ? "current-password" : "new-password"}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint={signingIn ? "go" : "next"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={8}
+                maxLength={200}
+                required
+              />
+              {signingIn && (
+                <button type="button" aria-controls="studio-password"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword(!showPassword)}>
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              )}
+            </section>
             {!signingIn && (
               <Field
                 label="Confirm your password"
@@ -1987,9 +2001,9 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
   return (
     <section className="panel">
       <div className="calendar-view-bar">
-        <div className="filter-row compact" role="group" aria-label="Bookings view">
+        <div className="booking-switch" role="group" aria-label="Bookings view">
           {["List", "Month"].map((option) => (
-            <button key={option} type="button" className={"filter " + (view === option ? "active" : "")}
+            <button key={option} type="button"
               aria-pressed={view === option} onClick={() => setView(option)}>
               {option}
             </button>
@@ -3067,6 +3081,7 @@ function ExpenseForm({ today, currency, onClose, onSave, initial = {} }) {
   return (
     <Modal title="Keep the little costs in view." onClose={onClose}>
       <form
+        className="expense-form"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);

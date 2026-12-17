@@ -78,6 +78,27 @@
   font-weight: 500;
 }
 
+.login-password {
+  position: relative;
+}
+
+.login-password input {
+  padding-right: 5rem;
+}
+
+.login-password button {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .login-footnote {
   font-size: 12px;
   line-height: 1.6;
@@ -1197,8 +1218,51 @@
 
 /* Toolbars, search, and tables */
 .calendar-view-bar {
-  padding: 12px 24px;
+  padding-inline: 24px;
   border-bottom: 1px solid var(--border);
+}
+
+.booking-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(5rem, 1fr));
+  width: fit-content;
+  position: relative;
+}
+
+.booking-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.booking-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.booking-switch::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 50%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.booking-switch:has(button:last-child[aria-pressed="true"])::after {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .booking-switch::after {
+    transition: transform var(--motion-menu) var(--ease-out);
+  }
 }
 
 .studio-month {
@@ -1525,7 +1589,7 @@
 }
 
 @media (max-width: 600px) {
-  .calendar-view-bar { padding: 8px 12px; }
+  .calendar-view-bar { padding-inline: 12px; }
   .studio-month-main { padding: 10px 8px; }
   .calendar-day { min-height: 44px; padding: 2px; gap: 0; }
   .calendar-day-top { gap: 0; }
@@ -3002,6 +3066,31 @@ td small {
   .settings-grid .field select,
   .settings-grid .field input[type="time"] {
     font-size: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .studio-app .modal:has(.expense-form) {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
+    border-radius: var(--radius) var(--radius) 0 0;
+    border: 0;
+    --modal-padding: 20px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .modal:has(.expense-form) .modal-head { padding-block: 16px; }
+  .modal:has(.expense-form) .modal-head h2 { font-size: 19px; }
+  .expense-form .button.full { margin-top: 4px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      :root[data-input="pointer"] .studio-app .modal[open]:has(.expense-form) {
+        transform: translateY(20px);
+      }
+    }
   }
 }
 

@@ -4317,6 +4317,65 @@ test("Today records a deposit, prepares the updated invoice draft and keeps the 
     node.offsetWidth >= 44 && node.offsetHeight >= 44));
 });
 
+test("Studio can reveal a sign-in password, switch booking views and save an expense across widths", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password, publicData: { today } } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const phone = { width: 390, height: 844 };
+  const page = await browser.newPage({ viewport: phone, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  assert.ok((await page.request.post(base + "/api/logout", { data: {} })).ok());
+  await page.goto(base + "/studio?section=bookings");
+  const input = page.getByLabel("Studio password");
+  await input.fill("Sample only");
+  assert.equal(await input.getAttribute("type"), "password");
+  await saveShot(page, "studio-password");
+  await page.getByRole("button", { name: "Show password" }).tap();
+  assert.equal(await input.getAttribute("type"), "text");
+  assert.equal(await input.inputValue(), "Sample only");
+  await page.getByRole("button", { name: "Hide password" }).press("Enter");
+  assert.equal(await input.getAttribute("type"), "password");
+  await input.fill(password);
+  await page.getByRole("button", { name: "Open my studio" }).tap();
+
+  const views = page.getByRole("group", { name: "Bookings view" });
+  const indicator = () => views.evaluate((node) => getComputedStyle(node, "::after").transform);
+  const listPosition = await indicator();
+  const month = views.getByRole("button", { name: "Month" });
+  await month.tap();
+  assert.equal(await month.getAttribute("aria-pressed"), "true");
+  assert.notEqual(await indicator(), listPosition);
+  await saveShot(page, "studio-bookings-month");
+  await views.getByRole("button", { name: "List" }).tap();
+  assert.equal(await indicator(), listPosition);
+
+  await tapSection(page, "Income");
+  await page.getByRole("button", { name: "Add expense" }).tap();
+  const dialog = page.getByRole("dialog", { name: "Keep the little costs in view." });
+  await dialog.getByLabel("What was this for?").fill("Foundation restock");
+  await dialog.getByLabel("Category").selectOption("Products");
+  await dialog.getByLabel("Amount (IDR)").fill("185000");
+  assert.equal(await dialog.getByLabel("Expense date").inputValue(), today);
+  await dialog.getByLabel("Amount (IDR)").blur();
+  const sheet = await dialog.boundingBox();
+  assert.equal(sheet.width, phone.width);
+  assert.ok(Math.abs(sheet.y + sheet.height - phone.height) <= 1);
+  await saveShot(page, "studio-expense-sheet");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const desktop = await dialog.boundingBox();
+  assert.ok(desktop.width < 1280 && Math.abs(desktop.y * 2 + desktop.height - 900) <= 1);
+  await saveShot(page, "studio-expense-desktop");
+  await page.setViewportSize(phone);
+  await dialog.getByRole("button", { name: "Record expense" }).tap();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByText("Foundation restock", { exact: true }).waitFor();
+});
+
 test("Studio income bars retain labeled amounts and month selection on a phone", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
