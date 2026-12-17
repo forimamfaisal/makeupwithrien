@@ -46,6 +46,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
         {collab && <div>
           <SectionHeading className="invoice-meta-label">Issued by</SectionHeading>
           <p className="invoice-lines"><InvoiceText value={collab.issuer || s.businessName} /></p>
+          {collab.issuerAddress && <p className="invoice-lines"><InvoiceText value={collab.issuerAddress} /></p>}
         </div>}
         {i.appointment_date && (
           <div>

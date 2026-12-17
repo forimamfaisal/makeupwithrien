@@ -1010,6 +1010,7 @@ export function createApp({
       contact: string(value.contact ?? "", "billing contact", 100, false),
       po: string(value.po ?? "", "purchase order", 80, false),
       issuer: string(value.issuer ?? "", "issuer details", 200, false),
+      issuerAddress: string(value.issuerAddress ?? "", "issuer address", 300, false),
       items, deduction,
     };
   }

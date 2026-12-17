@@ -5,7 +5,7 @@ import { Plus, Trash2 } from "./icons.jsx";
 const blankShoot = { date: "", start: "", end: "" };
 const blankItem = { description: "", amount: "" };
 export const emptyCollaboration = {
-  brand: "", campaign: "", address: "", contact: "", po: "", issuer: "",
+  brand: "", campaign: "", address: "", contact: "", po: "", issuer: "", issuerAddress: "",
   items: [{ ...blankItem, key: 0 }], deduction: null,
 };
 
@@ -48,6 +48,10 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
         <Field label="PO number" maxLength={80} {...field("po")} />
       </div>
       <Field label="Issued by"><textarea rows={2} maxLength={200} {...field("issuer")} /></Field>
+      <Field label="Issuer address (optional)">
+        <textarea rows={2} maxLength={300} autoComplete="off" {...field("issuerAddress")} />
+      </Field>
+      <p className="field-hint">Only enter an address you want to share on this invoice and its PDF.</p>
     </details>
     {items.map((item, index) => (
       <div className="collaboration-item" key={item.key}>

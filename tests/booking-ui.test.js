@@ -3881,6 +3881,9 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   await form.getByLabel("Campaign").fill("TEST Campaign");
   await form.locator("summary").click();
   await form.getByLabel("Billing address").fill("TEST address, Jakarta");
+  const issuerAddress = form.getByLabel("Issuer address");
+  assert.equal(await issuerAddress.inputValue(), "");
+  await issuerAddress.fill("Jl. Studio Contoh No. 8\nJakarta Selatan");
   await form.getByLabel("PO number").fill("TEST-PO");
   await form.getByLabel("Package and included services").fill("Makeup Only");
   await form.getByLabel("Fee (").fill("700000");
@@ -3913,6 +3916,8 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
     assert.ok(text.includes(value), text);
   assert.doesNotMatch(text, /ya kak|H-7|booking|10:00|11:30/i);
   assert.equal(await paper.locator(".invoice-item").count(), 2);
+  const issuer = paper.locator(".invoice-address > div").nth(1);
+  assert.match(await issuer.innerText(), /byriendiaa\s+Jl\. Studio Contoh No\. 8\s+Jakarta Selatan/);
   assert.equal(await page.locator(".public-invoice-actions").count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await saveShot(page, "collaboration-mobile", { fullPage: true });
