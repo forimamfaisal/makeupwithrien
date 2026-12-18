@@ -503,7 +503,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           {page === "Calendar" && (
             <section className="panel">
               <StudioMonthCalendar data={data} action={action} renderBooking={(booking) => (
-                <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
+                <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} onOpenBooking={openBooking} />
               )} />
             </section>
           )}
@@ -538,6 +538,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               <Bookings
                 selected={selectedBooking}
                 onShowAll={() => changePage("Bookings")}
+                onOpenBooking={openBooking}
                 data={data}
                 action={action}
                 invoiceFromBooking={invoiceFromBooking}
@@ -1665,7 +1666,7 @@ function DeleteBookingDialog({ booking, settings, details, busy, error, onClose,
     </Modal>
   );
 }
-function BookingList({ rows, data, action, invoiceFromBooking, empty, focused = false }) {
+function BookingList({ rows, data, action, invoiceFromBooking, onOpenBooking, empty, focused = false }) {
   const list = useRef(null);
   const [focusCandidates, setFocusCandidates] = useState(null);
   function focusAfterStatus(id) {
@@ -1685,13 +1686,13 @@ function BookingList({ rows, data, action, invoiceFromBooking, empty, focused = 
   return (
     <div className="booking-list" ref={list}>
       {rows.map((booking) => (
-        <BookingCard key={booking.id} booking={booking} data={data} action={action} focused={focused}
+        <BookingCard key={booking.id} booking={booking} data={data} action={action} focused={focused} onOpenBooking={onOpenBooking}
           invoiceFromBooking={invoiceFromBooking} onStatusSaved={focusAfterStatus} />
       ))}
     </div>
   );
 }
-function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved, focused }) {
+function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved, onOpenBooking, focused }) {
   const [editing, setEditing] = useState(false);
   const [confirmationTransport, setConfirmationTransport] = useState("0");
   const [statusDialog, setStatusDialog] = useState(false);
@@ -1699,10 +1700,14 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
+  const [correction, setCorrection] = useState(null);
   const inFlight = useRef(false);
   const invoice = data.invoices.find((i) => i.booking_id === b.id),
     paid = invoice?.paid || b.deletedInvoice?.paid || 0,
     total = invoice?.amount ?? b.price + (b.transport_fee ?? 0);
+  const deletedPayments = b.deletedInvoice
+    ? (data.paymentHistory || data.payments).filter((p) => p.invoice_id === b.deletedInvoice.id)
+    : [];
   const confirmed = b.status === "confirmed";
   const active = b.status === "pending" || confirmed;
   const canDelete = Object.hasOwn(data, "calendarPath");
@@ -1831,6 +1836,11 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             </a>
           </p>
         )}
+        {focused && <InvoicePaymentHistory currency={data.settings.currency} payments={deletedPayments}
+          onVoid={(p, opener) => {
+            opener.focus({ preventScroll: true });
+            setCorrection(p);
+          }} />}
       </div>
       <div className="booking-actions">
         <div className="booking-payment">
@@ -1854,6 +1864,9 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             </Button>
           )}
           {reminderNext && reminder}
+          {!focused && onOpenBooking && deletedPayments.length > 0 && <BookingUtilityGroup label="Payment">
+            <BookingUtilityAction icon={ReceiptText} onClick={() => onOpenBooking(b.id)}>View payment history</BookingUtilityAction>
+          </BookingUtilityGroup>}
           {invoice && (!focused || canMessageInvoice) && (
             <BookingUtilityGroup label="Payment">
               {!focused && <BookingUtilityAction
@@ -1901,6 +1914,8 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
         <small className="booking-reference">{b.id}</small>
       </div>
       {editing && <BookingEditor booking={b} action={action} data={data} onClose={() => setEditing(false)} />}
+      {correction && <CorrectPaymentDialog payment={correction} currency={data.settings.currency} action={action} deletedInvoice
+        onClose={() => setCorrection(null)} onSaved={() => setCorrection(null)} />}
       {active && cancelDialog && <CancelBookingDialog booking={b} settings={data.settings} paid={paid}
         busy={busy} error={statusError} onClose={() => setCancelDialog(false)} onConfirm={() => updateStatus("cancelled")} />}
       {deleteDialog && <DeleteBookingDialog booking={b} settings={data.settings} details={deleteDialog}
@@ -1982,7 +1997,7 @@ function BookingCalendar({ path, action }) {
   );
 }
 
-function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
+function Bookings({ data, action, invoiceFromBooking, selected, onShowAll, onOpenBooking }) {
   const [view, setView] = useState("List");
   const [filter, setFilter] = useState("All"),
     [search, setSearch] = useState("");
@@ -2025,7 +2040,7 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
       </div>
       {view === "Month" ? (
         <StudioMonthCalendar data={data} action={action} renderBooking={(booking) => (
-          <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
+          <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} onOpenBooking={onOpenBooking} />
         )} />
       ) : (
         <>
@@ -2065,6 +2080,7 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
             data={data}
             action={action}
             invoiceFromBooking={invoiceFromBooking}
+            onOpenBooking={onOpenBooking}
             empty={
               <Empty
                 title="No appointments here just yet."
@@ -2823,10 +2839,14 @@ function CancelInvoiceDialog({ invoice, currency, hasPayments, action, onClose }
   </Dialog>;
 }
 
-function CorrectPaymentDialog({ payment, currency, cancelled, action, onClose, onSaved }) {
+function CorrectPaymentDialog({ payment, currency, cancelled, deletedInvoice, action, onClose, onSaved }) {
   const [reason, setReason] = useState(""),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [replace, setReplace] = useState(Boolean(deletedInvoice)),
+    [amount, setAmount] = useState(payment.amount),
+    [date, setDate] = useState(payment.date);
+  const voidOnly = cancelled || (deletedInvoice && !replace);
   return (
     <Modal title="Correct payment" onClose={busy ? () => {} : onClose} pending={busy}>
       <form className="status-dialog-body" onSubmit={async (event) => {
@@ -2839,23 +2859,43 @@ function CorrectPaymentDialog({ payment, currency, cancelled, action, onClose, o
         setBusy(true);
         setError("");
         try {
-          if (await action("/payments/" + payment.id + "/void", { reason: reason.trim() }, "POST",
-            cancelled ? "Payment entry voided." : "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
+          if (await action("/payments/" + payment.id + "/void", {
+            reason: reason.trim(),
+            ...(replace && { replacement: { amount: Number(amount), date } }),
+          }, "POST", voidOnly ? "Payment entry voided." :
+            deletedInvoice ? "Payment entry corrected." : "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
         } finally {
           setBusy(false);
         }
       }}>
-        <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
-        <p>The original entry stays in the audit history. {cancelled
-          ? "You can’t record a replacement payment after cancellation. Only void an entry that should not count as income."
-          : "After correcting it, record the right payment if needed."}</p>
+        {deletedInvoice ? <>
+          <p>Correct the recorded amount or date, or void the entry. The invoice stays deleted. This is not a refund.</p>
+          <p>The original entry stays in the audit history.</p>
+          <Field label="Payment action">
+            <select value={replace ? "correct" : "void"} onChange={(event) => setReplace(event.target.value === "correct")} disabled={busy}>
+              <option value="correct">Correct amount or date</option>
+              <option value="void">Void payment entry</option>
+            </select>
+          </Field>
+          {replace && <div className="form-grid">
+            <MoneyField label={`Corrected amount (${currency})`} currency={currency} value={amount}
+              onChange={(event) => setAmount(event.target.value)} disabled={busy} required />
+            <Field label="Corrected payment date" type="date" value={date}
+              onChange={(event) => setDate(event.target.value)} disabled={busy} required />
+          </div>}
+        </> : <>
+          <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
+          <p>The original entry stays in the audit history. {cancelled
+            ? "You can’t record a replacement payment after cancellation. Only void an entry that should not count as income."
+            : "After correcting it, record the right payment if needed."}</p>
+        </>}
         <Field label="Correction reason">
           <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={200} disabled={busy} />
         </Field>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="button-row">
           <Button secondary disabled={busy} onClick={onClose}>Keep payment</Button>
-          <Button type="submit" disabled={busy}>{cancelled ? "Void payment entry" : "Correct payment"}</Button>
+          <Button type="submit" disabled={busy}>{voidOnly ? "Void payment entry" : "Correct payment"}</Button>
         </div>
       </form>
     </Modal>

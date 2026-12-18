@@ -1239,20 +1239,38 @@ export function createApp({
   });
   app.post("/api/payments/:id/void", auth, async (req, res) => {
     const payment = await db
-      .prepare("SELECT * FROM payments WHERE id=? AND voided_at IS NULL")
+      .prepare(`SELECT p.*, i.deleted_at, i.booking_id FROM payments p
+        JOIN invoices i ON i.id=p.invoice_id WHERE p.id=? AND p.voided_at IS NULL`)
       .get(req.params.id);
     if (!payment) throw error(404, "Active payment not found.");
     const reason = string(req.body.reason, "correction reason", 200);
     if (reason.length < 4) throw error(400, "Please explain the correction.");
-    const [, voided] = await db.batch([
+    const replacement = req.body.replacement;
+    if (replacement != null && (!payment.deleted_at || !payment.booking_id))
+      throw error(409, "Only payments on a deleted booking invoice can be replaced here.");
+    const replacementAmount = replacement == null ? 0 : amount(replacement.amount);
+    if (replacement != null && !validDate(replacement.date)) throw error(400, "Choose a valid payment date.");
+    const replacementId = replacement == null ? null : "PAY-" + randomBytes(6).toString("hex");
+    const replacementRequired = "AND (? IS NULL OR EXISTS (SELECT 1 FROM payments WHERE id=?))";
+    const results = await db.batch([
+      ...(replacementId ? [db.prepare(`
+        INSERT INTO payments (id,invoice_id,amount,date)
+        SELECT ?,i.id,?,? FROM invoices i JOIN payments p ON p.invoice_id=i.id
+        WHERE p.id=? AND p.voided_at IS NULL AND i.deleted_at IS NOT NULL AND i.booking_id IS NOT NULL
+          AND i.paid-p.amount+?<=i.amount
+      `).bind(replacementId, replacementAmount, replacement.date, payment.id, replacementAmount)] : []),
       db.prepare(
-        "UPDATE invoices SET paid=paid-? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=? AND voided_at IS NULL)",
-      ).bind(payment.amount, payment.invoice_id, payment.id),
+        `UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS
+          (SELECT 1 FROM payments WHERE id=? AND voided_at IS NULL) ${replacementRequired}`,
+      ).bind(replacementAmount - payment.amount, payment.invoice_id, payment.id, replacementId, replacementId),
       db.prepare(
-        "UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=? AND voided_at IS NULL",
-      ).bind(reason, payment.id),
+        `UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=? AND voided_at IS NULL ${replacementRequired}`,
+      ).bind(reason, payment.id, replacementId, replacementId),
     ]);
-    if (!voided.meta.changes) throw error(404, "Active payment not found.");
+    if (!results.at(-1).meta.changes) {
+      if (replacementId) throw error(409, "Payment changed or the correction exceeds the invoice total.");
+      throw error(404, "Active payment not found.");
+    }
     res.json({ ok: true });
   });
   app.post("/api/invoices/:id/share", auth, async (req, res) => {

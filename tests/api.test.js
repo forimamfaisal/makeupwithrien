@@ -2260,6 +2260,27 @@ test("deleting an invoice revokes the link and keeps payments and bookings witho
     assert.deepEqual(state.bookings.find((b) => b.id === id).deletedInvoice, { id: bill.id, paid });
     assert.equal((await edit(paid ? { address: "TEST new address" } : { transport_fee: 30000 })).res.status, 200);
     assert.ok(!(await read()).invoices.some((i) => i.booking_id === id));
+    if (paid) {
+      const original = state.payments.find((p) => p.invoice_id === bill.id);
+      const correction = { reason: "TEST wrong amount and date", replacement: { amount: 75, date: addDays(today, -1) } };
+      const correctPath = "/payments/" + original.id + "/void";
+      assert.equal((await request(correctPath, correction, "POST", false)).res.status, 401);
+      assert.equal((await request(correctPath, { ...correction, replacement: { ...correction.replacement, amount: bill.amount + 1 } })).res.status, 409);
+      assert.equal((await read()).bookings.find((b) => b.id === id).deletedInvoice.paid, paid);
+      assert.equal((await request(correctPath, correction)).res.status, 200);
+      assert.equal((await request(correctPath, correction)).res.status, 404);
+      const corrected = await read();
+      assert.equal(corrected.bookings.find((b) => b.id === id).deletedInvoice.paid, 75);
+      assert.equal(corrected.paymentHistory.find((p) => p.id === original.id).void_reason, correction.reason);
+      const replacement = corrected.payments.find((p) => p.invoice_id === bill.id);
+      assert.deepEqual([replacement.amount, replacement.date], [75, correction.replacement.date]);
+      assert.equal((await request("/payments/" + replacement.id + "/void", { reason: "TEST duplicate payment" })).res.status, 200);
+      const voided = await read();
+      assert.equal(voided.bookings.find((b) => b.id === id).deletedInvoice.paid, 0);
+      assert.ok(!voided.payments.some((p) => p.invoice_id === bill.id));
+      assert.ok(!voided.invoices.some((i) => i.id === bill.id));
+      assert.equal((await request("/invoice/" + bill.token, undefined, "GET", false)).res.status, 404);
+    }
   }
 });
 
