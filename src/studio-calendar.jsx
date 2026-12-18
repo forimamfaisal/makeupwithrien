@@ -2,6 +2,7 @@ import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, LockKeyhole } from "./icons.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { Badge, Button, timezoneLabel } from "./ui-shared.jsx";
+import { collaborationShoots } from "./studio-booking-time.js";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const statuses = { pending: Clock, confirmed: Check, completed: CircleCheck };
@@ -37,14 +38,24 @@ function CalendarStatusIcon({ status }) {
   return <Icon size={13} aria-hidden="true" />;
 }
 
-function AgendaEntries({ bookings, busy, renderBooking }) {
+function AgendaEntries({ bookings, busy, renderBooking, action }) {
   const [expanded, setExpanded] = useState(null);
+  const [releasing, setReleasing] = useState(null);
+  async function releaseShoot(id) {
+    if (!confirm("Release this shoot time? The posting deadline stays unchanged.")) return;
+    setReleasing(id);
+    try {
+      await action("/invoices/" + id + "/shoot", { shoot: null }, "PATCH", "Shoot released");
+    } finally {
+      setReleasing(null);
+    }
+  }
   const entries = [...bookings.map((booking) => ({ booking, time: booking.time })),
-    ...busy.map(({ start, end, brand }) => ({ time: start, end, brand }))]
+    ...busy.map(({ start, ...slot }) => ({ ...slot, time: start }))]
     .sort((a, b) => a.time.localeCompare(b.time));
   return entries.length ? (
     <ul className="calendar-agenda-list">
-      {entries.map(({ booking, time, end, brand }, index) => booking ? (
+      {entries.map(({ booking, time, end, brand, retainedInvoiceId }, index) => booking ? (
         <li key={booking.id}>
           <details className="calendar-agenda-booking" open={expanded === booking.id} onToggle={(event) => {
             if (event.currentTarget.open) setExpanded(booking.id);
@@ -68,13 +79,15 @@ function AgendaEntries({ bookings, busy, renderBooking }) {
         <li className="calendar-agenda-busy" key={`busy-${time}-${end}-${index}`}>
           <LockKeyhole size={16} aria-hidden="true" />
           <span><small>{time === "00:00" && end === "24:00" ? "All day" : `${time}–${end}`}</small><strong>{brand ? "Shoot · " + brand : "Busy · Google"}</strong></span>
+          {retainedInvoiceId && <button type="button" className="text-button" disabled={releasing !== null}
+            onClick={() => releaseShoot(retainedInvoiceId)}>Release shoot time</button>}
         </li>
       ))}
     </ul>
   ) : <p className="calendar-agenda-empty">Nothing scheduled for this day.</p>;
 }
 
-function DayAgenda({ day, bookings, busy, closed, blocked, timezone, renderBooking }) {
+function DayAgenda({ day, bookings, busy, closed, blocked, timezone, renderBooking, action }) {
   return (
     <section className="calendar-agenda" aria-label="Day agenda">
       <div className="calendar-agenda-head">
@@ -83,12 +96,12 @@ function DayAgenda({ day, bookings, busy, closed, blocked, timezone, renderBooki
       </div>
       {blocked && <p className="calendar-day-note">Blocked date</p>}
       {closed && <p className="calendar-day-note">Studio closed</p>}
-      <AgendaEntries key={day} bookings={bookings} busy={busy} renderBooking={renderBooking} />
+      <AgendaEntries key={day} bookings={bookings} busy={busy} renderBooking={renderBooking} action={action} />
     </section>
   );
 }
 
-export function StudioMonthCalendar({ data, renderBooking }) {
+export function StudioMonthCalendar({ data, renderBooking, action }) {
   const [selected, setSelected] = useState(data.today);
   const focusDay = useRef(false);
   const grid = useRef(null);
@@ -98,7 +111,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
   const last = addDays(shiftMonth(month, 1), -1);
   const weeks = Math.ceil((weekdayIndex(month) + dayDate(last).getUTCDate()) / 7);
   const bookings = groupByDate(data.bookings.filter((booking) => Object.hasOwn(statuses, booking.status)));
-  const shoots = data.invoices.filter((i) => i.shoot).map((i) => ({ ...i.shoot, brand: i.collaboration.brand }));
+  const shoots = collaborationShoots(data);
   const busy = groupByDate([...(data.googleBusy ?? []), ...shoots]);
   const blocked = new Set(data.blockedDates);
   const isClosed = (day) => !data.settings.openDays.includes(dayDate(day).getUTCDay());
@@ -198,7 +211,7 @@ export function StudioMonthCalendar({ data, renderBooking }) {
         </ul>
       </div>
       <DayAgenda day={selected} bookings={bookings.get(selected) || []} busy={busy.get(selected) || []}
-        blocked={blocked.has(selected)} closed={isClosed(selected)} timezone={data.settings.timezone} renderBooking={renderBooking} />
+        blocked={blocked.has(selected)} closed={isClosed(selected)} timezone={data.settings.timezone} renderBooking={renderBooking} action={action} />
     </div>
   );
 }

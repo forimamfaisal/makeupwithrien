@@ -11,16 +11,24 @@ function minutes(clock) {
   return hour * 60 + minute;
 }
 
+export function collaborationShoots({ invoices, retainedCollaborationSchedule = [] }) {
+  return [
+    ...invoices.filter((i) => i.shoot).map((i) => ({ ...i.shoot, brand: i.collaboration.brand })),
+    ...retainedCollaborationSchedule.filter((i) => i.shoot)
+      .map((i) => ({ ...i.shoot, brand: i.brand, retainedInvoiceId: i.id })),
+  ];
+}
+
 export function daySchedule(data, bookingId, date, start, end) {
-  const { settings, bookings, invoices, blockedDates, googleBusy = [] } = data;
+  const { settings, bookings, blockedDates, googleBusy = [] } = data;
   const buffer = settings.bufferMinutes;
   const busy = [
     ...bookings.filter((b) => b.date === date && b.id !== bookingId &&
       ["confirmed", "completed"].includes(b.status)).map((b) => ({
       start: b.time, end: offsetBookingTime(b.time, b.duration) || "24:00", name: b.name,
     })),
-    ...invoices.filter((i) => i.shoot?.date === date).map((i) => ({
-      ...i.shoot, name: i.collaboration.brand + " · Shoot",
+    ...collaborationShoots(data).filter((slot) => slot.date === date).map(({ date, start, end, brand }) => ({
+      date, start, end, name: brand + " · Shoot",
     })),
     ...googleBusy.filter((slot) => slot.date === date).map((slot) => ({ ...slot, name: "Google Calendar" })),
   ].sort((a, b) => a.start.localeCompare(b.start));

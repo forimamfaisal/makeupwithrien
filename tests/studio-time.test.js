@@ -16,6 +16,10 @@ test("schedule preview excludes this booking and pending requests, but includes 
       cancelled_at: "2026-12-01", collaboration: { brand: "Demo" },
       shoot: { date, start: "11:15", end: "12:00" },
     }],
+    retainedCollaborationSchedule: [
+      { id: "deleted", brand: "Deleted invoice", shoot: { date, start: "13:00", end: "14:00" } },
+      { id: "posting-only", brand: "Posting only", posting_date: date },
+    ],
     googleBusy: [{ date, start: "09:00", end: "09:45" }],
   };
   const preview = (start, end) => daySchedule(data, "self", date, start, end);
@@ -23,6 +27,8 @@ test("schedule preview excludes this booking and pending requests, but includes 
   assert.deepEqual(preview("09:59", "11:01").conflicts, [
     "Google Calendar · 09:00–09:45", "Demo · Shoot · 11:15–12:00",
   ]);
+  assert.deepEqual(preview("12:50", "13:10").conflicts, ["Deleted invoice · Shoot · 13:00–14:00"]);
+  assert.equal(preview().busy.length, 3);
   data.blockedDates.push(date);
   assert.deepEqual(preview("10:00", "11:00").conflicts, ["Blocked date"]);
 });

@@ -4174,9 +4174,15 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
     data: { phone: "+6200000000", email: "studio@example.test", bankDetails: "TEST BANK\nTEST Account" },
   })).ok());
   const read = async () => (await page.request.get(base + "/api/studio")).json();
-  const { today } = await read();
+  const { today, settings, services } = await read();
+  let shootDate = addDays(today, 1);
+  while (!settings.openDays.includes(new Date(shootDate).getUTCDay())) shootDate = addDays(shootDate, 1);
+  const service = services.find((item) => item.active && item.duration <= 120);
+  const { slots } = await (await page.request.get(base + `/api/availability?service=${service.id}&date=${shootDate}`)).json();
+  const shoot = { date: shootDate, start: slots[0], end: slots[2] };
   const created = await page.request.post(base + "/api/invoices", { data: {
     client: "TEST Editable Agency", date: today, due: addDays(today, 30),
+    shoot,
     collaboration: { brand: "TEST Beauty", items: [{ description: "TEST video", amount: 100000 }] },
   } });
   assert.ok(created.ok());
@@ -4241,6 +4247,17 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   assert.ok(!state.invoices.some((i) => i.id === id));
   assert.ok(state.payments.some((payment) => payment.invoice_id === id && payment.amount === 100000));
   assert.equal((await page.request.get(base + "/api/invoice/" + invoice.token)).status(), 404);
+  await tapSection(page, "Calendar");
+  if (shootDate.slice(0, 7) !== today.slice(0, 7)) await page.getByRole("button", { name: "Next month" }).click();
+  const calendar = page.locator(".calendar-grid");
+  await calendar.getByRole("button", { name: /, Shoot$/ }).click();
+  const agenda = page.getByRole("region", { name: "Day agenda" });
+  const retained = agenda.getByText("Shoot · TEST Beauty", { exact: true });
+  await retained.waitFor();
+  page.once("dialog", (dialog) => dialog.accept());
+  await agenda.getByRole("button", { name: "Release shoot time" }).click();
+  await retained.waitFor({ state: "hidden" });
+  assert.equal(await calendar.getByRole("button", { name: /, Shoot$/ }).count(), 0);
 });
 
 test("Studio cancels a standalone invoice without a booking or schedule action", {

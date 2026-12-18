@@ -502,7 +502,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           )}
           {page === "Calendar" && (
             <section className="panel">
-              <StudioMonthCalendar data={data} renderBooking={(booking) => (
+              <StudioMonthCalendar data={data} action={action} renderBooking={(booking) => (
                 <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
               )} />
             </section>
@@ -2024,7 +2024,7 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
         </div>
       </div>
       {view === "Month" ? (
-        <StudioMonthCalendar data={data} renderBooking={(booking) => (
+        <StudioMonthCalendar data={data} action={action} renderBooking={(booking) => (
           <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
         )} />
       ) : (
