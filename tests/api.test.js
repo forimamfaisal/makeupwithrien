@@ -2284,6 +2284,44 @@ test("deleting an invoice revokes the link and keeps payments and bookings witho
   }
 });
 
+test("a payment on a deleted cancelled booking invoice can only be voided", async () => {
+  const read = async () => (await request("/studio")).data;
+  const { today, services, settings } = await read();
+  const service = services.find((item) => item.active);
+  let date = addDays(today, 220);
+  while (!settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date, 1);
+  const { data: { slots } } = await request(`/availability?service=${service.id}&date=${date}`);
+  const booked = await request("/bookings", {
+    service_id: service.id, quoted_price: service.price, date, time: slots[0],
+    name: "TEST Cancelled Booking Payment", phone: "+620000000000", address: "TEST Studio",
+  }, "POST", false, "192.0.2.89");
+  assert.equal(booked.res.status, 201);
+  const booking_id = booked.data.id;
+  const issued = await request("/invoices", {
+    booking_id, client: "TEST Cancelled Booking Payment", description: "TEST makeup",
+    amount: 500000, date: today, due: today, paid: 100000,
+  });
+  assert.equal(issued.res.status, 201);
+  const id = issued.data.id;
+  const payment = (await read()).payments.find((p) => p.invoice_id === id);
+  assert.equal((await request("/bookings/" + booking_id, { status: "cancelled" }, "PATCH")).res.status, 200);
+  assert.equal((await request("/invoices/" + id, {
+    expectedPaid: 100000, expectedPaymentCount: 1, confirmation: "DELETE",
+  }, "DELETE")).res.status, 200);
+  const path = "/payments/" + payment.id + "/void";
+  const reason = "TEST incorrect entry";
+  const blocked = await request(path, { reason, replacement: { amount: 150000, date: today } });
+  assert.equal(blocked.res.status, 409);
+  assert.match(blocked.data.error, /can only be voided/);
+  const unchanged = await read();
+  assert.equal(unchanged.bookings.find((b) => b.id === booking_id).deletedInvoice.paid, 100000);
+  assert.deepEqual(unchanged.payments.filter((p) => p.invoice_id === id).map((p) => p.id), [payment.id]);
+  assert.equal((await request(path, { reason })).res.status, 200);
+  const voided = await read();
+  assert.equal(voided.paymentHistory.find((p) => p.id === payment.id).void_reason, reason);
+  assert.ok(!voided.payments.some((p) => p.invoice_id === id));
+});
+
 test("deleting a collaboration invoice can keep or release its schedule", async () => {
   const { data: { today, services, settings } } = await request("/studio");
   const service = services.find((item) => item.active && item.duration <= 120);

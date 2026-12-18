@@ -4350,6 +4350,15 @@ test("Studio corrects and voids a deleted invoice payment from its booking detai
   assert.deepEqual([replacement.amount, replacement.date], [75000, correctedDate]);
   await correct.click();
   await dialog.getByLabel("Payment action").selectOption("void");
+  await dialog.getByRole("button", { name: "Void payment entry" }).waitFor();
+  await dialog.getByRole("button", { name: "Keep payment" }).click();
+  assert.ok((await page.request.patch(base + "/api/bookings/" + booking_id, { data: { status: "cancelled" } })).ok());
+  await page.reload();
+  await row.getByRole("button", { name: "View payment history" }).click();
+  await correct.click();
+  await dialog.getByText(/can only be voided/).waitFor();
+  assert.equal(await dialog.getByLabel("Payment action").count(), 0);
+  assert.equal(await corrected.count(), 0);
   await dialog.getByLabel("Correction reason").fill("TEST duplicate payment");
   await dialog.getByRole("button", { name: "Void payment entry" }).click();
   await dialog.waitFor({ state: "hidden" });

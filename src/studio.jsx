@@ -1915,6 +1915,7 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
       </div>
       {editing && <BookingEditor booking={b} action={action} data={data} onClose={() => setEditing(false)} />}
       {correction && <CorrectPaymentDialog payment={correction} currency={data.settings.currency} action={action} deletedInvoice
+        cancelled={b.status === "cancelled" || Boolean(b.deletedInvoice.cancelled_at)}
         onClose={() => setCorrection(null)} onSaved={() => setCorrection(null)} />}
       {active && cancelDialog && <CancelBookingDialog booking={b} settings={data.settings} paid={paid}
         busy={busy} error={statusError} onClose={() => setCancelDialog(false)} onConfirm={() => updateStatus("cancelled")} />}
@@ -2840,13 +2841,15 @@ function CancelInvoiceDialog({ invoice, currency, hasPayments, action, onClose }
 }
 
 function CorrectPaymentDialog({ payment, currency, cancelled, deletedInvoice, action, onClose, onSaved }) {
+  const canReplace = deletedInvoice && !cancelled;
   const [reason, setReason] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [replace, setReplace] = useState(Boolean(deletedInvoice)),
+    [replace, setReplace] = useState(Boolean(canReplace)),
     [amount, setAmount] = useState(payment.amount),
     [date, setDate] = useState(payment.date);
-  const voidOnly = cancelled || (deletedInvoice && !replace);
+  const replacement = canReplace && replace;
+  const voidOnly = cancelled || (deletedInvoice && !replacement);
   return (
     <Modal title="Correct payment" onClose={busy ? () => {} : onClose} pending={busy}>
       <form className="status-dialog-body" onSubmit={async (event) => {
@@ -2861,7 +2864,7 @@ function CorrectPaymentDialog({ payment, currency, cancelled, deletedInvoice, ac
         try {
           if (await action("/payments/" + payment.id + "/void", {
             reason: reason.trim(),
-            ...(replace && { replacement: { amount: Number(amount), date } }),
+            ...(replacement && { replacement: { amount: Number(amount), date } }),
           }, "POST", voidOnly ? "Payment entry voided." :
             deletedInvoice ? "Payment entry corrected." : "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
         } finally {
@@ -2869,15 +2872,15 @@ function CorrectPaymentDialog({ payment, currency, cancelled, deletedInvoice, ac
         }
       }}>
         {deletedInvoice ? <>
-          <p>Correct the recorded amount or date, or void the entry. The invoice stays deleted. This is not a refund.</p>
+          <p>{cancelled ? "After cancellation, this entry can only be voided." : "Correct the recorded amount or date, or void the entry."} The invoice stays deleted. This is not a refund.</p>
           <p>The original entry stays in the audit history.</p>
-          <Field label="Payment action">
+          {canReplace && <Field label="Payment action">
             <select value={replace ? "correct" : "void"} onChange={(event) => setReplace(event.target.value === "correct")} disabled={busy}>
               <option value="correct">Correct amount or date</option>
               <option value="void">Void payment entry</option>
             </select>
-          </Field>
-          {replace && <div className="form-grid">
+          </Field>}
+          {replacement && <div className="form-grid">
             <MoneyField label={`Corrected amount (${currency})`} currency={currency} value={amount}
               onChange={(event) => setAmount(event.target.value)} disabled={busy} required />
             <Field label="Corrected payment date" type="date" value={date}

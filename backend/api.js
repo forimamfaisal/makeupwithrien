@@ -740,7 +740,8 @@ export function createApp({
       bookings: bookings.map((booking) => {
         const deleted = deletedByBooking.get(booking.id);
         return { ...booking, changeRequest: changesByBooking.get(booking.id) || null,
-          ...(deleted && { deletedInvoice: { id: deleted.id, paid: deleted.paid } }) };
+          ...(deleted && { deletedInvoice: { id: deleted.id, paid: deleted.paid,
+            ...(deleted.cancelled_at && { cancelled_at: deleted.cancelled_at }) } }) };
       }),
       invoices: invoices.filter((i) => !i.deleted_at).map(readInvoice),
       retainedCollaborationSchedule: invoices.filter((i) => i.deleted_at && (i.shoot_date || i.posting_date))
@@ -1239,15 +1240,20 @@ export function createApp({
   });
   app.post("/api/payments/:id/void", auth, async (req, res) => {
     const payment = await db
-      .prepare(`SELECT p.*, i.deleted_at, i.booking_id FROM payments p
-        JOIN invoices i ON i.id=p.invoice_id WHERE p.id=? AND p.voided_at IS NULL`)
+      .prepare(`SELECT p.*, i.deleted_at, i.cancelled_at, b.status AS booking_status FROM payments p
+        JOIN invoices i ON i.id=p.invoice_id LEFT JOIN bookings b ON b.id=i.booking_id
+        WHERE p.id=? AND p.voided_at IS NULL`)
       .get(req.params.id);
     if (!payment) throw error(404, "Active payment not found.");
     const reason = string(req.body.reason, "correction reason", 200);
     if (reason.length < 4) throw error(400, "Please explain the correction.");
     const replacement = req.body.replacement;
-    if (replacement != null && (!payment.deleted_at || !payment.booking_id))
-      throw error(409, "Only payments on a deleted booking invoice can be replaced here.");
+    if (replacement != null) {
+      if (!payment.deleted_at || !payment.booking_status)
+        throw error(409, "Only payments on a deleted booking invoice can be replaced here.");
+      if (payment.cancelled_at || payment.booking_status === "cancelled")
+        throw error(409, "A payment on a cancelled booking or invoice can only be voided.");
+    }
     const replacementAmount = replacement == null ? 0 : amount(replacement.amount);
     if (replacement != null && !validDate(replacement.date)) throw error(400, "Choose a valid payment date.");
     const replacementId = replacement == null ? null : "PAY-" + randomBytes(6).toString("hex");
@@ -1256,8 +1262,9 @@ export function createApp({
       ...(replacementId ? [db.prepare(`
         INSERT INTO payments (id,invoice_id,amount,date)
         SELECT ?,i.id,?,? FROM invoices i JOIN payments p ON p.invoice_id=i.id
-        WHERE p.id=? AND p.voided_at IS NULL AND i.deleted_at IS NOT NULL AND i.booking_id IS NOT NULL
-          AND i.paid-p.amount+?<=i.amount
+        JOIN bookings b ON b.id=i.booking_id
+        WHERE p.id=? AND p.voided_at IS NULL AND i.deleted_at IS NOT NULL AND i.cancelled_at IS NULL
+          AND b.status<>'cancelled' AND i.paid-p.amount+?<=i.amount
       `).bind(replacementId, replacementAmount, replacement.date, payment.id, replacementAmount)] : []),
       db.prepare(
         `UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS
@@ -1268,7 +1275,7 @@ export function createApp({
       ).bind(reason, payment.id, replacementId, replacementId),
     ]);
     if (!results.at(-1).meta.changes) {
-      if (replacementId) throw error(409, "Payment changed or the correction exceeds the invoice total.");
+      if (replacementId) throw error(409, "Payment or booking changed, or the correction exceeds the invoice total.");
       throw error(404, "Active payment not found.");
     }
     res.json({ ok: true });
