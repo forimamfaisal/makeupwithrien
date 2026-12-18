@@ -1208,13 +1208,23 @@ test("landing choreography loads on scroll and stays out of reduced motion, save
   t.after(() => browser.close());
   const viewport = { width: 390, height: 844 };
   const loaded = () => performance.getEntriesByType("resource").some(({ name }) => /campaign-depth-/.test(name));
-  const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+  const page = await browser.newPage({ viewport, isMobile: true, hasTouch: true, reducedMotion: "no-preference" });
+  const isChoreography = (request) => /campaign-depth-/.test(request.url());
+  const choreographyRequests = [];
+  page.on("request", (request) => {
+    if (isChoreography(request)) choreographyRequests.push(request);
+  });
+  // Keep the one-shot reveal active until the reduced-motion change can interrupt it.
+  const clockStart = Date.now();
+  await page.clock.install({ time: clockStart });
+  await page.clock.pauseAt(clockStart + 60_000);
   await page.goto(base + "/?lang=en");
   const portfolioTitle = page.locator("#portfolio-title");
   await portfolioTitle.waitFor();
-  assert.equal(await page.evaluate(loaded), false);
+  assert.equal(choreographyRequests.length, 0);
+  const choreographyLoaded = page.waitForEvent("requestfinished", isChoreography);
   await page.evaluate(() => window.scrollTo(0, 160));
-  await page.waitForFunction(loaded);
+  await choreographyLoaded;
   assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => node.style.transform), "");
   await portfolioTitle.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForFunction(() => document.querySelector("#portfolio-title").style.transform !== "");
