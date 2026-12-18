@@ -2275,6 +2275,16 @@ test("deleting a collaboration invoice can keep or release its schedule", async 
     assert.deepEqual(data.retainedCollaborationSchedule.find((item) => item.id === id),
       releaseSchedule ? undefined : { id, brand: "TEST", shoot, posting_date });
     assert.equal((await available()).includes(shoot.start), releaseSchedule);
+    if (!releaseSchedule) {
+      const path = "/invoices/" + id + "/shoot";
+      assert.equal((await request(path, { shoot: { ...shoot, start: slots[1] } }, "PATCH")).res.status, 409);
+      assert.equal((await request(path, { shoot: null }, "PATCH")).res.status, 200);
+      assert.ok((await available()).includes(shoot.start));
+      const { data: updated } = await request("/studio");
+      assert.deepEqual(updated.retainedCollaborationSchedule.find((item) => item.id === id),
+        { id, brand: "TEST", posting_date });
+      assert.equal((await request(path, { shoot }, "PATCH")).res.status, 409);
+    }
   }
 });
 

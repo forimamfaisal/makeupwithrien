@@ -1070,7 +1070,7 @@ export function createApp({
     const shoot = await shootReservation(req.body.shoot, await settings(), id);
     const result = await db.prepare(`
       UPDATE invoices SET shoot_date=?, shoot_time=?, shoot_duration=?
-      WHERE id=? AND collaboration IS NOT NULL AND deleted_at IS NULL ${shoot.date ? `AND cancelled_at IS NULL AND ${slotStillAvailable}` : ""}
+      WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND deleted_at IS NULL AND cancelled_at IS NULL AND ${slotStillAvailable}` : ""}
       ${shoot.keepStart ? "AND shoot_date=? AND shoot_time=? AND shoot_duration>?" : ""}
     `).run(shoot.date, shoot.start, shoot.duration, id, ...shoot.params);
     if (!result.meta.changes) throw error(409, "The invoice or shoot time is unavailable.");
