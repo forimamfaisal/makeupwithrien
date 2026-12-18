@@ -899,6 +899,13 @@
 
 .invoice-items td:first-child {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.invoice-items :is(th, td):nth-child(2):not(:last-child) {
+  width: 6rem;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .invoice-items strong {

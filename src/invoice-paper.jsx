@@ -17,6 +17,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
   const cancelled = i.cancelled_at || i.booking_status === "cancelled";
   const collab = i.collaboration;
   const deduction = collab?.deduction;
+  const quantityLabel = collab?.quantityLabel;
   const receipt = messageText(collab
     ? "Hello {studio}, please confirm receipt of our payment for invoice {ref}. Thank you."
     : "Hi {studio}, I would like to send a transfer receipt for invoice {ref}. Please check and confirm my payment.",
@@ -73,6 +74,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
         <thead>
           <tr>
             <th scope="col">Description</th>
+            {quantityLabel && <th scope="col"><InvoiceText value={quantityLabel} /></th>}
             <th scope="col">Amount</th>
           </tr>
         </thead>
@@ -80,6 +82,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
           {collab ? collab.items.map((item, index) => (
             <tr key={index} className="invoice-item">
               <td><InvoiceText value={item.description} /></td>
+              {quantityLabel && <td>{item.quantity ?? 1}</td>}
               <td><strong>{money(item.amount, s.currency)}</strong></td>
             </tr>
           )) : <tr className="invoice-item">
@@ -109,7 +112,7 @@ export function InvoicePaper({ invoice: i, settings: s, payments = [], standalon
         </>}
         {!cancelled && (
           <p className="balance">
-            <span>{collab && !i.paid ? "Total payable" : "Balance due"}</span>
+            <span>{collab && !i.paid ? (collab.pph21 ? "Total" : "Total payable") : "Balance due"}</span>
             <strong>{money(i.amount - i.paid, s.currency)}</strong>
           </p>
         )}

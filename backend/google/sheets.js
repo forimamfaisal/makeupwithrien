@@ -50,7 +50,7 @@ export async function sheetsSnapshot(database, now = new Date()) {
     rows(database, `SELECT id, date, time, status, name, phone, email, service_name, party_size, price,
       duration, ready_by, address, patokan, maps_url, notes, created_at FROM bookings ORDER BY date, time, id`),
     rows(database, `SELECT id, booking_id, client, phone, email, description, date, due, amount, paid,
-      shared_at, created_at, cancelled_at FROM invoices ORDER BY date, created_at, id`),
+      shared_at, created_at, cancelled_at FROM invoices WHERE deleted_at IS NULL ORDER BY date, created_at, id`),
     rows(database, `SELECT p.id, p.invoice_id, i.client, p.date, p.amount, p.voided_at, p.void_reason
       FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id ORDER BY p.date, p.id`),
     rows(database, "SELECT id, date, category, description, amount FROM expenses ORDER BY date, id"),

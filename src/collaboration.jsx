@@ -1,19 +1,23 @@
 import React, { useState } from "react";
 import { Button, Field, MoneyField, dateLabel, money } from "./ui-shared.jsx";
 import { Plus, Trash2 } from "./icons.jsx";
+import { pph21Label, pph21Line } from "../shared/invoice-withholding.js";
 
 const blankShoot = { date: "", start: "", end: "" };
-const blankItem = { description: "", amount: "" };
+const blankItem = { description: "", amount: "", quantity: "1" };
 export const emptyCollaboration = {
   brand: "", campaign: "", address: "", contact: "", po: "", issuer: "", issuerAddress: "",
-  items: [{ ...blankItem, key: 0 }], deduction: null, paymentTerms: "",
+  items: [{ ...blankItem, key: 0 }], deduction: null, paymentTerms: "", quantityLabel: "Quantity", pph21: null,
 };
 
 export function collaborationPayload(draft) {
   return {
     ...draft,
-    items: draft.items.map(({ description, amount }) => ({ description, amount: Number(amount) })),
-    deduction: draft.deduction && { ...draft.deduction, amount: Number(draft.deduction.amount) },
+    items: draft.items.map(({ description, amount, quantity }) => ({
+      description, quantity: Number(quantity),
+      [draft.pph21 === "net" ? "netAmount" : "unitAmount"]: Number(amount),
+    })),
+    deduction: !draft.pph21 && draft.deduction ? { ...draft.deduction, amount: Number(draft.deduction.amount) } : null,
   };
 }
 
@@ -28,12 +32,17 @@ function ShootFields({ value, onChange }) {
   </>;
 }
 
-export function CollaborationFields({ draft, onChange, currency, shoot, onShoot, posting, onPosting }) {
-  const { items, deduction } = draft;
+export function CollaborationFields({ draft, onChange, currency, shoot, onShoot, posting, onPosting, showSchedule }) {
+  const { items, deduction, pph21 } = draft;
   const update = (patch) => onChange({ ...draft, ...patch });
   const itemChange = (key, patch) => update({ items: items.map((row) => row.key === key ? { ...row, ...patch } : row) });
   const field = (key) => ({ value: draft[key], onChange: (e) => update({ [key]: e.target.value }) });
-  const subtotal = items.reduce((sum, item) => sum + Number(item.amount), 0);
+  const lines = items.map(({ amount, quantity }) => {
+    const input = Number(amount) * (pph21 === "net" ? 1 : Number(quantity));
+    return pph21 ? pph21Line(input, pph21) : { gross: input, withheld: 0 };
+  });
+  const subtotal = lines.reduce((sum, line) => sum + line.gross, 0);
+  const withheld = lines.reduce((sum, line) => sum + line.withheld, 0);
   return <>
     <div className="form-grid">
       <Field label="Brand" required maxLength={100} {...field("brand")} />
@@ -53,25 +62,47 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
       </Field>
       <p className="field-hint">Only enter an address you want to share on this invoice and its PDF.</p>
     </details>
+    <Field label="Judul kolom jumlah" maxLength={40} placeholder="Quantity Video" {...field("quantityLabel")} />
+    <label className="checkbox-field">
+      <input type="checkbox" checked={!!pph21} disabled={!!deduction}
+        onChange={(e) => update({ pph21: e.target.checked ? "gross" : null })} />
+      {pph21Label}
+    </label>
+    {pph21 && <Field label="Cara input PPh 21">
+      <select value={pph21} onChange={(e) => {
+        const mode = e.target.value;
+        update({ pph21: mode, items: items.map((item, index) => ({
+          ...item, amount: item.amount === "" ? "" : mode === "net" ?
+            lines[index].net : Math.round(lines[index].gross / (Number(item.quantity) || 1)),
+        })) });
+      }}>
+        <option value="gross">Bruto per unit</option>
+        <option value="net">Neto per item</option>
+      </select>
+    </Field>}
     {items.map((item, index) => (
-      <div className="collaboration-item" key={item.key}>
+      <section className="collaboration-item" key={item.key}>
         <Field label={items.length === 1 ? "Package and included services" : "Item " + (index + 1)}>
-          <textarea required maxLength={300} rows={2} value={item.description}
+          <textarea required maxLength={4000} rows={3} value={item.description}
             onChange={(e) => itemChange(item.key, { description: e.target.value })} />
         </Field>
-        <MoneyField label={`Fee (${currency})`} required currency={currency} value={item.amount}
-          onChange={(e) => itemChange(item.key, { amount: e.target.value })} />
+        <section className="form-grid">
+          <Field label={`Jumlah item ${index + 1}`} type="number" required min="1" max="10000" value={item.quantity}
+            onChange={(e) => itemChange(item.key, { quantity: e.target.value })} />
+          <MoneyField label={pph21 === "net" ? `Neto per item (${currency})` : pph21 === "gross" ? `Bruto per unit (${currency})` : `Fee (${currency})`}
+            required currency={currency} value={item.amount} onChange={(e) => itemChange(item.key, { amount: e.target.value })} />
+        </section>
         {items.length > 1 && <button type="button" className="icon-button" aria-label={`Remove item ${index + 1}`}
           onClick={() => update({ items: items.filter((row) => row.key !== item.key) })}>
           <Trash2 size={16} aria-hidden="true" />
         </button>}
-      </div>
+      </section>
     ))}
     {items.length < 10 && <Button secondary onClick={() => update({ items: [...items, { ...blankItem, key: items.at(-1).key + 1 }] })}>
       <Plus size={16} aria-hidden="true" /> Tambah item
     </Button>}
     <label className="checkbox-field">
-      <input type="checkbox" checked={!!deduction}
+      <input type="checkbox" checked={!!deduction} disabled={!!pph21}
         onChange={(e) => update({ deduction: e.target.checked ? { label: "", amount: "" } : null })} />
       Apply an agreed deduction
     </label>
@@ -84,13 +115,18 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
           onChange={(e) => update({ deduction: { ...deduction, amount: e.target.value } })} />
       </div>
     </>}
+    {pph21 && <>
+      <p>Subtotal: {money(subtotal, currency)}</p>
+      <p>{pph21Label}: −{money(withheld, currency)}</p>
+    </>}
     <div className="invoice-total" aria-live="polite">
-      <span>Total payable</span><strong>{money(subtotal - Number(deduction?.amount || 0), currency)}</strong>
+      <span>Total payable</span><strong>{money(subtotal - withheld - Number(deduction?.amount || 0), currency)}</strong>
     </div>
     <Field label="Payment terms (optional)">
       <textarea rows={3} maxLength={600} {...field("paymentTerms")} />
     </Field>
     <p className="field-hint">Shown on the invoice and PDF. Terms do not change the total.</p>
+    {showSchedule && <>
     <Field label="Posting deadline (optional)" type="date" value={posting} onChange={(e) => onPosting(e.target.value)} />
     <p className="field-hint">Private to Studio. A posting deadline never blocks appointments.</p>
     <label className="checkbox-field">
@@ -98,6 +134,7 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
       Reserve shoot time on the Studio calendar
     </label>
     {shoot && <ShootFields value={shoot} onChange={onShoot} />}
+    </>}
   </>;
 }
 

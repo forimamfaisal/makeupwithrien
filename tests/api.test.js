@@ -2155,6 +2155,129 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.equal(cancelled.invoices.find((i) => i.id === bill.id).paid, bill.amount);
 });
 
+test("editing an unpaid invoice recalculates PPh 21 and locks after the first payment", async () => {
+  const readStudio = async () => (await request("/studio")).data;
+  const { today } = await readStudio();
+  const description = "TEST video\n\n" + "TEST multiline terms.\n".repeat(24).trimEnd();
+  const gross = {
+    client: "TEST Agency", date: today, due: addDays(today, 30),
+    collaboration: { brand: "TEST", quantityLabel: "Quantity Video", pph21: "gross", items: [
+      { description, quantity: 1, unitAmount: 1333333 },
+    ] },
+  };
+  const created = await request("/invoices", gross);
+  assert.equal(created.res.status, 201, JSON.stringify(created.data));
+  const { id } = created.data;
+  const path = "/invoices/" + id;
+  const original = (await readStudio()).invoices.find((i) => i.id === id);
+  const publicPath = "/invoice/" + original.token;
+  const read = async () => (await request(publicPath, undefined, "GET", false)).data.invoice;
+  const check = (bill, net, withholding, amounts) => {
+    assert.equal(bill.amount, net);
+    assert.deepEqual(bill.collaboration.deduction, { label: "PPh 21 (2.5%)", amount: withholding });
+    assert.deepEqual(bill.collaboration.items.map((i) => i.amount), amounts);
+    assert.equal(bill.collaboration.items[0].description, description);
+    assert.equal(bill.collaboration.quantityLabel, "Quantity Video");
+  };
+  check(await read(), 1300000, 33333, [1333333]);
+  const net = {
+    ...gross, client: "TEST Revised Agency",
+    collaboration: { ...gross.collaboration, pph21: "net", items: [{ description, quantity: 1, netAmount: 1300000 }] },
+  };
+  assert.equal((await request(path, net, "PATCH", false)).res.status, 401);
+  assert.equal((await request(path, net, "PATCH")).res.status, 200);
+  const revised = await read();
+  assert.equal(revised.client, net.client);
+  assert.equal(revised.bank_details, original.bank_details);
+  check(revised, 1300000, 33333, [1333333]);
+  net.collaboration.items.push({ description: "TEST extra videos", quantity: 3, netAmount: 100000 });
+  assert.equal((await request(path, net, "PATCH")).res.status, 200);
+  const multiple = await read();
+  check(multiple, 1400000, 35897, [1333333, 102564]);
+  assert.equal(multiple.collaboration.items[1].quantity, 3);
+  assert.equal((await request(path + "/payment", { amount: 100, date: today }, "PATCH")).res.status, 200);
+  assert.equal((await request(path, gross, "PATCH")).res.status, 409);
+  const payment = (await readStudio()).payments.find((p) => p.invoice_id === id);
+  assert.equal((await request("/payments/" + payment.id + "/void", { reason: "TEST correction" })).res.status, 200);
+  assert.equal((await request(path, gross, "PATCH")).res.status, 409);
+  assert.equal((await request(path, { expectedPaid: 0, expectedPaymentCount: 1 }, "DELETE")).res.status, 400);
+  assert.equal((await request(path, { expectedPaid: 0, expectedPaymentCount: 1, confirmation: "DELETE" }, "DELETE")).res.status, 200);
+  assert.equal((await request(publicPath, undefined, "GET", false)).res.status, 404);
+  assert.ok((await readStudio()).paymentHistory.some((p) => p.id === payment.id && p.voided_at));
+});
+
+test("deleting an invoice revokes the link and keeps payments and bookings without regenerating invoices", async () => {
+  const read = async () => (await request("/studio")).data;
+  const { today, services, settings } = await read();
+  const service = services.find((item) => item.active);
+  let date = addDays(today, 195);
+  while (!settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date, 1);
+  for (const [index, paid] of [0, 100].entries()) {
+    const appointment = addDays(date, index * 7);
+    const { data: { slots } } = await request(`/availability?service=${service.id}&date=${appointment}`);
+    assert.ok(slots.length);
+    const booked = await request("/bookings", {
+      service_id: service.id, quoted_price: service.price, date: appointment, time: slots[0],
+      name: "TEST Invoice deletion " + paid, phone: "+620000000000", address: "TEST Studio",
+    }, "POST", false, "192.0.2.88");
+    assert.equal(booked.res.status, 201);
+    const { id } = booked.data;
+    const bookingPath = "/bookings/" + id;
+    const edit = (body) => request("/studio" + bookingPath, body, "PATCH");
+    assert.equal((await request(bookingPath, { status: "completed" }, "PATCH")).res.status, 200);
+    assert.equal((await edit({ transport_fee: 15000 })).res.status, 200);
+    const bill = (await read()).invoices.find((i) => i.booking_id === id);
+    const path = "/invoices/" + bill.id;
+    const deleteInvoice = (body, owner = true) => request(path, body, "DELETE", owner);
+    const unpaid = { expectedPaid: 0, expectedPaymentCount: 0 };
+    assert.equal((await deleteInvoice(unpaid, false)).res.status, 401);
+    if (paid) {
+      assert.equal((await request(path + "/payment", { amount: paid, date: today }, "PATCH")).res.status, 200);
+      assert.equal((await deleteInvoice(unpaid)).res.status, 409);
+      assert.equal((await deleteInvoice({ expectedPaid: paid, expectedPaymentCount: 1, confirmation: "delete" })).res.status, 400);
+    }
+    const before = await read();
+    assert.equal((await deleteInvoice(paid ? { expectedPaid: paid, expectedPaymentCount: 1, confirmation: "DELETE" } : unpaid)).res.status, 200);
+    assert.equal((await request("/invoice/" + bill.token, undefined, "GET", false)).res.status, 404);
+    assert.equal((await request(path + "/payment", { amount: 100 }, "PATCH")).res.status, 404);
+    const state = await read();
+    assert.deepEqual(state.payments.map(({ deleted_invoice_client: _client, ...payment }) => payment),
+      before.payments.map(({ deleted_invoice_client: _client, ...payment }) => payment));
+    if (paid) assert.equal(state.payments.find((p) => p.invoice_id === bill.id).deleted_invoice_client, bill.client);
+    assert.equal(state.bookings.find((b) => b.id === id).status, "completed");
+    assert.deepEqual(state.bookings.find((b) => b.id === id).deletedInvoice, { id: bill.id, paid });
+    assert.equal((await edit(paid ? { address: "TEST new address" } : { transport_fee: 30000 })).res.status, 200);
+    assert.ok(!(await read()).invoices.some((i) => i.booking_id === id));
+  }
+});
+
+test("deleting a collaboration invoice can keep or release its schedule", async () => {
+  const { data: { today, services, settings } } = await request("/studio");
+  const service = services.find((item) => item.active && item.duration <= 120);
+  let date = addDays(today, 205);
+  while (!settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date, 1);
+  const available = async () => (await request(`/availability?service=${service.id}&date=${date}`)).data.slots;
+  const slots = await available();
+  assert.ok(slots.length >= 3);
+  const shoot = { date, start: slots[0], end: slots[2] };
+  const posting_date = addDays(date, 1);
+  for (const releaseSchedule of [true, false]) {
+    const issued = await request("/invoices", {
+      client: "TEST Schedule", date: today, due: posting_date, shoot, posting_date,
+      collaboration: { brand: "TEST", items: [{ description: "TEST shoot", amount: 100000 }] },
+    });
+    assert.equal(issued.res.status, 201, JSON.stringify(issued.data));
+    const { id } = issued.data;
+    assert.ok(!(await available()).includes(shoot.start));
+    assert.equal((await request("/invoices/" + id, { releaseSchedule, expectedPaid: 0, expectedPaymentCount: 0 }, "DELETE")).res.status, 200);
+    const { data } = await request("/studio");
+    assert.ok(!data.invoices.some((i) => i.id === id));
+    assert.deepEqual(data.retainedCollaborationSchedule.find((item) => item.id === id),
+      releaseSchedule ? undefined : { id, brand: "TEST", shoot, posting_date });
+    assert.equal((await available()).includes(shoot.start), releaseSchedule);
+  }
+});
+
 test("cancelling an unpaid standalone invoice retires payment actions but keeps its client link", async () => {
   const { today } = (await request("/studio")).data;
   const issued = await request("/invoices", {

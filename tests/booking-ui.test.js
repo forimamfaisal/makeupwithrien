@@ -4159,6 +4159,82 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   assert.match(await paper.innerText(), /Payment terms\s+Payment by bank transfer\./);
 });
 
+test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid invoice", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  page.setDefaultTimeout(8000);
+  await page.route("**/*", (route) => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", {
+    data: { phone: "+6200000000", email: "studio@example.test", bankDetails: "TEST BANK\nTEST Account" },
+  })).ok());
+  const read = async () => (await page.request.get(base + "/api/studio")).json();
+  const { today } = await read();
+  const created = await page.request.post(base + "/api/invoices", { data: {
+    client: "TEST Editable Agency", date: today, due: addDays(today, 30),
+    collaboration: { brand: "TEST Beauty", items: [{ description: "TEST video", amount: 100000 }] },
+  } });
+  assert.ok(created.ok());
+  const { id } = await created.json();
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Editable Agency" }).click();
+  await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit invoice" });
+  assert.equal(await editor.getByLabel("Billed to").inputValue(), "TEST Editable Agency");
+  await editor.getByLabel("Judul kolom jumlah").fill("Quantity Video");
+  const description = "TEST video\n\n" + "TEST terms for recording.\n".repeat(15).trimEnd();
+  await editor.getByLabel("Package and included services").fill(description);
+  await editor.getByRole("checkbox", { name: "PPh 21 (2.5%)" }).check();
+  await editor.getByLabel("Cara input PPh 21").selectOption("net");
+  const net = editor.getByRole("textbox", { name: "Neto per item (IDR)" });
+  await net.focus();
+  await net.fill("1300000");
+  const [saved] = await Promise.all([
+    page.waitForResponse((response) => response.url() === base + "/api/invoices/" + id && response.request().method() === "PATCH"),
+    editor.getByRole("button", { name: "Simpan perubahan" }).click(),
+  ]);
+  assert.ok(saved.ok(), await saved.text());
+  await editor.waitFor({ state: "hidden" });
+  const invoice = (await read()).invoices.find((i) => i.id === id);
+  await page.getByRole("button", { name: "Preview client invoice" }).click();
+  const paper = page.locator(".invoice-paper");
+  await paper.getByRole("columnheader", { name: "Quantity Video" }).waitFor();
+  assert.match(await paper.innerText(), /1\.333\.333[\s\S]*PPh 21 \(2\.5%\)[\s\S]*33\.333[\s\S]*1\.300\.000/);
+  const cell = paper.locator(".invoice-item td").first();
+  assert.equal(await cell.innerText(), description);
+  assert.equal(await cell.evaluate((element) => getComputedStyle(element).whiteSpace), "pre-wrap");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.goto(base + "/invoice/" + invoice.token);
+  await paper.getByRole("columnheader", { name: "Quantity Video" }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await saveShot(page, "invoice-pph21-mobile", { fullPage: true, animations: "disabled" });
+  assert.ok((await page.request.patch(base + "/api/invoices/" + id + "/payment", { data: { amount: 100000 } })).ok());
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Editable Agency" }).click();
+  assert.equal(await page.getByRole("button", { name: "Edit invoice", exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Hapus invoice" }).click();
+  const warning = page.getByRole("dialog", { name: "Hapus invoice?" });
+  const deleteButton = warning.getByRole("button", { name: "Hapus invoice" });
+  assert.match(await warning.innerText(), /tidak bisa dibatalkan/);
+  const confirm = warning.getByLabel("Ketik DELETE");
+  await confirm.fill("delete");
+  assert.ok(await deleteButton.isDisabled());
+  await confirm.fill("DELETE");
+  assert.ok(await deleteButton.isEnabled());
+  await saveShot(page, "invoice-delete-warning-mobile", { animations: "disabled" });
+  await deleteButton.click();
+  await warning.waitFor({ state: "hidden" });
+  const state = await read();
+  assert.ok(!state.invoices.some((i) => i.id === id));
+  assert.ok(state.payments.some((payment) => payment.invoice_id === id && payment.amount === 100000));
+  assert.equal((await page.request.get(base + "/api/invoice/" + invoice.token)).status(), 404);
+});
+
 test("Studio cancels a standalone invoice without a booking or schedule action", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
