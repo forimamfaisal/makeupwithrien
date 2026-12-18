@@ -4189,7 +4189,15 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   await editor.getByLabel("Judul kolom jumlah").fill("Quantity Video");
   const description = "TEST video\n\n" + "TEST terms for recording.\n".repeat(15).trimEnd();
   await editor.getByLabel("Package and included services").fill(description);
-  await editor.getByRole("checkbox", { name: "PPh 21 (2.5%)" }).check();
+  const pph21 = editor.getByRole("checkbox", { name: "PPh 21 (2.5%)" });
+  const quantity = editor.getByLabel("Jumlah item 1");
+  await quantity.fill("2");
+  await pph21.check();
+  await editor.getByLabel("Cara input PPh 21").selectOption("net");
+  await pph21.uncheck();
+  assert.equal((await editor.getByRole("textbox", { name: "Fee (IDR)" }).inputValue()).replace(/\D/g, ""), "100000");
+  await quantity.fill("1");
+  await pph21.check();
   await editor.getByLabel("Cara input PPh 21").selectOption("net");
   const net = editor.getByRole("textbox", { name: "Neto per item (IDR)" });
   await net.focus();

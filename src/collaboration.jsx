@@ -41,6 +41,7 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
     const input = Number(amount) * (pph21 === "net" ? 1 : Number(quantity));
     return pph21 ? pph21Line(input, pph21) : { gross: input, withheld: 0 };
   });
+  const grossUnitAmount = (item, index) => Math.round(lines[index].gross / (Number(item.quantity) || 1));
   const subtotal = lines.reduce((sum, line) => sum + line.gross, 0);
   const withheld = lines.reduce((sum, line) => sum + line.withheld, 0);
   return <>
@@ -65,7 +66,12 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
     <Field label="Judul kolom jumlah" maxLength={40} placeholder="Quantity Video" {...field("quantityLabel")} />
     <label className="checkbox-field">
       <input type="checkbox" checked={!!pph21} disabled={!!deduction}
-        onChange={(e) => update({ pph21: e.target.checked ? "gross" : null })} />
+        onChange={(e) => update({
+          pph21: e.target.checked ? "gross" : null,
+          ...(pph21 === "net" && { items: items.map((item, index) => ({
+            ...item, amount: item.amount === "" ? "" : grossUnitAmount(item, index),
+          })) }),
+        })} />
       {pph21Label}
     </label>
     {pph21 && <Field label="Cara input PPh 21">
@@ -73,7 +79,7 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
         const mode = e.target.value;
         update({ pph21: mode, items: items.map((item, index) => ({
           ...item, amount: item.amount === "" ? "" : mode === "net" ?
-            lines[index].net : Math.round(lines[index].gross / (Number(item.quantity) || 1)),
+            lines[index].net : grossUnitAmount(item, index),
         })) });
       }}>
         <option value="gross">Bruto per unit</option>
