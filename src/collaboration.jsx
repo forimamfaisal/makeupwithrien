@@ -10,12 +10,15 @@ export const emptyCollaboration = {
   items: [{ ...blankItem, key: 0 }], deduction: null, paymentTerms: "", quantityLabel: "Quantity", pph21: null,
 };
 
+const amountField = (item, mode) => mode === "net" ? "netAmount" : item.grossAmountField ?? "unitAmount";
+const amountLabels = { netAmount: "Neto per item", grossLineAmount: "Bruto per item", unitAmount: "Bruto per unit" };
+
 export function collaborationPayload(draft) {
   return {
     ...draft,
-    items: draft.items.map(({ description, amount, quantity, lineTotal }) => ({
-      description, quantity: Number(quantity),
-      [draft.pph21 === "net" ? "netAmount" : lineTotal ? "grossLineAmount" : "unitAmount"]: Number(amount),
+    items: draft.items.map((item) => ({
+      description: item.description, quantity: Number(item.quantity),
+      [amountField(item, draft.pph21)]: Number(item.amount),
     })),
     deduction: !draft.pph21 && draft.deduction ? { ...draft.deduction, amount: Number(draft.deduction.amount) } : null,
   };
@@ -37,16 +40,18 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
   const update = (patch) => onChange({ ...draft, ...patch });
   const itemChange = (key, patch) => update({ items: items.map((row) => row.key === key ? { ...row, ...patch } : row) });
   const field = (key) => ({ value: draft[key], onChange: (e) => update({ [key]: e.target.value }) });
-  const lines = items.map(({ amount, quantity, lineTotal }) => {
-    const input = Number(amount) * (pph21 === "net" || lineTotal ? 1 : Number(quantity));
+  const lines = items.map((item) => {
+    const input = Number(item.amount) * (amountField(item, pph21) === "unitAmount" ? Number(item.quantity) : 1);
     return pph21 ? pph21Line(input, pph21) : { gross: input, withheld: 0 };
   });
   function grossInputs() {
     return items.map((item, index) => {
       const quantity = Number(item.quantity) || 1;
       const gross = lines[index].gross;
-      const lineTotal = gross % quantity !== 0;
-      return { ...item, lineTotal, amount: item.amount === "" ? "" : lineTotal ? gross : gross / quantity };
+      const unitAmount = gross / quantity;
+      return Number.isInteger(unitAmount)
+        ? { ...item, grossAmountField: "unitAmount", amount: item.amount === "" ? "" : unitAmount }
+        : { ...item, grossAmountField: "grossLineAmount", amount: gross };
     });
   }
   const subtotal = lines.reduce((sum, line) => sum + line.gross, 0);
@@ -86,7 +91,7 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
           ...item, amount: item.amount === "" ? "" : lines[index].net,
         })) });
       }}>
-        <option value="gross">Bruto per unit</option>
+        <option value="gross">Bruto</option>
         <option value="net">Neto per item</option>
       </select>
     </Field>}
@@ -99,7 +104,7 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
         <section className="form-grid">
           <Field label={`Jumlah item ${index + 1}`} type="number" required min="1" max="10000" value={item.quantity}
             onChange={(e) => itemChange(item.key, { quantity: e.target.value })} />
-          <MoneyField label={`${pph21 === "net" ? "Neto per item" : item.lineTotal ? "Bruto per item" : pph21 === "gross" ? "Bruto per unit" : "Fee"} (${currency})`}
+          <MoneyField label={`${!pph21 && amountField(item, pph21) === "unitAmount" ? "Fee" : amountLabels[amountField(item, pph21)]} (${currency})`}
             required currency={currency} value={item.amount} onChange={(e) => itemChange(item.key, { amount: e.target.value })} />
         </section>
         {items.length > 1 && <button type="button" className="icon-button" aria-label={`Remove item ${index + 1}`}

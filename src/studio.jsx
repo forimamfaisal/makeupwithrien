@@ -2288,7 +2288,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     items: initial.collaboration.items.map((item, key) => ({
       ...item, key, quantity: item.quantity ?? 1,
       amount: item.netAmount ?? item.grossLineAmount ?? item.unitAmount ?? item.amount,
-      lineTotal: item.grossLineAmount != null,
+      grossAmountField: item.grossLineAmount == null ? "unitAmount" : "grossLineAmount",
     })),
   } : emptyCollaboration);
   const [posting, setPosting] = useState("");

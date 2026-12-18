@@ -4196,6 +4196,7 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   const description = "TEST video\n\n" + "TEST terms for recording.\n".repeat(15).trimEnd();
   await editor.getByLabel("Package and included services").fill(description);
   const pph21 = editor.getByRole("checkbox", { name: "PPh 21 (2.5%)" });
+  const pphMode = editor.getByLabel("Cara input PPh 21");
   const quantity = editor.getByLabel("Jumlah item 1");
   const net = editor.getByRole("textbox", { name: "Neto per item (IDR)" });
   const save = async () => {
@@ -4224,6 +4225,22 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   assert.equal(grossInvoice.collaboration.items[0].quantity, 2);
   assert.equal(grossInvoice.collaboration.deduction, null);
   await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await quantity.fill("3");
+  await pph21.check();
+  await pphMode.selectOption("net");
+  assert.equal((await net.inputValue()).replace(/\D/g, ""), "1300000");
+  await pphMode.selectOption({ label: "Bruto" });
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await save();
+  const taxed = (await read()).invoices.find((i) => i.id === id);
+  assert.equal(taxed.amount, 1300000);
+  assert.equal(taxed.collaboration.deduction.amount, 33333);
+  assert.deepEqual(taxed.collaboration.items[0], {
+    description, quantity: 3, grossLineAmount: 1333333, amount: 1333333,
+  });
+  await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  assert.equal(await pphMode.inputValue(), "gross");
   assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
   await quantity.fill("1");
   await pph21.check();
