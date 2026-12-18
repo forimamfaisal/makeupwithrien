@@ -1023,6 +1023,11 @@ export function createApp({
         withheld += line.withheld;
         return { description, quantity, netAmount, amount: amount(line.gross) };
       }
+      if (item.grossLineAmount != null) {
+        const gross = amount(item.grossLineAmount);
+        if (pph21) withheld += pph21Line(gross, pph21).withheld;
+        return { description, quantity, grossLineAmount: gross, amount: gross };
+      }
       const unitAmount = amount(item.unitAmount ?? item.amount);
       const gross = amount(unitAmount * quantity);
       if (pph21) withheld += pph21Line(gross, pph21).withheld;

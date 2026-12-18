@@ -4197,23 +4197,40 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   await editor.getByLabel("Package and included services").fill(description);
   const pph21 = editor.getByRole("checkbox", { name: "PPh 21 (2.5%)" });
   const quantity = editor.getByLabel("Jumlah item 1");
+  const net = editor.getByRole("textbox", { name: "Neto per item (IDR)" });
+  const save = async () => {
+    const [saved] = await Promise.all([
+      page.waitForResponse((response) => response.url() === base + "/api/invoices/" + id && response.request().method() === "PATCH"),
+      editor.getByRole("button", { name: "Simpan perubahan" }).click(),
+    ]);
+    assert.ok(saved.ok(), await saved.text());
+    await editor.waitFor({ state: "hidden" });
+  };
   await quantity.fill("2");
   await pph21.check();
   await editor.getByLabel("Cara input PPh 21").selectOption("net");
   await pph21.uncheck();
   assert.equal((await editor.getByRole("textbox", { name: "Fee (IDR)" }).inputValue()).replace(/\D/g, ""), "100000");
+  await pph21.check();
+  await editor.getByLabel("Cara input PPh 21").selectOption("net");
+  await net.focus();
+  await net.fill("1300000");
+  await pph21.uncheck();
+  const grossLine = editor.getByRole("textbox", { name: "Bruto per item (IDR)" });
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await save();
+  const grossInvoice = (await read()).invoices.find((i) => i.id === id);
+  assert.equal(grossInvoice.amount, 1333333);
+  assert.equal(grossInvoice.collaboration.items[0].quantity, 2);
+  assert.equal(grossInvoice.collaboration.deduction, null);
+  await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
   await quantity.fill("1");
   await pph21.check();
   await editor.getByLabel("Cara input PPh 21").selectOption("net");
-  const net = editor.getByRole("textbox", { name: "Neto per item (IDR)" });
   await net.focus();
   await net.fill("1300000");
-  const [saved] = await Promise.all([
-    page.waitForResponse((response) => response.url() === base + "/api/invoices/" + id && response.request().method() === "PATCH"),
-    editor.getByRole("button", { name: "Simpan perubahan" }).click(),
-  ]);
-  assert.ok(saved.ok(), await saved.text());
-  await editor.waitFor({ state: "hidden" });
+  await save();
   const invoice = (await read()).invoices.find((i) => i.id === id);
   await page.getByRole("button", { name: "Preview client invoice" }).click();
   const paper = page.locator(".invoice-paper");

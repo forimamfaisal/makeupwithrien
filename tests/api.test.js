@@ -2195,6 +2195,18 @@ test("editing an unpaid invoice recalculates PPh 21 and locks after the first pa
   const multiple = await read();
   check(multiple, 1400000, 35897, [1333333, 102564]);
   assert.equal(multiple.collaboration.items[1].quantity, 3);
+  const grossLine = {
+    ...gross, collaboration: {
+      ...gross.collaboration, pph21: null, items: [{ description, quantity: 2, grossLineAmount: 1333333 }],
+    },
+  };
+  assert.equal((await request(path, grossLine, "PATCH")).res.status, 200);
+  const grossLineInvoice = await read();
+  assert.equal(grossLineInvoice.amount, 1333333);
+  assert.equal(grossLineInvoice.collaboration.deduction, null);
+  assert.deepEqual(grossLineInvoice.collaboration.items[0], {
+    description, quantity: 2, grossLineAmount: 1333333, amount: 1333333,
+  });
   assert.equal((await request(path + "/payment", { amount: 100, date: today }, "PATCH")).res.status, 200);
   assert.equal((await request(path, gross, "PATCH")).res.status, 409);
   const payment = (await readStudio()).payments.find((p) => p.invoice_id === id);
