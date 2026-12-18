@@ -323,7 +323,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
   const s = data.settings,
     today = data.today;
   const selectedBooking = data.bookings.find((b) => b.id === bookingId);
-  const currencyLocked = data.bookings.length > 0 || data.invoices.length > 0 || data.expenses.length > 0;
+  const currencyLocked = data.currencyLocked ?? Boolean(data.bookings.length || data.invoices.length || data.expenses.length);
   const pending = data.bookings.filter((b) => b.status === "pending").length;
   const changeCount = data.bookings.filter((b) => b.changeRequest).length;
   const bookingAlerts = [pending && `${pending} pending`, changeCount && `${changeCount} change ${changeCount === 1 ? "request" : "requests"}`].filter(Boolean).join(", ");
@@ -408,6 +408,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               onClose={closeInvoice}
               origin={page}
               action={action}
+              onEditInvoice={(item) => setInvoice(item)}
               onEditBooking={(bookingId) => setEditBooking(data.bookings.find((b) => b.id === bookingId))}
             />
           )}
@@ -501,8 +502,8 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           )}
           {page === "Calendar" && (
             <section className="panel">
-              <StudioMonthCalendar data={data} renderBooking={(booking) => (
-                <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
+              <StudioMonthCalendar data={data} action={action} renderBooking={(booking) => (
+                <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} onOpenBooking={openBooking} />
               )} />
             </section>
           )}
@@ -537,6 +538,7 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
               <Bookings
                 selected={selectedBooking}
                 onShowAll={() => changePage("Bookings")}
+                onOpenBooking={openBooking}
                 data={data}
                 action={action}
                 invoiceFromBooking={invoiceFromBooking}
@@ -726,6 +728,13 @@ export default function Studio({ publicData, refreshPublic, navigate }) {
           onClose={() => setInvoice(null)}
           onSave={async (values) => {
             const showToast = toastAfterAction();
+            if (invoice.id) {
+              await api("/invoices/" + invoice.id, values, "PATCH");
+              setInvoice(null);
+              await load();
+              showToast("Invoice diperbarui");
+              return;
+            }
             const d = await api("/invoices", values);
             setInvoice(null);
             await load();
@@ -971,7 +980,7 @@ function DecisionQueue({ data, setPage, onOpenBooking }) {
     })),
     ...pendingRequests.slice(0, 3).map((b) => {
       const inv = data.invoices.find((i) => i.booking_id === b.id);
-      const paid = inv?.paid || 0;
+      const paid = inv?.paid || b.deletedInvoice?.paid || 0;
       return {
         id: `pending-${b.id}`,
         name: b.name,
@@ -1036,10 +1045,14 @@ function StudioToday({ action, data, jobDate, onToday, invoiceFromBooking, onVie
   const jobs = bookings.filter((booking) => booking.date === today && booking.status !== "cancelled");
   const datedAgenda = jobDate && jobDate !== today;
   const day = datedAgenda ? jobDate : today;
+  const schedules = [
+    ...invoices.filter((i) => i.collaboration).map((i) => ({ ...i, brand: i.collaboration.brand })),
+    ...(data.retainedCollaborationSchedule || []).map((i) => ({ ...i, deleted: true })),
+  ];
   const agenda = [
     ...(datedAgenda ? bookings.filter((booking) => booking.date === day && booking.status !== "cancelled") : jobs),
-    ...invoices.filter((i) => i.shoot?.date === day).map((i) => ({ invoice: i, time: i.shoot.start })),
-    ...invoices.filter((i) => i.posting_date === day).map((i) => ({ invoice: i, time: "Post" })),
+    ...schedules.filter((i) => i.shoot?.date === day).map((i) => ({ invoice: i, time: i.shoot.start })),
+    ...schedules.filter((i) => i.posting_date === day).map((i) => ({ invoice: i, time: "Post" })),
   ].sort((a, b) => a.time.localeCompare(b.time));
   const jobIds = new Set(jobs.map((booking) => booking.id));
   const bookingsById = new Map(bookings.map((booking) => [booking.id, booking]));
@@ -1065,7 +1078,7 @@ function StudioToday({ action, data, jobDate, onToday, invoiceFromBooking, onVie
     };
   });
   for (const job of jobs) {
-    if (job.price > 0 && !invoicedBookings.has(job.id)) payments.push({
+    if (job.price > 0 && !job.deletedInvoice && !invoicedBookings.has(job.id)) payments.push({
       id: job.id,
       name: job.name,
       label: job.status === "completed" ? "No invoice" : "No DP recorded",
@@ -1098,10 +1111,10 @@ function StudioToday({ action, data, jobDate, onToday, invoiceFromBooking, onVie
                   return <li key={i.id + job.time} className="today-job">
                     <span className="today-job-time">{job.time}</span>
                     <div className="today-job-detail">
-                      <h3>{i.collaboration.brand}</h3>
+                      <h3>{i.brand}</h3>
                       <p>{job.time === "Post" ? "Posting deadline" : "Shoot until " + i.shoot.end}</p>
                     </div>
-                    <button type="button" className="today-action" onClick={() => onViewInvoice(i.id)}>View invoice</button>
+                    {!i.deleted && <button type="button" className="today-action" onClick={() => onViewInvoice(i.id)}>View invoice</button>}
                   </li>;
                 }
                 const mapLink = job.maps_url || (job.address
@@ -1466,7 +1479,7 @@ function BookingEditor({ booking, data, action, onClose }) {
     [transport, setTransport] = useState(booking.transport_fee === null ? "" : String(booking.transport_fee)),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const linked = data.invoices.find((i) => i.booking_id === booking.id);
+  const linked = data.invoices.find((i) => i.booking_id === booking.id) || booking.deletedInvoice;
   const paid = linked && (linked.paid > 0 || (data.paymentHistory || data.payments).some((p) => p.invoice_id === linked.id));
   const timingLocked = !["pending", "confirmed", "completed"].includes(booking.status);
   const quoteLocked = paid || timingLocked;
@@ -1653,7 +1666,7 @@ function DeleteBookingDialog({ booking, settings, details, busy, error, onClose,
     </Modal>
   );
 }
-function BookingList({ rows, data, action, invoiceFromBooking, empty, focused = false }) {
+function BookingList({ rows, data, action, invoiceFromBooking, onOpenBooking, empty, focused = false }) {
   const list = useRef(null);
   const [focusCandidates, setFocusCandidates] = useState(null);
   function focusAfterStatus(id) {
@@ -1673,13 +1686,13 @@ function BookingList({ rows, data, action, invoiceFromBooking, empty, focused = 
   return (
     <div className="booking-list" ref={list}>
       {rows.map((booking) => (
-        <BookingCard key={booking.id} booking={booking} data={data} action={action} focused={focused}
+        <BookingCard key={booking.id} booking={booking} data={data} action={action} focused={focused} onOpenBooking={onOpenBooking}
           invoiceFromBooking={invoiceFromBooking} onStatusSaved={focusAfterStatus} />
       ))}
     </div>
   );
 }
-function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved, focused }) {
+function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSaved, onOpenBooking, focused }) {
   const [editing, setEditing] = useState(false);
   const [confirmationTransport, setConfirmationTransport] = useState("0");
   const [statusDialog, setStatusDialog] = useState(false);
@@ -1687,10 +1700,14 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const [statusError, setStatusError] = useState("");
+  const [correction, setCorrection] = useState(null);
   const inFlight = useRef(false);
   const invoice = data.invoices.find((i) => i.booking_id === b.id),
-    paid = invoice?.paid || 0,
+    paid = invoice?.paid || b.deletedInvoice?.paid || 0,
     total = invoice?.amount ?? b.price + (b.transport_fee ?? 0);
+  const deletedPayments = b.deletedInvoice
+    ? (data.paymentHistory || data.payments).filter((p) => p.invoice_id === b.deletedInvoice.id)
+    : [];
   const confirmed = b.status === "confirmed";
   const active = b.status === "pending" || confirmed;
   const canDelete = Object.hasOwn(data, "calendarPath");
@@ -1699,7 +1716,8 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
   const needsQuote = !invoice && b.transport_fee === null && !confirmed;
   const statusControls = { disabled: busy, "aria-busy": busy || undefined };
   function openDelete() {
-    const payments = invoice ? (data.paymentHistory || data.payments).filter((p) => p.invoice_id === invoice.id) : [];
+    const linked = invoice || b.deletedInvoice;
+    const payments = linked ? (data.paymentHistory || data.payments).filter((p) => p.invoice_id === linked.id) : [];
     setStatusError("");
     setDeleteDialog({
       hasInvoice: Boolean(invoice),
@@ -1818,6 +1836,11 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             </a>
           </p>
         )}
+        {focused && <InvoicePaymentHistory currency={data.settings.currency} payments={deletedPayments}
+          onVoid={(p, opener) => {
+            opener.focus({ preventScroll: true });
+            setCorrection(p);
+          }} />}
       </div>
       <div className="booking-actions">
         <div className="booking-payment">
@@ -1841,6 +1864,9 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
             </Button>
           )}
           {reminderNext && reminder}
+          {!focused && onOpenBooking && deletedPayments.length > 0 && <BookingUtilityGroup label="Payment">
+            <BookingUtilityAction icon={ReceiptText} onClick={() => onOpenBooking(b.id)}>View payment history</BookingUtilityAction>
+          </BookingUtilityGroup>}
           {invoice && (!focused || canMessageInvoice) && (
             <BookingUtilityGroup label="Payment">
               {!focused && <BookingUtilityAction
@@ -1888,6 +1914,9 @@ function BookingCard({ booking: b, data, action, invoiceFromBooking, onStatusSav
         <small className="booking-reference">{b.id}</small>
       </div>
       {editing && <BookingEditor booking={b} action={action} data={data} onClose={() => setEditing(false)} />}
+      {correction && <CorrectPaymentDialog payment={correction} currency={data.settings.currency} action={action} deletedInvoice
+        cancelled={b.status === "cancelled" || Boolean(b.deletedInvoice.cancelled_at)}
+        onClose={() => setCorrection(null)} onSaved={() => setCorrection(null)} />}
       {active && cancelDialog && <CancelBookingDialog booking={b} settings={data.settings} paid={paid}
         busy={busy} error={statusError} onClose={() => setCancelDialog(false)} onConfirm={() => updateStatus("cancelled")} />}
       {deleteDialog && <DeleteBookingDialog booking={b} settings={data.settings} details={deleteDialog}
@@ -1969,7 +1998,7 @@ function BookingCalendar({ path, action }) {
   );
 }
 
-function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
+function Bookings({ data, action, invoiceFromBooking, selected, onShowAll, onOpenBooking }) {
   const [view, setView] = useState("List");
   const [filter, setFilter] = useState("All"),
     [search, setSearch] = useState("");
@@ -2011,8 +2040,8 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
         </div>
       </div>
       {view === "Month" ? (
-        <StudioMonthCalendar data={data} renderBooking={(booking) => (
-          <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} />
+        <StudioMonthCalendar data={data} action={action} renderBooking={(booking) => (
+          <BookingList rows={[booking]} data={data} action={action} invoiceFromBooking={invoiceFromBooking} onOpenBooking={onOpenBooking} />
         )} />
       ) : (
         <>
@@ -2052,6 +2081,7 @@ function Bookings({ data, action, invoiceFromBooking, selected, onShowAll }) {
             data={data}
             action={action}
             invoiceFromBooking={invoiceFromBooking}
+            onOpenBooking={onOpenBooking}
             empty={
               <Empty
                 title="No appointments here just yet."
@@ -2266,11 +2296,21 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const change = (key, value) => setValues((v) => ({ ...v, [key]: value }));
-  const [collab, setCollab] = useState(false);
-  const [draft, setDraft] = useState(emptyCollaboration);
+  const editing = Boolean(initial.id);
+  const [collab, setCollab] = useState(Boolean(initial.collaboration));
+  const [draft, setDraft] = useState(() => initial.collaboration ? {
+    ...emptyCollaboration, ...initial.collaboration,
+    quantityLabel: initial.collaboration.quantityLabel ?? "",
+    deduction: initial.collaboration.pph21 ? null : initial.collaboration.deduction,
+    items: initial.collaboration.items.map((item, key) => ({
+      ...item, key, quantity: item.quantity ?? 1,
+      amount: item.netAmount ?? item.grossLineAmount ?? item.unitAmount ?? item.amount,
+      grossAmountField: item.grossLineAmount == null ? "unitAmount" : "grossLineAmount",
+    })),
+  } : emptyCollaboration);
   const [posting, setPosting] = useState("");
   const [shoot, setShoot] = useState(null);
-  const [agreedDue, setAgreedDue] = useState("");
+  const [agreedDue, setAgreedDue] = useState(editing ? initial.due : "");
   const invoiceDates = (
       <div className="form-grid">
         <Field
@@ -2298,11 +2338,12 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
       await onSave(collab ? {
         client: values.client, phone: values.phone, email: values.email,
         date: values.date, due: agreedDue, collaboration: collaborationPayload(draft),
-        shoot, posting_date: posting,
+        ...(!editing && { shoot, posting_date: posting }),
       } : {
-        ...values,
+        client: values.client, phone: values.phone, email: values.email,
+        date: values.date, due: values.due, description: values.description,
         amount: Number(values.amount),
-        paid: Number(values.paid),
+        ...(!editing && { paid: Number(values.paid), booking_id: values.booking_id }),
       });
     } catch (e) {
       setError(e.message);
@@ -2311,15 +2352,15 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
     }
   }
   return (
-    <Modal title={collab ? "Invoice Kolaborasi" : "A new invoice."} onClose={onClose}>
-      <div className="filter-row" role="group" aria-label="Invoice type">
+    <Modal title={editing ? "Edit invoice" : collab ? "Invoice Kolaborasi" : "A new invoice."} onClose={onClose}>
+      {!editing && <section className="filter-row" role="group" aria-label="Invoice type">
         {["Standard", "Kolaborasi"].map((name) => (
           <button key={name} type="button" className={"filter" + (collab === (name === "Kolaborasi") ? " active" : "")}
             aria-pressed={collab === (name === "Kolaborasi")} onClick={() => { setCollab(name === "Kolaborasi"); setError(""); }}>
             {name}
           </button>
         ))}
-      </div>
+      </section>}
       <form onSubmit={submit}>
         <div className="form-grid">
           <Field
@@ -2349,7 +2390,8 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
         />
         {collab ? <>
           <CollaborationFields draft={draft} onChange={setDraft} currency={currency}
-            shoot={shoot} onShoot={setShoot} posting={posting} onPosting={setPosting} />
+            shoot={shoot} onShoot={setShoot} posting={posting} onPosting={setPosting}
+            showSchedule={!editing} />
           {invoiceDates}
         </> : <>
           <Field label="Service / invoice items">
@@ -2373,7 +2415,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
               required
               onChange={(e) => change("amount", e.target.value)}
             />
-            <MoneyField
+            {!editing && <MoneyField
               label={`Already paid (${currency})`}
               currency={currency}
               type="number"
@@ -2383,7 +2425,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
               value={values.paid}
               required
               onChange={(e) => change("paid", e.target.value)}
-            />
+            />}
           </div>
           {invoiceDates}
           <div className="invoice-total">
@@ -2402,7 +2444,7 @@ function InvoiceForm({ initial, currency, onClose, onSave }) {
           </p>
         )}
         <Button type="submit" className="full" disabled={busy}>
-          {busy ? "Creating invoice…" : "Create invoice"}
+          {editing ? (busy ? "Menyimpan…" : "Simpan perubahan") : busy ? "Creating invoice…" : "Create invoice"}
           <ArrowRight size={17} aria-hidden="true" />
         </Button>
         <p className="muted small-copy">
@@ -2509,7 +2551,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState(null);
   const [recording, setRecording] = useState(true);
-  const needsConfirmation = !invoice && booking.status === "pending";
+  const needsConfirmation = !invoice && !booking.deletedInvoice && booking.status === "pending";
   const awaitingBalance = receipt && invoice && invoice.paid < receipt.expectedPaid;
   const outstanding = invoice && invoice.paid < invoice.amount;
   const showForm = recording && outstanding;
@@ -2522,7 +2564,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
         <Button secondary disabled={busy} onClick={onClose}>Done</Button>
       </header>
       <p>{booking.service_name} · {dateLabel(booking.date)} · {booking.time}</p>
-      {needsConfirmation ? <>
+      {booking.deletedInvoice ? <p>Invoice telah dihapus. Jadwal booking tetap tersimpan.</p> : needsConfirmation ? <>
         <p>Review the transport fee and confirm this request to issue an invoice before recording a payment.</p>
         <Button onClick={onOpen}>Review booking</Button>
       </> : !invoice ? <>
@@ -2555,7 +2597,7 @@ function BookingSheet({ booking, invoice, settings, action, onClose, onEdit, onO
   </BottomSheet>;
 }
 
-function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking, recordPayment, isOwner }) {
+function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payments, onEditBooking, onEditInvoice, recordPayment, isOwner }) {
   const draft = usePaymentDraft(s.timezone);
   const [error, setError] = useState(""),
     [copied, setCopied] = useState(false),
@@ -2563,6 +2605,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState(false),
     [confirmCancel, setConfirmCancel] = useState(false),
+    [confirmDelete, setConfirmDelete] = useState(false),
     [correction, setCorrection] = useState(null),
     [confirmNote, setConfirmNote] = useState("");
   const heading = useRef(null);
@@ -2576,6 +2619,7 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
   const url = `${location.origin}/invoice/${i.token}`;
   const cancelled = i.cancelled_at || i.booking_status === "cancelled";
   const hasPayments = i.paid > 0 || payments.some((p) => !p.voided_at);
+  const hasPaymentHistory = i.paid > 0 || payments.length > 0;
   const share = () => openInvoiceWhatsApp(i, s, action, setError);
   if (preview) return (
     <section className="owner-invoice">
@@ -2609,7 +2653,15 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
           action={action} onClose={() => setConfirmCancel(false)} />}
         {i.collaboration && <CollaborationSchedule invoice={i} action={action} />}
       </>}
-      {i.booking_id && <Button type="button" secondary onClick={fromTrigger(() => onEditBooking(i.booking_id))}>Edit booking</Button>}
+      <section className="button-row" role="group" aria-label="Kelola invoice">
+        {!cancelled && !hasPaymentHistory && (!i.booking_id || i.transport_fee == null) &&
+          <Button secondary onClick={fromTrigger(() => onEditInvoice(i))}>Edit invoice</Button>}
+        {i.booking_id && <Button secondary onClick={fromTrigger(() => onEditBooking(i.booking_id))}>Edit booking</Button>}
+        {isOwner && <button type="button" className="text-button invoice-delete-action" disabled={busy}
+          onClick={fromTrigger(() => setConfirmDelete(true))}>Hapus invoice</button>}
+      </section>
+      {confirmDelete && <DeleteInvoiceDialog invoice={i} payments={payments} action={action}
+        onClose={() => setConfirmDelete(false)} onDeleted={onClose} />}
       <section className="panel padded owner-invoice-summary" aria-label="Invoice summary">
         <Badge status={cancelled ? "cancelled" : i.paid >= i.amount ? "paid" : i.paid > 0 ? "part-paid" : "unpaid"} />
         {i.cancelled_at ? <p>The client link shows this invoice as cancelled. No payment is due.</p>
@@ -2703,6 +2755,49 @@ function InvoiceDetail({ invoice: i, settings: s, onClose, origin, action, payme
     </section>
   );
 }
+function DeleteInvoiceDialog({ invoice, payments, action, onClose, onDeleted }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [releaseSchedule, setReleaseSchedule] = useState(false);
+  const { shoot, posting_date: posting } = invoice;
+  const requiresDelete = invoice.paid > 0 || payments.length > 0;
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || (requiresDelete && confirmation !== "DELETE")) return;
+    setBusy(true);
+    try {
+      if (await action("/invoices/" + invoice.id, {
+        confirmation, releaseSchedule, expectedPaid: invoice.paid, expectedPaymentCount: payments.length,
+      }, "DELETE", "Invoice dihapus", setError)) onDeleted();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <Dialog aria-label="Hapus invoice?" isOpen purpose={busy ? "required" : "form"}
+    onOpenChange={(open) => { if (!open && !busy) onClose(); }} padding={5}>
+    <form className="studio-confirm" onSubmit={submit}>
+      <h2>Hapus invoice?</h2>
+      <p className="status-dialog-summary">{invoice.client} · {invoice.id}</p>
+      <p className="studio-warning-note invoice-delete-warning"><strong>Tindakan ini tidak bisa dibatalkan.</strong>{" "}
+        Tautan klien tidak akan berlaku. Booking dan riwayat pembayaran tetap tersimpan. Tidak ada pengembalian dana.</p>
+      {(shoot || posting) && <label className="checkbox-field">
+        <input type="checkbox" checked={releaseSchedule} disabled={busy} onChange={(e) => setReleaseSchedule(e.target.checked)} />
+        {shoot && "Lepaskan jadwal syuting"}{posting && (shoot ? " dan hapus tenggat posting" : "Hapus tenggat posting")}
+      </label>}
+      {requiresDelete && <Field label="Ketik DELETE untuk mengonfirmasi" value={confirmation} disabled={busy}
+        autoComplete="off" required onChange={(e) => setConfirmation(e.target.value)} />}
+      {error && <p className="error" role="alert">{error}</p>}
+      <footer className="button-row">
+        <Button secondary disabled={busy} onClick={onClose}>Simpan invoice</Button>
+        <Button type="submit" className="invoice-delete-confirm" disabled={busy || (requiresDelete && confirmation !== "DELETE")}>
+          {busy ? "Menghapus…" : "Hapus invoice"}
+        </Button>
+      </footer>
+    </form>
+  </Dialog>;
+}
+
 function CancelInvoiceDialog({ invoice, currency, hasPayments, action, onClose }) {
   const [releaseSchedule, setReleaseSchedule] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -2745,10 +2840,16 @@ function CancelInvoiceDialog({ invoice, currency, hasPayments, action, onClose }
   </Dialog>;
 }
 
-function CorrectPaymentDialog({ payment, currency, cancelled, action, onClose, onSaved }) {
+function CorrectPaymentDialog({ payment, currency, cancelled, deletedInvoice, action, onClose, onSaved }) {
+  const canReplace = deletedInvoice && !cancelled;
   const [reason, setReason] = useState(""),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [replace, setReplace] = useState(Boolean(canReplace)),
+    [amount, setAmount] = useState(payment.amount),
+    [date, setDate] = useState(payment.date);
+  const replacement = canReplace && replace;
+  const voidOnly = cancelled || (deletedInvoice && !replacement);
   return (
     <Modal title="Correct payment" onClose={busy ? () => {} : onClose} pending={busy}>
       <form className="status-dialog-body" onSubmit={async (event) => {
@@ -2761,23 +2862,43 @@ function CorrectPaymentDialog({ payment, currency, cancelled, action, onClose, o
         setBusy(true);
         setError("");
         try {
-          if (await action("/payments/" + payment.id + "/void", { reason: reason.trim() }, "POST",
-            cancelled ? "Payment entry voided." : "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
+          if (await action("/payments/" + payment.id + "/void", {
+            reason: reason.trim(),
+            ...(replacement && { replacement: { amount: Number(amount), date } }),
+          }, "POST", voidOnly ? "Payment entry voided." :
+            deletedInvoice ? "Payment entry corrected." : "Payment entry corrected. Record the correct amount/date below.", setError)) onSaved();
         } finally {
           setBusy(false);
         }
       }}>
-        <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
-        <p>The original entry stays in the audit history. {cancelled
-          ? "You can’t record a replacement payment after cancellation. Only void an entry that should not count as income."
-          : "After correcting it, record the right payment if needed."}</p>
+        {deletedInvoice ? <>
+          <p>{cancelled ? "After cancellation, this entry can only be voided." : "Correct the recorded amount or date, or void the entry."} The invoice stays deleted. This is not a refund.</p>
+          <p>The original entry stays in the audit history.</p>
+          {canReplace && <Field label="Payment action">
+            <select value={replace ? "correct" : "void"} onChange={(event) => setReplace(event.target.value === "correct")} disabled={busy}>
+              <option value="correct">Correct amount or date</option>
+              <option value="void">Void payment entry</option>
+            </select>
+          </Field>}
+          {replacement && <div className="form-grid">
+            <MoneyField label={`Corrected amount (${currency})`} currency={currency} value={amount}
+              onChange={(event) => setAmount(event.target.value)} disabled={busy} required />
+            <Field label="Corrected payment date" type="date" value={date}
+              onChange={(event) => setDate(event.target.value)} disabled={busy} required />
+          </div>}
+        </> : <>
+          <p>Remove {money(payment.amount, currency)} from received income and update the invoice balance. This is not a refund.</p>
+          <p>The original entry stays in the audit history. {cancelled
+            ? "You can’t record a replacement payment after cancellation. Only void an entry that should not count as income."
+            : "After correcting it, record the right payment if needed."}</p>
+        </>}
         <Field label="Correction reason">
           <textarea value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={200} disabled={busy} />
         </Field>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="button-row">
           <Button secondary disabled={busy} onClick={onClose}>Keep payment</Button>
-          <Button type="submit" disabled={busy}>{cancelled ? "Void payment entry" : "Correct payment"}</Button>
+          <Button type="submit" disabled={busy}>{voidOnly ? "Void payment entry" : "Correct payment"}</Button>
         </div>
       </form>
     </Modal>
@@ -2906,7 +3027,7 @@ function Income({ data, onView, action }) {
         "Payment",
         p.invoice_id,
         p.date,
-        data.invoices.find((i) => i.id === p.invoice_id)?.client || "",
+        data.invoices.find((i) => i.id === p.invoice_id)?.client || p.deleted_invoice_client || "",
         p.amount,
         0,
         data.settings.currency,

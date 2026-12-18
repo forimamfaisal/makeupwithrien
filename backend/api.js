@@ -10,6 +10,7 @@ import { googleCalendar } from "./google/calendar.js";
 import { googleOAuth } from "./google/oauth.js";
 import { googleSheets } from "./google/sheets.js";
 import { paymentToConfirm } from "../shared/money-alerts.js";
+import { pph21Label, pph21Line } from "../shared/invoice-withholding.js";
 
 // https://www.google.com/supported_domains
 const googleDomains = new Set(`
@@ -114,9 +115,9 @@ export function createApp({
   function createBookingInvoice(id, bookingId, s, update = "") {
     const today = todayAtStudio(s.timezone);
     const conflict = update === "package"
-      ? "UPDATE SET description=excluded.description, amount=excluded.amount, transport_fee=excluded.transport_fee WHERE invoices.transport_fee IS NOT NULL"
+      ? "UPDATE SET description=excluded.description, amount=excluded.amount, transport_fee=excluded.transport_fee WHERE invoices.transport_fee IS NOT NULL AND invoices.deleted_at IS NULL"
       : update === "transport"
-        ? "UPDATE SET amount=invoices.amount-invoices.transport_fee+excluded.transport_fee, transport_fee=excluded.transport_fee WHERE invoices.transport_fee IS NOT NULL"
+        ? "UPDATE SET amount=invoices.amount-invoices.transport_fee+excluded.transport_fee, transport_fee=excluded.transport_fee WHERE invoices.transport_fee IS NOT NULL AND invoices.deleted_at IS NULL"
         : "NOTHING";
     return db.prepare(`
       INSERT INTO invoices (id,booking_id,client,email,description,amount,date,due,phone,token,bank_details,transport_fee)
@@ -724,7 +725,8 @@ export function createApp({
           status, address, patokan, maps_url, party_size, ready_by, transport_fee
           FROM bookings ORDER BY date,time`).bind(),
         db.prepare(`SELECT i.*, ${invoiceBookingFields} FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id ORDER BY i.date DESC,i.created_at DESC`).bind(),
-        db.prepare("SELECT * FROM payments ORDER BY date DESC").bind(),
+        db.prepare(`SELECT p.*, CASE WHEN i.deleted_at IS NOT NULL THEN i.client END AS deleted_invoice_client
+          FROM payments p JOIN invoices i ON i.id=p.invoice_id ORDER BY p.date DESC`).bind(),
         db.prepare("SELECT * FROM expenses ORDER BY date DESC").bind(),
         db.prepare("SELECT * FROM services").bind(),
         db.prepare("SELECT date FROM blocked_dates ORDER BY date").bind(),
@@ -733,15 +735,27 @@ export function createApp({
       ])).map(({ results }) => results);
     const s = parseSettings(rows);
     const changesByBooking = new Map(changeRequests.map((request) => [request.booking_id, request]));
+    const deletedByBooking = new Map(invoices.filter((i) => i.deleted_at && i.booking_id).map((i) => [i.booking_id, i]));
     res.json({
-      bookings: bookings.map((booking) => ({ ...booking, changeRequest: changesByBooking.get(booking.id) || null })),
-      invoices: invoices.map(readInvoice),
+      bookings: bookings.map((booking) => {
+        const deleted = deletedByBooking.get(booking.id);
+        return { ...booking, changeRequest: changesByBooking.get(booking.id) || null,
+          ...(deleted && { deletedInvoice: { id: deleted.id, paid: deleted.paid,
+            ...(deleted.cancelled_at && { cancelled_at: deleted.cancelled_at }) } }) };
+      }),
+      invoices: invoices.filter((i) => !i.deleted_at).map(readInvoice),
+      retainedCollaborationSchedule: invoices.filter((i) => i.deleted_at && (i.shoot_date || i.posting_date))
+        .map((row) => {
+          const { id, collaboration, shoot, posting_date } = readInvoice(row);
+          return { id, brand: collaboration.brand, shoot, posting_date };
+        }),
       payments: paymentHistory.filter((p) => p.voided_at === null),
       paymentHistory,
       expenses,
       services,
       blockedDates: blockedDates.map((x) => x.date),
       settings: s,
+      currencyLocked: Boolean(bookings.length || invoices.length || expenses.length),
       google: await googleSync.status(isOwner),
       ...(isOwner ? { googleBusy: await googleSync.localBusy(s), googleSheets: await sheets.status() } : {}),
       ...(isOwner ? { calendarPath: calendar[0] ? `/api/calendar/${calendar[0].value}.ics` : null } : {}),
@@ -850,7 +864,7 @@ export function createApp({
     }
     if (transport !== null) amount(price + transport);
     if (!packageChanged && transportChanged) {
-      const invoice = await db.prepare("SELECT amount, transport_fee FROM invoices WHERE booking_id=?").get(b.id);
+      const invoice = await db.prepare("SELECT amount, transport_fee FROM invoices WHERE booking_id=? AND deleted_at IS NULL").get(b.id);
       if (invoice?.transport_fee != null) amount(invoice.amount - invoice.transport_fee + transport);
     }
     if (!exact && scheduleChanged && ((party > 1 && !ready) ||
@@ -872,7 +886,7 @@ export function createApp({
         AND party_size=? AND duration=? AND ready_by=? AND transport_fee IS ? AND address=? AND patokan=? AND maps_url=?
         ${pricingChanged ? `AND NOT ${paymentRecorded}` : ""}
         ${!packageChanged && transportChanged ? `AND NOT EXISTS (
-          SELECT 1 FROM invoices WHERE booking_id=bookings.id AND amount-transport_fee+?>1000000000
+          SELECT 1 FROM invoices WHERE booking_id=bookings.id AND deleted_at IS NULL AND amount-transport_fee+?>1000000000
         )` : ""}
         ${checkSlot ? `AND ${slotStillAvailable}` : ""}
     `).bind(
@@ -886,9 +900,9 @@ export function createApp({
       statements.push(createBookingInvoice(newInvoiceId(), b.id, s, packageChanged ? "package" : transportChanged ? "transport" : ""));
     else if (pricingChanged)
       statements.push(packageChanged
-        ? db.prepare("UPDATE invoices SET description=?, amount=?, transport_fee=? WHERE booking_id=? AND changes()>0 AND transport_fee IS NOT NULL")
+        ? db.prepare("UPDATE invoices SET description=?, amount=?, transport_fee=? WHERE booking_id=? AND changes()>0 AND transport_fee IS NOT NULL AND deleted_at IS NULL")
           .bind(serviceName, price + (transport ?? 0), transport, b.id)
-        : db.prepare("UPDATE invoices SET amount=amount-transport_fee+?, transport_fee=? WHERE booking_id=? AND changes()>0 AND transport_fee IS NOT NULL")
+        : db.prepare("UPDATE invoices SET amount=amount-transport_fee+?, transport_fee=? WHERE booking_id=? AND changes()>0 AND transport_fee IS NOT NULL AND deleted_at IS NULL")
           .bind(transport, transport, b.id));
     const [updated] = await db.batch(statements);
     if (!updated.meta.changes) {
@@ -917,7 +931,7 @@ export function createApp({
     const [confirmed] = await db.batch([db.prepare(`
       UPDATE bookings SET status='confirmed', transport_fee=?
       WHERE id=? AND status=? AND date=? AND time=? AND transport_fee IS ? AND duration=? AND price=?
-        ${transport !== b.transport_fee ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id)" : ""}
+        ${transport !== b.transport_fee ? "AND NOT EXISTS (SELECT 1 FROM invoices WHERE booking_id=bookings.id AND deleted_at IS NULL)" : ""}
         AND ${slotStillAvailable}
     `).bind(transport, b.id, b.status, b.date, b.time, b.transport_fee, b.duration, b.price,
       ...slotCheckParams(b.date, b.time, b.duration, s)),
@@ -982,7 +996,7 @@ export function createApp({
     res.json({ ok: true });
   });
   function readInvoice(row) {
-    const { collaboration, posting_date, shoot_date, shoot_time, shoot_duration, ...invoice } = row;
+    const { collaboration, posting_date, shoot_date, shoot_time, shoot_duration, deleted_at: _deletedAt, ...invoice } = row;
     if (!collaboration) return invoice;
     invoice.collaboration = JSON.parse(collaboration);
     if (posting_date) invoice.posting_date = posting_date;
@@ -992,14 +1006,39 @@ export function createApp({
   function collaborationDetails(value) {
     if (!Array.isArray(value.items) || !value.items.length || value.items.length > 10)
       throw error(400, "Enter between 1 and 10 items.");
-    const items = value.items.map((item) => ({
-      description: string(item?.description, "item description", 300),
-      amount: amount(item?.amount),
-    }));
+    const pph21 = value.pph21 ?? null;
+    if (pph21 !== null && !["gross", "net"].includes(pph21))
+      throw error(400, "Pilih cara input PPh 21 yang valid.");
+    if (pph21 && value.deduction != null)
+      throw error(400, "Pilih PPh 21 atau potongan manual.");
+    const quantityLabel = string(value.quantityLabel ?? "", "quantity column label", 40, false);
+    let withheld = 0;
+    const items = value.items.map((item) => {
+      const description = string(item?.description, "item description", 4000);
+      const quantity = item.quantity ?? 1;
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000)
+        throw error(400, "Masukkan jumlah antara 1 dan 10.000.");
+      if (pph21 === "net") {
+        const netAmount = amount(item.netAmount);
+        const line = pph21Line(netAmount, pph21);
+        withheld += line.withheld;
+        return { description, quantity, netAmount, amount: amount(line.gross) };
+      }
+      if (item.grossLineAmount != null) {
+        const gross = amount(item.grossLineAmount);
+        if (pph21) withheld += pph21Line(gross, pph21).withheld;
+        return { description, quantity, grossLineAmount: gross, amount: gross };
+      }
+      const unitAmount = amount(item.unitAmount ?? item.amount);
+      const gross = amount(unitAmount * quantity);
+      if (pph21) withheld += pph21Line(gross, pph21).withheld;
+      return item.quantity == null && item.unitAmount == null && !pph21 ?
+        { description, amount: gross } : { description, quantity, unitAmount, amount: gross };
+    });
     const subtotal = amount(items.reduce((sum, item) => sum + item.amount, 0));
     if (value.deduction?.amount >= subtotal)
       throw error(400, "The deduction must be less than the subtotal.");
-    const deduction = value.deduction == null ? null : {
+    const deduction = pph21 ? { label: pph21Label, amount: withheld } : value.deduction == null ? null : {
       label: string(value.deduction.label, "deduction label", 80),
       amount: amount(value.deduction.amount, subtotal - 1),
     };
@@ -1012,7 +1051,7 @@ export function createApp({
       issuer: string(value.issuer ?? "", "issuer details", 200, false),
       issuerAddress: string(value.issuerAddress ?? "", "issuer address", 300, false),
       paymentTerms: string(value.paymentTerms ?? "", "payment terms", 600, false),
-      items, deduction,
+      items, deduction, ...(quantityLabel && { quantityLabel }), ...(pph21 && { pph21 }),
     };
   }
   async function shootReservation(shoot, s, excludeId = "") {
@@ -1037,7 +1076,7 @@ export function createApp({
     const shoot = await shootReservation(req.body.shoot, await settings(), id);
     const result = await db.prepare(`
       UPDATE invoices SET shoot_date=?, shoot_time=?, shoot_duration=?
-      WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND cancelled_at IS NULL AND ${slotStillAvailable}` : ""}
+      WHERE id=? AND collaboration IS NOT NULL ${shoot.date ? `AND deleted_at IS NULL AND cancelled_at IS NULL AND ${slotStillAvailable}` : ""}
       ${shoot.keepStart ? "AND shoot_date=? AND shoot_time=? AND shoot_duration>?" : ""}
     `).run(shoot.date, shoot.start, shoot.duration, id, ...shoot.params);
     if (!result.meta.changes) throw error(409, "The invoice or shoot time is unavailable.");
@@ -1051,11 +1090,11 @@ export function createApp({
     const result = await db.prepare(`
       UPDATE invoices SET cancelled_at=CURRENT_TIMESTAMP
         ${releaseSchedule ? ", shoot_date=NULL, shoot_time=NULL, shoot_duration=NULL, posting_date=NULL" : ""}
-      WHERE id=? AND booking_id IS NULL AND cancelled_at IS NULL AND paid=0
+      WHERE id=? AND booking_id IS NULL AND deleted_at IS NULL AND cancelled_at IS NULL AND paid=0
         AND NOT EXISTS (SELECT 1 FROM payments WHERE invoice_id=invoices.id AND voided_at IS NULL)
     `).run(req.params.id);
     if (!result.meta.changes) {
-      const invoice = await db.prepare("SELECT cancelled_at FROM invoices WHERE id=? AND booking_id IS NULL")
+      const invoice = await db.prepare("SELECT cancelled_at FROM invoices WHERE id=? AND booking_id IS NULL AND deleted_at IS NULL")
         .get(req.params.id);
       if (!invoice) throw error(404, "Standalone invoice not found.");
       if (invoice.cancelled_at) throw error(409, "This invoice has already been cancelled.");
@@ -1063,12 +1102,8 @@ export function createApp({
     }
     res.json({ ok: true });
   });
-  app.post("/api/invoices", auth, async (req, res) => {
-    const b = req.body;
+  function invoiceDetails(b) {
     const collaboration = b.collaboration == null ? null : collaborationDetails(b.collaboration);
-    if (collaboration && b.booking_id) throw error(400, "A collaboration does not need a booking.");
-    if (!collaboration && (b.shoot || b.posting_date)) throw error(400, "Choose a collaboration invoice first.");
-    if (b.posting_date && !validDate(b.posting_date)) throw error(400, "Choose a valid posting date.");
     const client = string(b.client, "client name", 100),
       email = string(b.email || "", "email", 200, false),
       description = collaboration ? collaboration.items.map((item) => item.description).join("\n") : string(b.description, "description", 1000);
@@ -1076,8 +1111,69 @@ export function createApp({
       throw error(400, "Please enter a valid email address.");
     const total = collaboration
       ? collaboration.items.reduce((sum, item) => sum + item.amount, 0) - (collaboration.deduction?.amount ?? 0)
-      : amount(b.amount),
-      paid = b.paid ?? 0;
+      : amount(b.amount);
+    const phone = string(b.phone || "", "phone number", 40, false);
+    if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone))
+      throw error(400, "Please enter a valid phone number.");
+    return { collaboration, client, email, description, total, phone };
+  }
+  app.patch("/api/invoices/:id", auth, async (req, res) => {
+    const id = req.params.id;
+    const b = req.body ?? {};
+    const { collaboration, client, email, description, total, phone } = invoiceDetails(b);
+    if (!validDate(b.date) || !validDate(b.due) || b.due < b.date)
+      throw error(400, "Choose a due date on or after the invoice date.");
+    if (collaboration && !collaboration.issuer) collaboration.issuer = (await settings()).businessName;
+    const { meta } = await db.prepare(`
+      UPDATE invoices SET client=?,email=?,description=?,amount=?,date=?,
+        due=COALESCE((SELECT MIN(?,MAX(?,DATE(bookings.date,'-7 days'))) FROM bookings WHERE bookings.id=invoices.booking_id),?),
+        phone=?,collaboration=?
+      WHERE id=? AND (booking_id IS NULL OR transport_fee IS NULL)
+        AND deleted_at IS NULL AND cancelled_at IS NULL AND paid=0
+        AND NOT EXISTS (SELECT 1 FROM bookings WHERE id=invoices.booking_id AND status='cancelled')
+        AND (collaboration IS NULL) = ?
+        AND NOT EXISTS (SELECT 1 FROM payments WHERE invoice_id=invoices.id)
+    `).run(client, email, description, total, b.date, b.due, b.date, b.due, phone,
+      collaboration ? JSON.stringify(collaboration) : null, id, Number(!collaboration));
+    if (!meta.changes) {
+      const invoice = await db.prepare("SELECT booking_id, cancelled_at FROM invoices WHERE id=? AND deleted_at IS NULL").get(id);
+      if (!invoice) throw error(404, "Invoice not found.");
+      if (invoice.cancelled_at) throw error(409, "This invoice has been cancelled.");
+      if (invoice.booking_id) throw error(409, "This invoice cannot be edited directly. Review the linked booking and payment history.");
+      throw error(409, "This invoice cannot be edited after a payment is recorded or its type changes.");
+    }
+    res.json({ ok: true });
+  });
+  app.delete("/api/invoices/:id", auth, async (req, res) => {
+    if (res.locals.studioSession.is_tester)
+      throw error(403, "Hanya pemilik Studio yang dapat menghapus invoice.");
+    const { confirmation = "", expectedPaid, expectedPaymentCount, releaseSchedule = false } = req.body ?? {};
+    if (![expectedPaid, expectedPaymentCount].every((n) => Number.isSafeInteger(n) && n >= 0) ||
+        typeof releaseSchedule !== "boolean" || typeof confirmation !== "string")
+      throw error(400, "Konfirmasi invoice dan riwayat pembayarannya sebelum menghapus.");
+    if ((expectedPaid > 0 || expectedPaymentCount > 0) && confirmation !== "DELETE")
+      throw error(400, "Ketik DELETE untuk menghapus invoice dengan riwayat pembayaran.");
+    const id = req.params.id;
+    const { meta } = await db.prepare(`
+      UPDATE invoices SET deleted_at=CURRENT_TIMESTAMP, token=NULL
+        ${releaseSchedule ? ", shoot_date=NULL, shoot_time=NULL, shoot_duration=NULL, posting_date=NULL" : ""}
+      WHERE id=? AND deleted_at IS NULL AND paid=?
+        AND (SELECT COUNT(*) FROM payments WHERE invoice_id=invoices.id)=?
+    `).run(id, expectedPaid, expectedPaymentCount);
+    if (!meta.changes) {
+      if (!await db.prepare("SELECT id FROM invoices WHERE id=? AND deleted_at IS NULL").get(id))
+        throw error(404, "Invoice tidak ditemukan.");
+      throw error(409, "Riwayat pembayaran berubah. Muat ulang Studio sebelum menghapus invoice.");
+    }
+    res.json({ ok: true });
+  });
+  app.post("/api/invoices", auth, async (req, res) => {
+    const b = req.body;
+    const { collaboration, client, email, description, total, phone } = invoiceDetails(b);
+    if (collaboration && b.booking_id) throw error(400, "A collaboration does not need a booking.");
+    if (!collaboration && (b.shoot || b.posting_date)) throw error(400, "Choose a collaboration invoice first.");
+    if (b.posting_date && !validDate(b.posting_date)) throw error(400, "Choose a valid posting date.");
+    const paid = b.paid ?? 0;
     if (!Number.isSafeInteger(paid) || paid < 0 || paid > total)
       throw error(400, "Payment must be between zero and the invoice total.");
     const bookingId = b.booking_id || null;
@@ -1096,9 +1192,6 @@ export function createApp({
     )
       throw error(409, "This booking already has an invoice.");
     const id = newInvoiceId();
-    const phone = string(b.phone || "", "phone number", 40, false);
-    if (phone && !/^\+?[\d\s()-]{7,40}$/.test(phone))
-      throw error(400, "Please enter a valid phone number.");
     const s = await settings();
     if (collaboration && !collaboration.issuer) collaboration.issuer = s.businessName;
     const shoot = await shootReservation(b.shoot, s);
@@ -1147,24 +1240,48 @@ export function createApp({
   });
   app.post("/api/payments/:id/void", auth, async (req, res) => {
     const payment = await db
-      .prepare("SELECT * FROM payments WHERE id=? AND voided_at IS NULL")
+      .prepare(`SELECT p.*, i.deleted_at, i.cancelled_at, b.status AS booking_status FROM payments p
+        JOIN invoices i ON i.id=p.invoice_id LEFT JOIN bookings b ON b.id=i.booking_id
+        WHERE p.id=? AND p.voided_at IS NULL`)
       .get(req.params.id);
     if (!payment) throw error(404, "Active payment not found.");
     const reason = string(req.body.reason, "correction reason", 200);
     if (reason.length < 4) throw error(400, "Please explain the correction.");
-    const [, voided] = await db.batch([
+    const replacement = req.body.replacement;
+    if (replacement != null) {
+      if (!payment.deleted_at || !payment.booking_status)
+        throw error(409, "Only payments on a deleted booking invoice can be replaced here.");
+      if (payment.cancelled_at || payment.booking_status === "cancelled")
+        throw error(409, "A payment on a cancelled booking or invoice can only be voided.");
+    }
+    const replacementAmount = replacement == null ? 0 : amount(replacement.amount);
+    if (replacement != null && !validDate(replacement.date)) throw error(400, "Choose a valid payment date.");
+    const replacementId = replacement == null ? null : "PAY-" + randomBytes(6).toString("hex");
+    const replacementRequired = "AND (? IS NULL OR EXISTS (SELECT 1 FROM payments WHERE id=?))";
+    const results = await db.batch([
+      ...(replacementId ? [db.prepare(`
+        INSERT INTO payments (id,invoice_id,amount,date)
+        SELECT ?,i.id,?,? FROM invoices i JOIN payments p ON p.invoice_id=i.id
+        JOIN bookings b ON b.id=i.booking_id
+        WHERE p.id=? AND p.voided_at IS NULL AND i.deleted_at IS NOT NULL AND i.cancelled_at IS NULL
+          AND b.status<>'cancelled' AND i.paid-p.amount+?<=i.amount
+      `).bind(replacementId, replacementAmount, replacement.date, payment.id, replacementAmount)] : []),
       db.prepare(
-        "UPDATE invoices SET paid=paid-? WHERE id=? AND EXISTS (SELECT 1 FROM payments WHERE id=? AND voided_at IS NULL)",
-      ).bind(payment.amount, payment.invoice_id, payment.id),
+        `UPDATE invoices SET paid=paid+? WHERE id=? AND EXISTS
+          (SELECT 1 FROM payments WHERE id=? AND voided_at IS NULL) ${replacementRequired}`,
+      ).bind(replacementAmount - payment.amount, payment.invoice_id, payment.id, replacementId, replacementId),
       db.prepare(
-        "UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=? AND voided_at IS NULL",
-      ).bind(reason, payment.id),
+        `UPDATE payments SET voided_at=CURRENT_TIMESTAMP,void_reason=? WHERE id=? AND voided_at IS NULL ${replacementRequired}`,
+      ).bind(reason, payment.id, replacementId, replacementId),
     ]);
-    if (!voided.meta.changes) throw error(404, "Active payment not found.");
+    if (!results.at(-1).meta.changes) {
+      if (replacementId) throw error(409, "Payment or booking changed, or the correction exceeds the invoice total.");
+      throw error(404, "Active payment not found.");
+    }
     res.json({ ok: true });
   });
   app.post("/api/invoices/:id/share", auth, async (req, res) => {
-    const result = await db.prepare("UPDATE invoices SET shared_at=? WHERE id=? AND cancelled_at IS NULL")
+    const result = await db.prepare("UPDATE invoices SET shared_at=? WHERE id=? AND cancelled_at IS NULL AND deleted_at IS NULL")
       .run(new Date().toISOString(), req.params.id);
     if (!result.meta.changes) throw error(404, "Active invoice not found.");
     res.json({ ok: true });
@@ -1178,7 +1295,7 @@ export function createApp({
           SELECT json_group_array(json_object('amount',p.amount,'date',p.date) ORDER BY p.date)
           FROM payments p WHERE p.invoice_id=i.id AND p.voided_at IS NULL
         ) AS payment_history
-      FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=?
+      FROM invoices i LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.token=? AND i.deleted_at IS NULL
     `).get(req.params.token);
     if (!row) throw error(404, "This invoice link is not valid.");
     const { payment_history, ...fields } = row;
@@ -1201,7 +1318,7 @@ export function createApp({
   app.patch("/api/invoices/:id/payment", auth, async (req, res) => {
     const invoice = await db
       .prepare(`SELECT i.*, b.status AS booking_status FROM invoices i
-        LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.id=?`)
+        LEFT JOIN bookings b ON b.id=i.booking_id WHERE i.id=? AND i.deleted_at IS NULL`)
       .get(req.params.id);
     if (!invoice) throw error(404, "Invoice not found.");
     if (invoice.cancelled_at) throw error(409, "This invoice has been cancelled.");
@@ -1215,7 +1332,7 @@ export function createApp({
     const [inserted] = await db.batch([
       db.prepare(`
         INSERT INTO payments (id,invoice_id,amount,date)
-        SELECT ?,id,?,? FROM invoices WHERE id=? AND cancelled_at IS NULL AND paid+?<=amount
+        SELECT ?,id,?,? FROM invoices WHERE id=? AND cancelled_at IS NULL AND deleted_at IS NULL AND paid+?<=amount
           AND NOT EXISTS (SELECT 1 FROM bookings WHERE id=invoices.booking_id AND status='cancelled')
       `)
         .bind(paymentId, payment, date, invoice.id, payment),

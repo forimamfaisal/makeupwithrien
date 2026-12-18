@@ -154,6 +154,12 @@ function scenarios(db, f) {
   row("PATCH", "/invoices/:id/shoot", "/invoices/INV-SHOOT/shoot", 0, {
     ...collaboration, body: { shoot: { date: f.day(6), start: "09:00", end: "11:00" } },
   });
+  row("PATCH", "/invoices/:id", "/invoices/INV-SHOOT", 0, {
+    ...collaboration, body: { ...invoiceData, collaboration: { brand: "Synthetic", items: [{ description: "Video", amount: 200000 }] } },
+  });
+  row("DELETE", "/invoices/:id", "/invoices/INV-SHOOT", 0, {
+    ...collaboration, body: { expectedPaid: 0, expectedPaymentCount: 0 },
+  });
   row("POST", "/invoices/:id/cancel", "/invoices/INV-SHOOT/cancel", 0, {
     ...collaboration, body: { releaseSchedule: false },
   });

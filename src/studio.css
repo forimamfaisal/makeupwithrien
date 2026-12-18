@@ -1216,6 +1216,17 @@
   line-height: 1.55;
 }
 
+.invoice-delete-action {
+  color: var(--color-text-error);
+}
+
+.invoice-delete-warning,
+.button.invoice-delete-confirm:not(:disabled) {
+  background: var(--color-error-muted);
+  color: var(--color-on-error-muted);
+  border-color: var(--color-border-error);
+}
+
 /* Toolbars, search, and tables */
 .calendar-view-bar {
   padding-inline: 24px;

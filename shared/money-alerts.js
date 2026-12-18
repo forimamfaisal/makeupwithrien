@@ -24,7 +24,7 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
   for (const b of bookings) {
     const invoice = invoiceFor.get(b.id);
     if (invoice) counted.add(invoice.id);
-    if (b.status === "cancelled" || (!invoice && (!openBooking(b.status) || b.date < today))) continue;
+    if (b.deletedInvoice || b.status === "cancelled" || (!invoice && (!openBooking(b.status) || b.date < today))) continue;
     const { total, paid, balance } = bookingPayment(b, invoice);
     if (paid >= total) continue;
     // Inside H-7 the full amount is due before the date can be secured.

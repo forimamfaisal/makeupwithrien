@@ -5,8 +5,9 @@ export function selectReminders({ bookings, invoices, today, tomorrow }) {
   const invoiceFor = new Map(invoices.map((invoice) => [invoice.booking_id, invoice]));
   const deposits = [], balances = [], shortNotice = [];
   for (const booking of bookings) {
-    if (!openBooking(booking.status) || booking.date < today) continue;
-    const payment = bookingPayment(booking, invoiceFor.get(booking.id));
+    const invoice = invoiceFor.get(booking.id);
+    if (invoice?.deleted_at || !openBooking(booking.status) || booking.date < today) continue;
+    const payment = bookingPayment(booking, invoice);
     const deadline = balanceDeadline(booking.date);
     if (payment.paid < paymentToConfirm(payment.total, booking.date, today)) {
       if (deadline < today) shortNotice.push({ outstanding: payment.balance });
@@ -51,7 +52,7 @@ export async function sendDailyReminders(db, send, scheduledTime) {
     db.prepare(`SELECT id, date, time, name, patokan, price, transport_fee, status FROM bookings
       WHERE date >= ? AND (status='confirmed' OR (status='pending' AND created_at >= ?))
       ORDER BY date,time`).bind(today, new Date(scheduledTime - 86_400_000).toISOString().slice(0, 19).replace("T", " ")),
-    db.prepare("SELECT booking_id, amount, paid FROM invoices WHERE booking_id IS NOT NULL"),
+    db.prepare("SELECT booking_id, amount, paid, deleted_at FROM invoices WHERE booking_id IS NOT NULL"),
     db.prepare("SELECT value FROM settings WHERE key='currency'"),
   ]);
   const message = reminderMessage(selectReminders({ bookings, invoices, today, tomorrow }), tomorrow,

@@ -100,10 +100,12 @@ test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send d
       booking("job", "2026-11-01"), booking("not-confirmed", "2026-11-01", "pending"),
       booking("h7", "2026-11-07"), booking("h8", "2026-11-08"), booking("paid", "2026-11-07"),
       booking("cancelled", "2026-11-07", "cancelled"), booking("past", "2026-10-30"),
+      booking("deleted-invoice", "2026-11-08"),
     ],
     invoices: [
       { booking_id: "h7", amount: 1500, paid: 750 },
       { booking_id: "paid", amount: 1000, paid: 1000 },
+      { booking_id: "deleted-invoice", amount: 1000, paid: 0, deleted_at: "2026-10-31" },
     ],
   });
   assert.deepEqual(result.jobs.map(({ id }) => id), ["job"]);
@@ -120,7 +122,7 @@ test("19:00 WIB sends tomorrow's confirmed jobs and H-7 measured from the send d
 test("daily delivery captures one encrypted POST per device, deduplicates overlap, and removes a 410 subscription", async () => {
   const sqlite = new DatabaseSync(":memory:");
   try {
-    for (const name of ["0001_studio", "0002_booking_location", "0010_studio_push", "0011_studio_reminder_days", "0013_booking_transport"]) {
+    for (const name of ["0001_studio", "0002_booking_location", "0010_studio_push", "0011_studio_reminder_days", "0013_booking_transport", "0018_invoice_deletion"]) {
       sqlite.exec(readFileSync(new URL("../migrations/" + name + ".sql", import.meta.url), "utf8"));
     }
     const db = sqliteAdapter(sqlite);

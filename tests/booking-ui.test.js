@@ -4159,6 +4159,215 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   assert.match(await paper.innerText(), /Payment terms\s+Payment by bank transfer\./);
 });
 
+test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid invoice", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  page.setDefaultTimeout(8000);
+  await page.route("**/*", (route) => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { password, setupKey } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", {
+    data: { phone: "+6200000000", email: "studio@example.test", bankDetails: "TEST BANK\nTEST Account" },
+  })).ok());
+  const read = async () => (await page.request.get(base + "/api/studio")).json();
+  const { today, settings, services } = await read();
+  let shootDate = addDays(today, 1);
+  while (!settings.openDays.includes(new Date(shootDate).getUTCDay())) shootDate = addDays(shootDate, 1);
+  const service = services.find((item) => item.active && item.duration <= 120);
+  const { slots } = await (await page.request.get(base + `/api/availability?service=${service.id}&date=${shootDate}`)).json();
+  const shoot = { date: shootDate, start: slots[0], end: slots[2] };
+  const created = await page.request.post(base + "/api/invoices", { data: {
+    client: "TEST Editable Agency", date: today, due: addDays(today, 30),
+    shoot,
+    collaboration: { brand: "TEST Beauty", items: [{ description: "TEST video", amount: 100000 }] },
+  } });
+  assert.ok(created.ok());
+  const { id } = await created.json();
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Editable Agency" }).click();
+  await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit invoice" });
+  assert.equal(await editor.getByLabel("Billed to").inputValue(), "TEST Editable Agency");
+  await editor.getByLabel("Judul kolom jumlah").fill("Quantity Video");
+  const description = "TEST video\n\n" + "TEST terms for recording.\n".repeat(15).trimEnd();
+  await editor.getByLabel("Package and included services").fill(description);
+  const pph21 = editor.getByRole("checkbox", { name: "PPh 21 (2.5%)" });
+  const pphMode = editor.getByLabel("Cara input PPh 21");
+  const quantity = editor.getByLabel("Jumlah item 1");
+  const net = editor.getByRole("textbox", { name: "Neto per item (IDR)" });
+  const save = async () => {
+    const [saved] = await Promise.all([
+      page.waitForResponse((response) => response.url() === base + "/api/invoices/" + id && response.request().method() === "PATCH"),
+      editor.getByRole("button", { name: "Simpan perubahan" }).click(),
+    ]);
+    assert.ok(saved.ok(), await saved.text());
+    await editor.waitFor({ state: "hidden" });
+  };
+  await quantity.fill("2");
+  await pph21.check();
+  await editor.getByLabel("Cara input PPh 21").selectOption("net");
+  await pph21.uncheck();
+  assert.equal((await editor.getByRole("textbox", { name: "Fee (IDR)" }).inputValue()).replace(/\D/g, ""), "100000");
+  await pph21.check();
+  await editor.getByLabel("Cara input PPh 21").selectOption("net");
+  await net.focus();
+  await net.fill("1300000");
+  await pph21.uncheck();
+  const grossLine = editor.getByRole("textbox", { name: "Bruto per item (IDR)" });
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await save();
+  const grossInvoice = (await read()).invoices.find((i) => i.id === id);
+  assert.equal(grossInvoice.amount, 1333333);
+  assert.equal(grossInvoice.collaboration.items[0].quantity, 2);
+  assert.equal(grossInvoice.collaboration.deduction, null);
+  await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await quantity.fill("3");
+  await pph21.check();
+  await pphMode.selectOption("net");
+  assert.equal((await net.inputValue()).replace(/\D/g, ""), "1300000");
+  await pphMode.selectOption({ label: "Bruto" });
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await save();
+  const taxed = (await read()).invoices.find((i) => i.id === id);
+  assert.equal(taxed.amount, 1300000);
+  assert.equal(taxed.collaboration.deduction.amount, 33333);
+  assert.deepEqual(taxed.collaboration.items[0], {
+    description, quantity: 3, grossLineAmount: 1333333, amount: 1333333,
+  });
+  await page.getByRole("button", { name: "Edit invoice", exact: true }).click();
+  assert.equal(await pphMode.inputValue(), "gross");
+  assert.equal((await grossLine.inputValue()).replace(/\D/g, ""), "1333333");
+  await quantity.fill("1");
+  await pph21.check();
+  await editor.getByLabel("Cara input PPh 21").selectOption("net");
+  await net.focus();
+  await net.fill("1300000");
+  await save();
+  const invoice = (await read()).invoices.find((i) => i.id === id);
+  await page.getByRole("button", { name: "Preview client invoice" }).click();
+  const paper = page.locator(".invoice-paper");
+  await paper.getByRole("columnheader", { name: "Quantity Video" }).waitFor();
+  assert.match(await paper.innerText(), /1\.333\.333[\s\S]*PPh 21 \(2\.5%\)[\s\S]*33\.333[\s\S]*1\.300\.000/);
+  const cell = paper.locator(".invoice-item td").first();
+  assert.equal(await cell.innerText(), description);
+  assert.equal(await cell.evaluate((element) => getComputedStyle(element).whiteSpace), "pre-wrap");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.goto(base + "/invoice/" + invoice.token);
+  await paper.getByRole("columnheader", { name: "Quantity Video" }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await saveShot(page, "invoice-pph21-mobile", { fullPage: true, animations: "disabled" });
+  assert.ok((await page.request.patch(base + "/api/invoices/" + id + "/payment", { data: { amount: 100000 } })).ok());
+  await page.goto(base + "/studio?section=invoices");
+  await page.getByRole("button", { name: "View invoice for TEST Editable Agency" }).click();
+  assert.equal(await page.getByRole("button", { name: "Edit invoice", exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Hapus invoice" }).click();
+  const warning = page.getByRole("dialog", { name: "Hapus invoice?" });
+  const deleteButton = warning.getByRole("button", { name: "Hapus invoice" });
+  assert.match(await warning.innerText(), /tidak bisa dibatalkan/);
+  const confirm = warning.getByLabel("Ketik DELETE");
+  await confirm.fill("delete");
+  assert.ok(await deleteButton.isDisabled());
+  await confirm.fill("DELETE");
+  assert.ok(await deleteButton.isEnabled());
+  await saveShot(page, "invoice-delete-warning-mobile", { animations: "disabled" });
+  await deleteButton.click();
+  await warning.waitFor({ state: "hidden" });
+  const state = await read();
+  assert.ok(!state.invoices.some((i) => i.id === id));
+  assert.ok(state.payments.some((payment) => payment.invoice_id === id && payment.amount === 100000));
+  assert.equal((await page.request.get(base + "/api/invoice/" + invoice.token)).status(), 404);
+  await tapSection(page, "Calendar");
+  if (shootDate.slice(0, 7) !== today.slice(0, 7)) await page.getByRole("button", { name: "Next month" }).click();
+  const calendar = page.locator(".calendar-grid");
+  await calendar.getByRole("button", { name: /, Shoot$/ }).click();
+  const agenda = page.getByRole("region", { name: "Day agenda" });
+  const retained = agenda.getByText("Shoot · TEST Beauty", { exact: true });
+  await retained.waitFor();
+  page.once("dialog", (dialog) => dialog.accept());
+  await agenda.getByRole("button", { name: "Release shoot time" }).click();
+  await retained.waitFor({ state: "hidden" });
+  assert.equal(await calendar.getByRole("button", { name: /, Shoot$/ }).count(), 0);
+});
+
+test("Studio corrects and voids a deleted invoice payment from its booking details", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, setupKey, password, publicData: { today, services, settings } } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  await page.route("**/*", (route) => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  assert.ok((await page.request.patch(base + "/api/settings", { data: {
+    phone: "+620000000000", email: "studio@example.test", bankDetails: "TEST Bank",
+  } })).ok());
+  const service = services.find((item) => item.active);
+  let date = addDays(today, 14);
+  while (!settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date, 1);
+  const { slots } = await (await page.request.get(base + `/api/availability?service=${service.id}&date=${date}`)).json();
+  const name = "TEST Booking Payment";
+  const booked = await page.request.post(base + "/api/bookings", { data: {
+    name, date, time: slots[0], service_id: service.id, quoted_price: service.price,
+    phone: "+620000000000", address: "TEST Studio",
+  } });
+  assert.ok(booked.ok(), await booked.text());
+  const { id: booking_id } = await booked.json();
+  const created = await page.request.post(base + "/api/invoices", { data: {
+    booking_id, client: name, description: "TEST makeup", amount: 500000, date: today, due: today,
+  } });
+  assert.ok(created.ok(), await created.text());
+  const { id } = await created.json();
+  const read = async () => (await page.request.get(base + "/api/studio")).json();
+  const token = (await read()).invoices.find((i) => i.id === id).token;
+  assert.ok((await page.request.patch(base + "/api/invoices/" + id + "/payment", { data: { amount: 100000 } })).ok());
+  assert.ok((await page.request.delete(base + "/api/invoices/" + id, { data: {
+    expectedPaid: 100000, expectedPaymentCount: 1, confirmation: "DELETE",
+  } })).ok());
+  await page.goto(base + "/studio?section=bookings");
+  const row = page.locator(".booking-row").filter({ hasText: name });
+  assert.equal(await row.getByRole("button", { name: "Correct entry" }).count(), 0);
+  await row.getByRole("button", { name: "View payment history" }).click();
+  const detail = page.getByRole("region", { name: "Booking details" });
+  const correct = detail.getByRole("button", { name: "Correct entry" });
+  await correct.click();
+  const dialog = page.getByRole("dialog", { name: "Correct payment" });
+  const corrected = dialog.getByLabel("Corrected amount");
+  await corrected.focus();
+  await corrected.fill("75000");
+  const correctedDate = addDays(today, -1);
+  await dialog.getByLabel("Corrected payment date").fill(correctedDate);
+  await dialog.getByLabel("Correction reason").fill("TEST wrong amount and date");
+  await dialog.getByRole("button", { name: "Correct payment" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await detail.getByText("TEST wrong amount and date").waitFor();
+  const replacement = (await read()).payments.find((p) => p.invoice_id === id);
+  assert.deepEqual([replacement.amount, replacement.date], [75000, correctedDate]);
+  await correct.click();
+  await dialog.getByLabel("Payment action").selectOption("void");
+  await dialog.getByRole("button", { name: "Void payment entry" }).waitFor();
+  await dialog.getByRole("button", { name: "Keep payment" }).click();
+  assert.ok((await page.request.patch(base + "/api/bookings/" + booking_id, { data: { status: "cancelled" } })).ok());
+  await page.reload();
+  await row.getByRole("button", { name: "View payment history" }).click();
+  await correct.click();
+  await dialog.getByText(/can only be voided/).waitFor();
+  assert.equal(await dialog.getByLabel("Payment action").count(), 0);
+  assert.equal(await corrected.count(), 0);
+  await dialog.getByLabel("Correction reason").fill("TEST duplicate payment");
+  await dialog.getByRole("button", { name: "Void payment entry" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await detail.getByText("TEST duplicate payment").waitFor();
+  assert.equal(await correct.count(), 0);
+  assert.ok(!(await read()).payments.some((p) => p.invoice_id === id));
+  assert.equal((await page.request.get(base + "/api/invoice/" + token)).status(), 404);
+});
+
 test("Studio cancels a standalone invoice without a booking or schedule action", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
