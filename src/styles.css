@@ -863,8 +863,7 @@ img {
   display: none;
 }
 
-.hero-image,
-#catalog-startup .bridal-hero-photo img {
+.hero-image {
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 5;

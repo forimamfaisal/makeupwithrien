@@ -3,13 +3,14 @@ import { spawn } from "node:child_process";
 import { createECDH, createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
+import { PDFDocument, PageSizes } from "pdf-lib";
 import { offsetBookingTime } from "../src/studio-booking-time.js";
 import { bookingPolicy, currentBookingNote, engagementCategory } from "../shared/catalog.js";
 
@@ -138,6 +139,237 @@ test("Studio section links persist through sign-in, Back, Forward and reload", {
   await heading("Income").waitFor();
 });
 
+test("Studio groups remember folds, reveal deep links and stay accessible in More", {
+  skip: !chrome && !process.env.CI, timeout: 35000,
+}, async t => {
+  const { base,setupKey,password } = await startStudio(t);
+  const browser = await chromium.launch({executablePath:chrome});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1280,height:850},reducedMotion:"reduce"});
+  page.setDefaultTimeout(7000);
+  assert.ok((await page.request.post(base+"/api/setup",{data:{setupKey,password}})).ok());
+  await page.goto(base+"/studio");
+  const button = name => page.getByRole("button",{name,exact:true});
+  await button("Business").press("Space");
+  await page.reload();
+  await button("Business").waitFor();
+  assert.equal(await button("Business").getAttribute("aria-expanded"),"false");
+  await button("Collapse sidebar").click();
+  await button("Income").click();
+  await button("Expand sidebar").click();
+  await studioNav(page).getByRole("button",{name:"Income",exact:true}).waitFor();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  for (const width of [768,320]) {
+    await page.setViewportSize({width,height:740});
+    const sidebar = page.locator(".sidebar");
+    assert.ok(await sidebar.evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.ok((await sidebar.locator(".logo").boundingBox()).width >= 44);
+    assert.ok((await button("Search Studio").boundingBox()).width >= 44);
+  }
+  await button("More").click();
+  const dialog = page.getByRole("dialog",{name:"More Studio sections"});
+  await dialog.getByRole("button",{name:"Brands",exact:true}).click();
+  await page.getByRole("heading",{level:1,name:"Brands"}).waitFor();
+  assert.equal(await button("More").getAttribute("aria-current"),"page");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await button("More").click();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({state:"hidden"});
+});
+
+test("invoice builder, transfer review and receipts stay on one private client link", {
+  skip: !chrome && !process.env.CI, timeout: 45000,
+}, async t => {
+  const { base, password, setupKey, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath:chrome });
+  t.after(() => browser.close());
+  const studio = await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+  const client = await browser.newPage({viewport:{width:320,height:720},reducedMotion:"reduce"});
+  for (const page of [studio,client]) page.setDefaultTimeout(6500);
+  assert.ok((await studio.request.post(`${base}/api/setup`, {data:{setupKey,password}})).ok());
+  const service = publicData.services[0];
+  assert.ok((await studio.request.put(`${base}/api/studio/tools/guides`,{data:{revision:0,
+    value:[{ id:String(service.id),idText:"TEST Panduan",enText:"TEST Preparation" }]}})).ok());
+  const { days } = await (await client.request.get(
+    `${base}/api/availability?service=${service.id}&date=${addDays(publicData.today,14)}&days=7`,
+  )).json();
+  const [date, { slots }] = Object.entries(days).find(([, day]) => day.slots.length);
+  const booking = await client.request.post(`${base}/api/bookings`,{data:{
+    name:"TEST Deposit", phone:"081200000000", address:"TEST Studio", date, time:slots[0],
+    service_id:service.id, quoted_price:service.price,
+  }});
+  assert.equal(booking.status(),201);
+  await studio.goto(base + "/studio?section=invoices");
+  await studio.getByRole("button",{name:"New invoice"}).click();
+  const form = studio.getByRole("dialog");
+  await form.getByLabel("Start from").selectOption({index:1});
+  await form.getByLabel(/Transport fee/).fill("100000");
+  await form.getByLabel("Discount").fill("50000");
+  await form.locator("summary").click();
+  await form.getByText("Deposit due now",{exact:true}).last().waitFor();
+  await form.getByRole("button",{name:"Create invoice"}).click();
+  await studio.locator(".owner-invoice").waitFor();
+  const get = async () => (await (await studio.request.get(`${base}/api/studio`)).json()).invoices[0];
+  const invoice = await get();
+  assert.equal(invoice.amount,service.price + 50000);
+  assert.equal(invoice.booking_status,"pending");
+  await client.goto(`${base}/invoice/${invoice.token}?lang=id`);
+  const downloadInvoice = client.waitForEvent("download");
+  await client.getByRole("button", { name:"Unduh PDF tagihan" }).click();
+  const bytes = await readFile(await (await downloadInvoice).path());
+  const pdf = await PDFDocument.load(bytes);
+  assert.equal(pdf.getTitle(), `Tagihan ${invoice.id}`);
+  assert.equal(pdf.getPageCount(), 1);
+  const { width, height } = pdf.getPage(0).getSize();
+  assert.deepEqual([width,height], PageSizes.A4);
+  assert.equal(bytes.includes(invoice.token), false);
+  await client.locator(".bill-upload summary").click();
+  const amount = Math.ceil(invoice.amount / 2);
+  assert.equal(await client.locator('[name="amount"]').inputValue(), String(amount));
+  assert.equal(await client.evaluate(() => document.documentElement.scrollWidth),320);
+  const proof = await client.locator(".bill-focus").screenshot();
+  // Match browsers that decode WebP but silently export canvas images as PNG.
+  await client.evaluate(() => {
+    const canvas = HTMLCanvasElement.prototype;
+    const { toBlob, toDataURL } = canvas;
+    canvas.toBlob = function(callback) { toBlob.call(this, callback, "image/png"); };
+    canvas.toDataURL = function() { return toDataURL.call(this, "image/png"); };
+  });
+  await client.locator('input[type="file"]').setInputFiles({name:"test.png",mimeType:"image/png",buffer:proof});
+  await client.locator(".bill-upload button").click();
+  await client.getByText(/Bukti transfer sedang diperiksa/).waitFor();
+  assert.equal((await get()).paid,0);
+  await studio.reload();
+  await studio.getByRole("button",{name:"View invoice for TEST Deposit"}).click();
+  const verify = studio.getByRole("button",{name:"Verify and record payment"});
+  await studio.locator(".bill-review img").evaluate(image => image.decode());
+  assert.ok(await verify.isDisabled());
+  await studio.locator(".bill-review input").check();
+  await verify.click();
+  await studio.locator(".bill-documents").getByText("Booking confirmation").waitFor();
+  await client.reload();
+  await client.locator(".bill-documents").getByText("Kuitansi DP").waitFor();
+  await client.getByText("Panduan persiapan").click();
+  await client.getByText("TEST Panduan").waitFor();
+  const calendar = client.waitForEvent("download");
+  await client.getByRole("button",{name:"Simpan ke kalender"}).click();
+  const ics = await readFile(await (await calendar).path(),"utf8");
+  assert.match(ics,/STATUS:CONFIRMED/);
+  assert.ok(!ics.includes(invoice.token));
+  assert.equal((await get()).paid,amount);
+  await studio.getByLabel("Record payment").fill(String(invoice.amount - amount));
+  await studio.getByRole("button",{name:"Record payment",exact:true}).click();
+  await studio.getByText("Final receipt").waitFor();
+  await client.reload();
+  await client.locator(".bill-focus").getByText("Lunas").waitFor();
+  assert.equal(await client.locator(".bank-details,.bill-upload").count(),0);
+  const download = client.waitForEvent("download");
+  await client.getByRole("button",{name:/Kuitansi pelunasan/}).click();
+  const file = await download;
+  assert.match(file.suggestedFilename(),/RCP-.*\.pdf$/);
+  assert.equal(await file.failure(),null);
+});
+
+test("Studio follows the system until an explicit appearance is chosen and honours reduced transparency", {
+  skip: !chrome && !process.env.CI, timeout: 30000,
+}, async t => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 }, colorScheme: "dark" });
+  page.setDefaultTimeout(5000);
+  const theme = mode => page.locator(`html[data-theme="${mode}"]`).waitFor();
+  const quick = page.getByRole("button", { name: "Quick actions", exact: true });
+  const appearance = page.getByRole("combobox", { name: "Appearance", exact: true });
+  await page.goto(base + "/studio");
+  await page.locator(".login-sheet").waitFor();
+  await theme("dark");
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  await page.goto(base + "/studio?section=calendar");
+  await quick.click();
+  assert.equal(await appearance.inputValue(), "system");
+  await page.emulateMedia({ colorScheme: "light" });
+  await theme("light");
+  await appearance.selectOption("dark");
+  await theme("dark");
+  await page.reload();
+  await quick.click();
+  await theme("dark");
+  assert.equal(await appearance.inputValue(), "dark");
+  await appearance.selectOption("system");
+  await theme("light");
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+  });
+  for (const surface of [page.locator(".studio-tab-bar"), page.getByRole("dialog")]) {
+    assert.ok(await surface.evaluate(el => {
+      const style = getComputedStyle(el);
+      return style.backdropFilter === "none" && !style.backgroundColor.includes("rgba") && !style.backgroundColor.includes("/");
+    }));
+  }
+  await page.keyboard.press("Escape");
+  const day = await page.getByRole("button", { name: "Day", exact: true }).boundingBox();
+  assert.ok(day.width >= 44 && day.height >= 44);
+});
+
+test("Studio keeps client references private, persists edits and publishes only consented portraits", {
+  skip: !chrome && !process.env.CI, timeout: 45000,
+}, async t => {
+  const { base, setupKey, password } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  page.setDefaultTimeout(5000);
+  const visitor = await browser.newPage();
+  const studio = async () => (await page.request.get(base + "/api/studio")).json();
+  const button = name => page.getByRole("button", { name, exact: true });
+  assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
+  await page.goto(base + "/studio?section=clients");
+  await button("New profile").click();
+  await page.getByLabel("Client name").fill("TEST Profile");
+  await page.getByLabel(/Client agrees/).check();
+  await page.getByLabel("Sensitivities or allergies").fill("TEST private note");
+  await page.getByLabel("Upload private reference").setInputFiles("public/looks/pearl-detail-480.webp");
+  await button("Select reference 1").waitFor();
+  await button("Save changes").click();
+  await page.getByText("TEST private note").waitFor();
+  const profile = (await studio()).tools.clients.value[0];
+  const reference = profile.references[0];
+  assert.ok(reference);
+  assert.equal((await visitor.request.get(base + "/api/studio/photos/" + reference)).status(), 401);
+  assert.equal((await visitor.request.get(base + "/api/portfolio/" + reference)).status(), 404);
+  const save = (name, revision, value) => page.request.put(base + "/api/studio/tools/" + name, { data: { revision, value } });
+  assert.equal((await save("clients", 0, [])).status(), 409);
+  assert.equal((await save("clients", 1, [{ ...profile, consent: false }])).status(), 400);
+  assert.equal((await save("gallery", 0, [{ id: reference, alt:"TEST", service:0, consent:true }])).status(), 409);
+  await tapSection(page, "Portfolio");
+  await page.getByLabel("Upload portfolio photo").setInputFiles("public/looks/the-bride-480.webp");
+  await page.getByLabel("Photo description").fill("TEST cover photo");
+  await page.getByRole("combobox", { name:"Package", exact:true }).selectOption({ index:1 });
+  await page.getByLabel("Use as homepage cover").check();
+  await page.getByLabel(/Client approved/).check();
+  await button("Save draft").click();
+  await page.getByText(/Saved draft, not yet published/).waitFor();
+  const id = (await studio()).tools.gallery.value[0].id;
+  const photo = base + "/api/portfolio/" + id;
+  assert.equal((await visitor.request.get(photo)).status(), 404);
+  page.once("dialog", d => d.accept());
+  await button("Publish collection").click();
+  await page.getByText("Collection published", { exact:true }).waitFor();
+  assert.equal((await visitor.request.get(photo)).status(), 200);
+  assert.doesNotMatch(await (await visitor.request.get(base + "/api/public")).text(), /private note|TEST Profile|references/);
+  await visitor.goto(base + "/?lang=en");
+  await visitor.locator(".hero-image[alt='TEST cover photo']").waitFor();
+  await visitor.locator(".studio-looks button").click();
+  await visitor.getByRole("dialog").waitFor();
+  assert.ok((await save("gallery", 1, [])).ok());
+  assert.equal((await page.request.delete(base + "/api/studio/photos/" + id)).status(), 409);
+  assert.ok((await page.request.post(base + "/api/studio/publish", { data:{ revision:2 } })).ok());
+  assert.equal((await visitor.request.get(photo)).status(), 404);
+  assert.ok((await page.request.delete(base + "/api/studio/photos/" + id)).ok());
+});
+
 test("Studio deletes unpaid bookings and requires extra confirmation for recorded payments", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
@@ -187,7 +419,7 @@ test("Studio deletes unpaid bookings and requires extra confirmation for recorde
   await dialog.getByRole("checkbox", { name: "I confirm no payment was actually received." }).check();
   await removePaid.click();
   await page.getByRole("heading", { name: "TEST Paid", exact: true }).waitFor({ state: "hidden" });
-  await page.getByText("No appointments here just yet.", { exact: true }).waitFor();
+  await page.getByText("No bookings yet", { exact: true }).waitFor();
   await tapSection(page, "Invoices");
   assert.equal(await page.getByRole("button", { name: "TEST Paid", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "TEST Unpaid", exact: true }).count(), 0);
@@ -337,6 +569,8 @@ test("Studio offers installation help and per-device notification controls", {
   await openReminder.click();
   await page.locator("#today-reminders:focus").waitFor();
   await tapSection(page, "Overview");
+  if (!await page.getByRole("button", { name: "Sign out" }).isVisible())
+    await studioNav(page).getByRole("button", { name:"More", exact:true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   const passwordField = page.getByLabel("Studio password", { exact: true });
   await passwordField.waitFor();
@@ -417,6 +651,97 @@ test("only a standalone Studio launch hides Studio installation help", {
   assert.equal(await help.count(), 0);
   await page.goto(base + "/studio");
   await installed.waitFor();
+});
+
+test("Smart Paste reviews booking changes, brand billing, expenses and matched transfers on a phone", {
+  skip: !chrome && !process.env.CI, timeout: 50000,
+}, async t => {
+  const {base,setupKey,password,publicData} = await startStudio(t);
+  const browser = await chromium.launch({executablePath:chrome});
+  t.after(()=>browser.close());
+  const page = await browser.newPage({viewport:{width:320,height:740},reducedMotion:"reduce",isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(6000);
+  const {request} = page;
+  const studio = async ()=>(await request.get(base+"/api/studio")).json();
+  const button = name=>page.getByRole("button",{name,exact:true});
+  const {today,services} = publicData;
+  const date = addDays(today,15);
+  assert.ok((await request.post(base+"/api/setup",{data:{setupKey,password}})).ok());
+  const book = await request.post(base+"/api/studio/bookings",{data:{
+    name:"TEST Paste",phone:"081200000000",address:"Old address",date,time:"09:00",
+    service_id:services[0].id,quoted_price:services[0].price,transport_fee:0,
+  }});
+  assert.equal(book.status(),201);
+  const writes = [];
+  page.on("request",r=>{if(r.method()!=="GET") writes.push(r.postData());});
+  async function paste(text) {
+    await page.goto(base+"/studio");
+    await button("Quick actions").click();
+    await button("Smart Paste").click();
+    await page.getByLabel("WhatsApp messages").fill(text+"\nPRIVATE ORIGINAL MESSAGE");
+    await button("Review draft").click();
+    await page.locator(".wa-review").waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  }
+  await paste("Nama: TEST Paste\nWA: 081200000000\nLokasinya di Hotel Demo");
+  await page.getByText("Prepare WhatsApp reply").click();
+  assert.ok(!(await page.locator(".paste-reply p").first().innerText()).includes("Nama:"));
+  await page.getByLabel("Notes",{exact:true}).fill("Keep this manual edit");
+  await page.getByLabel(/Paste the client/).fill("Selesai makeup jam: 11 pagi");
+  await button("Update draft").click();
+  assert.equal(await page.getByLabel("Ready by").inputValue(),"11:00");
+  assert.equal(await page.getByLabel("Notes",{exact:true}).inputValue(),"Keep this manual edit");
+  await button("Review as update").click();
+  await page.getByRole("checkbox",{name:"Makeup address"}).check();
+  assert.equal(writes.length,0);
+  await button("Save selected changes").click();
+  await page.getByRole("region",{name:"Booking details"}).waitFor();
+  assert.equal((await studio()).bookings[0].address,"Hotel Demo");
+  await paste("Profil klien\nNama: TEST Paste\nEmail: paste@example.com\nWA: 081200000000\nShade: 3N");
+  await button("Save client profile").click();
+  await page.getByRole("navigation",{name:"Client profiles"}).waitFor();
+  const profile = (await studio()).tools.clients.value[0];
+  assert.equal(profile.shade,"3N");
+  assert.deepEqual(profile.bookings,[]);
+  await paste("Client profile\nEmail: paste@example.com\nMakeup preferences: Natural");
+  assert.ok(await button("Save client profile").isDisabled());
+  await page.getByRole("combobox",{name:"Client Book"}).selectOption(profile.id);
+  await button("Update profile").click();
+  await page.getByRole("navigation",{name:"Client profiles"}).waitFor();
+  assert.equal((await studio()).tools.clients.value[0].preferences,"Natural");
+  await paste("WA: 081200000000\nKak mau batal booking");
+  await button("View original booking").click();
+  await page.getByRole("region",{name:"Booking details"}).waitFor();
+  assert.equal((await studio()).bookings[0].status,"pending");
+  await paste("Brand: TEST Beauty\nAgency: PT TEST\nNPWP: 0000000000000000\nCampaign: TEST Launch\nPO: TEST-PO\n2x Story @Rp500.000");
+  await button("Save to Brand Book").click();
+  await button("Profile saved").waitFor();
+  await button("Review collaboration invoice").click();
+  const modal = page.getByRole("dialog");
+  assert.equal(await modal.getByLabel("Billed To (company or agency)").inputValue(),"PT TEST");
+  await modal.getByLabel("Due date").fill(date);
+  await modal.getByRole("button",{name:"Create invoice"}).click();
+  await page.locator(".owner-invoice").waitFor();
+  const data = await studio();
+  const bill = data.invoices.find(i=>i.collaboration);
+  assert.equal(bill.amount,1000000);
+  assert.equal(bill.collaboration.brandId,data.tools.brands.value[0].id);
+  assert.equal(bill.collaboration.po,"TEST-PO");
+  await paste(`Sudah transfer 250rb tanggal ${today}\n${bill.id}`);
+  const verify = button("Verify and record payment");
+  assert.ok(await verify.isDisabled());
+  assert.equal(await page.getByLabel("Outstanding invoice").inputValue(),bill.id);
+  await page.getByRole("checkbox",{name:/bank credit/}).check();
+  await verify.click();
+  await page.locator(".owner-invoice").waitFor();
+  assert.equal((await studio()).invoices.find(i=>i.id===bill.id).paid,250000);
+  await paste("Grab 50rb\nAssistant 100rb\nTotal 150rb");
+  await page.getByLabel("Link to job").selectOption(bill.id);
+  await button("Save expenses").click();
+  await page.getByText(/Job expenses:/).click();
+  await page.getByText(/Billed margin.*850\.000/).waitFor();
+  assert.equal((await studio()).expenses.length,2);
+  assert.ok(writes.every(text=>!text?.includes("PRIVATE ORIGINAL MESSAGE")));
 });
 
 test("Studio reviews WhatsApp details before saving a pending booking", {
@@ -622,6 +947,18 @@ test("Studio can invoice a completed booking from Today", {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   assert.ok((await page.request.post(base + "/api/setup", { data: { setupKey, password } })).ok());
   await page.goto(base + "/studio?section=today");
+  const week = page.getByRole("group", { name: "Jobs in the next seven days" });
+  const tomorrow = week.getByRole("button").nth(1);
+  await tomorrow.press("Enter");
+  assert.equal(await tomorrow.getAttribute("aria-pressed"), "true");
+  assert.ok(await page.getByText("No jobs scheduled for this date.").isVisible());
+  const payments = page.getByRole("region", { name: "Payments to follow up" });
+  assert.ok(await payments.getByText("TEST Completed booking").isVisible());
+  await page.getByRole("button", { name: "Add booking" }).click();
+  const bookingDate = page.getByRole("dialog").getByLabel("Date", { exact: true });
+  assert.equal(await bookingDate.inputValue(), addDays(publicData.today, 1));
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Back to today’s jobs" }).click();
   await page.getByRole("button", { name: "Payments for TEST Completed booking" }).click();
   await page.getByRole("dialog", { name: "Payments for TEST Completed booking" })
     .getByRole("button", { name: "Edit booking" }).click();
@@ -751,6 +1088,14 @@ test("phone navigation and header keep every control reachable at 200% text size
         `${width}px ${language}: wordmark collides with language picker`);
       assert.ok(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
         `${width}px ${language}: menu requires horizontal scrolling`);
+      assert.ok(await nav.locator("a > span:not([aria-hidden])").evaluateAll(labels => labels.every(label => {
+        const range = document.createRange();
+        return [...label.textContent.matchAll(/\S+/g)].every(word => {
+          range.setStart(label.firstChild, word.index);
+          range.setEnd(label.firstChild, word.index + word[0].length);
+          return range.getClientRects().length === 1;
+        });
+      })), `${width}px ${language}: a navigation word broke across two lines`);
       for (const control of [...await nav.getByRole("link").all(), languageSelect]) {
         await control.scrollIntoViewIfNeeded();
         const rect = await control.boundingBox();
@@ -762,6 +1107,7 @@ test("phone navigation and header keep every control reachable at 200% text size
       }));
       await page.reload();
       await page.locator(".client-header .logo-name").waitFor();
+      await nav.waitFor();
       await page.evaluate(async () => {
         document.documentElement.style.fontSize = "200%";
         await document.fonts.ready;
@@ -802,7 +1148,7 @@ test("saved brand handles keep supplied artwork after settings load without chan
       await page.goto(base);
       await page.locator(".client-app .hero-package p").waitFor();
       for (const [selector, asset] of [
-        [".client-header .logo", "/brand/wordmark-light.svg"],
+        [".client-header .logo", "/brand/wordmark-dark.svg"],
         [".client-footer .logo", "/brand/logo-light.svg"],
       ]) {
         const logo = page.locator(selector);
@@ -851,7 +1197,7 @@ test("public and Studio pages only request local fonts and stylesheets", {
   }
 });
 
-test("startup hero keeps light text before hydration and without JavaScript", {
+test("startup hero keeps the Rose Gold portrait and dark text without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
 }, async (t) => {
@@ -865,7 +1211,9 @@ test("startup hero keeps light text before hydration and without JavaScript", {
     if (javaScriptEnabled) await page.route("**/assets/*.js", (route) => route.abort());
     await page.goto(base + "/", { waitUntil: "domcontentloaded" });
     const heading = page.locator("#catalog-startup h1");
-    assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(251, 251, 251)");
+    assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(53, 32, 46)");
+    assert.match(await page.locator("#catalog-startup .orbit-hero").evaluate(node => getComputedStyle(node).backgroundImage), /rose-gold\.webp/);
+    assert.match(await page.locator("#catalog-startup picture img").evaluate(node => getComputedStyle(node).maskImage), /orbit-bride-mask/);
     const wordmark = page.locator("#catalog-startup .logo-art");
     await wordmark.evaluate((image) => image.decode());
     const bounds = await wordmark.boundingBox();
@@ -897,7 +1245,7 @@ test("startup pricelist action reaches an original PDF while the app cannot load
   }
 });
 
-test("mobile navigation overlays the hero then becomes cream after it, including reduced motion", {
+test("mobile navigation overlays Orbit then gains a solid background, including reduced motion", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
 }, async (t) => {
@@ -914,7 +1262,7 @@ test("mobile navigation overlays the hero then becomes cream after it, including
     assert.deepEqual(await header.evaluate((node) => {
       const style = getComputedStyle(node);
       return [style.position, style.backgroundColor, style.color];
-    }), ["fixed", "rgba(0, 0, 0, 0)", "rgb(251, 251, 251)"]);
+    }), ["fixed", "rgba(0, 0, 0, 0)", "rgb(53, 32, 46)"]);
     assert.equal(await page.locator(".client-app .bridal-hero").evaluate((node) => node.getBoundingClientRect().top), 0);
     const nav = page.getByRole("navigation", { name: "Page sections" });
     await nav.waitFor();
@@ -934,7 +1282,7 @@ test("mobile navigation overlays the hero then becomes cream after it, including
     assert.ok(languageControl.centerDifference < 1, "Mobile language chevron is vertically centered");
     await page.evaluate(() => window.scrollTo(0, document.querySelector(".client-app .bridal-hero").offsetHeight + 10));
     await page.waitForFunction(() => document.querySelector(".client-app > header").dataset.pastHero === "true");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgb(234, 227, 217)");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor !== "rgba(0, 0, 0, 0)");
     assert.equal(await header.evaluate((node) => node.getBoundingClientRect().top), 0);
     assert.equal(await page.locator(".silk-backdrop canvas").count(), 0);
     if (reducedMotion === "reduce") assert.equal(await header.evaluate((node) => getComputedStyle(node).transitionDuration), "0s");
@@ -1093,7 +1441,7 @@ test("desktop package hero progressively rotates real photographs and shares pau
   await page.getByRole("button", { name: "Resume animation", exact: true }).evaluate((node) => node.click());
   for (const [category, photo] of [
     ["The Guest", "the-guest-portrait"],
-    ["The Moments", "the-moment-portrait"],
+    ["The Moments", "softly-sculpted"],
     ["The Bride", "the-bride-portrait"],
   ]) {
     await page.locator(`.hero-slide[data-photo="${photo}"] img`).waitFor({ state: "attached" });
@@ -1121,6 +1469,34 @@ test("desktop package hero progressively rotates real photographs and shares pau
   assert.equal(await phone.locator(".hero-slide").count(), 1);
   assert.equal(await phone.locator(".silk-motion-toggle").count(), 0);
   assert.deepEqual(extraHeroPhotos, [], "Phone never requests additional hero images");
+});
+
+test("Vitra carries the selected price and service into booking and returns focus on close", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await page.goto(base + "/");
+  await page.locator(".client-app .hero-package p").waitFor();
+  assert.ok(await page.locator(".client-app.rose-gold .orbit-hero .orbit-slice").first().isVisible());
+  assert.equal(await page.locator("#services").getAttribute("data-pricing"), "vitra");
+  await page.locator(".vt-category").selectOption("The Bride");
+  const card = page.getByRole("article", { name: "The Bride" });
+  const retouch = publicData.services.find(item => item.category === "The Bride" && item.name.includes("Retouch"));
+  await card.getByRole("radio", { name: /Makeup saja/ }).press("ArrowDown");
+  const price = retouch.price.toLocaleString("id-ID");
+  assert.ok((await card.locator(".vt-amount").innerText()).includes(price));
+  const book = card.getByRole("button", { name: /Cek jadwal: The Bride, Dengan retouch/ });
+  await book.press("Enter");
+  const dialog = page.getByRole("dialog");
+  assert.equal(await dialog.locator("select").first().inputValue(), String(retouch.id));
+  assert.ok((await dialog.locator(".booking-service").innerText()).includes(price));
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await book.evaluate(button => document.activeElement === button));
 });
 
 test("short phone hero and footer clear the bottom navigation without covering the booking dialog", {
@@ -1319,7 +1695,7 @@ test("browser booking and Studio regressions", {
       assert.ok(portraitSize.pixelsWide >= portraitSize.width && portraitSize.pixelsTall >= portraitSize.height,
         `The mobile cover portrait must not be upscaled: ${JSON.stringify(portraitSize)}`);
       assert.deepEqual(await page.evaluate((url) => performance.getEntriesByName(url).map(({ initiatorType }) => initiatorType), startupSource), ["link"]);
-      assert.equal(await page.locator(".service-card").count(), 0);
+      assert.equal(await page.locator(".vt-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
       await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource,
@@ -1366,7 +1742,7 @@ test("browser booking and Studio regressions", {
       assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Neue Montreal"?,/);
       assert.match(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontFamily), /^"?Editorial New"?,/);
       assert.equal(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontStyle), "italic");
-      await page.locator(".service-group-book").first().press("Enter");
+      await page.locator(".vt-cta").first().press("Enter");
       const dialog = page.locator("dialog .date-grid");
       await dialog.waitFor();
       assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Editorial New/);
@@ -1393,7 +1769,8 @@ test("browser booking and Studio regressions", {
         await page.locator(".hero-package p").waitFor();
         await page.evaluate(() => window.scrollTo(0, 350));
         if (desktopMotion) {
-          assert.equal(await page.locator(".silk-intro").evaluate((node) => getComputedStyle(node, "::after").backgroundColor), "rgba(251, 251, 251, 0.94)", "Desktop overlay keeps the silk faint");
+          const overlay = await page.locator(".silk-intro").evaluate(node => getComputedStyle(node, "::after").backgroundColor);
+          assert.equal(overlay, "color(srgb 1 0.956863 0.909804 / 0.57)", "Desktop silk uses the Rose Gold overlay");
           await page.waitForFunction(() => document.querySelector(".client-app .bridal-hero-photo").style.transform.includes("translate3d"));
           await page.locator(".silk-backdrop canvas").waitFor();
           const bytes = await page.evaluate(silkBytes);
@@ -1428,7 +1805,7 @@ test("browser booking and Studio regressions", {
         }
         assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => getComputedStyle(node).transform), "none");
         assert.equal(await page.locator(".silk-motion-toggle").count(), 0);
-        assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /silk-still\.webp/);
+        assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /rose-gold\.webp/);
         await page.goto(base + "/studio?lang=en");
         await page.getByLabel("Studio password").waitFor();
         assert.equal(await page.evaluate(silkBytes), undefined);
@@ -1447,6 +1824,7 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en");
       const serviceArea = page.locator("#services").getByText(location, { exact: true });
       await serviceArea.waitFor({ state: "visible" });
+      assert.equal(await page.locator(".orbit-location").innerText(), "In studio or at your location");
     } finally {
       await page.context().close();
     }
@@ -1461,16 +1839,54 @@ test("browser booking and Studio regressions", {
       assert.ok(await page.locator(".hero-image").isVisible());
       assert.ok(await page.locator(".portrait-rail").isVisible());
       assert.equal(await page.locator(".pricelist-card a[download]").count(), 4);
-      assert.equal(await page.locator(".service-card").count(), 0);
+      assert.equal(await page.locator(".vt-card").count(), 0);
       assert.equal(await page.locator(".package-gallery button.gallery-book, .gallery-price").count(), 0);
       assert.equal(await page.locator(".package-gallery .portrait-open").count(), 4);
       assert.equal(await page.locator(".package-gallery a").count(), 4);
       await page.unroute(base + "/api/public");
       await page.getByRole("button", { name: "Try again" }).click();
-      await page.locator(".service-card").first().waitFor();
+      await page.locator(".vt-card").first().waitFor();
     } finally {
       await page.context().close();
     }
+  });
+
+  await t.test("full-screen swipes track touch, cancel cleanly and respect reduced motion", async () => {
+    const page = await newPage(390, { reducedMotion: "no-preference" });
+    try {
+      await page.goto(base + "/?lang=en");
+      const photos = page.locator(".package-gallery .portrait-open");
+      await photos.first().tap();
+      const viewer = page.getByRole("dialog", { name: "Full screen" });
+      const session = await page.context().newCDPSession(page);
+      const touch = (type, x) => session.send("Input.dispatchTouchEvent", {
+        type, touchPoints: x ? [{ x, y: 380 }] : [],
+      });
+      const drag = async () => {
+        await touch("touchStart", 310);
+        for (const x of [280, 240, 200, 160]) await touch("touchMove", x);
+      };
+      const position = async () => (await viewer.locator("figure").boundingBox()).x;
+      await viewer.getByText("The Bride").waitFor();
+      await drag();
+      assert.ok(await position() < -50);
+      await touch("touchCancel");
+      await viewer.getByText("The Bride").waitFor();
+      assert.equal(await position(), 0);
+      await drag();
+      await touch("touchEnd");
+      await viewer.getByText("The Graduate").waitFor();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.waitForFunction(() => document.querySelector(".photo-viewer figure").getBoundingClientRect().x === 0);
+      await drag();
+      assert.equal(await position(), 0);
+      await touch("touchEnd");
+      await viewer.getByText("The Guest").waitFor();
+      await page.keyboard.press("Escape");
+      // Native close briefly focuses the opener before onClose restores the selected portrait.
+      await page.locator("dialog.photo-viewer").waitFor({ state: "detached" });
+      assert.ok(await photos.nth(2).evaluate(el => el === document.activeElement));
+    } finally { await page.context().close(); }
   });
 
   await t.test("phone look counter follows the rail and full-screen photos return to the selected look", async () => {
@@ -1479,9 +1895,8 @@ test("browser booking and Studio regressions", {
       await page.goto(base);
       const hero = page.locator(".client-app .bridal-hero-photo");
       assert.ok(await hero.evaluate((el) => {
-        const mask = getComputedStyle(el, "::after");
-        return mask.backdropFilter.includes("blur") && parseFloat(mask.height) < el.clientHeight / 2 &&
-          getComputedStyle(el.querySelector("img")).filter === "none";
+        const portrait = getComputedStyle(el.querySelector("img"));
+        return portrait.maskImage.includes("orbit-bride-mask") && portrait.filter === "none";
       }));
       const counter = page.locator(".look-position output");
       const gallery = page.locator(".package-gallery");
@@ -1499,6 +1914,7 @@ test("browser booking and Studio regressions", {
       const next = viewer.getByRole("button", { name: "Potret berikutnya" });
       await next.click();
       await viewer.getByText("The Moments").waitFor();
+      assert.match(await viewer.locator("img").getAttribute("src"), /softly-sculpted-853\.webp$/);
       assert.ok(await next.isDisabled());
       assert.ok(await next.evaluate((el) => el === document.activeElement));
       await page.keyboard.press("ArrowLeft");
@@ -1538,7 +1954,7 @@ test("browser booking and Studio regressions", {
   await t.test("phone package comparisons leave prices, durations and booking actions visible", async () => {
     const page = await newPage(390);
     try {
-      await page.goto(base);
+      await page.goto(base + "/?pricing=classic");
       const card = page.locator(".service-card").first();
       const rows = card.locator(".service-variants li");
       await rows.first().waitFor();
@@ -1621,6 +2037,9 @@ test("browser booking and Studio regressions", {
       }
       await page.goto(base + "/?lang=id");
       await page.getByRole("list", { name: "Portofolio riasan Rien" }).waitFor();
+      assert.equal(await page.locator("#portfolio-hint").innerText(), "Pilih foto untuk melihat detail riasan.");
+      assert.match(await page.locator("#pricelists").innerText(), /Untuk The Graduate dan The Companion/);
+      assert.match(await page.locator("#how-it-works").innerText(), /Sebelum membayar, tunggu Rien[^]*DP 50%[^]*H-7[^]*bayar penuh/);
       assert.ok(await page.getByRole("button", { name: "Potret berikutnya" }).isVisible());
       assert.match(await page.locator(".hero-image").getAttribute("alt"), /Riasan/);
       assert.equal(await page.locator(".recent-bookings > p").innerText(),
@@ -1636,7 +2055,7 @@ test("browser booking and Studio regressions", {
     for (const width of [390, 768, 1440]) {
       const page = await newPage(width);
       try {
-        await page.goto(base + "/?lang=en");
+        await page.goto(base + "/?lang=en&pricing=classic");
         await page.locator(".service-card").first().waitFor();
         const layout = await page.evaluate(() => {
           const edge = (node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
@@ -1670,7 +2089,7 @@ test("browser booking and Studio regressions", {
   await t.test("a package's price row opens availability for that exact package", async () => {
     const page = await newPage(390);
     try {
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const bride = publicData.services.filter((item) => item.category === "The Bride");
       const opener = page.locator(".service-card").first().locator(".service-variant-book").nth(1);
       const availability = page.waitForRequest((request) => {
@@ -1699,7 +2118,7 @@ test("browser booking and Studio regressions", {
         ...publicData,
         settings: { ...publicData.settings, bookingNote },
       } }));
-      const enPolicy = "Rien confirms the slot once she receives the 50% deposit. Bookings less than seven days ahead require full payment. Pay the balance no later than seven days before the appointment. Transport is not included. See Rien’s pricelist for cancellation and preparation terms.";
+      const enPolicy = "Rien confirms the slot once she receives the 50% deposit. Appointments seven days away or sooner require full payment. Pay the balance no later than seven days before the appointment. Transport is not included. See Rien’s pricelist for cancellation and preparation terms.";
       for (bookingNote of [customNote, bookingPolicy, legacyBookingNote, ""]) {
         for (const [locale, policy] of [["en", enPolicy], ["id", bookingPolicy]]) {
           await page.goto(`${base}/?lang=${locale}`);
@@ -1725,7 +2144,7 @@ test("browser booking and Studio regressions", {
       assert.ok(box.x + box.width <= 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
       for (const control of await page.locator(
-        ".client-header > a:first-child, .service-group-book, .service-variant-book, .contact-band > .button, .tubelight-nav a",
+        ".client-header > a:first-child, .vt-cta, .vt-options label, .contact-band > .button, .tubelight-nav a",
       ).all()) {
         const { width, height } = await control.boundingBox();
         assert.ok(width >= 44 && height >= 44, `Catalog target: ${width} × ${height}`);
@@ -1740,7 +2159,7 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.querySelector('.tubelight-nav a[aria-current]')?.hash === "#services");
       await page.locator("#the-looks").evaluate((node) => node.scrollIntoView({ block: "start", behavior: "instant" }));
       await page.waitForFunction(() => document.querySelector('.tubelight-nav a[aria-current]')?.hash === "#the-looks");
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const dates = page.locator(".date-button");
       await dates.first().waitFor();
       assert.equal(await dates.count(), 7);
@@ -1841,7 +2260,7 @@ test("browser booking and Studio regressions", {
         await menu.focus();
         await page.keyboard.press("Enter");
         assert.equal(await nav.isVisible(), false);
-        const book = page.locator(".service-group-book").first();
+        const book = page.locator(".vt-cta").first();
         await book.click();
         const dialog = page.getByRole("dialog");
         await dialog.waitFor();
@@ -1901,7 +2320,7 @@ test("browser booking and Studio regressions", {
     for (const width of [390, 1440]) {
       const page = await newPage(width);
       try {
-        await page.goto(base + "/?lang=en");
+        await page.goto(base + "/?lang=en&pricing=classic");
         const cards = page.locator(".service-card");
         await cards.first().waitFor();
         assert.equal(await cards.count(), coverByGroup.size);
@@ -1930,6 +2349,7 @@ test("browser booking and Studio regressions", {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
     try {
       await page.goto(base + "/?lang=en");
+      await page.locator(".vt-grid").waitFor();
       const card = page.locator(".pricelist-card").first();
       await card.locator("img").hover();
       await page.waitForFunction(() => document.querySelector(".pricelist-card").getAnimations().every((animation) => animation.playState !== "running"));
@@ -1968,7 +2388,7 @@ test("browser booking and Studio regressions", {
           await route.fulfill({ json: { id: "TEST-RECEIPT", token: "test-receipt" } });
         });
         await page.goto(base + "/?lang=en");
-        await page.locator(".service-group-book").first().click();
+        await page.locator(".vt-cta").first().click();
         const dialog = page.getByRole("dialog");
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
@@ -2045,7 +2465,7 @@ test("browser booking and Studio regressions", {
         await route.continue();
       });
       await page.goto(base + "/?lang=en");
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const loading = page.getByRole("dialog", { name: "Checking availability…" });
       await loading.waitFor();
       assert.deepEqual(await loading.evaluate((node) => [
@@ -2124,9 +2544,9 @@ test("browser booking and Studio regressions", {
       assert.ok(await page.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
       await page.getByRole("link", { name: "Cek jadwal: The Moments" }).click();
       assert.equal(new URL(page.url()).searchParams.get("lang"), "id");
-      await page.locator(".service-card").first().waitFor();
-      assert.equal(await page.locator(".service-card").count(), 1);
-      assert.equal(await page.locator(".service-card h3").innerText(), "The Moments");
+      await page.locator(".vt-card").first().waitFor();
+      assert.equal(await page.locator(".vt-card").count(), 1);
+      assert.equal(await page.locator(".vt-card h3").innerText(), "The Moments");
     } finally {
       await page.context().close();
     }
@@ -2134,13 +2554,13 @@ test("browser booking and Studio regressions", {
 
   await t.test("service filters follow guide links, Home and browser history", async () => {
     const page = await newPage(390);
-    const cards = page.locator(".service-card h3");
+    const cards = page.locator(".vt-card h3");
     async function expectCategory(category, hash) {
       await page.waitForFunction(({ category, hash }) =>
         new URLSearchParams(location.search).get("service") === category &&
         new URLSearchParams(location.search).get("lang") === "en" &&
         location.hash === hash &&
-        document.querySelector(".filter[aria-pressed=true]")?.textContent === (category || "All services"),
+        document.querySelector(".vt-category")?.value === (category || "All services") && document.querySelector(".vt-card h3"),
       { category, hash });
       if (category) assert.deepEqual(await cards.allTextContents(), [category]);
       else assert.ok((await cards.count()) > 1);
@@ -2153,13 +2573,13 @@ test("browser booking and Studio regressions", {
       await expectCategory(null, "");
       await page.goBack();
       await expectCategory("The Moments", "#services");
-      await page.getByRole("button", { name: "All services", exact: true }).click();
+      await page.locator(".vt-category").selectOption("All services");
       await expectCategory(null, "#services");
       await page.goBack();
       await expectCategory("The Moments", "#services");
       await page.goForward();
       await expectCategory(null, "#services");
-      await page.getByRole("button", { name: "The Guest", exact: true }).click();
+      await page.locator(".vt-category").selectOption("The Guest");
       await expectCategory("The Guest", "#services");
       await page.reload();
       await expectCategory("The Guest", "#services");
@@ -2296,7 +2716,7 @@ test("browser booking and Studio regressions", {
       const page = await newPage(width);
       try {
         await page.goto(base + "/?lang=en");
-        await page.locator(".service-group-book").first().click();
+        await page.locator(".vt-cta").first().click();
         const dialog = page.getByRole("dialog", { name: "Choose a date and time." });
         const date = dialog.getByLabel("Or choose another date");
         const layout = await date.evaluate((input) => {
@@ -2329,7 +2749,7 @@ test("browser booking and Studio regressions", {
   await t.test("show matching slots, expose selection and retry after availability fails", async () => {
     const page = await newPage(390);
     try {
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const card = page.locator(".service-card").first();
       await card.waitFor();
       assert.equal(await card.locator(".service-variants li").count(), 2);
@@ -2408,7 +2828,7 @@ test("browser booking and Studio regressions", {
         ? { ...item, category: "Engagement & Family", name: "Engagement & Family — Makeup only", description: "Custom copy" }
         : item);
       await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const heading = page.getByRole("heading", { name: title, exact: true });
       await heading.waitFor();
       assert.equal(await heading.count(), 1);
@@ -2438,7 +2858,7 @@ test("browser booking and Studio regressions", {
         { ...menu, id: 1001, name: "Custom makeup — Evening", price: 550000, description: "Evening sessions start after five." },
       ];
       await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Guest", exact: true }) });
       const inclusion = "Hairdo or hijabdo is included and provided by a professional stylist.";
       const rows = card.locator(".service-variants li");
@@ -2481,7 +2901,7 @@ test("browser booking and Studio regressions", {
       }));
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Bride", exact: true }) });
       const exclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       await card.locator("summary").first().click();
       await card.getByText(customCopy, { exact: true }).waitFor();
       assert.equal(await card.locator(".service-variants li").first().getByText(exclusions).count(), 0);
@@ -2509,7 +2929,7 @@ test("browser booking and Studio regressions", {
     const page = await newPage(390);
     try {
       await page.goto(base + "/?lang=en");
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const dialog = page.getByRole("dialog");
       const date = dialog.getByLabel("Or choose another date");
       assert.equal(await date.getAttribute("max"), null);
@@ -2535,7 +2955,7 @@ test("browser booking and Studio regressions", {
       const page = await newPage(390);
       try {
         await page.goto(`${base}/?lang=${locale}`);
-        await page.locator(".service-group-book").first().click();
+        await page.locator(".vt-cta").first().click();
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("combobox", { name: locale === "id" ? "Untuk berapa orang?" : "How many people?" }).selectOption("2");
         const ready = dialog.locator('input[type="time"]');
@@ -2571,7 +2991,7 @@ test("browser booking and Studio regressions", {
         });
         try {
           await page.goto(`${base}/?lang=${locale}`);
-          await page.locator(".service-group-book").first().click();
+          await page.locator(".vt-cta").first().click();
           const dialog = page.getByRole("dialog");
           const next = dialog.getByRole("button", {
             name: locale === "id" ? "Lanjutkan ke data diri" : "Continue to your details",
@@ -2634,7 +3054,7 @@ test("browser booking and Studio regressions", {
     const page = await newPage(320, { viewport: { width: 320, height: 240 }, isMobile: true, hasTouch: true });
     try {
       await page.goto(`${base}/?lang=en`);
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const dialog = page.getByRole("dialog");
       await dialog.locator('input[type="date"]').fill(day);
       await dialog.locator(".time-button").first().press("Space");
@@ -2662,11 +3082,11 @@ test("browser booking and Studio regressions", {
       const page = await newPage(width);
       try {
         await page.goto(`${base}/?lang=${locale}`);
-        const card = page.locator(".service-card").first();
+        const card = page.locator(".vt-card").first();
         await card.waitFor();
         if (locale === "en") await saveShot(page, "booking-desktop");
-        if (locale === "id") assert.match(await card.locator(".service-quotes").innerText(), /Tanyakan harga kepada Rien/);
-        await card.locator(".service-group-book").click();
+        if (locale === "id") assert.match(await card.locator(".vt-details").textContent(), /Tanyakan harga kepada Rien/);
+        await card.locator(".vt-cta").click();
         const dialog = page.getByRole("dialog");
         const partySize = dialog.getByRole("combobox", {
           name: locale === "id" ? "Untuk berapa orang?" : "How many people?",
@@ -2793,6 +3213,10 @@ test("browser booking and Studio regressions", {
         await button(name).click();
         const dialog = page.getByRole("dialog", { name: "Confirm appointment" });
         const message = await dialog.innerText();
+        if (accept) {
+          assert.ok(await dialog.getByRole("button",{name:"Confirm booking"}).isDisabled());
+          await dialog.getByLabel("Payment exception reason").fill("TEST deferred payment");
+        }
         await dialog.getByRole("button", { name: accept ? "Confirm booking" : "Close dialog" }).click();
         await dialog.waitFor({ state: "hidden" });
         return message;
@@ -2812,8 +3236,8 @@ test("browser booking and Studio regressions", {
         await page.setViewportSize({ width, height: 844 });
         const controls = [
           page.locator(".sidebar > a"),
-          page.getByRole("link", { name: "Client booking page" }),
-          page.getByRole("button", { name: "Sign out" }),
+          page.getByRole("button", { name: "Search Studio" }),
+          page.getByRole("button", { name: /^Notifications \(/ }),
           page.getByRole("button", { name: "Add booking" }),
           page.getByRole("button", { name: "All", exact: true }),
           ...await page.locator(".booking-action-groups .button").all(),
@@ -2833,6 +3257,7 @@ test("browser booking and Studio regressions", {
       await manual.getByLabel("Start time").fill("12:15");
       await manual.getByRole("button", { name: "Continue to client details" }).click();
       await manual.getByRole("heading", { name: "Add client details", exact: true }).waitFor();
+      await manual.getByLabel("Client name").waitFor();
       assert.ok(await manual.getByText("Saving doesn't message the client.", { exact: true }).isVisible());
       assert.equal(await manual.getByRole("checkbox").count(), 0);
       assert.ok(await manual.getByRole("button", { name: "Save pending booking" }).isVisible());
@@ -3049,7 +3474,7 @@ test("browser booking and Studio regressions", {
         for (const link of await row(completedName).locator(".booking-card-contact a").all()) {
           assert.ok((await link.boundingBox()).height >= 44);
         }
-        assert.ok(await row(completedName).getByText("No DP yet", { exact: true }).isVisible());
+        assert.ok(await row(completedName).getByText("No payment recorded", { exact: true }).isVisible());
         assert.equal(await row(completedName).getByText("Balance", { exact: true }).count(), 0);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       }
@@ -3058,6 +3483,7 @@ test("browser booking and Studio regressions", {
       const patch = `**/api/bookings/${completeId}`;
       await page.route(patch, (route) => route.fulfill({ status: 409, json: { error: "Test: the time is unavailable." } }), { times: 1 });
       await button(completedName, "Confirm").tap();
+      await page.getByLabel("Payment exception reason").fill("TEST deferred payment");
       await page.getByRole("button", { name: "Confirm booking", exact: true }).tap();
       const alert = row(completedName).getByRole("alert");
       await alert.waitFor();
@@ -3079,6 +3505,7 @@ test("browser booking and Studio regressions", {
           await button(completedName, title).tap();
           const dialog = page.getByRole("dialog");
           const submit = dialog.getByRole("button", { name: title + " booking", exact: true });
+          if (title === "Confirm") await dialog.getByLabel("Payment exception reason").fill("TEST deferred payment");
           const sent = page.waitForRequest((req) => req.url().endsWith("/" + completeId) && req.method() === "PATCH");
           await submit.tap();
           await sent;
@@ -3118,7 +3545,7 @@ test("browser booking and Studio regressions", {
       const filters = page.getByRole("group", { name: "Booking status" });
       await filters.getByRole("button", { name: "Pending", exact: true }).tap();
       assert.match(await answerDialog(button(cancelledName, "Cancel"), true), /permanently/);
-      await page.getByText("No appointments here just yet.", { exact: true }).waitFor();
+      await page.getByText("No matching bookings", { exact: true }).waitFor();
       assert.ok(await page.getByRole("heading", { name: "Bookings", level: 1 })
         .evaluate((node) => node === document.activeElement));
       await filters.getByRole("button", { name: "All", exact: true }).tap();
@@ -3231,7 +3658,7 @@ test("browser booking and Studio regressions", {
     const pin = "https://maps.app.goo.gl/example";
     try {
       await client.goto(base + "/?lang=en");
-      await client.locator(".service-group-book").first().click();
+      await client.locator(".vt-cta").first().click();
       const dialog = client.getByRole("dialog");
       await dialog.locator('input[type="date"]').fill(addDays(day, 3));
       await dialog.locator(".time-button").first().click();
@@ -3389,7 +3816,7 @@ test("browser booking and Studio regressions", {
       await studio.getByLabel("Studio password", { exact: true }).fill(password);
       await studio.getByRole("button", { name: "Open my studio" }).click();
       await studio.getByRole("button", { name: /^Bookings/ }).waitFor();
-      assert.ok((await studio.request.patch(`${base}/api/bookings/${id}`, { data: { status: "confirmed" } })).ok());
+      assert.ok((await studio.request.patch(`${base}/api/bookings/${id}`, { data: { status: "confirmed", exception:"TEST booking" } })).ok());
 
       const unavailable = route => route.fulfill({ status: 503, json: { error: "Synthetic booking error" } });
       await client.route(`**/api/booking/${token}`, unavailable, { times: 1 });
@@ -3654,8 +4081,8 @@ test("browser booking and Studio regressions", {
         ];
         data.invoices = [
           { id: "test-balance", client: "TEST Balance", phone: "0813-0000-0000", amount: 750000, paid: 250000, due: data.today, bank_details: "TEST Bank A\nReference: 00000001" },
-          { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 0, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
-          { id: "test-invoice-deadline", client: "TEST Deadline", booking_id: "test-deadline", amount: 800000, paid: 0, due: data.today },
+          { id: "test-invoice-deposit", client: "TEST Deposit", booking_id: "test-deposit", amount: 800000, paid: 100000, due: data.today, bank_details: "TEST Bank B\nReference: 00000002" },
+          { id: "test-invoice-deadline", client: "TEST Deadline", booking_id: "test-deadline", amount: 800000, paid: 100000, due: data.today },
           { id: "test-invoice-near-term", client: "TEST Near-term", booking_id: "test-near-term", amount: 600000, paid: 0, due: data.today },
           { id: "test-invoice-overdue", client: "TEST Overdue", booking_id: "test-overdue", amount: 900000, paid: 0, due: addDays(data.today, -1) },
         ].map((invoice) => ({ description: service.name, date: data.today, ...invoice }));
@@ -3702,8 +4129,8 @@ test("browser booking and Studio regressions", {
       assert.ok(destination.searchParams.get("text").includes(`*Jadwal:* ${draftDate(addDays(today, 1))} pukul 09:30 WIB (Jakarta)`));
       for (const [name, recipient, amount, label, request, transfer] of [
         ["TEST Balance", "6281300000000", 500000, "Sisa tagihan", "pelunasan", "TEST Bank A\nReference: 00000001"],
-        ["TEST Deposit", "6281200000000", 400000, "DP", "pembayaran DP", "TEST Bank B\nReference: 00000002"],
-        ["TEST Deadline", "6281200000000", 800000, "Sisa tagihan", "pelunasan", ""],
+        ["TEST Deposit", "6281200000000", 300000, "DP", "pembayaran DP", "TEST Bank B\nReference: 00000002"],
+        ["TEST Deadline", "6281200000000", 700000, "Sisa tagihan", "pelunasan", ""],
         ["TEST Near-term", "6281200000000", 600000, "Sisa tagihan", "pelunasan", ""],
         ["TEST Overdue", "6281200000000", 900000, "Sisa tagihan", "pelunasan", ""],
       ]) {
@@ -3728,6 +4155,16 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       const detail = page.getByRole("region", { name: "Booking details" });
       assert.ok(await detail.getByRole("heading", { name: "TEST Today" }).isVisible());
       await tapSection(page, "Overview");
+      for (const [client, group, action, amount] of [
+        ["TEST Deposit", "Deposit due", "Record DP", "300.000"],
+        ["TEST Deadline", "Full payment due", "Record payment", "700.000"],
+        ["TEST Near-term", "Full payment due", "Record payment", "600.000"],
+      ]) {
+        const row = page.locator(".money-alert-group").filter({ has: page.getByRole("heading", { name: group, exact: true }) })
+          .getByRole("listitem").filter({ hasText: client });
+        assert.ok(await row.getByRole("button", { name: action, exact: true }).isVisible(), client);
+        assert.ok((await row.locator(".money-alert-amount").innerText()).includes(amount));
+      }
       await page.getByRole("listitem").filter({ hasText: "TEST Pending" }).getByRole("button", { name: "Review" }).click();
       assert.deepEqual(await page.locator("[data-booking-name]").allTextContents(), ["TEST Pending"]);
       assert.ok(await detail.getByRole("button", { name: "Confirm", exact: true }).isVisible());
@@ -3778,8 +4215,8 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
         } });
         assert.ok(response.ok(), await response.text());
         const { id, token } = await response.json();
-        if (status !== "pending") {
-          const updated = await page.request.patch(`${base}/api/bookings/${id}`, { data: { status } });
+        for (const step of status === "completed" ? ["confirmed", "completed"] : status === "pending" ? [] : [status]) {
+          const updated = await page.request.patch(`${base}/api/bookings/${id}`, { data: { status:step, exception:"TEST booking" } });
           assert.ok(updated.ok(), await updated.text());
         }
         return { id, token };
@@ -3922,7 +4359,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
 
       for (const status of ["pending", "confirmed", "cancelled"]) {
         if (status !== "pending") {
-          const updated = await studio.request.patch(`${base}/api/bookings/${bookingId}`, { data: { status } });
+          const updated = await studio.request.patch(`${base}/api/bookings/${bookingId}`, { data: { status, exception:"TEST booking" } });
           assert.ok(updated.ok());
         }
         const showPolicy = status === "pending";
@@ -4016,7 +4453,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
     }
   });
 
-  await t.test("Studio opens an expired booking invoice without requesting payment", async () => {
+  await t.test("Studio protects a paid request from expiry and stops billing after explicit cancellation", async () => {
     const page = await newPage(1440);
     try {
       assert.ok((await page.request.post(base + "/api/login", { data: { password } })).ok());
@@ -4024,7 +4461,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       const bankDetails = "TEST BANK — NOT FOR PAYMENT";
       const { settings } = await (await page.request.get(base + "/api/studio")).json();
       assert.ok((await page.request.put(base + "/api/settings", { data: { ...settings, phone, bankDetails } })).ok());
-      const name = "TEST Expired booking";
+      const name = "TEST Paid cancellation";
       let date, time;
       for (let offset = 62; offset < 69 && !time; offset++) {
         date = addDays(publicData.today, offset);
@@ -4033,7 +4470,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
         )).json();
         time = slots[0];
       }
-      assert.ok(time, "No available time for expired invoice fixture");
+      assert.ok(time, "No available time for cancellation fixture");
       const booking = await page.request.post(base + "/api/bookings", { data: {
         service_id: service.id, quoted_price: service.price, name, phone, date, time,
       } });
@@ -4050,6 +4487,9 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       } finally {
         db.close();
       }
+      const pending = await (await page.request.get(base + "/api/studio")).json();
+      assert.equal(pending.bookings.find(b => b.id === id).status, "pending");
+      assert.ok((await page.request.patch(`${base}/api/bookings/${id}`, {data:{status:"cancelled"}})).ok());
       await page.goto(base + "/studio?lang=en");
       await page.getByRole("button", { name: /^Bookings/ }).click();
       const row = page.locator(".booking-row").filter({ hasText: name });
@@ -4066,7 +4506,7 @@ ${transfer ? "*Transfer ke:*\n" + transfer + "\n\n" : ""}Terima kasih dear🤍`)
       assert.ok(!text.includes(bankDetails));
       assert.doesNotMatch(text, /^Due |Balance due|Payment details/im);
       assert.match(text, /Payment history[\s\S]+Rp\s*100[.,]000/);
-      await saveShot(page, "studio-expired-invoice", { fullPage: true });
+      await saveShot(page, "studio-cancelled-invoice", { fullPage: true });
       await main.getByRole("button", { name: "Back to invoice details" }).click();
       const correct = main.getByRole("button", { name: "Correct entry" });
       await correct.click();
@@ -4166,7 +4606,59 @@ test("mobile Studio issues an itemized collaboration invoice as a single printab
   assert.equal(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length, 1);
   await page.goto(base + "/invoice/" + invoices[0].token + "?lang=en");
   await paper.getByText("Thank you for your trust and collaboration.", { exact: false }).waitFor();
+  assert.deepEqual(await paper.locator(".invoice-address .invoice-meta-label").allTextContents(), ["Billed To", "Billed By"]);
   assert.match(await paper.innerText(), /Payment terms\s+Payment by bank transfer\./);
+});
+
+test("Studio creates a brand receipt with tax references and a masked client copy", {
+  skip: !chrome && !process.env.CI, timeout: 35000,
+}, async (t) => {
+  const { base, setupKey, password, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath:chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport:{ width:390, height:844 }, reducedMotion:"reduce" });
+  page.setDefaultTimeout(7000);
+  assert.ok((await page.request.post(base+"/api/setup",{ data:{ setupKey,password } })).ok());
+  await page.goto(base+"/studio?section=invoices");
+  await page.getByRole("button",{ name:"New invoice" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button",{ name:"Kolaborasi" }).click();
+  await form.getByLabel("Billed to").fill("TEST Company");
+  assert.equal(await form.getByLabel("Billed By").inputValue(), "byriendiaa");
+  await form.getByLabel("Billed By").fill("TEST Legal Provider");
+  await form.getByLabel("Brand").fill("TEST Brand");
+  await form.getByLabel("NPWP, PPN").check();
+  await form.getByLabel("Issuer NPWP").fill("0012345678901234");
+  await form.getByLabel("Add PPN").check();
+  await form.getByLabel("Tax base / DPP").fill("2750000");
+  await form.getByLabel("PPN (IDR)").fill("330000");
+  await form.getByLabel("PPh 21 (2.5%)").check();
+  await form.getByLabel("Package and included services").fill("TEST shoot");
+  await form.getByLabel("Bruto per unit").fill("3000000");
+  await form.getByLabel("Due date").fill(addDays(publicData.today,30));
+  assert.match(await form.locator(".invoice-total").last().innerText(), /3\.255\.000/);
+  await form.getByRole("button",{ name:"Create invoice" }).click();
+  await page.getByLabel("Record payment").fill("3255000");
+  await page.getByRole("button",{ name:"Record payment", exact:true }).click();
+  await page.getByText("Faktur Pajak & Bukti Potong").click();
+  await page.getByLabel("Bukti Potong number").fill("TEST-BP-123");
+  await page.getByLabel("Bukti Potong date").fill(publicData.today);
+  await page.getByRole("button",{ name:"Save tax references" }).click();
+  await page.getByText("Tax references updated").first().waitFor();
+  await page.getByLabel("PDF language").selectOption("id");
+  const download = page.waitForEvent("download");
+  await page.locator(".bill-documents").getByText("Final receipt").click();
+  const pdf = await PDFDocument.load(await readFile(await (await download).path()));
+  assert.match(pdf.getTitle(),/^Kuitansi pelunasan RCP-/);
+  assert.equal(pdf.getPageCount(),1);
+  const { invoices } = await (await page.request.get(base+"/api/studio")).json();
+  await page.goto(`${base}/invoice/${invoices[0].token}?lang=id`);
+  const text = await page.locator(".invoice-paper").innerText();
+  assert.match(text, /Ditagihkan kepada\s+TEST Company[\s\S]*Ditagihkan oleh\s+TEST Legal Provider/);
+  assert.match(text, /NPWP: \*+ \*+ \*+ 1234/);
+  assert.match(text, /TEST-BP-123/);
+  assert.match(text, /PPN[\s\S]+330\.000[\s\S]+75\.000[\s\S]+3\.255\.000/);
+  assert.doesNotMatch(text, /0012345678901234/);
 });
 
 test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid invoice", {
@@ -4212,7 +4704,7 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   const save = async () => {
     const [saved] = await Promise.all([
       page.waitForResponse((response) => response.url() === base + "/api/invoices/" + id && response.request().method() === "PATCH"),
-      editor.getByRole("button", { name: "Simpan perubahan" }).click(),
+      editor.getByRole("button", { name: "Save changes" }).click(),
     ]);
     assert.ok(saved.ok(), await saved.text());
     await editor.waitFor({ state: "hidden" });
@@ -4275,11 +4767,17 @@ test("Studio edits an unpaid PPh 21 invoice and warns before deleting a paid inv
   await page.goto(base + "/studio?section=invoices");
   await page.getByRole("button", { name: "View invoice for TEST Editable Agency" }).click();
   assert.equal(await page.getByRole("button", { name: "Edit invoice", exact: true }).count(), 0);
-  await page.getByRole("button", { name: "Hapus invoice" }).click();
-  const warning = page.getByRole("dialog", { name: "Hapus invoice?" });
-  const deleteButton = warning.getByRole("button", { name: "Hapus invoice" });
-  assert.match(await warning.innerText(), /tidak bisa dibatalkan/);
-  const confirm = warning.getByLabel("Ketik DELETE");
+  const remove = page.getByRole("button", { name: "Delete invoice" });
+  await remove.click();
+  const warning = page.getByRole("dialog", { name: "Delete invoice?" });
+  const deleteButton = warning.getByRole("button", { name: "Delete invoice" });
+  assert.match(await warning.innerText(), /can’t undo this.*No refund will be issued/s);
+  const confirm = warning.getByLabel("Type DELETE to confirm");
+  await confirm.fill("DELETE");
+  await warning.getByRole("button", { name: "Keep invoice" }).click();
+  await warning.waitFor({ state: "hidden" });
+  await remove.click();
+  assert.equal(await confirm.inputValue(), "");
   await confirm.fill("delete");
   assert.ok(await deleteButton.isDisabled());
   await confirm.fill("DELETE");
@@ -4686,7 +5184,7 @@ test("Studio can reveal a sign-in password, switch booking views and save an exp
 
   await tapSection(page, "Income");
   await page.getByRole("button", { name: "Add expense" }).tap();
-  const dialog = page.getByRole("dialog", { name: "Keep the little costs in view." });
+  const dialog = page.getByRole("dialog", { name: "Add expense" });
   await dialog.getByLabel("What was this for?").fill("Foundation restock");
   await dialog.getByLabel("Category").selectOption("Products");
   await dialog.getByLabel("Amount (IDR)").fill("185000");

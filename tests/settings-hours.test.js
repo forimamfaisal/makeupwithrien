@@ -10,8 +10,10 @@ import { sqliteAdapter } from "../backend/sqlite-adapter.js";
 
 test("concurrent settings patches cannot leave incompatible working hours", async (t) => {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("../migrations/0001_studio.sql", import.meta.url), "utf8"));
-  db.exec(readFileSync(new URL("../migrations/0016_collaboration_invoices.sql", import.meta.url), "utf8"));
+  for (const name of ["0001_studio", "0013_booking_transport", "0016_collaboration_invoices",
+    "0020_studio_tools", "0021_invoice_payments", "0022_studio_ledger"]) {
+    db.exec(readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), "utf8"));
+  }
   const session = "synthetic-studio-session";
   db.prepare("INSERT INTO sessions (hash, expires) VALUES (?,?)")
     .run(createHash("sha256").update(session).digest("hex"), Date.now() + 60000);

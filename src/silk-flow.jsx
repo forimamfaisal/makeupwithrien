@@ -1,20 +1,18 @@
 import React, { useEffect, useRef } from "react";
 
-// The supplied Untitled blend FLOW recipe, with four equally weighted stops.
-const colors = [
-  [211, 207, 199], // #D3CFC7
-  [162, 32, 65],   // #A22041
-  [234, 227, 217], // #EAE3D9
-  [251, 251, 251], // #FBFBFB
-];
-const scale = 0.4 + 0.48 * 1.2;
-const distortion = 0.46;
-const swirl = 0.09;
-const speed = 8 / 100 * 1.2;
-const startTime = 64.21409600001002;
+const untitled = {
+  colors: [[211, 207, 199], [162, 32, 65], [234, 227, 217], [251, 251, 251]],
+  scale: 0.4 + 0.48 * 1.2, distortion: 0.46, swirl: 0.09,
+  speed: 8 / 100 * 1.2, startTime: 64.21409600001002,
+};
+const rose = {
+  colors: [[255, 244, 232], [251, 201, 172], [231, 155, 167], [142, 90, 116]],
+  scale: 0.4 + 0.52 * 1.2, distortion: 0.5, swirl: 0.08,
+  speed: 26 / 100 * 1.2, startTime: 24.673543999999772,
+};
 
 // FLOW blends in RGB during motion and Oklab for the higher-resolution pause frame.
-const pausedColors = colors.map((color) => {
+function toOklab(color) {
   const [r, g, b] = color.map((value) => {
     const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
@@ -27,7 +25,8 @@ const pausedColors = colors.map((color) => {
     1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
     0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ];
-});
+}
+for (const recipe of [untitled, rose]) recipe.pausedColors = recipe.colors.map(toOklab);
 
 function toRgb(lightness, a, b) {
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
@@ -45,7 +44,8 @@ function smooth(value) {
   return t * t * (3 - 2 * t);
 }
 
-function paintFlow({ data, width, height }, time, paused, firstRow = 0, endRow = height) {
+function paintFlow({ data, width, height }, recipe, time, paused, firstRow = 0, endRow = height) {
+  const { colors, pausedColors, scale, distortion, swirl } = recipe;
   const stops = (paused ? pausedColors : colors).map((color, index) => {
     const phase = index * 0.37;
     return {
@@ -109,10 +109,11 @@ function grainTile() {
   return grain;
 }
 
-export default function SilkFlow({ paused }) {
+export default function SilkFlow({ paused, roseGold }) {
+  const recipe = roseGold ? rose : untitled;
   const canvas = useRef(null);
   const texture = useRef(null);
-  const time = useRef(startTime);
+  const time = useRef(recipe.startTime);
   useEffect(() => {
     const node = canvas.current;
     const context = node.getContext("2d");
@@ -127,16 +128,16 @@ export default function SilkFlow({ paused }) {
       if (paused) {
         // Keep the last frame visible while refining it without one long task.
         const end = Math.min(row + 32, image.height);
-        paintFlow(image, time.current, true, row, end);
+        paintFlow(image, recipe, time.current, true, row, end);
         row = end;
         if (row < image.height) {
           frame = requestAnimationFrame(draw);
           return;
         }
       } else {
-        if (previous !== undefined) time.current += speed * Math.min(0.05, (now - previous) / 1000);
+        if (previous !== undefined) time.current += recipe.speed * Math.min(0.05, (now - previous) / 1000);
         previous = now;
-        paintFlow(image, time.current, false);
+        paintFlow(image, recipe, time.current, false);
       }
       if (node.width !== image.width) {
         node.width = image.width;
@@ -161,7 +162,7 @@ export default function SilkFlow({ paused }) {
       observer.disconnect();
       document.removeEventListener("visibilitychange", update);
     };
-  }, [paused]);
+  }, [paused, recipe]);
 
   return <>
     <canvas ref={canvas} style={{ display: "block", width: "100%", height: "100%" }} />

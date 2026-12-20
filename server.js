@@ -2,21 +2,19 @@ import express from "express";
 import { rienCatalog, bookingPolicy } from "./shared/catalog.js";
 import { DEFAULT_STUDIO_TIMEZONE } from "./shared/studio-time.js";
 import { migrateStudioName } from "./shared/studio-name.js";
-import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
-import { resolve, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { toNodeHandler } from "better-auth/node";
+import { createAuth } from "./lib/auth.ts";
+import { db, dataDir } from "./backend/preview-db.js";
 
 import { createApp } from "./backend/api.js";
 import { studioPush } from "./backend/studio-web-push.js";
 import { sqliteAdapter } from "./backend/sqlite-adapter.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const dataDir =
-  process.env.DATA_DIR || resolve(root, "..", "..", "atelier-data");
-mkdirSync(dataDir, { recursive: true });
-const db = new DatabaseSync(join(dataDir, "studio.sqlite"));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, price INTEGER NOT NULL, duration INTEGER NOT NULL, active INTEGER DEFAULT 1);
@@ -35,6 +33,7 @@ db.exec(readFileSync(join(root, "migrations/0009_google_calendar.sql"), "utf8"))
 db.exec(readFileSync(join(root, "migrations/0010_studio_push.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0011_studio_reminder_days.sql"), "utf8"));
 db.exec(readFileSync(join(root, "migrations/0012_delete_bookings.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0020_studio_tools.sql"), "utf8"));
 if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name === "transport_fee"))
   db.exec(readFileSync(join(root, "migrations/0013_booking_transport.sql"), "utf8"));
 if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name === "transport_fee"))
@@ -45,6 +44,8 @@ if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name ===
   db.exec(readFileSync(join(root, "migrations/0017_invoice_cancellation.sql"), "utf8"));
 if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name === "deleted_at"))
   db.exec(readFileSync(join(root, "migrations/0018_invoice_deletion.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(invoices)").all().some(({ name }) => name === "payment_mode"))
+  db.exec(`BEGIN; ${readFileSync(join(root, "migrations/0021_invoice_payments.sql"), "utf8")} COMMIT;`);
 if (
   !db
     .prepare("PRAGMA table_info(sessions)")
@@ -229,9 +230,21 @@ if (!currentServices.length || untouchedSampleMenu) {
     throw error;
   }
 }
+if (!db.prepare("PRAGMA table_info(bookings)").all().some(({ name }) => name === "proof_returned_at"))
+  db.exec(`BEGIN; ${readFileSync(join(root, "migrations/0022_studio_ledger.sql"), "utf8")} COMMIT;`);
+db.exec(readFileSync(join(root, "migrations/0023_invoice_files.sql"), "utf8"));
+db.exec(readFileSync(join(root, "migrations/0024_invoice_activity.sql"), "utf8"));
+if (!db.prepare("PRAGMA table_info(expenses)").all().some(({ name }) => name === "invoice_id"))
+  db.exec(`BEGIN; ${readFileSync(join(root, "migrations/0025_job_expenses.sql"), "utf8")} COMMIT;`);
 const port = Number(process.env.PORT || 3000);
+if (process.env.BETTER_AUTH_SECRET && !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_user'").get()) {
+  db.exec(`BEGIN IMMEDIATE; ${readFileSync(join(root, "migrations/0019_better_auth.sql"), "utf8")} COMMIT;`);
+}
 createApp({
   database: sqliteAdapter(db),
+  accountHandler: process.env.BETTER_AUTH_SECRET
+    ? toNodeHandler(createAuth(db, process.env, `http://localhost:${port}`))
+    : (_req, res) => res.status(503).json({ error: "Account sign-in is not configured." }),
   google: {
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,

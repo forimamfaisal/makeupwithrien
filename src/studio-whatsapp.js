@@ -71,8 +71,17 @@ export function bookingFollowUpText({ client, service, schedule, ref, status }, 
   );
 }
 
-export function invoiceDraftText({ client, studio, ref, items, schedule, total, paid, balance, due, bank, status, url, brand, reminder }, locale, cancellationNotice) {
+export function invoiceDraftText({ client, studio, ref, items, schedule, total, paid, balance, due, bank, status, url, brand, reminder, now, deposit, full, settled, reviewing }, locale, cancellationNotice) {
   const id = locale === "id";
+  const cancelled = status === "cancelled";
+  if (!cancelled && (settled || reviewing)) return sections(
+    brand ? (id ? `Yth. ${client},` : `Dear ${client},`) : (id ? `Halo Kak ${client},` : `Hi ${client},`),
+    reviewing ? (id ? "Bukti transfer sedang diperiksa. Tidak perlu transfer lagi." : "Your transfer is under review. Please don't pay again.") :
+      (id ? `Pembayaran untuk ${ref} sudah lunas.` : `Invoice ${ref} is paid in full.`),
+    status === "confirmed" ? (id ? "Jadwal sudah dikonfirmasi." : "Your appointment is confirmed.") :
+      status === "pending" ? (id ? "Jadwal menunggu konfirmasi." : "Appointment awaiting confirmation.") : "",
+    schedule, url,
+  );
   if (brand) return sections(
     id ? `Yth. ${client},` : `Dear ${client},`,
     reminder
@@ -82,7 +91,6 @@ export function invoiceDraftText({ client, studio, ref, items, schedule, total, 
     [id ? "Rincian dan PDF:" : "Invoice details and PDF:", url],
     id ? "Terima kasih." : "Thank you.",
   );
-  const cancelled = status === "cancelled";
   return sections(
     id
       ? cancelled
@@ -97,11 +105,14 @@ export function invoiceDraftText({ client, studio, ref, items, schedule, total, 
     [
       field("Total", total),
       field(id ? "Sudah dibayar" : "Paid", paid),
+      !cancelled && now ? field(deposit ? (id ? "DP sekarang" : "Deposit due now") : (id ? "Bayar sekarang" : "Pay now"), now) : "",
       !cancelled ? field(id ? "Sisa tagihan" : "Balance due", balance) : "",
       !cancelled ? field(id ? "Jatuh tempo" : "Due", due) : "",
     ],
     !cancelled && bank?.trim() ? [id ? "*Transfer ke:*" : "*Bank details:*", bank] : "",
-    status === "pending" ? bookingConfirmation[locale] : "",
+    status === "pending" ? full
+      ? (id ? "Rien akan mengecek jadwal setelah pembayaran penuh diverifikasi." : "Rien will check availability after verifying full payment.")
+      : bookingConfirmation[locale] : "",
     cancelled
       ? id ? "Booking ini sudah dibatalkan/kedaluwarsa, jadi tidak perlu melakukan pembayaran untuk invoice ini ya kak." : cancellationNotice
       : "",

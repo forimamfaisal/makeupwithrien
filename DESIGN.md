@@ -11,7 +11,9 @@ colors:
   ink: "#2A211A"
   muted-ink: "#61564D"
   control-stone: "#81776D"
-  studio-ground: "#F4F0EB"
+  studio-ground: "#FFFAF7"
+  studio-plum: "#35202E"
+  studio-action: "#704059"
   ink-surface: "#181716"
   ink-border: "#2C2A27"
   ink-muted: "#C7C3BC"
@@ -114,7 +116,7 @@ components:
 
 A light, photographic system for Rien's makeup artistry. Wine, cream and stone frame supplied portraits. Neue Montreal carries the public campaign and genuine Editorial New italic supplies selected emphasis, using the font files supplied by Faisal. Neue Montreal also carries operational Studio text.
 
-Nova informs rounded surfaces, pill actions and generous public spacing. Studio shares the materials at operational density: compact sans headings, readable dates and amounts, and familiar controls. Its fields, input steps and save behavior are unchanged.
+Studio shares the Rose Gold palette of Orbit and Vitra. The sign-in screen pairs Rien's finishing-touch portrait with the FLOW gradient. Inside the workspace, the gradient fades behind the title. Keep financial and client records on opaque surfaces.
 
 **Key Characteristics:**
 - Real portraits and original package artwork.
@@ -128,18 +130,19 @@ Nova informs rounded surfaces, pill actions and generous public spacing. Studio 
 Wine is the primary accent; cream and stone form the neutral structure.
 
 ### Primary
-- **Wine** (`#A22041`): actions, selected filters, active Studio text and key amounts.
+- **Wine** (`#A22041`): actions and selected filters in the original public campaign.
+- **Rose Gold**: ivory `#FFF4E8`, peach `#FBC9AC`, rose `#E79BA7` and mauve `#8E5A74`. Studio actions use `#704059`, with `#512B42` for hover, and plum `#35202E` for text and navigation. Status colours keep their operational meaning.
 - **Deep Wine** (`#801733`): primary hover and pressed states.
 
 ### Neutral
 - **Near White** (`#FBFBFB`): page field, invoice paper and foreground on wine.
 - **White** (`#FFFFFF`): cards, fields and workspace surfaces.
-- **Cream** (`#EAE3D9`): navigation, sidebar and supporting bands.
+- **Cream** (`#EAE3D9`): original public navigation and supporting bands.
 - **Stone** (`#D3CFC7`): dividers and the detailed service-menu field.
 - **Ink** (`#2A211A`): primary text and dark photographic regions.
 - **Muted Ink** (`#61564D`): secondary text on light surfaces.
 - **Control Stone** (`#81776D`): interactive outlines.
-- **Studio Ground** (`#F4F0EB`): workspace field and inset surfaces.
+- **Studio Ground** (`#FFFAF7`): workspace background, with `#F9EFEF` for inset controls.
 - **Ink Surface / Border / Muted / Text**: `#181716`, `#2C2A27`, `#C7C3BC`, `#FAF9F7` support existing dark regions.
 
 ### Semantic
@@ -150,7 +153,7 @@ Confirmed uses `#1F5E3B` on `#EBF5EE`; pending uses `#7A4E0D` on `#FBF3E4`; erro
 ## Typography
 
 **Public Campaign Font:** Neue Montreal, with system sans fallbacks.
-**Studio Font:** Neue Montreal, with system sans fallbacks. Studio headings, inputs, calendar and financial data stay sans-only.
+**Studio Font:** Neue Montreal for controls, inputs, calendar, financial data and section headings. Use Editorial New regular for the page title and italic for the sign-in greeting's emphasis.
 **Emphasis Font:** Editorial New italic, with Georgia and serif fallbacks. Faisal explicitly replaced Playfair with his supplied Editorial New. The latest supplied family includes genuine regular and italic faces; both are converted to WOFF2 without changing outlines or metrics. Bridal package labels use its upright regular face.
 
 All are self-hosted WOFF2 fonts with `font-display: swap`. The public entry preloads Neue Montreal Medium and Editorial New italic. Neue Montreal Regular, Bold and Italic and Editorial New Regular load on demand. Public controls use Neue Montreal, never the italic serif.
@@ -163,12 +166,12 @@ Eligible desktop visitors have one persistent, keyboard-accessible pause/resume 
 - **Editorial introduction:** sans with an italic occasion phrase, 60px on desktop and 26px on phones.
 - **Public booking dialog:** 24-36px mixed sans and italic, with the original bilingual wording. Studio dialog titles remain sans-only.
 - **Mobile hero:** `clamp(2.5rem, 10vw, 3.75rem)`, placed below the bride's face.
-- **Studio title:** compact sans, 600, line-height 1.25, tracking -0.02em.
+- **Studio title:** Editorial New, 400, line-height 1.08, tracking -0.035em. Scale from 32px on small phones to 56px on desktop.
 - **Body:** 14px / 1.6; public supporting text scales with its section.
 - **Controls:** usually 12-14px semibold with at least 44px hit areas.
 - **Amounts and schedules:** tabular numerals, with their existing currency and date labels.
 
-**The Selective Serif Rule.** Italic serif emphasizes existing phrases in the public hero, introduction, section titles and booking dialog titles. It is never the default face for form inputs, controls, tables, calendars or Studio headings.
+**The Selective Serif Rule.** Italic serif emphasizes existing phrases in the public hero, introduction, section titles, booking dialog titles and Studio greeting. Keep form inputs, controls, tables and calendars in sans.
 
 ## Layout
 
@@ -176,7 +179,7 @@ Desktop public content uses a 90rem maximum width with 40px insets, matching Nov
 
 Package photography uses four desktop columns, two tablet columns and a native horizontal snap rail on phones. The detailed service menu uses two columns above 900px and one below. Keep rates visible and prevent page-level horizontal overflow.
 
-Public navigation becomes a dismissible menu below 1100px. Studio retains its desktop sidebar, workspace header and existing mobile bottom navigation. Its content has a 1400px maximum width and desktop padding of 28px 36px 24px.
+Public navigation becomes a dismissible menu below 1100px. Studio uses a desktop sidebar and mobile bottom navigation. Its content has a 1400px maximum width and desktop padding of 40px 36px 24px. The title and primary action share one row where possible.
 
 The scheduling calendar, booking dialog, invoice table and workflow-specific layouts remain intact. Keep all fields and actions reachable at 320px width, short viewports and enlarged text sizes.
 
@@ -215,15 +218,19 @@ Studio panels, booking summaries and invoice paper share the surface language wi
 White fields use ink text, visible Control Stone outlines and 12px corners. Preserve labels, errors, busy and disabled states, native input behavior, validation and focus handling. Restyling does not change the number or order of input steps or the data saved.
 
 ### Navigation
-Public navigation starts transparent over the bride with a dark readability gradient and aligned 44px controls. On compact layouts it turns cream after the hero or while the menu is open. The native language picker keeps its decorative chevron inside the control and fills the phone menu row; touch-device selects use at least 16px text. Studio's cream sidebar uses white active items with wine text. Mobile retains bottom navigation and More. Preserve active states and keyboard behavior.
+Public navigation starts transparent over the bride with a dark readability gradient and aligned 44px controls. On compact layouts it turns cream after the hero or while the menu is open. The native language picker keeps its decorative chevron inside the control and fills the phone menu row; touch-device selects use at least 16px text. Studio's plum sidebar uses a light active item. Mobile retains bottom navigation and More. Preserve active states and keyboard behavior.
+
+The seven-day strip in Today shows the studio's local dates. An outline marks today, a filled button selects the agenda date and a dot indicates at least one job, not availability. Switching days changes the job list and preselects the date for Add booking. Payment follow-ups and tomorrow's reminders stay relative to the studio's current day.
 
 ### Booking, Calendar and Invoices
 Retain the existing booking dialog, scheduling calendar and invoice table. Manual confirmation, deposits, transport quotes and payment recording keep their current behavior. Invoice paper uses near-white, stone dividers, wine emphasis and tabular amounts.
 
+Personal invoices, receipts and confirmations share the Rose Gold silk header and Editorial New title. The highlighted pair changes with the document: amount and deadline on a bill, payment and remaining balance or settlement status on a receipt, date and time on a confirmation. Collaboration documents use a plain white header, sans-serif title and separate billing and issuer columns. Keep amounts selectable, align them to the right and repeat the document reference on continuation pages. The direct A4 download is primary; browser printing is a fallback.
+
 ### Motion
 - Desktop marketing uses a 700ms headline arrival and 1200ms photo settle.
 - Eligible desktop hero photographs crossfade every five seconds through The Bride, The Graduate, The Guest and The Moments, with the active package's real starting price and booking action. Engagement and Companion have no supplied photographs and are not substituted. Only the priority bride loads up front; the next photograph decodes while the current one shows. Pausing, opening navigation, leaving the hero or hiding the tab suspends rotation; keyboard focus within the hero pauses it before the booking action can change. Reduced-motion, touch and save-data contexts keep one bride photograph.
-- The Graduate, Guest and Moments desktop slides use 1920px/2560px responsive WebP copies resized directly from the supplied 4000px/3456px originals, with matching preloader and rendered source sets. Their existing small gallery copies remain unchanged, and phones do not fetch these additional hero images. Source hashes and resize-only provenance are recorded in `docs/looks-provenance/`.
+- The Graduate and Guest desktop slides use 1920px/2560px responsive WebPs. The Moments uses Rien's gold kebaya portrait (`The_Moment_Alt.JPG`, `softly-sculpted`), with the 853px WebP in the hero and 480px/853px in the package gallery. The brush close-up stays in the portfolio and Studio login. Source records are in `docs/looks-provenance/`.
 - The Bride hero uses the supplied 3200x4800 IMG_3662.JPG original, with 1920px/2560px desktop WebPs and one 1365px AVIF on phones. Each desktop portrait is framed to retain the complete face and some shoulders. A 44px circular Kubai line pause/play control sits at the hero's lower right, clear of the package caption, and controls both the slideshow and silk with an accessible label and visible keyboard focus.
 - Desktop fine pointers receive scroll parallax and one-time 560ms tile reveals, staggered up to 150ms.
 - The supplied silk FLOW recipe loads only near its section on eligible desktop and unmounts offscreen. Its speed is 8/100 and the desktop near-white overlay is 94%, keeping it a faint texture behind the photographs. Mobile, touch-only, save-data and reduced-motion contexts receive its 7KB still instead.

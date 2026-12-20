@@ -39,7 +39,7 @@ export function seed(db) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertPayment = db.prepare("INSERT INTO payments VALUES (?, ?, ?, ?, ?, ?)");
-  const insertExpense = db.prepare("INSERT INTO expenses VALUES (?, ?, ?, ?, ?)");
+  const insertExpense = db.prepare("INSERT INTO expenses(id,description,category,amount,date) VALUES (?, ?, ?, ?, ?)");
   const insertChange = db.prepare("INSERT INTO booking_change_requests (id, booking_id, kind, note, status) VALUES (?, ?, 'cancel', ?, ?)");
   function makeBooking(n, date, service, status, created = day(-1) + " 12:00:00", time = "09:00") {
     const client = "Synthetic Client " + (n % 800);

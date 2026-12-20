@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 const ease = [0.23, 1, 0.32, 1];
 const allowed = () => !navigator.connection?.saveData && document.documentElement.dataset.input !== "keyboard";
 
-export default function useCampaignMotion(catalog, category) {
+export default function useCampaignMotion(catalog, category, paused = false) {
   const root = useRef(null);
   const seen = useRef(new WeakSet());
 
@@ -38,6 +38,7 @@ export default function useCampaignMotion(catalog, category) {
   }, []);
 
   useEffect(() => {
+    if (paused) return;
     const media = matchMedia("(prefers-reduced-motion: no-preference)");
     const desktop = matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine)");
     const connection = navigator.connection;
@@ -83,6 +84,6 @@ export default function useCampaignMotion(catalog, category) {
       connection?.removeEventListener("change", refresh);
       document.removeEventListener("keydown", stop);
     };
-  }, [catalog, category]);
+  }, [catalog, category, paused]);
   return root;
 }

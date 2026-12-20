@@ -56,6 +56,28 @@ const studioTheme = defineTheme({
   },
   tokens: {
     ...studioType,
+    "--rail-ink": "var(--ivory)",
+    "--rail-ground": "#35202e",
+    "--rail-mid": "#512b42",
+    "--rail-end": "#704059",
+    "--studio-night-bg": "#1d131b",
+    "--studio-night-surface": "#2b1d27",
+    "--studio-night-subtle": "#392835",
+    "--studio-night-muted": "#dfc4cf",
+    "--studio-night-border": "#58404f",
+    "--studio-night-control": "#ba91a4",
+    "--studio-night-accent": "#f5b9c7",
+    "--studio-night-selection": "#573247",
+    "--studio-night-success": "#a3e4b4",
+    "--studio-night-success-bg": "#183b2a",
+    "--studio-night-warning": "#ffdb97",
+    "--studio-night-warning-bg": "#45311a",
+    "--studio-night-error": "#ffb0bb",
+    "--studio-night-error-bg": "#542632",
+    "--studio-paper-muted": "#674456",
+    "--studio-paper-bg": "#fffaf7",
+    "--studio-paper-border": "#e7d9dd",
+    "--studio-paper-subtle": "#f9efef",
     ...statusTokens("info", "var(--text)", "var(--surface-subtle)"),
     ...statusTokens("success", "var(--success)", "var(--success-bg)"),
     ...statusTokens("warning", "var(--warning)", "var(--warning-bg)"),
@@ -90,9 +112,9 @@ const studioTheme = defineTheme({
   },
 });
 
-export function StudioTheme({ children }) {
+export function StudioTheme({ children, dark }) {
   // Unmount the global reset when navigating back to the public site.
-  return <Theme theme={studioTheme} mode="light">
+  return <Theme theme={studioTheme} mode={dark ? "dark" : "light"}>
     <style>{reset}</style>
     {children}
   </Theme>;

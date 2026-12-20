@@ -9,7 +9,7 @@ class GradientFallback extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export default function SilkBackdrop({ paused = false }) {
+export default function SilkBackdrop({ paused = false, roseGold = false }) {
   const backdrop = useRef(null);
   const [animate, setAnimate] = useState(false);
   useEffect(() => {
@@ -34,7 +34,7 @@ export default function SilkBackdrop({ paused = false }) {
   return <>
     <div className="silk-backdrop" ref={backdrop} aria-hidden="true">
       {animate && <GradientFallback onFailure={() => setAnimate(false)}><Suspense fallback={null}>
-        <SilkFlow paused={paused} />
+        <SilkFlow key={String(roseGold)} paused={paused} roseGold={roseGold} />
       </Suspense></GradientFallback>}
     </div>
   </>;

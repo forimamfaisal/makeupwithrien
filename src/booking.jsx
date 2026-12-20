@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useId, useRef } from "react";
+import React, { lazy, Suspense, useState, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { offsetBookingTime } from "./studio-booking-time.js";
+import { PaymentTerms } from "./invoice-terms.jsx";
 import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
+
+const BookingContact = lazy(() => import("./booking-contact.jsx"));
 
 export function BookingModal({
   service: initialService,
@@ -11,6 +14,7 @@ export function BookingModal({
   ownerMode = false,
   settings: s,
   today,
+  initialDate = today,
   onClose,
 }) {
   const [service, setService] = useState(initialService);
@@ -21,7 +25,7 @@ export function BookingModal({
     [availabilityAttempt, setAvailabilityAttempt] = useState(0),
     [partySize, setPartySize] = useState("1"),
     [readyBy, setReadyBy] = useState("");
-  const [date, setDate] = useState(today),
+  const [date, setDate] = useState(initialDate),
     [selection, setSelection] = useState(null),
     [step, setStep] = useState(0),
     [busy, setBusy] = useState(false),
@@ -29,6 +33,7 @@ export function BookingModal({
     [locationError, setLocationError] = useState(null),
     [result, setResult] = useState(null);
   const [transport, setTransport] = useState("");
+  const [terms, setTerms] = useState("deposit");
   const [startOverride, setStartOverride] = useState(null);
   const [details, setDetails] = useState({
     name: "",
@@ -140,7 +145,7 @@ export function BookingModal({
         date,
         time,
         ...details,
-        ...(ownerMode ? { transport_fee: Number(transport) } : {}),
+        ...(ownerMode ? { transport_fee: Number(transport), payment_mode: terms } : {}),
       });
       setResult({ ...result, animateReceipt });
       if (!ownerMode)
@@ -244,7 +249,7 @@ export function BookingModal({
           </p>
           <p className="muted small-copy">
             No payment has been taken. Unconfirmed requests expire after 24
-            hours. Your notes are saved in the studio; they are not included in
+            hours unless a payment is recorded or a transfer is under review. Your notes are saved in the studio; they are not included in
             the WhatsApp draft for privacy. If you have not heard back, contact
             the studio before requesting again.
           </p>
@@ -404,8 +409,8 @@ export function BookingModal({
         </div>
       )}
       </>}
+      <Suspense key={step} fallback={<p role="status">{t("Loading contact form…")}</p>}>
       <form
-        key={step}
         id="booking-request"
         data-step={step}
         hidden={inquiry}
@@ -580,44 +585,8 @@ export function BookingModal({
                 {t("Change date or package")}
               </button>
             </div>
-            <div className="form-grid booking-contact">
-              <Field
-                label={ownerMode ? "Client name" : "Your name"}
-                autoComplete="name"
-                enterKeyHint="next"
-                value={details.name}
-                onChange={(e) =>
-                  setDetails({ ...details, name: e.target.value })
-                }
-                maxLength={100}
-                required
-              />
-              <Field
-                label="WhatsApp / phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                enterKeyHint="next"
-                placeholder="+62 812 3456 7890"
-                value={details.phone}
-                onChange={(e) =>
-                  setDetails({ ...details, phone: e.target.value })
-                }
-                required
-              />
-            </div>
-            <Field
-              label="Email (optional)"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              enterKeyHint="next"
-              value={details.email}
-              onChange={(e) =>
-                setDetails({ ...details, email: e.target.value })
-              }
-            />
+            <BookingContact details={details} ownerMode={ownerMode}
+              onChange={(key, value) => setDetails((prev) => ({ ...prev, [key]: value }))} />
             <BookingLocationFields
               location={details}
               onChange={(field, value) => {
@@ -655,6 +624,7 @@ export function BookingModal({
               <>
                 <MoneyField label={`Transport fee (${s.currency}, optional)`} currency={s.currency}
                   value={transport} onChange={(e) => setTransport(e.target.value)} />
+                <PaymentTerms date={date} today={today} mode={terms} onChange={setTerms} />
                 <p className="muted small-copy">Saving doesn't message the client.</p>
               </>
             ) : (
@@ -691,6 +661,7 @@ export function BookingModal({
           <ArrowRight size={17} aria-hidden="true" />
         </Button>}
       </form>
+      </Suspense>
       {step === 0 && (
         <details className="booking-package-details">
           <summary>{t("Package details")}</summary>

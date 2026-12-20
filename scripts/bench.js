@@ -107,6 +107,24 @@ function scenarios(db, f) {
     ["POST", "/google/disconnect"], ["POST", "/google/sync"], ["POST", "/google/sheets/copy"],
   ]) row(method, path, path, 0, { ...auth, status: 503 });
   row("GET", "/studio", "/studio", 54, auth);
+  const samplePhoto = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
+  row("POST", "/studio/photos/:purpose", "/studio/photos/portfolio", 0, {
+    ...auth, status: 201, body: samplePhoto,
+    after: ({ id }) => run("UPDATE studio_photos SET id='sample' WHERE id=?", id),
+  });
+  row("GET", "/studio/photos/:id", "/studio/photos/sample", 0, auth);
+  row("PUT", "/studio/tools/:name", "/studio/tools/gallery", 0, {
+    ...auth, body: { revision: 0, value: [{ id:"sample", alt:"Synthetic portrait", consent:true, service:service.id }] },
+  });
+  row("POST", "/studio/publish", "/studio/publish", 0, { ...auth, body:{ revision:1 } });
+  row("GET", "/portfolio/:id", "/portfolio/sample", 0, {
+    after: () => run("DELETE FROM studio_documents WHERE name IN ('gallery','published')"),
+  });
+  row("DELETE", "/studio/photos/:id", "/studio/photos/sample", 0, auth);
+  row("POST", "/studio/bookings/:id/move", "/studio/bookings/BK-2000/move", 0, {
+    ...auth, body: { fromDate:f.day(1), fromTime:"09:00", date:f.day(6), time:"09:00", confirmed:true },
+    after: () => run("UPDATE bookings SET date=? WHERE id='BK-2000'", f.day(1)),
+  });
   row("PATCH", "/bookings/:id/change-requests/:requestId", "/bookings/BK-2001/change-requests/change-future", 2, {
     ...auth, body: { status: "declined" },
     after: () => run("UPDATE booking_change_requests SET status='pending' WHERE id='change-future'"),
@@ -120,7 +138,7 @@ function scenarios(db, f) {
     after: () => run("UPDATE bookings SET transport_fee=NULL WHERE id='BK-2000'"),
   });
   row("PATCH", "/bookings/:id", "/bookings/BK-2000", 6, {
-    ...auth, body: { status: "confirmed" },
+    ...auth, body: { status: "confirmed", exception:"Synthetic deferred payment" },
     after() {
       run("UPDATE bookings SET status='pending' WHERE id='BK-2000'");
       run("UPDATE bookings SET calendar_sequence=0, calendar_modified_at=NULL WHERE id='BK-2000'");
@@ -144,6 +162,34 @@ function scenarios(db, f) {
     ...auth, body: {}, after: () => run("UPDATE invoices SET shared_at=NULL WHERE id='INV-1'"),
   });
   row("GET", "/invoice/:token", "/invoice/" + f.token(1), 14);
+  row("GET","/studio/invoices/:id","/studio/invoices/INV-1",0,auth);
+  row("POST","/studio/invoices/:id/files","/studio/invoices/INV-1/files",0,{
+    ...auth,status:201,headers:{ "Content-Type":"application/pdf","Document-Kind":"PO" },
+    body:Buffer.from("%PDF-1.7\nSynthetic\n%%EOF"),
+    after:() => run("UPDATE invoice_files SET id='sample' WHERE invoice_id='INV-1'"),
+  });
+  row("GET","/studio/invoices/:id/files/:file","/studio/invoices/INV-1/files/sample",0,{
+    ...auth,after:() => run("DELETE FROM invoice_files WHERE id='sample'"),
+  });
+  row("POST","/studio/invoices/:id/refunds","/studio/invoices/INV-1/refunds",0,{
+    ...auth,status:201,body:{ date:f.today,reason:"Synthetic refund",expectedRefunded:0,amount:100 },
+    after:() => run("DELETE FROM invoice_refunds WHERE invoice_id='INV-1'"),
+  });
+  const proofPath = "/invoices/INV-PROOF/proof/sample";
+  row("PATCH", "/invoices/:id/terms", "/invoices/INV-PROOF/terms", 0, {
+    ...auth, body: { payment_mode: "deposit" },
+    before: () => run(`INSERT INTO invoices (id,client,email,description,amount,date,due,token)
+      VALUES ('INV-PROOF','Synthetic client','','Test',200000,?,?,?)`, dates.date, dates.due, f.token(60001)),
+  });
+  row("POST", "/invoice/:token/proof", `/invoice/${f.token(60001)}/proof`, 0, {
+    status:201, body:samplePhoto,
+    headers: { "Payment-Date":f.today, "Payment-Amount":"100000", "Invoice-Paid":"0", "Invoice-Total":"200000" },
+    after: () => run("UPDATE invoice_proofs SET id='sample' WHERE invoice_id='INV-PROOF'"),
+  });
+  row("GET", "/invoices/:id/proof/:proof", proofPath, 0, auth);
+  row("DELETE", "/invoices/:id/proof/:proof", proofPath, 0, {
+    ...auth, body:{}, after: () => removeInvoice({ id:"INV-PROOF" }),
+  });
   const collaboration = {
     ...auth,
     before: () => run(`INSERT INTO invoices (id,client,email,description,amount,date,due,token,collaboration)
@@ -153,6 +199,10 @@ function scenarios(db, f) {
   };
   row("PATCH", "/invoices/:id/shoot", "/invoices/INV-SHOOT/shoot", 0, {
     ...collaboration, body: { shoot: { date: f.day(6), start: "09:00", end: "11:00" } },
+  });
+  row("PATCH","/invoices/:id/tax-references","/invoices/INV-SHOOT/tax-references",0,{
+    ...collaboration,before:() => { collaboration.before(); run("UPDATE invoices SET paid=amount WHERE id='INV-SHOOT'"); },
+    body:{ previous:{},references:{ faktur:"TEST-BENCH",fakturDate:f.today } },
   });
   row("PATCH", "/invoices/:id", "/invoices/INV-SHOOT", 0, {
     ...collaboration, body: { ...invoiceData, collaboration: { brand: "Synthetic", items: [{ description: "Video", amount: 200000 }] } },
@@ -173,7 +223,7 @@ function scenarios(db, f) {
   });
   row("DELETE", "/expenses/:id", "/expenses/EXP-BENCH", 0.3, {
     ...auth, body: {},
-    before: () => run("INSERT INTO expenses VALUES ('EXP-BENCH', ?, ?, ?, ?)", expense.description, expense.category, expense.amount, expense.date),
+    before: () => run("INSERT INTO expenses(id,description,category,amount,date) VALUES ('EXP-BENCH', ?, ?, ?, ?)", expense.description, expense.category, expense.amount, expense.date),
   });
   row("PATCH", "/expenses/:id", "/expenses/EXP-0", 0.5, { ...auth, body: expense });
   row("PUT", "/services/:id", "/services/" + service.id, 0.3, { ...auth, body: service });
@@ -230,14 +280,14 @@ function instrument(db) {
   };
 }
 
-function makeRequest(agent, port, { method, path, body, cookie }) {
+function makeRequest(agent, port, { method, path, body, cookie, headers }) {
   return new Promise((resolve, reject) => {
-    const payload = body === undefined ? undefined : JSON.stringify(body);
+    const payload = Buffer.isBuffer(body) ? body : JSON.stringify(body);
     const start = performance.now();
     const req = request({
       agent, hostname: "127.0.0.1", port, method, path: "/api" + path,
-      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }),
-        ...(cookie ? { Cookie: cookie } : {}) },
+      headers: { ...(body === undefined ? {} : { "Content-Type": Buffer.isBuffer(body) ? "image/webp" : "application/json", "Content-Length": Buffer.byteLength(payload) }),
+        ...headers, ...(cookie ? { Cookie: cookie } : {}) },
     }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));

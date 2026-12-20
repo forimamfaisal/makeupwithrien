@@ -7,7 +7,9 @@
    npx wrangler d1 create makeup-with-rien
    ```
 
-3. Apply the migration to D1, build the site, and deploy the Worker:
+3. Before upgrading an existing studio, follow the backup checks below.
+   Apply all pending D1 migrations through `0025_job_expenses.sql`,
+   build the site and deploy the Worker:
 
    ```sh
    npx wrangler d1 migrations apply makeup-with-rien --remote
@@ -23,6 +25,53 @@
    ```
 
 5. Open the `https://byriendiaa.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
+
+### Publish the short Pages address
+
+`https://byriendiaa.pages.dev` serves the same `dist/` as the Worker. Pages
+forwards `/api/*` through the production `STUDIO_API` service binding without
+changing the request URL. The `byriendiaa` Worker still owns D1, secrets,
+rate limits and scheduled jobs. Keep its `workers.dev` address active for
+existing links. Do not copy secrets or run migrations again for Pages.
+
+For each release, build once. After deploying any required Worker changes,
+publish the same build from the repository root:
+
+```sh
+npx wrangler pages deploy --cwd pages --project-name byriendiaa --branch production
+```
+
+`production` is the Pages direct-upload branch, not a Git push. Preview
+branches have no live API binding. For local checks, run the app with
+`npx wrangler dev --local --name rien-local-api` against a migrated local D1,
+then run `npx wrangler pages dev --cwd pages --service STUDIO_API=rien-local-api`
+in another terminal. The separate local name keeps the binding from calling
+the Pages dev server itself.
+
+Check `/`, `/studio`, `/api/public` and `/api/auth` on the new origin.
+Sign in again on Pages to generate new invoice and calendar links there.
+Browser history, preferences, installed apps and push subscriptions stay
+with their original host. For a new Google connection from Pages, register
+`https://byriendiaa.pages.dev/api/google/callback` alongside the existing
+Google OAuth redirect URI. Until then, connect from the Worker address.
+
+### Backup checks before a Studio upgrade
+
+1. Record the deployed Worker version, the latest applied D1 migration and
+   the current D1 Time Travel bookmark. Keep the existing password pepper.
+   Do not run the first-time setup commands again.
+2. Arrange a maintenance window. Export the database to private storage
+   outside the repository. The export contains bearer links, client details,
+   tax records, transfer proofs and archived PDFs. Back up any external
+   photo storage separately.
+3. Restore into an isolated copy without live calendar, messaging or payment
+   integrations. Apply pending migrations there first. Check foreign keys,
+   invoice balances, payment and refund totals, plus an archived PDF and
+   a pending proof if present. Stop if the copy differs from the source.
+4. After rollout, verify Studio sign-in and read-only invoice access. If a
+   rollback is necessary, account for new writes first. A Worker rollback
+   does not roll back D1. Older code may expire requests awaiting verification;
+   keep traffic paused until the Worker and database are compatible.
 
 ### Move the existing production address
 

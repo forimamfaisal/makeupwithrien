@@ -33,7 +33,7 @@ function timestampDate(value) {
 function splitMessages(chat) {
   const messages = [];
   for (const line of chat.replace(/[\u200e\u200f\u202f]/g, " ").split(/\r?\n/)) {
-    const match = line.trim().match(timestamp);
+    const match = line.trim().replace(/^\[(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[ap]m)?),?\s+(\d{1,4}[./-]\d{1,2}[./-]\d{2,4})\]/i,"[$2 $1]").match(timestamp);
     if (match) {
       messages.push({ date: timestampDate(match[1] || match[2]), sender: match[3], text: match[4] });
     } else if (line.trim()) {
@@ -50,7 +50,7 @@ function bookingDate(month, day, year) {
   return isoDate(+year, month, +day);
 }
 
-function dates(text, anchor) {
+export function dates(text, anchor) {
   const options = text.split(/\b(?:atau|or)\b/i);
   if (options.length > 1) return options.flatMap((option) => dates(option, anchor));
   const words = text.toLowerCase().match(/\b[a-z]+\b/g) ?? [];
@@ -126,6 +126,7 @@ function phoneNumbers(text) {
 }
 
 function readyTimes(text) {
+  text = text.replace(/\bjam\s+(\d{1,2}(?:[.:]\d{2})?\s*(?:pagi|siang|sore|malam|am|pm)?)\s+(?:(?:udah|sudah|harus)\s+)*(?:selesai|ready|siap)\b/gi, "ready $1");
   const [first, ...alternatives] = text.split(/\b(?:atau|or)\b/i);
   if (alternatives.length) {
     const initial = readyTimes(first);
@@ -214,6 +215,8 @@ function transportQuote(line) {
   const label = /\btransport(?:asi|nya|\s+fee)?\b\s*[:=：]?\s*/i.exec(line);
   if (!label) return;
   const rest = line.slice(label.index + label[0].length);
+  const abbreviated = rest.match(/^(?:rp\.?\s*)?(\d{1,6})\s*(?:rb|ribu|k)(?:\s+(?:ya|kak)){0,2}[.,!]?$/i);
+  if (abbreviated && /^(?:biaya\s+)?$/i.test(line.slice(0,label.index))) return String(Number(abbreviated[1])*1000);
   const amount = rest.match(/^((?:rp\.?|idr)?\s*\d(?:[\d.,]*\d)?)[.,!]?(?:\s+(?:ya|kak)){0,2}[.,!]?$/i);
   if (amount && /^(?:biaya\s+)?$/i.test(line.slice(0, label.index))) {
     const fee = parseWholeMoney(amount[1]);
@@ -232,8 +235,7 @@ function splitAddress(value) {
   return value.split(/(?:\s*,\s*(?:patokan(?:nya)?|landmark)(?:\s*[:=：]\s*|\s+)|\s+(?:patokan(?:nya)?|landmark)\s*[:=：]\s*)/i, 2);
 }
 
-export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) {
-  const today = todayAtStudio(undefined, now);
+export function parseWhatsAppBooking(chat, services, { now = new Date(), today = todayAtStudio(undefined, now) } = {}) {
   const messages = splitMessages(chat);
   const active = services.filter(({ active }) => active === undefined || active);
   const matches = new Map();
@@ -253,6 +255,12 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
       if (!template[field].has(value)) template[field].set(value, number);
     };
     const notes = [];
+    for (const [,label,value] of text.matchAll(/(?:^|[\n;])[ \t]*(e-?mail|(?:foundation )?shade|preferensi makeup|makeup preferences)[ \t]*[:：][ \t]*([^;\n]+)/gi)) {
+      const field = /^e/i.test(label) ? "email" : /shade/i.test(label) ? "shade" : "preferences";
+      collectHere(field,value.trim());
+    }
+    for (const [url] of text.matchAll(/https:\/\/(?:maps\.app\.goo\.gl\/|goo\.gl\/maps\/|maps\.google\.[a-z.]+\/|(?:www\.)?google\.[a-z.]+\/maps)[^\s<>]*/gi))
+      collectHere("maps_url",url.replace(/[.,!]+$/,""));
     const details = text.replace(labels, (_, label, raw) => {
       const key = normalize(label);
       const value = raw.trim();
@@ -291,10 +299,13 @@ export function parseWhatsAppBooking(chat, services, { now = new Date() } = {}) 
     collectHere("notes", notes.join("\n"));
     for (const line of details.split("\n")) {
       collectHere("transport", transportQuote(line));
-      const name = line.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^,.;!?]+)/i)?.[1]?.trim();
+      const name = line.match(/\b(?:nama saya|my name is|atas nama|a\/?n)\s+([^,.;!?]+)/i)?.[1]
+        ?.split(/\s+(?:tanggal|tgl|jam|sebesar|untuk)\b/i)[0].trim().replace(/\s+ya kak$/i,"");
       if (name && name.length <= 100) collectHere("name", name);
       for (const value of dates(line, date || today)) collectHere("date", value);
       const street = line.match(/\b((?:jl\.?|jalan)\s+[^;]+)/i)?.[1];
+      if (!street) collectHere("address",line.match(/\b(?:lokasinya di|pindah (?:hotel )?ke|alamat(?:nya)? jadi)\s+([^;!?\n]+)/i)?.[1]
+        ?.replace(/[.,\s]+$/,"").replace(/\s+ya kak$/i,""));
       if (street) {
         const [address, patokan] = splitAddress(street);
         collectHere("address", address.trim());

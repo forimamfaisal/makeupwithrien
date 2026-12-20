@@ -626,6 +626,73 @@
   margin-top: 16px;
 }
 
+.bill-focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem 1.25rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  background: var(--invoice-tint);
+  color: var(--invoice-ink);
+}
+
+.bill-focus > section { flex: 1 1 13rem; min-inline-size: 0; }
+.bill-focus > p { flex-basis: 100%; }
+.bill-focus section p { font-size: 1.125rem; font-weight: 500; margin-block: .25rem; }
+.bill-focus b, .bill-focus small { color: var(--invoice-quiet); font-size: .875rem; }
+.bill-focus strong {
+  display: block;
+  color: var(--accent);
+  margin-top: .4rem;
+  font: 400 clamp(1.85rem, 6vw, 2.5rem)/1.15 "Editorial New", serif;
+}
+.bill-focus > strong { font-size: 1.65rem; margin: 0; }
+
+.appointment-tools { display: grid; gap: .875rem; overflow-wrap: anywhere; }
+.appointment-tools summary { min-height: 2.75rem; padding-block: .7rem; cursor: pointer; }
+.bill-documents, .bill-upload, .bill-review, .bill-preview, .bill-extra, .appointment-tools {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  margin-block: 1rem;
+}
+.bill-documents h2 { font: 400 1.6rem/1.25 "Editorial New", serif; margin-bottom: .75rem; }
+.bill-documents button {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content auto;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  padding-block: .85rem;
+  color: var(--text);
+  border-top: thin solid var(--border);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.bill-documents button:hover, .bill-documents button:focus-visible { color: var(--accent); }
+.bill-documents strong { min-inline-size: 0; }
+.bill-documents small { display: block; color: var(--text-muted); margin-top: .25rem; font-weight: 400; }
+.bill-upload form, .bill-review, .bill-extra { display: grid; gap: .85rem; }
+.bill-extra { border: thin solid var(--border); border-radius: var(--radius-control); padding: 1rem; }
+.bill-review img { width: 100%; max-width: 32rem; }
+.bill-review input[type="checkbox"] { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
+:is(.bill-preview,.bill-review,.bill-upload) summary {
+  padding-block: .8rem;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.bill-upload input { min-width: 0; max-width: 100%; }
+.bill-preview .invoice-paper { padding: 1rem; }
+.bill-preview .invoice-paper-top { flex-wrap: wrap; }
+.bill-preview .invoice-address { grid-template-columns: 1fr; }
+
 .public-dossier-bar {
   display: flex;
   flex-wrap: wrap;
@@ -796,6 +863,7 @@
 
 .invoice-paper-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   border-bottom: 1px solid var(--accent);
@@ -834,6 +902,33 @@
   color: var(--invoice-quiet);
 }
 
+@media screen {
+  .invoice-paper:not([data-collaboration]) {
+    background-image: url("/brand/invoice-silk.svg");
+    background-position: center top;
+    background-size: 100% 7.5rem;
+    background-repeat: no-repeat;
+  }
+  .invoice-paper:not([data-collaboration]) .invoice-kind {
+    font: 400 2.25rem/1.1 "Editorial New", serif;
+    color: var(--invoice-ink);
+  }
+  .invoice-paper[data-deposit] .invoice-calculation .balance {
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    padding-block: .4rem;
+    color: var(--invoice-quiet);
+    background: transparent;
+  }
+  .invoice-paper[data-deposit] .invoice-calculation .balance strong {
+    font-size: 1em;
+  }
+  .public-invoice .invoice-paper[data-collaboration] {
+    --invoice-tint: color-mix(in srgb, var(--invoice-ink) 5%, var(--invoice-paper));
+  }
+}
+
 .modal .invoice-kind strong {
   white-space: nowrap;
 }
@@ -864,6 +959,19 @@
   margin-bottom: 12px;
   break-after: avoid;
 }
+
+.invoice-tax-refs {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: .35rem 1rem;
+  margin-block: .75rem 1rem;
+  break-inside: avoid;
+}
+
+.invoice-tax-refs dt { font-weight: 600; }
+.invoice-tax-refs dd { margin: 0; }
+.invoice-tax-base { color: var(--invoice-quiet); font-size: .875em; }
+.invoice-tax-note { margin-top: 1rem; color: var(--invoice-quiet); }
 
 .invoice-dates {
   justify-self: end;
@@ -1066,7 +1174,12 @@
 
   .invoice-paper .logo {
     font-size: 18px;
+    width: min(42%, 9rem);
   }
+
+  .invoice-paper:not([data-collaboration]) .invoice-kind { font-size: 1.75rem; }
+  .invoice-paper:not([data-collaboration]) { background-size: 100% 3rem; padding-top: 2.5rem; }
+  .bill-focus { padding: 1rem; }
 
   .invoice-paper .logo-mark {
     width: 28px;
@@ -1115,11 +1228,22 @@
   }
 }
 
-@media screen and (max-width: 480px) {
-  .booking-contact {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+.booking-contact {
+  color-scheme: light;
+  --font-family-body: var(--font);
+  --size-element-lg: var(--spacing-12);
+  --color-text-primary: var(--text);
+  --color-text-secondary: var(--text-muted);
+  --color-background-surface: var(--surface);
+  --color-border-control: var(--control-border);
+  --color-accent: var(--accent);
+  --color-accent-muted: color-mix(in srgb, var(--accent) 16%, transparent);
+  margin-block-end: var(--spacing-6);
+}
+
+.booking-contact input:focus {
+  /* Astryx draws the focus ring around the entire control. */
+  outline: none;
 }
 
 @media (max-width: 360px) {

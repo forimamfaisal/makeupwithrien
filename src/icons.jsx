@@ -1,13 +1,13 @@
-// Kubai line icons. Copyright (c) 2026 Kubai087 and contributors.
-// Static outline exports, 24-grid, currentColor. See icons-license.txt.
+// Kubai duotone icons. Copyright (c) 2026 Kubai087 and contributors.
+// Static 16-grid exports; the two tones inherit the control's foreground.
 import React, { useId } from "react";
 import paths from "./icon-paths.json";
 
 function icon(name) {
   function Icon({ size = 24, strokeWidth = 1.75, className = "", ...props }) {
     const id = useId().replaceAll(":", "");
-    const markup = paths[name].replaceAll('id="', `id="${id}-`).replaceAll("url(#", `url(#${id}-`);
-    return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={strokeWidth} className={`app-icon ${className}`.trim()} data-icon={name} aria-hidden="true" focusable="false" {...props} dangerouslySetInnerHTML={{ __html: markup }} />;
+    const markup = paths[name].replaceAll("__K__", id);
+    return <svg width={size} height={size} viewBox="0 0 16 16" fill="none" strokeWidth={strokeWidth} className={`app-icon ${className}`.trim()} data-icon={name} aria-hidden="true" focusable="false" {...props} dangerouslySetInnerHTML={{ __html: markup }} />;
   }
   Icon.displayName = `Kubai${name}`;
   return Icon;
@@ -56,3 +56,4 @@ export const Trash2 = icon("trash");
 export const Menu = icon("menu");
 export const Pause = icon("pause");
 export const Play = icon("play");
+export const Fullscreen = icon("fullscreen");

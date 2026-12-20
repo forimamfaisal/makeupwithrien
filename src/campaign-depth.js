@@ -14,6 +14,7 @@ const beats = [
 const phoneBeats = new Set([0, 1, 4, 6, 7, 8]);
 
 export function mountCampaignDepth(root, seen, desktop) {
+  const roseGold = root.classList.contains("rose-gold");
   const targets = new Map();
   const running = new Set();
   let disposed = false;
@@ -26,11 +27,12 @@ export function mountCampaignDepth(root, seen, desktop) {
       observer.unobserve(target);
       seen.add(target);
       if (target.contains(document.activeElement)) continue;
-      const [, distance, opacity, duration] = targets.get(target);
+      const [, distance, opacity, duration, scale] = targets.get(target);
       const offset = desktop ? distance : Math.min(distance, 6);
-      timeline.fromTo(target, offset ? { y: offset, opacity } : { opacity }, {
-        ...(offset && { y: 0 }), opacity: 1, duration: desktop ? duration : 0.28,
-        ease: "power3.out", clearProps: offset ? "transform,opacity" : "opacity",
+      const transform = scale ? { scale: desktop ? scale : 1.035 } : offset ? { y: offset } : {};
+      timeline.fromTo(target, { ...transform, opacity }, {
+        ...(scale ? { scale: 1 } : offset ? { y: 0 } : {}), opacity: 1, duration: desktop ? duration : 0.28,
+        ease: "power3.out", clearProps: scale || offset ? "transform,opacity" : "opacity",
       }, desktop ? [0, 0.075, 0.125, 0.16][Math.min(index, 3)] : 0);
       index++;
     }
@@ -45,6 +47,7 @@ export function mountCampaignDepth(root, seen, desktop) {
 
   beats.forEach((beat, index) => {
     if (!desktop && !phoneBeats.has(index)) return;
+    if (roseGold && index === 1) beat = [".gallery-photo img", 0, 0.82, 0.62, 1.09];
     root.querySelectorAll(beat[0]).forEach((target) => {
       if (seen.has(target)) return;
       targets.set(target, beat);
@@ -63,11 +66,22 @@ export function mountCampaignDepth(root, seen, desktop) {
       gsap.registerPlugin(ScrollTrigger);
       const photo = root.querySelector(".bridal-hero-photo");
       parallax = gsap.context(() => {
-        gsap.fromTo(photo, { yPercent: 0 }, {
-          yPercent: 9, force3D: true, ease: "none",
-          scrollTrigger: { trigger: photo.parentElement, start: "top top", end: "bottom top", scrub: true },
+        const ribbon = root.querySelector(".orbit-scene");
+        const hero = gsap.timeline({
+          defaults: { duration: 1, ease: "none" },
+          scrollTrigger: {
+            trigger: photo.parentElement, start: "top top", end: "bottom top",
+            scrub: true, invalidateOnRefresh: true,
+          },
         });
-      });
+        hero.fromTo(photo, { yPercent: 0 }, { yPercent: 9, force3D: true }, 0);
+        if (ribbon) hero.to(ribbon, {
+          x: () => -photo.clientWidth * 0.12,
+          y: () => photo.clientHeight * 0.16,
+          opacity: 0,
+          duration: 0.8,
+        }, 0);
+      }, root);
     }).catch(() => {});
   }
   return () => {

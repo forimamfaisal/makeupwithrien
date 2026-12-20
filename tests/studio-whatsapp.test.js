@@ -9,6 +9,18 @@ const common = {
 };
 const neat = (draft) => assert.doesNotMatch(draft, /undefined|\n\n\n|[^\S\n]+$/m);
 
+test("a transfer under review or a settled invoice never asks for another payment", () => {
+  for (const brand of ["", "TEST Brand"]) {
+    const draft = state => invoiceDraftText({ ...common, brand, bank:"TEST BANK", ...state }, "en");
+    const reviewing = draft({reviewing:true});
+    const settled = draft({settled:true,status:"pending"});
+    assert.match(reviewing, /under review/);
+    assert.match(settled, /paid in full/);
+    assert.match(settled, /awaiting confirmation/);
+    assert.doesNotMatch(reviewing + settled, /TEST BANK|Balance due|is confirmed/);
+  }
+});
+
 test("invoice drafts separate details, payment, link and closing and omit empty sections", () => {
   const active = invoiceDraftText({ ...common, bank: " TEST BANK \r\n\r\n  1234  ", status: "pending" }, "id");
   assert.equal(active, [
@@ -16,7 +28,7 @@ test("invoice drafts separate details, payment, link and closing and omit empty 
     "*Ref:* INV-123",
     "*Total:* Rp 600.000\n*Sudah dibayar:* Rp 0\n*Sisa tagihan:* Rp 600.000\n*Jatuh tempo:* 20 Mei 2027",
     "*Transfer ke:*\nTEST BANK\n1234",
-    "Jadwal dikonfirmasi setelah DP 50% diterima (atau lunas jika booking < H-7).",
+    "Jadwal dikonfirmasi setelah DP 50% diterima. Mulai H-7, pembayaran wajib lunas.",
     "Lihat invoice & simpan PDF di sini ya kak:\nhttps://example.test/invoice/token",
     "Terima kasih dear🤍",
   ].join("\n\n"));

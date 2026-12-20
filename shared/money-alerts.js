@@ -6,8 +6,21 @@ export const daysBetween = (from, to) => Math.round(dayNumber(to) - dayNumber(fr
 export const openBooking = (status) => status === "pending" || status === "confirmed";
 export const balanceDeadline = (date) => addDays(date, -7);
 export const depositMinimum = (total) => Math.ceil(total / 2);
-export const paymentToConfirm = (total, date, today) =>
-  balanceDeadline(date) < today ? total : depositMinimum(total);
+export const paymentToConfirm = (total, date, today, mode) =>
+  mode === "full" || balanceDeadline(date) <= today ? total : depositMinimum(total);
+
+export function invoicePayment(i, today) {
+  const balance = i.amount - i.paid;
+  const cancelled = i.cancelled_at || i.booking_status === "cancelled";
+  const threshold = i.appointment_date
+    ? paymentToConfirm(i.amount, i.appointment_date, today, i.payment_mode)
+    : i.payment_mode === "deposit" ? depositMinimum(i.amount) : i.amount;
+  const legacyDueToday = i.appointment_date && !i.payment_mode && i.due === today;
+  const deposit = !cancelled && !i.collaboration && i.booking_status !== "completed" &&
+    (i.due > today || legacyDueToday) && threshold < i.amount && i.paid < threshold;
+  const deferred = !deposit && balance > 0 && i.due > today && i.paid >= threshold && threshold < i.amount;
+  return { balance, deposit, deferred, now: cancelled ? 0 : deposit ? threshold - i.paid : balance };
+}
 
 export function bookingPayment(booking, invoice) {
   const total = invoice ? invoice.amount : booking.price + (booking.transport_fee ?? 0);
@@ -30,8 +43,8 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
     // Inside H-7 the full amount is due before the date can be secured.
     const half = depositMinimum(total);
     const deadline = balanceDeadline(b.date);
-    const deposit = deadline < today ? paymentToConfirm(total, b.date, today) :
-      paid < half && deadline === today ? total : half;
+    const deposit = invoice?.payment_mode === "full" || deadline < today ||
+      (paid < half && (deadline === today || (invoice?.payment_mode && invoice.due === today))) ? total : half;
     const due = invoice ? invoice.due : deadline > today ? deadline : today;
     const item = {
       id: b.id,
@@ -68,11 +81,13 @@ export function moneyAlerts({ bookings, invoices, today }, window = 7) {
       booking: null,
       total: i.amount,
       paid: i.paid,
-      deposit: depositMinimum(i.amount),
+      deposit: i.payment_mode === "deposit" ? depositMinimum(i.amount) : i.amount,
       balance: i.amount - i.paid,
       due: i.due,
     };
     if (i.due < today) groups.overdue.push({ ...item, kind: "overdue", days: daysBetween(i.due, today) });
+    else if (invoicePayment(i, today).deposit)
+      groups.deposit.push({ ...item, kind: "deposit", days: daysBetween(today, i.due) });
     else if (daysBetween(today, i.due) <= window)
       groups.due.push({ ...item, kind: "due", days: daysBetween(today, i.due) });
   }
@@ -88,9 +103,10 @@ export const shiftMonth = (month, by) => {
   return d.toISOString().slice(0, 7);
 };
 
-export function monthTotals({ payments, expenses }, month) {
+export function monthTotals({ payments, expenses, refunds = [] }, month) {
   const income = payments.filter((p) => p.date.startsWith(month)).reduce((n, p) => n + p.amount, 0);
   const spent = expenses.filter((e) => e.date.startsWith(month));
+  for (const r of refunds) if (r.date.startsWith(month)) spent.push({ category:"Refunds",amount:r.amount });
   const categories = [...spent.reduce((map, e) => map.set(e.category, (map.get(e.category) || 0) + e.amount), new Map())]
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount);

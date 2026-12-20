@@ -35,8 +35,7 @@
 .bridal-hero-photo { z-index: -2; }
 .hero-slide { position: absolute; inset: 0; opacity: 0; }
 .hero-slide[data-active="true"] { opacity: 1; }
-.bridal-hero-photo .hero-slide:first-child img,
-#catalog-startup .bridal-hero-photo img {
+.bridal-hero-photo .hero-slide:first-child img {
   left: auto;
   right: 0;
   width: min(86vw, 126svh);
@@ -52,7 +51,10 @@
   mask-image: linear-gradient(90deg, transparent, #000000 18%);
 }
 .bridal-hero-photo .hero-slide[data-photo="the-guest-portrait"] img { width: min(74vw, 108svh); }
-.bridal-hero-photo .hero-slide[data-photo="the-moment-portrait"] img { width: min(60vw, 78svh); }
+.bridal-hero-photo .hero-slide[data-photo="softly-sculpted"] img {
+  width: min(56vw, 78svh, 45rem);
+  object-position: center 12%;
+}
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .client-app .silk-intro::after { background: rgb(251 251 251 / 94%); }
 }
@@ -79,8 +81,7 @@
   padding-block: clamp(3rem, 6vw, 6rem) 2.5rem;
 }
 .bridal-hero .gallery-intro { display: block; margin: 0; }
-.bridal-hero .gallery-intro h1,
-#catalog-startup .bridal-hero .gallery-intro h1 {
+.bridal-hero .gallery-intro h1 {
   font: 500 var(--home-title-size)/0.98 var(--home-font);
   letter-spacing: -0.04em;
   color: inherit;
@@ -181,6 +182,7 @@
 html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
 .photo-viewer {
   position: fixed;
+  overflow: clip;
   margin: 0;
   inset: 0;
   border: none;
@@ -202,11 +204,19 @@ html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
   border: 1px solid rgb(255 255 255 / 42%);
 }
 .photo-viewer button[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
-.photo-viewer figure { margin: 0; min-height: 0; }
+.photo-viewer figure { position: relative; margin: 0; min-height: 0; }
+.photo-viewer [data-slide] { position: absolute; inset: 0; }
+.photo-viewer [data-slide="-1"] { transform: translateX(-100%); }
+.photo-viewer [data-slide="1"] { transform: translateX(100%); }
 .photo-viewer .portrait-image { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 /* Rounded service tiles on warm stone, with the complete rate menu visible. */
 .client-app .services-section { max-width: none; background: var(--border, #D3CFC7); padding: 4.5rem max(var(--home-gutter), calc((100% - var(--home-width)) / 2 + var(--home-gutter))); }
+/* Offset the document's scroll padding so the map meets the fixed header. */
+.client-app #services[data-pricing="vitra"] { scroll-margin-top: -30px; }
+@media (max-width: 1100px) {
+  .client-app #services[data-pricing="vitra"] { scroll-margin-top: calc(var(--campaign-header-height, 5rem) - 30px); }
+}
 .client-app .filter { border-radius: 999px; border-color: var(--control-border, #81776D); color: var(--text, #2A211A); }
 .client-app .filter.active { background: var(--accent, #A22041); border-color: var(--accent, #A22041); color: var(--bg, #FBFBFB); box-shadow: none; }
 .client-app .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; border: 0; }
@@ -378,8 +388,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
     backdrop-filter: blur(10px);
     mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / 55%) 35%, black 72%);
   }
-  .bridal-hero-photo .hero-slide:first-child img,
-  #catalog-startup .bridal-hero-photo img { width: 100%; object-position: 50% 12%; mask-image: none; }
+  .bridal-hero-photo .hero-slide:first-child img { width: 100%; object-position: 50% 12%; mask-image: none; }
   .bridal-hero::after {
     background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 4.5rem, transparent 15rem),
       linear-gradient(0deg, rgb(24 17 14 / 94%), rgb(24 17 14 / 78%) 29%, transparent 65%);

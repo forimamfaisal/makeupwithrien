@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import EditorialHeading from "./editorial-heading.jsx";
-import { ArrowLeft, ArrowRight, X } from "./icons.jsx";
+import { ArrowLeft, ArrowRight, Fullscreen, X } from "./icons.jsx";
 import { t } from "./i18n.jsx";
 import usePortraitDrag from "./portrait-drag.js";
 
@@ -41,12 +41,115 @@ export function Portrait({ name, alt, hero = false, eager = false, size, draggab
   ) : image;
 }
 
+function usePortraitSwipe(index, count, setIndex) {
+  const track = useRef(null);
+  const drag = useRef(null);
+  const release = useRef(null);
+  const offset = useRef(0);
+  const [preview, setPreview] = useState(false);
+
+  function translate(x) {
+    offset.current = x;
+    if (track.current) track.current.style.transform = x ? `translateX(${x}px)` : "";
+  }
+
+  function reset() {
+    release.current?.stop();
+    release.current = null;
+    drag.current = null;
+    translate(0);
+    setPreview(false);
+  }
+
+  useEffect(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", reset);
+    window.addEventListener("resize", reset);
+    window.addEventListener("blur", reset);
+    return () => {
+      motion.removeEventListener("change", reset);
+      window.removeEventListener("resize", reset);
+      window.removeEventListener("blur", reset);
+      release.current?.stop();
+    };
+  }, []);
+
+  function move(delta) {
+    reset();
+    setIndex(i => Math.min(count - 1, Math.max(0, i + delta)));
+  }
+
+  function start(event) {
+    if (event.touches.length !== 1 || window.visualViewport?.scale > 1) return reset();
+    release.current?.stop();
+    const { clientX, clientY } = event.touches[0];
+    const gesture = {
+      x: clientX, y: clientY, origin: offset.current, width: track.current.clientWidth,
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData,
+      lastX: clientX, time: event.timeStamp, velocity: 0,
+    };
+    drag.current = gesture;
+    if (!gesture.reduced) {
+      import("motion").then(({ animate }) => { gesture.animate = animate; }).catch(() => {});
+    }
+  }
+
+  function follow(event) {
+    const gesture = drag.current;
+    if (!gesture) return;
+    if (event.touches.length !== 1 || window.visualViewport?.scale > 1) return reset();
+    const { clientX, clientY } = event.touches[0];
+    const dx = clientX - gesture.x;
+    if (!gesture.horizontal) {
+      const dy = clientY - gesture.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+      if (Math.abs(dy) >= Math.abs(dx)) return reset();
+      gesture.horizontal = true;
+      if (!gesture.reduced) setPreview(true);
+    }
+    const elapsed = event.timeStamp - gesture.time;
+    if (elapsed > 0) gesture.velocity = (clientX - gesture.lastX) * 1000 / elapsed;
+    gesture.time = event.timeStamp;
+    gesture.lastX = clientX;
+    if (gesture.reduced) return;
+    const x = gesture.origin + dx;
+    const edge = x > 0 ? index === 0 : index === count - 1;
+    translate(edge ? x / 4 : Math.max(-gesture.width, Math.min(gesture.width, x)));
+  }
+
+  function finish(event) {
+    const gesture = drag.current;
+    if (!gesture?.horizontal || window.visualViewport?.scale > 1) return reset();
+    drag.current = null;
+    const dx = event.changedTouches[0].clientX - gesture.x;
+    const dy = event.changedTouches[0].clientY - gesture.y;
+    const delta = Math.abs(dx) > Math.max(45, Math.abs(dy)) ? -Math.sign(dx) : 0;
+    const step = index + delta < 0 || index + delta >= count ? 0 : delta;
+    if (!gesture.animate || gesture.reduced) return move(step);
+    const velocity = event.timeStamp - gesture.time < 100 ? gesture.velocity : 0;
+    if (step) {
+      // Rebase before the next paint so another swipe starts on the selected photo.
+      flushSync(() => setIndex(index + step));
+      translate(offset.current + step * gesture.width);
+    }
+    release.current = gesture.animate(offset.current, 0, {
+      type: "spring", stiffness: 320, damping: 42, restDelta: .5,
+      velocity: Math.max(-2400, Math.min(2400, velocity)),
+      onUpdate: translate,
+      onComplete: reset,
+    });
+  }
+
+  return { move, preview, handlers: {
+    ref: track, onTouchStart: start, onTouchMove: follow, onTouchEnd: finish, onTouchCancel: reset,
+  } };
+}
+
 function PortraitViewer({ photos, start, onClose }) {
   const dialog = useRef(null);
-  const touch = useRef(null);
   const [index, setIndex] = useState(start);
   const photo = photos[index];
-  const move = (delta) => setIndex((i) => Math.min(photos.length - 1, Math.max(0, i + delta)));
+  const { move, preview, handlers } = usePortraitSwipe(index, photos.length, setIndex);
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
@@ -67,16 +170,13 @@ function PortraitViewer({ photos, start, onClose }) {
       <output>{index + 1} / {photos.length}</output>
       <button type="button" aria-label={t("Close dialog")} onClick={() => dialog.current.close()}><X size={22} /></button>
     </header>
-    <figure
-      onTouchStart={(e) => { touch.current = e.touches.length === 1 ? e.touches[0] : null; }}
-      onTouchEnd={(e) => {
-        if (!touch.current || window.visualViewport?.scale > 1) return;
-        const dx = e.changedTouches[0].clientX - touch.current.clientX;
-        const dy = e.changedTouches[0].clientY - touch.current.clientY;
-        touch.current = null;
-        if (Math.abs(dx) > Math.max(45, Math.abs(dy))) move(dx < 0 ? 1 : -1);
-      }}>
-      <Portrait key={photo.key} name={photo.key} alt={photo.alt} eager size="100vw" />
+    <figure {...handlers}>
+      {(preview ? [-1, 0, 1] : [0]).map(delta => {
+        const item = photos[index + delta];
+        return item && <span key={item.key} data-slide={delta} aria-hidden={delta !== 0}>
+          <Portrait name={item.key} alt={item.alt} eager size="100vw" draggable={false} />
+        </span>;
+      })}
     </figure>
     <footer>
       <button type="button" aria-disabled={!index} aria-label={t("Previous portrait")} onClick={() => move(-1)}><ArrowLeft size={22} /></button>
@@ -106,9 +206,7 @@ export function PortraitButton({ photos, index, rail, children }) {
     <button type="button" className="portrait-open" aria-haspopup="dialog"
       aria-label={t("Full screen") + ": " + t(photos[index].title)} onClick={() => setOpen(true)}>
       {children}
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15" />
-      </svg>
+      <Fullscreen size={18} />
     </button>
     {open && <PortraitViewer photos={photos} start={index} onClose={restorePortrait} />}
   </>;
@@ -218,10 +316,9 @@ export default function Portfolio() {
         <div>
           <h2 id="portfolio-title" tabIndex={-1}><EditorialHeading text="Rien’s makeup portfolio" /></h2>
         </div>
-        <p>{t("A closer look at Rien’s artistry, from soft definition to the final touch.")}</p>
       </div>
       <div className="portfolio-toolbar">
-        <p id="portfolio-hint">{t("Eight portraits. Every detail, considered.")}</p>
+        <p id="portfolio-hint">{t("Select a photo to see the makeup up close.")}</p>
         <div className="portfolio-controls">
           <button type="button" className="icon-button" aria-label={t("Previous portrait")} aria-controls="portrait-rail" disabled={edges.start} onClick={(event) => browse(-1, event.detail === 0)}><ArrowLeft size={20} aria-hidden="true" /></button>
           <button type="button" className="icon-button" aria-label={t("Next portrait")} aria-controls="portrait-rail" disabled={edges.end} onClick={(event) => browse(1, event.detail === 0)}><ArrowRight size={20} aria-hidden="true" /></button>

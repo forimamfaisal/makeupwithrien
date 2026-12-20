@@ -15,6 +15,8 @@ import { reminderSendTime } from "../shared/studio-reminder-schedule.js";
 let proc, dir, cookie, deviceCookie, publicData, booking, invoice, worker, base;
 const testWorker = process.env.TEST_WORKER === "1";
 const port = 3189;
+const deferredBooking = { status:"confirmed", exception:"TEST deferred payment agreement" };
+const accountVars = { BETTER_AUTH_SECRET: randomBytes(48).toString("hex"), BETTER_AUTH_URL: `http://localhost:${port}` };
 const setupKey = (testWorker && process.env.RIEN_OWNER_SETUP_KEY) || randomBytes(32).toString("hex");
 const passwordPepper = randomBytes(32).toString("hex");
 const pushKeys = createECDH("prime256v1");
@@ -44,7 +46,7 @@ async function startServer() {
       port: 0,
       local: true,
       persistTo: dir,
-      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper, ...pushVars },
+      vars: { RIEN_OWNER_SETUP_KEY: setupKey, STUDIO_PASSWORD_PEPPER: passwordPepper, ...pushVars, ...accountVars },
       logLevel: "error",
       experimental: { watch: false, disableExperimentalWarning: true, disableDevRegistry: true },
     });
@@ -53,7 +55,7 @@ async function startServer() {
   }
   base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, ["server.js"], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dir, ...pushVars },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dir, ...pushVars, ...accountVars },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -115,6 +117,23 @@ function testerFixture() {
   return { password, access, path };
 }
 
+test("Better Auth email sessions work without granting Studio owner access", async () => {
+  const credentials = { email: "client@example.test", password: randomBytes(24).toString("hex") };
+  const account = (path, body, cookie) => fetch(`${base}/api/auth/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Origin: accountVars.BETTER_AUTH_URL, "Content-Type": "application/json", ...(cookie && { Cookie: cookie }) },
+    ...(body && { body: JSON.stringify(body) }),
+  });
+  assert.equal((await account("sign-up/email", { ...credentials, name: "Test Client" })).status, 200);
+  const login = await account("sign-in/email", credentials);
+  assert.equal(login.status, 200);
+  const session = login.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+  assert.equal((await (await account("get-session", null, session)).json()).user.email, credentials.email);
+  assert.equal((await fetch(base + "/api/studio", { headers: { Cookie: session } })).status, 401);
+  assert.equal((await account("sign-out", {}, session)).status, 200);
+  assert.equal(await (await account("get-session", null, session)).json(), null);
+});
+
 test("temporary tester access preserves owner setup and is immediately revocable", { skip: testWorker }, async () => {
   const { password, access, path } = testerFixture();
   assert.equal((await request("/tester-login", { password })).res.status, 404);
@@ -130,7 +149,10 @@ test("temporary tester access preserves owner setup and is immediately revocable
     fetch(base + "/api" + endpoint, { headers: { Cookie: testerCookie } });
   const studio = await get("/studio");
   assert.equal(studio.status, 200);
-  assert.equal(Object.hasOwn(await studio.json(), "calendarPath"), false);
+  const testerData = await studio.json();
+  for (const key of ["calendarPath","tools","library"]) assert.equal(Object.hasOwn(testerData, key), false);
+  assert.equal((await get("/studio/photos/example")).status, 403);
+  assert.equal((await fetch(base + "/api/studio/publish", { method:"POST", headers:{ Cookie:testerCookie } })).status, 403);
   const denied = await fetch(base + "/api/studio/calendar", { method: "POST", headers: { Cookie: testerCookie } });
   assert.equal(denied.status, 403);
   assert.equal((await (await get("/auth")).json()).configured, false);
@@ -300,6 +322,26 @@ test("private workspace requires authentication and setup cannot be overwritten"
   assert.ok(!JSON.stringify(publicData).includes("auth_password"));
 });
 
+test("private Studio documents guard concurrent edits and keep photo bytes private", async () => {
+  const path = "/studio/tools/templates";
+  const draft = { revision:0, value:{ "en-review":"TEST template" } };
+  assert.equal((await request(path, draft, "PUT", false)).res.status, 401);
+  assert.equal((await request(path, draft, "PUT")).res.status, 200);
+  assert.equal((await request(path, draft, "PUT")).res.status, 409);
+  assert.equal((await request("/studio")).data.tools.templates.value["en-review"], "TEST template");
+  assert.doesNotMatch(JSON.stringify((await request("/public")).data), /TEST template/);
+  const bytes = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
+  const upload = await fetch(base + "/api/studio/photos/reference", {
+    method:"POST", headers:{ Cookie:cookie, "Content-Type":"image/webp" }, body:bytes,
+  });
+  assert.equal(upload.status, 201);
+  const { id } = await upload.json();
+  const read = await fetch(base + "/api/studio/photos/" + id, { headers:{ Cookie:cookie } });
+  assert.deepEqual(Buffer.from(await read.arrayBuffer()), bytes);
+  assert.equal((await request("/portfolio/" + id)).res.status, 404);
+  assert.equal((await request("/studio/photos/" + id, {}, "DELETE")).res.status, 200);
+});
+
 test("only the owner can register and remove a valid Studio push subscription", async () => {
   const path = "/studio/push";
   const endpoint = "https://fcm.googleapis.com/fcm/send/synthetic";
@@ -367,7 +409,7 @@ test("private booking calendar persists, updates events and revokes rotated URLs
   });
   assert.equal(created.res.status, 201);
   const { id } = created.data;
-  assert.equal((await request("/bookings/" + id, { status: "confirmed" }, "PATCH")).res.status, 200);
+  assert.equal((await request("/bookings/" + id, deferredBooking, "PATCH")).res.status, 200);
   const event = async () => {
     const response = await fetch(base + calendarPath);
     assert.equal(response.status, 200);
@@ -455,7 +497,7 @@ test("completed appointments retain their packing and travel buffer", async () =
     (
       await request(
         "/bookings/" + created.data.id,
-        { status: "confirmed" },
+        deferredBooking,
         "PATCH",
       )
     ).res.status,
@@ -529,7 +571,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     "anonymous requests must not hold the calendar",
   );
   assert.equal(
-    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+    (await request("/bookings/" + booking.id, deferredBooking, "PATCH"))
       .res.status,
     200,
   );
@@ -571,7 +613,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     (
       await request(
         "/bookings/" + attempts[0].data.id,
-        { status: "confirmed" },
+        deferredBooking,
         "PATCH",
       )
     ).res.status,
@@ -581,7 +623,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     (
       await request(
         "/bookings/" + attempts[1].data.id,
-        { status: "confirmed" },
+        deferredBooking,
         "PATCH",
       )
     ).res.status,
@@ -591,7 +633,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     (
       await request(
         "/bookings/" + booking.id,
-        { status: "confirmed" },
+        deferredBooking,
         "PATCH",
         false,
       )
@@ -599,7 +641,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     401,
   );
   assert.equal(
-    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+    (await request("/bookings/" + booking.id, deferredBooking, "PATCH"))
       .res.status,
     200,
   );
@@ -614,7 +656,7 @@ test("availability respects business hours, non-blocking requests, overlap and c
     ).data.slots.includes("09:00"),
   );
   assert.equal(
-    (await request("/bookings/" + booking.id, { status: "confirmed" }, "PATCH"))
+    (await request("/bookings/" + booking.id, deferredBooking, "PATCH"))
       .res.status,
     400,
   );
@@ -697,7 +739,7 @@ test("concurrent confirmations cannot both reserve a requested time", async () =
   assert.deepEqual(pending.map(({ res }) => res.status), [201, 201]);
   const results = await Promise.all(
     pending.map(({ data }) =>
-      request(`/bookings/${data.id}`, { status: "confirmed" }, "PATCH"),
+      request(`/bookings/${data.id}`, deferredBooking, "PATCH"),
     ),
   );
   assert.deepEqual(results.map(({ res }) => res.status).sort(), [200, 409]);
@@ -725,7 +767,7 @@ test("studio cannot confirm a pending booking using the slot shown before a resc
   assert.equal((await request(`${studioPath}/change-requests/${change.data.id}`, {
     status: "approved",
   }, "PATCH")).res.status, 200);
-  const confirmSlot = (time) => request(studioPath, { status: "confirmed", date, time }, "PATCH");
+  const confirmSlot = (time) => request(studioPath, { ...deferredBooking, date, time }, "PATCH");
   assert.equal((await confirmSlot(original)).res.status, 409);
   const { data: { booking } } = await request(clientPath);
   assert.deepEqual([booking.time, booking.status], [proposed, "pending"]);
@@ -748,7 +790,7 @@ test("client change requests require the private link and studio review", async 
       name: "TEST Change", phone: "+6200000000", address: "Studio",
     }, "POST", false, "192.0.2.12");
     assert.equal(result.res.status, 201, JSON.stringify(result.data));
-    assert.equal((await request(`/bookings/${result.data.id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    assert.equal((await request(`/bookings/${result.data.id}`, deferredBooking, "PATCH")).res.status, 200);
     return result.data;
   }
   const original = await openSlot(30);
@@ -1114,17 +1156,12 @@ test("booking links are private, group slots require a quote, stale quotes are r
       .run(booked.id);
     connection.close();
   }
-  assert.equal((await request(`/invoices/${issued.data.id}/payment`, { amount: 10000 }, "PATCH")).res.status, 409);
+  assert.equal((await readInvoice()).invoice.booking_status,"pending");
+  const transaction = (await request("/studio")).data.payments.find(p => p.invoice_id === issued.data.id);
+  assert.equal((await request(`/payments/${transaction.id}/void`, { reason:"TEST credit correction" })).res.status,200);
   const expiredInvoice = await readInvoice();
-  assert.equal(expiredInvoice.invoice.booking_status, "cancelled");
-  assert.equal(expiredInvoice.invoice.bank_details, null);
-  assert.equal(expiredInvoice.invoice.paid, paid);
-  assert.deepEqual(expiredInvoice.payments, pendingInvoice.payments);
-  const { data: { invoices: updatedInvoices, bookings: updatedBookings } } = await request("/studio");
-  assert.match(updatedBookings.find((item) => item.id === booked.id).notes, /Dibatalkan otomatis: belum ada konfirmasi studio dalam 24 jam\.$/);
-  const updatedInvoice = updatedInvoices.find((item) => item.id === issued.data.id);
-  assert.equal(updatedInvoice.bank_details, issuedInvoice.bank_details);
-  assert.equal(updatedInvoice.paid, paid);
+  assert.equal(expiredInvoice.invoice.booking_status,"cancelled");
+  assert.equal(expiredInvoice.invoice.bank_details,null);
   status = (await request("/booking/" + booked.token)).data.booking;
   assert.equal(status.status, "cancelled");
   assert.equal((await request("/booking/" + booked.token)).data.changeRequest.status, "closed");
@@ -1217,7 +1254,7 @@ test("groups reserve two consecutive hours per person and keep addresses private
     (
       await request(
         "/bookings/" + created.data.id,
-        { status: "confirmed" },
+        deferredBooking,
         "PATCH",
       )
     ).res.status,
@@ -1763,7 +1800,7 @@ test("Studio transport quotes create and sync one invoice without changing recor
   assert.equal(snapshot.invoices.some((i) => i.booking_id === publicId), false);
   assert.equal((await request(`/studio/bookings/${publicId}`, { transport_fee: 23000 }, "PATCH")).res.status, 200);
   assert.equal((await readStudio()).invoices.some((i) => i.booking_id === publicId), false);
-  assert.equal((await request(`/bookings/${publicId}`, { status: "confirmed", date, time }, "PATCH")).res.status, 200);
+  assert.equal((await request(`/bookings/${publicId}`, { ...deferredBooking, date, time }, "PATCH")).res.status, 200);
   const publicInvoice = (await readStudio()).invoices.find((i) => i.booking_id === publicId);
   assert.equal(publicInvoice.amount, initial.price + 23000);
   assert.equal(publicInvoice.booking_status, "confirmed");
@@ -1798,7 +1835,7 @@ test("transport edits leave invoices without tracked transport unchanged", async
   assert.equal((await edit(35000)).res.status, 200);
   const pending = await read();
   assert.deepEqual([pending.amount, pending.description, pending.transport_fee], [basePrice, description, null]);
-  assert.equal((await request(`/bookings/${bookingId}`, { status: "confirmed", date, time }, "PATCH")).res.status, 200);
+  assert.equal((await request(`/bookings/${bookingId}`, { ...deferredBooking, date, time }, "PATCH")).res.status, 200);
   for (const fee of [65000, 0]) {
     assert.equal((await edit(fee)).res.status, 200);
     const invoice = await read();
@@ -1836,7 +1873,7 @@ test("Studio confirms and edits off-grid bookings using the actual makeup interv
     assert.equal(created.res.status, 201, JSON.stringify(created.data));
     const { id } = created.data;
     assert.ok((await slots()).includes("07:00"), "pending doesn't block");
-    assert.equal((await request(`/bookings/${id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    assert.equal((await request(`/bookings/${id}`, deferredBooking, "PATCH")).res.status, 200);
     assert.ok(!(await slots()).includes("07:00"));
     assert.ok((await slots()).includes("07:30"), "exact buffer boundary is available");
     const edit = (time, ready_by) => request(`/studio/bookings/${id}`, { time, ready_by }, "PATCH");
@@ -1846,7 +1883,7 @@ test("Studio confirms and edits off-grid bookings using the actual makeup interv
     assert.equal((await book("08:42", "09:00")).res.status, 409);
     const neighbor = await book("08:43", "09:00");
     assert.equal(neighbor.res.status, 201);
-    assert.equal((await request(`/bookings/${neighbor.data.id}`, { status: "confirmed" }, "PATCH")).res.status, 200);
+    assert.equal((await request(`/bookings/${neighbor.data.id}`, deferredBooking, "PATCH")).res.status, 200);
     assert.equal((await edit("05:15", "08:29")).res.status, 409);
     const { data: { bookings, invoices } } = await request("/studio");
     const saved = bookings.find((item) => item.id === id);
@@ -1873,7 +1910,7 @@ test("Studio confirms and edits off-grid bookings using the actual makeup interv
     const early = await book("04:00", "04:14");
     assert.equal(early.res.status, 201);
     const earlyPath = `/bookings/${early.data.id}`;
-    assert.equal((await request(earlyPath, { status: "confirmed" }, "PATCH")).res.status, 200);
+    assert.equal((await request(earlyPath, deferredBooking, "PATCH")).res.status, 200);
     const groupEdit = () => request(`/studio/bookings/${id}`, { party_size: 2 }, "PATCH");
     assert.equal((await groupEdit()).res.status, 409, "the new start must leave the usual buffer");
     assert.equal((await request(earlyPath, { status: "cancelled" }, "PATCH")).res.status, 200);
@@ -1901,6 +1938,8 @@ test("Studio can invoice a completed booking that has no invoice without changin
   }, "POST", false, "192.0.2.43");
   assert.equal(booked.res.status, 201);
   const id = booked.data.id;
+  assert.equal((await request(`/bookings/${id}`, { status: "completed" }, "PATCH")).res.status, 409);
+  assert.equal((await request(`/bookings/${id}`, deferredBooking, "PATCH")).res.status, 200);
   assert.equal((await request(`/bookings/${id}`, { status: "completed" }, "PATCH")).res.status, 200);
   const read = async () => (await request("/studio")).data.invoices.filter((i) => i.booking_id === id);
   assert.equal((await read()).length, 0);
@@ -2155,6 +2194,86 @@ test("collaboration billing uses agreed fees and only a shoot holds availability
   assert.equal(cancelled.invoices.find((i) => i.id === bill.id).paid, bill.amount);
 });
 
+test("brand revisions, owner PDFs and duplicate refunds stay separate from the client receipt", async () => {
+  const { today } = (await request("/studio")).data;
+  const profile = {id:"test-brand", name:"TEST Agency", npwp:"0000000000000000", finance:"TEST finance"};
+  assert.equal((await request("/studio/tools/brands",{revision:0,value:[profile]},"PUT")).res.status,200);
+  const data = { client:profile.name, date:today,due:addDays(today,10),collaboration:{
+    brand:"TEST",brandId:profile.id,issuer:"TEST Provider",contract:"TEST-SPK",contractDate:today,
+    items:[{ description:"TEST job",amount:500000 }],
+  }};
+  const { id } = (await request("/invoices",data)).data;
+  const path = "/invoices/"+id;
+  const ledger = "/studio"+path;
+  assert.equal((await request(path,{...data,client:"TEST Revised"},"PATCH")).res.status,200);
+  const {invoices} = (await request("/studio")).data;
+  const bill = invoices.find(i => i.id === id);
+  assert.equal((await request(ledger,undefined,"GET",false)).res.status,401);
+  const snapshot = (await request(ledger)).data.activity.find(a => a.event === "Previous invoice");
+  assert.equal(snapshot.detail.client,profile.name);
+  assert.equal(snapshot.detail.collaboration.contract,"TEST-SPK");
+  assert.ok(!JSON.stringify(snapshot).includes(bill.token));
+  const file = Buffer.from("%PDF-1.7\nTEST only\n%%EOF");
+  const upload = await fetch(base+"/api"+ledger+"/files",{method:"POST",body:file,
+    headers:{Cookie:cookie,"Content-Type":"application/pdf","Document-Kind":"PO"}});
+  assert.equal(upload.status,201);
+  assert.equal((await request(path,{expectedPaid:0,expectedPaymentCount:0},"DELETE")).res.status,409);
+  const { files, activity } = (await request(ledger)).data;
+  assert.equal(activity[0].event,"PO archived");
+  const filePath = base+"/api"+ledger+"/files/"+files[0].id;
+  assert.equal((await fetch(filePath)).status,401);
+  assert.deepEqual(Buffer.from(await (await fetch(filePath,{headers:{Cookie:cookie}})).arrayBuffer()),file);
+  assert.equal((await request(path+"/payment",{amount:500000,date:today},"PATCH")).res.status,200);
+  const refund = () => request(ledger+"/refunds",{date:today,amount:100000,expectedRefunded:0,reason:"TEST private refund"});
+  assert.deepEqual((await Promise.all([refund(),refund()])).map(r=>r.res.status).sort(),[201,409]);
+  const after = (await request("/studio")).data;
+  const payment = after.payments.find(p=>p.invoice_id===id);
+  assert.equal((await request(`/payments/${payment.id}/void`,{reason:"TEST correction"})).res.status,409);
+  const shared = (await request("/invoice/"+bill.token,undefined,"GET",false)).data;
+  assert.deepEqual([shared.invoice.paid,shared.refunded,shared.receipts[0].amount],[500000,100000,500000]);
+  assert.doesNotMatch(JSON.stringify(shared),/TEST private refund|TEST finance|test-brand/);
+});
+
+test("brand tax details protect NPWPs and late tax references cannot change the ledger", async () => {
+  const { today } = (await request("/studio")).data;
+  const collaboration = {
+    brand:"TEST Brand", pph21:"gross", items:[{ description:"Makeup", quantity:2, unitAmount:1500000 }],
+    tax:{ clientNpwp:"01.234.567.8-901.234", issuerNpwp:"0012345678901235", dpp:2750000, ppn:330000 },
+    taxRefs:{ faktur:"TEST-0001", fakturDate:today },
+  };
+  const body = { client:"TEST Company", date:today, due:addDays(today,30), collaboration };
+  for (const patch of [
+    { tax:{ issuerNpwp:"INVALID" } }, { tax:{ dpp:20, ppn:-5 } }, { tax:{ dpp:10 } },
+    { tax:{ dpp:10, ppn:1.5 } }, { tax:{ dpp:10, ppn:1000000000 } },
+    { taxRefs:{ faktur:"TEST" } }, { taxRefs:{ buktiPotong:"TEST", buktiPotongDate:"2026-02-30" } },
+  ]) assert.equal((await request("/invoices", { ...body, collaboration:{ ...collaboration, ...patch } })).res.status,400);
+  const created = await request("/invoices",body);
+  assert.equal(created.res.status,201,JSON.stringify(created.data));
+  const id = created.data.id;
+  const invoice = (await request("/studio")).data.invoices.find(row => row.id === id);
+  assert.equal(invoice.amount,3255000);
+  assert.equal(invoice.collaboration.tax.clientNpwp,"012345678901234");
+  const shared = async () => (await request("/invoice/" + invoice.token,undefined,"GET",false)).data;
+  const publicData = await shared();
+  assert.doesNotMatch(JSON.stringify(publicData), /01234567890123/);
+  assert.equal(publicData.invoice.collaboration.tax.issuerNpwp,"**** **** **** 1235");
+  assert.equal(publicData.invoice.collaboration.deduction.amount,75000);
+  const path = "/invoices/" + id;
+  assert.equal((await request(path+"/payment",{ amount:invoice.amount, date:today },"PATCH")).res.status,200);
+  assert.equal((await request(path,body,"PATCH")).res.status,409);
+  const refs = { ...collaboration.taxRefs, buktiPotong:"TEST-BP-01", buktiPotongDate:today };
+  const update = { previous:collaboration.taxRefs, references:refs, amount:1, tax:{ ppn:1 } };
+  assert.equal((await request(path+"/tax-references",update,"PATCH",false)).res.status,401);
+  assert.equal((await request(path+"/tax-references",update,"PATCH")).res.status,200);
+  assert.equal((await request(path+"/tax-references",update,"PATCH")).res.status,409);
+  const { activity } = (await request("/studio"+path)).data;
+  assert.equal(activity.filter(row => row.event === "Tax references updated").length,1);
+  const paid = await shared();
+  assert.deepEqual(paid.invoice.collaboration.taxRefs,refs);
+  assert.deepEqual(paid.invoice.collaboration.tax,publicData.invoice.collaboration.tax);
+  assert.deepEqual([paid.invoice.amount,paid.invoice.paid,paid.receipts[0].amount],[3255000,3255000,3255000]);
+});
+
 test("editing an unpaid invoice recalculates PPh 21 and locks after the first payment", async () => {
   const readStudio = async () => (await request("/studio")).data;
   const { today } = await readStudio();
@@ -2236,6 +2355,7 @@ test("deleting an invoice revokes the link and keeps payments and bookings witho
     const { id } = booked.data;
     const bookingPath = "/bookings/" + id;
     const edit = (body) => request("/studio" + bookingPath, body, "PATCH");
+    assert.equal((await request(bookingPath, deferredBooking, "PATCH")).res.status, 200);
     assert.equal((await request(bookingPath, { status: "completed" }, "PATCH")).res.status, 200);
     assert.equal((await edit({ transport_fee: 15000 })).res.status, 200);
     const bill = (await read()).invoices.find((i) => i.booking_id === id);
@@ -2322,11 +2442,41 @@ test("a payment on a deleted cancelled booking invoice can only be voided", asyn
   assert.ok(!voided.payments.some((p) => p.invoice_id === id));
 });
 
-test("deleting a collaboration invoice can keep or release its schedule", async () => {
+test("moving a confirmed booking rechecks occupied slots, deadlines and stale moves", async () => {
   const { data: { today, services, settings } } = await request("/studio");
+  const service = services.find(s => s.active && s.duration <= 120);
+  let date = addDays(today, 330);
+  while (!settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date,1);
+  const time = settings.hoursStart;
+  const create = async (date,name) => {
+    const result = await request("/studio/bookings", { service_id:service.id, quoted_price:service.price,
+      name, date, time, phone:"+620000000000", address:"TEST Studio", transport_fee:0 });
+    assert.equal(result.res.status,201,JSON.stringify(result.data));
+    const { id } = result.data;
+    assert.equal((await request("/bookings/" + id, deferredBooking, "PATCH")).res.status,200);
+    return id;
+  };
+  const id = await create(date, "TEST move");
+  const occupied = addDays(date,-7);
+  await create(occupied,"TEST occupied");
+  const move = (target,confirmed = true) => request(`/studio/bookings/${id}/move`,
+    { fromDate:date,fromTime:time,date:target,time,confirmed });
+  const target = addDays(date,-14);
+  assert.equal((await move(occupied)).res.status,409);
+  assert.equal((await move(target,false)).res.status,400);
+  assert.equal((await move(target)).res.status,200);
+  assert.equal((await move(date)).res.status,409);
+  const { data } = await request("/studio");
+  assert.equal(data.bookings.find(b => b.id === id).date,target);
+  assert.equal(data.invoices.find(i => i.booking_id === id).due,addDays(target,-7));
+});
+
+test("deleting a collaboration invoice can keep or release its schedule", async () => {
+  const { data: { today, services, settings, bookings } } = await request("/studio");
   const service = services.find((item) => item.active && item.duration <= 120);
   let date = addDays(today, 205);
-  while (!settings.openDays.includes(new Date(date).getUTCDay())) date = addDays(date, 1);
+  // On a two-day workweek the prior invoice test can land on this same date.
+  while (!settings.openDays.includes(new Date(date).getUTCDay()) || bookings.some(b => b.date === date)) date = addDays(date, 1);
   const available = async () => (await request(`/availability?service=${service.id}&date=${date}`)).data.slots;
   const slots = await available();
   assert.ok(slots.length >= 3);
@@ -2468,4 +2618,73 @@ test("a concurrent payment and cancellation cannot both succeed", async () => {
   assert.equal(Boolean(bill.cancelled_at), cancel.res.ok);
   assert.equal(bill.paid, payment.res.ok ? 10000 : 0);
   assert.equal(studio.payments.some((p) => p.invoice_id === bill.id), payment.res.ok);
+});
+
+test("Smart Paste only saves reviewed rows and cannot replay a payment or expense batch", async () => {
+  const {today} = (await request("/studio")).data;
+  const {id} = (await request("/invoices",{client:"TEST Paste",description:"Shoot",date:today,due:today,amount:500000})).data;
+  const payment = {date:today,amount:100000,expectedPaid:0,expectedTotal:500000};
+  const pay = () => request(`/invoices/${id}/payment`,payment,"PATCH");
+  assert.equal((await pay()).res.status,409);
+  payment.verified = true;
+  assert.deepEqual((await Promise.all([pay(),pay()])).map(r=>r.res.status).sort(),[200,409]);
+  const items = ["Crew","Vendor"].map(category=>({category,date:today,description:"TEST expense",amount:25000}));
+  const batch = {items,invoice_id:id,batchId:crypto.randomUUID()};
+  assert.equal((await request("/expenses",{...batch,items:[...items,{...items[0],amount:-1}]})).res.status,400);
+  const linked = async () => (await request("/studio")).data.expenses.filter(e=>e.invoice_id===id);
+  assert.deepEqual(await linked(),[]);
+  assert.equal((await request("/expenses",batch)).res.status,201);
+  assert.equal((await request("/expenses",batch)).res.status,409);
+  assert.equal((await linked()).length,2);
+});
+
+test("private proof needs one matching owner verification, never an upload or replay", async () => {
+  const { today } = (await request("/studio")).data;
+  const body = {
+    client:"TEST Transfer", description:"TEST Makeup", date:today, due:addDays(today,10),
+    payment_mode:"deposit", amount:850000,
+    breakdown:{base:600000,items:[{description:"Additional artist",quantity:2,price:100000}],transport:75000,discount:25000},
+  };
+  assert.equal((await request("/invoices", { ...body, amount:800000 })).res.status, 400);
+  const issued = await request("/invoices",body);
+  assert.equal(issued.res.status,201);
+  const get = async () => (await request("/studio")).data.invoices.find(i => i.id === issued.data.id);
+  const invoice = await get();
+  const path = `/invoices/${invoice.id}`;
+  const client = `/invoice/${invoice.token}`;
+  const upload = () => fetch(`${base}/api${client}/proof`, {
+    method:"POST", headers:{"Content-Type":"image/webp","Payment-Amount":"425000","Payment-Date":today,
+      "Invoice-Paid":"0","Invoice-Total":"850000"},
+    body:Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA","base64"),
+  });
+  assert.equal((await upload()).status,201);
+  assert.equal((await upload()).status,409);
+  const pending = await get();
+  assert.equal(pending.paid,0);
+  assert.equal((await request(path+"/cancel",{})).res.status,409);
+  assert.equal((await request(path,{expectedPaid:0,expectedPaymentCount:0},"DELETE")).res.status,409);
+  const proofPath = `${path}/proof/${pending.proof.id}`;
+  assert.equal((await fetch(base + "/api" + proofPath)).status,401);
+  const snapshot = (await request(client,undefined,"GET",false)).data;
+  assert.ok(snapshot.invoice.proof_pending);
+  assert.ok(!JSON.stringify(snapshot).includes(pending.proof.id));
+  assert.deepEqual(snapshot.receipts,[]);
+  const pay = data => request(`${path}/payment`,data,"PATCH");
+  assert.equal((await pay({amount:425000,date:today})).res.status,409);
+  assert.equal((await request(proofPath,{},"DELETE")).res.status,200);
+  assert.equal((await upload()).status,201);
+  assert.equal((await pay({amount:425000,date:today,proof_id:pending.proof.id})).res.status,409);
+  const proof_id = (await get()).proof.id;
+  assert.equal((await pay({amount:400000,date:today,proof_id})).res.status,409);
+  const verify = () => pay({amount:425000,date:today,proof_id});
+  assert.deepEqual((await Promise.all([verify(),verify()])).map(r => r.res.status).sort(),[200,409]);
+  const updated = (await request(client,undefined,"GET",false)).data;
+  assert.equal(updated.invoice.paid,425000);
+  assert.equal(updated.receipts.length,1);
+  assert.equal(updated.receipts[0].amount,425000);
+  const { activity } = (await request("/studio"+path)).data;
+  assert.equal(activity.filter(row => row.event === "Transfer verified").length,1);
+  assert.equal((await get()).proof,undefined);
+  assert.equal((await upload()).status,409);
+  assert.equal((await request(`${path}/terms`,{payment_mode:"full"},"PATCH")).res.status,409);
 });

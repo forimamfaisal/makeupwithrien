@@ -86,8 +86,8 @@ const previousBookingPolicy =
   "DP 50% untuk mengamankan tanggal setelah konfirmasi studio. Pelunasan maksimal H-7; pemesanan kurang dari H-7 wajib lunas. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist.";
 
 export const bookingConfirmation = {
-  en: "Rien confirms the slot once she receives the 50% deposit. Bookings less than seven days ahead require full payment.",
-  id: "Jadwal dikonfirmasi setelah DP 50% diterima (atau lunas jika booking < H-7).",
+  en: "Rien confirms the slot once she receives the 50% deposit. Appointments seven days away or sooner require full payment.",
+  id: "Jadwal dikonfirmasi setelah DP 50% diterima. Mulai H-7, pembayaran wajib lunas.",
 };
 
 export const bookingPolicy =
@@ -95,5 +95,6 @@ export const bookingPolicy =
 
 export const currentBookingNote = (note) =>
   note === previousBookingPolicy ||
+  note === "Jadwal dikonfirmasi setelah DP 50% diterima (atau lunas jika booking < H-7). Pelunasan maksimal H-7. Biaya transport belum termasuk. Cek ketentuan pembatalan & persiapan di pricelist." ||
   note === "Rien mengonfirmasi jadwal setelah menerima DP 50%. Pemesanan kurang dari tujuh hari sebelum acara wajib lunas. Pelunasan maksimal H-7. Transport belum termasuk. Baca ketentuan pembatalan dan persiapan dalam pricelist."
     ? bookingPolicy : note;
