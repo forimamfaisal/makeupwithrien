@@ -52,7 +52,10 @@
   mask-image: linear-gradient(90deg, transparent, #000000 18%);
 }
 .bridal-hero-photo .hero-slide[data-photo="the-guest-portrait"] img { width: min(74vw, 108svh); }
-.bridal-hero-photo .hero-slide[data-photo="the-moment-portrait"] img { width: min(60vw, 78svh); }
+.bridal-hero-photo .hero-slide[data-photo="softly-sculpted"] img {
+  width: min(56vw, 78svh, 45rem);
+  object-position: center 12%;
+}
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .client-app .silk-intro::after { background: rgb(251 251 251 / 94%); }
 }
@@ -181,6 +184,7 @@
 html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
 .photo-viewer {
   position: fixed;
+  overflow: clip;
   margin: 0;
   inset: 0;
   border: none;
@@ -202,7 +206,10 @@ html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
   border: 1px solid rgb(255 255 255 / 42%);
 }
 .photo-viewer button[aria-disabled="true"] { opacity: .35; cursor: not-allowed; }
-.photo-viewer figure { margin: 0; min-height: 0; }
+.photo-viewer figure { position: relative; margin: 0; min-height: 0; }
+.photo-viewer [data-slide] { position: absolute; inset: 0; }
+.photo-viewer [data-slide="-1"] { transform: translateX(-100%); }
+.photo-viewer [data-slide="1"] { transform: translateX(100%); }
 .photo-viewer .portrait-image { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 /* Rounded service tiles on warm stone, with the complete rate menu visible. */

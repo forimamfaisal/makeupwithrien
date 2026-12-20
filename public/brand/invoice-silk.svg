@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="wash" x2="0" y2="1">
+      <stop stop-color="#faebe7"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".1" y1=".8" x2=".8" y2="0">
+      <stop stop-color="#fffaf7"/>
+      <stop offset=".48" stop-color="#f8d3c8"/>
+      <stop offset=".68" stop-color="#f3bab7"/>
+      <stop offset=".86" stop-color="#ffede0"/>
+      <stop offset="1" stop-color="#dda0a9"/>
+    </linearGradient>
+    <linearGradient id="silk" x1=".2" y1=".85" x2=".74" y2=".16">
+      <stop stop-color="#ffefe6"/>
+      <stop offset=".55" stop-color="#f5c6bc"/>
+      <stop offset=".78" stop-color="#d8959e"/>
+      <stop offset="1" stop-color="#a35d78"/>
+    </linearGradient>
+    <linearGradient id="copper">
+      <stop stop-color="#ac6458" stop-opacity="0"/>
+      <stop offset=".38" stop-color="#b47363"/>
+      <stop offset=".66" stop-color="#fff0cf"/>
+      <stop offset="1" stop-color="#af6f5d"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#wash)" d="M0 0h1200v360H0z"/>
+  <path fill="url(#fold)" opacity=".78" d="M298 0C642 249 901 -112 1200 204V0Z"/>
+  <path fill="url(#silk)" opacity=".74" d="M681 0C889 156 1065 5 1200 135V0Z"/>
+  <path fill="url(#fold)" opacity=".8" d="M845 0C1075 13 1068 155 1200 231V0Z"/>
+  <g fill="none" stroke="url(#copper)">
+    <path stroke-width="1.5" d="M238 -8C543 269 894 -116 1216 219"/>
+    <path d="M246 -6C548 285 873 -117 1216 237"/>
+    <path d="M823 -7C1060 14 1080 193 1216 252"/>
+  </g>
+</svg>

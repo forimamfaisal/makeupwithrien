@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button, Field, MoneyField, dateLabel, money } from "./ui-shared.jsx";
 import { Plus, Trash2 } from "./icons.jsx";
-import { pph21Label, pph21Line } from "../shared/invoice-withholding.js";
+import { collaborationAmounts, pph21Label, pph21Line } from "../shared/invoice-withholding.js";
 
 const blankShoot = { date: "", start: "", end: "" };
 const blankItem = { description: "", amount: "", quantity: "1" };
@@ -16,6 +16,10 @@ const amountLabels = { netAmount: "Neto per item", grossLineAmount: "Bruto per i
 export function collaborationPayload(draft) {
   return {
     ...draft,
+    tax: draft.tax && {
+      ...draft.tax,
+      ...(draft.tax.dpp != null && { dpp:Number(draft.tax.dpp), ppn:Number(draft.tax.ppn) }),
+    },
     items: draft.items.map((item) => ({
       description: item.description, quantity: Number(item.quantity),
       [amountField(item, draft.pph21)]: Number(item.amount),
@@ -35,11 +39,78 @@ function ShootFields({ value, onChange }) {
   </>;
 }
 
-export function CollaborationFields({ draft, onChange, currency, shoot, onShoot, posting, onPosting, showSchedule }) {
+function TaxReferences({ value, onChange }) {
+  const field = key => ({ value:value[key] ?? "", onChange:e => onChange({ ...value, [key]:e.target.value }) });
+  return <>
+    <p className="field-hint">Use the number and date on each issued document. Studio does not issue an official Faktur Pajak or Bukti Potong.</p>
+    {[["faktur","Faktur Pajak"],["buktiPotong","Bukti Potong"]].map(([key,title]) =>
+      <section key={key} className="form-grid">
+        <Field label={`${title} number`} maxLength={60} autoComplete="off"
+          required={!!value[key+"Date"]} {...field(key)} />
+        <Field label={`${title} date`} type="date" required={!!value[key]} {...field(key+"Date")} />
+      </section>)}
+  </>;
+}
+
+export function TaxReferenceEditor({ invoice, action }) {
+  const previous = invoice.collaboration.taxRefs ?? {};
+  const [refs, edit] = useState(previous);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await action(`/invoices/${invoice.id}/tax-references`, { references:refs, previous },
+        "PATCH", "Tax references updated", setError);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <details className="panel padded collaboration-billing collaboration-tax">
+    <summary>Faktur Pajak &amp; Bukti Potong</summary>
+    <form onSubmit={save}>
+      <p className="field-hint">Updates the private link and future PDF downloads. Amounts and payments stay locked.</p>
+      <TaxReferences value={refs} onChange={edit} />
+      {error && <p role="alert" className="error">{error}</p>}
+      <Button type="submit" disabled={busy}>Save tax references</Button>
+    </form>
+  </details>;
+}
+
+function TaxFields({ tax, refs, currency, update }) {
+  const setTax = patch => update({ tax:{ ...tax, ...patch } });
+  const field = key => ({ value:tax[key] ?? "", onChange:e => setTax({ [key]:e.target.value }) });
+  return <fieldset className="bill-extra collaboration-tax">
+    <legend>Tax details</legend>
+    <p className="field-hint">Use the legal names and registered addresses under Billing details. Only PDFs downloaded by the owner in Studio show full NPWPs. The client link shows the last four digits.</p>
+    <section className="form-grid">
+      <Field label="Client NPWP" inputMode="numeric" maxLength={24} autoComplete="off" {...field("clientNpwp")} />
+      <Field label="Issuer NPWP" inputMode="numeric" maxLength={24} autoComplete="off" {...field("issuerNpwp")} />
+    </section>
+    <p className="field-hint">Enter 15 or 16 digits, including leading zeros.</p>
+    <label className="checkbox-field">
+      <input type="checkbox" checked={tax.dpp != null} onChange={e =>
+        setTax(e.target.checked ? { dpp:"", ppn:"" } : { dpp:undefined, ppn:undefined })} />
+      Add PPN to fees
+    </label>
+    {tax.dpp != null && <>
+      <p className="field-hint">Enter fees before PPN. Copy the DPP and PPN amounts from the tax calculation. Only PPN increases the total.</p>
+      <section className="form-grid">
+        <MoneyField label={`Tax base / DPP (${currency})`} currency={currency} required min="1" {...field("dpp")} />
+        <MoneyField label={`PPN (${currency})`} currency={currency} required min="0" {...field("ppn")} />
+      </section>
+    </>}
+    <TaxReferences value={refs} onChange={taxRefs => update({ taxRefs })} />
+    <p className="field-hint">Document numbers and dates appear on the private link and PDFs. You can add them after payment.</p>
+  </fieldset>;
+}
+
+export function CollaborationFields({ draft, onChange, currency, shoot, onShoot, posting, onPosting, showSchedule, isOwner }) {
   const { items, deduction, pph21 } = draft;
   const update = (patch) => onChange({ ...draft, ...patch });
   const itemChange = (key, patch) => update({ items: items.map((row) => row.key === key ? { ...row, ...patch } : row) });
-  const field = (key) => ({ value: draft[key], onChange: (e) => update({ [key]: e.target.value }) });
+  const field = (key) => ({ value: draft[key] ?? "", onChange: (e) => update({ [key]: e.target.value }) });
   const lines = items.map((item) => {
     const input = Number(item.amount) * (amountField(item, pph21) === "unitAmount" ? Number(item.quantity) : 1);
     return pph21 ? pph21Line(input, pph21) : { gross: input, withheld: 0 };
@@ -55,7 +126,8 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
     });
   }
   const subtotal = lines.reduce((sum, line) => sum + line.gross, 0);
-  const withheld = lines.reduce((sum, line) => sum + line.withheld, 0);
+  const withheld = pph21 ? lines.reduce((sum, line) => sum + line.withheld, 0) : Number(deduction?.amount || 0);
+  const totals = collaborationAmounts(subtotal, Number(draft.tax?.ppn || 0), withheld);
   return <>
     <div className="form-grid">
       <Field label="Brand" required maxLength={100} {...field("brand")} />
@@ -69,12 +141,27 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
         <Field label="Contact person (PIC)" maxLength={100} {...field("contact")} />
         <Field label="PO number" maxLength={80} {...field("po")} />
       </div>
-      <Field label="Issued by"><textarea rows={2} maxLength={200} {...field("issuer")} /></Field>
       <Field label="Issuer address (optional)">
         <textarea rows={2} maxLength={300} autoComplete="off" {...field("issuerAddress")} />
       </Field>
       <p className="field-hint">Only enter an address you want to share on this invoice and its PDF.</p>
+      <section className="form-grid">
+        <Field label="Contract / SPK number" maxLength={100} required={!!draft.contractDate} {...field("contract")} />
+        <Field label="Contract date" type="date" {...field("contractDate")} />
+        <Field label="Service period" maxLength={100} {...field("period")} />
+        <Field label="BAST number" maxLength={100} {...field("handover")} />
+        <Field label="Signatory" maxLength={100} {...field("signer")} />
+        <Field label="Role" maxLength={80} {...field("role")} />
+        <Field label="City of issue" maxLength={80} {...field("city")} />
+      </section>
     </details>
+    {isOwner && <label className="checkbox-field">
+      <input type="checkbox" checked={!!(draft.tax || draft.taxRefs)}
+        onChange={e => update(e.target.checked ? { tax:{} } : { tax:undefined, taxRefs:undefined })} />
+      NPWP, PPN &amp; tax documents
+    </label>}
+    {isOwner && (draft.tax || draft.taxRefs) && <TaxFields tax={draft.tax ?? {}} refs={draft.taxRefs ?? {}}
+      update={update} currency={currency} />}
     <Field label="Judul kolom jumlah" maxLength={40} placeholder="Quantity Video" {...field("quantityLabel")} />
     <label className="checkbox-field">
       <input type="checkbox" checked={!!pph21} disabled={!!deduction}
@@ -122,7 +209,6 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
       Apply an agreed deduction
     </label>
     {deduction && <>
-      <p>Subtotal: {money(subtotal, currency)}</p>
       <div className="form-grid">
         <Field label="Deduction reason" required maxLength={80} value={deduction.label}
           onChange={(e) => update({ deduction: { ...deduction, label: e.target.value } })} />
@@ -130,13 +216,12 @@ export function CollaborationFields({ draft, onChange, currency, shoot, onShoot,
           onChange={(e) => update({ deduction: { ...deduction, amount: e.target.value } })} />
       </div>
     </>}
-    {pph21 && <>
-      <p>Subtotal: {money(subtotal, currency)}</p>
-      <p>{pph21Label}: −{money(withheld, currency)}</p>
-    </>}
-    <div className="invoice-total" aria-live="polite">
-      <span>Total payable</span><strong>{money(subtotal - withheld - Number(deduction?.amount || 0), currency)}</strong>
-    </div>
+    <section aria-live="polite">
+      {(pph21 || deduction || draft.tax?.dpp != null) && <p className="invoice-total">Subtotal <b>{money(subtotal, currency)}</b></p>}
+      {draft.tax?.dpp != null && <p className="invoice-total">PPN <b>{money(totals.ppn, currency)}</b></p>}
+      {(pph21 || deduction) && <p className="invoice-total">{pph21 ? pph21Label : deduction.label || "Deduction"} <b>−{money(withheld, currency)}</b></p>}
+      <p className="invoice-total">Total payable <strong>{money(totals.payable, currency)}</strong></p>
+    </section>
     <Field label="Payment terms (optional)">
       <textarea rows={3} maxLength={600} {...field("paymentTerms")} />
     </Field>

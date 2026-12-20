@@ -20,7 +20,7 @@ Help clients request the right makeup appointment and give Rien one place to man
 - The public interface defaults to Indonesian and offers English. Studio uses English.
 - The studio defaults to Asia/Jakarta (WIB) and IDR. Timezone, working hours, services, and payment details are configurable; currency locks after the first booking or financial record.
 - Clients choose a package, date and time, provide contact details and a makeup address or Maps link, and receive a private booking-status link. A landmark and notes are optional.
-- Rien checks availability and sends the final price and a separate transport quote before clients pay. She verifies the required deposit or full payment before manually confirming. WhatsApp bookings can also be entered directly in Studio.
+- Rien agrees the price and transport with the client before issuing the invoice. She verifies transfers manually. Recording a qualifying payment triggers a fresh availability check before confirmation. WhatsApp bookings can also be entered directly in Studio.
 - WhatsApp actions prepare drafts for a person to send. The private subscription calendar is read-only, and Google controls its refresh timing.
 
 ## Capabilities and Constraints
@@ -28,7 +28,7 @@ Help clients request the right makeup appointment and give Rien one place to man
 - This is an existing React/Vite web app deployed on Cloudflare Workers with D1. The Node/SQLite preview is for isolated local development and testing, not public hosting.
 - There is one artist. Group appointments reserve consecutive time per person, never simultaneous appointments with parallel artists. Larger groups and retouch/custom-duration requests require a studio quote when the public flow cannot schedule them exactly.
 - Pending requests do not hold slots. Confirmation rechecks availability; confirmed and completed appointments block their reserved time. Future cancellation and rescheduling requests require Studio approval.
-- Booking terms require a 50% deposit before confirmation, full payment by H-7, and full payment for bookings inside seven days. The app records payments manually; it does not collect money.
+- Booking terms allow a 50% deposit or full payment before H-7. From H-7 the entire balance is due. The app records payments manually; it does not collect money.
 - Private owner access uses a password session after one-time setup. Public clients do not have accounts or a name/reference lookup. Booking, invoice, and calendar bearer links must remain private.
 - Invoice snapshots preserve issued details when services or bank settings change. Recorded income and expenses are operational records, not tax reporting.
 - There are no automatic WhatsApp sends, two-way calendar synchronization, password-recovery email, or offline mode.

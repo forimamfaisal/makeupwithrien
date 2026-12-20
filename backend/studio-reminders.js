@@ -6,12 +6,12 @@ export function selectReminders({ bookings, invoices, today, tomorrow }) {
   const deposits = [], balances = [], shortNotice = [];
   for (const booking of bookings) {
     const invoice = invoiceFor.get(booking.id);
-    if (invoice?.deleted_at || !openBooking(booking.status) || booking.date < today) continue;
+    if (invoice?.deleted_at || invoice?.proof_pending || !openBooking(booking.status) || booking.date < today) continue;
     const payment = bookingPayment(booking, invoice);
     const deadline = balanceDeadline(booking.date);
-    if (payment.paid < paymentToConfirm(payment.total, booking.date, today)) {
+    if (deadline !== today && payment.paid < paymentToConfirm(payment.total, booking.date, today, invoice?.payment_mode)) {
       if (deadline < today) shortNotice.push({ outstanding: payment.balance });
-      else deposits.push(booking);
+      else if (invoice?.payment_mode !== "full") deposits.push(booking);
     }
     if (payment.balance > 0 && deadline === today) balances.push(booking);
   }
@@ -52,7 +52,9 @@ export async function sendDailyReminders(db, send, scheduledTime) {
     db.prepare(`SELECT id, date, time, name, patokan, price, transport_fee, status FROM bookings
       WHERE date >= ? AND (status='confirmed' OR (status='pending' AND created_at >= ?))
       ORDER BY date,time`).bind(today, new Date(scheduledTime - 86_400_000).toISOString().slice(0, 19).replace("T", " ")),
-    db.prepare("SELECT booking_id, amount, paid, deleted_at FROM invoices WHERE booking_id IS NOT NULL"),
+    db.prepare(`SELECT booking_id, amount, paid, deleted_at, payment_mode,
+      EXISTS (SELECT 1 FROM invoice_proofs WHERE invoice_id=invoices.id) AS proof_pending
+      FROM invoices WHERE booking_id IS NOT NULL`),
     db.prepare("SELECT value FROM settings WHERE key='currency'"),
   ]);
   const message = reminderMessage(selectReminders({ bookings, invoices, today, tomorrow }), tomorrow,

@@ -27,7 +27,12 @@
 .orbit-hero [data-photo="the-bride-portrait"] { --subject: url("/looks/orbit-bride-mask.png"); }
 .orbit-hero [data-photo="the-graduation-portrait"] { --subject: url("/looks/orbit-graduation-mask.png"); }
 .orbit-hero [data-photo="the-guest-portrait"] { --subject: url("/looks/orbit-guest-mask.png"); }
-.orbit-hero [data-photo="the-moment-portrait"] { --subject: url("/looks/orbit-moment-mask.png"); }
+.orbit-hero .hero-slide[data-photo="softly-sculpted"] {
+  --subject: url("/looks/orbit-moment-mask.png");
+  width: min(100%, 70svh, 40rem);
+  margin-inline: auto;
+  mask-image: linear-gradient(90deg, transparent, black 14%);
+}
 .orbit-hero .bridal-hero-photo .hero-slide[data-photo] img {
   width: 100%;
   object-fit: cover;
@@ -68,6 +73,8 @@
 }
 .orbit-hero .gallery-intro .orbit-location {
   max-width: 32ch;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   margin: 1.4rem 0 0;
   color: inherit;
   font: 400 1.05rem/1.45 var(--home-font);

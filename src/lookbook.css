@@ -1,0 +1,14 @@
+.studio-looks {
+  container-type: inline-size;
+  padding: 3rem 5%;
+  background: var(--bg);
+  color: var(--text);
+}
+.studio-looks h2 { font: 400 clamp(2rem, 5cqw, 4rem)/1.1 var(--campaign-serif); margin-bottom: 1.5rem; }
+.studio-looks > section { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.studio-looks figure { margin: 0; max-width: 32rem; }
+.studio-looks img { width: 100%; height: auto; aspect-ratio: 4/5; object-fit: cover; object-position: center 36%; border-radius: var(--radius); }
+.studio-looks figcaption { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.studio-looks figcaption strong { flex: 1 1 100%; }
+.studio-looks .text-button { font-size: .9375rem; }
+.orbit-hero .hero-slide[data-cover] { --subject: linear-gradient(90deg,transparent,black 20% 80%,transparent); }

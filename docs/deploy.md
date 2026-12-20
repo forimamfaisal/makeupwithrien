@@ -7,7 +7,9 @@
    npx wrangler d1 create makeup-with-rien
    ```
 
-3. Apply the migration to D1, build the site, and deploy the Worker:
+3. Before upgrading an existing studio, follow the backup checks below.
+   Apply all pending D1 migrations through `0025_job_expenses.sql`,
+   build the site and deploy the Worker:
 
    ```sh
    npx wrangler d1 migrations apply makeup-with-rien --remote
@@ -23,6 +25,24 @@
    ```
 
 5. Open the `https://byriendiaa.<account-subdomain>.workers.dev` URL printed by Wrangler. Verify the client site without logging in. Have the owner open `/studio` and use the setup key to choose a password. Once the owner has signed in, the key cannot reset or replace that password and can be removed with `npx wrangler secret delete RIEN_OWNER_SETUP_KEY`. Keep the pepper; removing or changing it invalidates the password.
+
+### Backup checks before a Studio upgrade
+
+1. Record the deployed Worker version, the latest applied D1 migration and
+   the current D1 Time Travel bookmark. Keep the existing password pepper.
+   Do not run the first-time setup commands again.
+2. Arrange a maintenance window. Export the database to private storage
+   outside the repository. The export contains bearer links, client details,
+   tax records, transfer proofs and archived PDFs. Back up any external
+   photo storage separately.
+3. Restore into an isolated copy without live calendar, messaging or payment
+   integrations. Apply pending migrations there first. Check foreign keys,
+   invoice balances, payment and refund totals, plus an archived PDF and
+   a pending proof if present. Stop if the copy differs from the source.
+4. After rollout, verify Studio sign-in and read-only invoice access. If a
+   rollback is necessary, account for new writes first. A Worker rollback
+   does not roll back D1. Older code may expire requests awaiting verification;
+   keep traffic paused until the Worker and database are compatible.
 
 ### Move the existing production address
 

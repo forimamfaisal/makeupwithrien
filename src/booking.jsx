@@ -3,6 +3,7 @@ import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRig
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { offsetBookingTime } from "./studio-booking-time.js";
+import { PaymentTerms } from "./invoice-terms.jsx";
 import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
 
 const BookingContact = lazy(() => import("./booking-contact.jsx"));
@@ -13,6 +14,7 @@ export function BookingModal({
   ownerMode = false,
   settings: s,
   today,
+  initialDate = today,
   onClose,
 }) {
   const [service, setService] = useState(initialService);
@@ -23,7 +25,7 @@ export function BookingModal({
     [availabilityAttempt, setAvailabilityAttempt] = useState(0),
     [partySize, setPartySize] = useState("1"),
     [readyBy, setReadyBy] = useState("");
-  const [date, setDate] = useState(today),
+  const [date, setDate] = useState(initialDate),
     [selection, setSelection] = useState(null),
     [step, setStep] = useState(0),
     [busy, setBusy] = useState(false),
@@ -31,6 +33,7 @@ export function BookingModal({
     [locationError, setLocationError] = useState(null),
     [result, setResult] = useState(null);
   const [transport, setTransport] = useState("");
+  const [terms, setTerms] = useState("deposit");
   const [startOverride, setStartOverride] = useState(null);
   const [details, setDetails] = useState({
     name: "",
@@ -142,7 +145,7 @@ export function BookingModal({
         date,
         time,
         ...details,
-        ...(ownerMode ? { transport_fee: Number(transport) } : {}),
+        ...(ownerMode ? { transport_fee: Number(transport), payment_mode: terms } : {}),
       });
       setResult({ ...result, animateReceipt });
       if (!ownerMode)
@@ -246,7 +249,7 @@ export function BookingModal({
           </p>
           <p className="muted small-copy">
             No payment has been taken. Unconfirmed requests expire after 24
-            hours. Your notes are saved in the studio; they are not included in
+            hours unless a payment is recorded or a transfer is under review. Your notes are saved in the studio; they are not included in
             the WhatsApp draft for privacy. If you have not heard back, contact
             the studio before requesting again.
           </p>
@@ -621,6 +624,7 @@ export function BookingModal({
               <>
                 <MoneyField label={`Transport fee (${s.currency}, optional)`} currency={s.currency}
                   value={transport} onChange={(e) => setTransport(e.target.value)} />
+                <PaymentTerms date={date} today={today} mode={terms} onChange={setTerms} />
                 <p className="muted small-copy">Saving doesn't message the client.</p>
               </>
             ) : (

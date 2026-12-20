@@ -1,4 +1,7 @@
-.client-app.rose-gold {
+.client-app.rose-gold,
+.public-invoice,
+[data-astryx-theme="studio"],
+.studio-loading:not([data-astryx-theme="studio"] *) {
   --ivory: #fff4e8;
   --peach: #fbc9ac;
   --rose: #e79ba7;
@@ -6,8 +9,6 @@
   --text: #35202e;
   --text-muted: #674456;
   --bg: #fffaf7;
-  --surface-subtle: color-mix(in srgb, var(--ivory) 65%, var(--rose));
-  --border: #e5c6c8;
   --control-border: var(--mauve);
   --accent: #704059;
   --accent-hover: #512b42;
@@ -15,6 +16,26 @@
   --primary-action: var(--accent);
   --primary-action-hover: var(--accent-hover);
   --primary-action-fg: var(--bg);
+  accent-color: var(--accent);
+  caret-color: var(--text);
+}
+
+.public-invoice,
+.client-app.rose-gold,
+.studio-loading:not([data-astryx-theme="studio"] *) {
+  --surface-subtle: color-mix(in srgb, var(--ivory) 65%, var(--rose));
+  --border: #e5c6c8;
+}
+
+.public-invoice .invoice-paper {
+  --invoice-ink: var(--text);
+  --invoice-quiet: var(--text-muted);
+  --invoice-tint: color-mix(in srgb, var(--rose) 16%, var(--surface));
+  --invoice-rule: var(--border);
+  --invoice-paper: var(--surface);
+}
+
+.client-app.rose-gold {
   --home-accent: var(--accent);
   --home-paper: var(--bg);
   --home-ink: var(--text);
@@ -27,8 +48,6 @@
   --ink-band-border: #533647;
   --ink-band-text: var(--bg);
   --ink-band-muted: var(--surface-subtle);
-  accent-color: var(--accent);
-  caret-color: var(--text);
 }
 
 .rose-gold > header[data-orbit] {

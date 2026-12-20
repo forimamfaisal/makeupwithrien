@@ -100,7 +100,7 @@ test("Google Calendar sync reconciles bookings and privately enforces personal b
     service_id: service.id, quoted_price: service.price, date: date(days), time,
     name: "TEST Calendar", phone: "+620000000000", address: "TEST Studio", patokan: "Blue gate", notes: "TEST note",
   } });
-  const status = (booking, value) => owner("/bookings/" + booking.id, { method: "PATCH", body: { status: value } });
+  const status = (booking, value) => owner("/bookings/" + booking.id, { method: "PATCH", body: { status: value, exception:"TEST calendar agreement" } });
   const availability = async (days) =>
     (await (await request(`/availability?service=${service.id}&date=${date(days)}`)).json()).slots;
   const login = await request("/tester-login", { method: "POST", body: { password: "synthetic-tester" } });
@@ -335,7 +335,7 @@ test("confirming a booking beyond the Google busy cache requires a successful lo
   const { id } = await result.json();
   fake.busy = [{ start: instant(120, "10:00"), end: instant(120, "12:00") }];
   fake.fail = "/freeBusy";
-  const confirm = () => instance.owner("/bookings/" + id, { method: "PATCH", body: { status: "confirmed" } });
+  const confirm = () => instance.owner("/bookings/" + id, { method: "PATCH", body: { status: "confirmed", exception:"TEST calendar agreement" } });
   assert.equal((await confirm()).status, 503);
   assert.equal(instance.db.prepare("SELECT status FROM bookings WHERE id=?").get(id).status, "pending");
   fake.fail = "";
@@ -350,10 +350,10 @@ test("Recording the DP confirms a pending Studio booking and syncs it to Google 
   const { owner, db } = instance;
   const service = db.prepare("SELECT * FROM services WHERE id=1").get();
   await connect(fake, instance);
-  const book = async (days, time) => {
+  const book = async (days, time, payment_mode) => {
     const res = await owner("/studio/bookings", { method: "POST", body: {
       service_id: service.id, quoted_price: service.price, date: date(days), time,
-      name: "TEST Deposit", phone: "+620000000000", address: "TEST Studio", transport_fee: 20000,
+      name: "TEST Deposit", phone: "+620000000000", address: "TEST Studio", transport_fee: 20000, payment_mode,
     } });
     assert.equal(res.status, 201);
     return res.json();
@@ -369,7 +369,18 @@ test("Recording the DP confirms a pending Studio booking and syncs it to Google 
 
   const booking = await book(20, "10:00");
   assert.equal(statusOf(booking.id), "pending");
+  db.prepare(`INSERT INTO invoice_proofs(invoice_id,id,image,reported_amount,reported_date,previous_paid,previous_total)
+    VALUES(?, 'TEST-PROOF', x'01', ?, ?, 0, ?)`).run(booking.invoice_id,deposit,date(0),total);
+  db.prepare("UPDATE bookings SET created_at=datetime('now','-25 hours') WHERE id=?").run(booking.id);
+  await owner("/studio");
+  assert.equal(statusOf(booking.id),"pending");
+  assert.equal((await owner(`/bookings/${booking.id}`,{method:"PATCH",body:{status:"cancelled"}})).status,409);
+  assert.equal((await owner(`/bookings/${booking.id}`,{method:"DELETE",body:{expectedPaid:0,expectedPaymentCount:0}})).status,409);
+  assert.equal((await owner(`/invoices/${booking.invoice_id}/proof/TEST-PROOF`,{method:"DELETE"})).status,200);
+  await owner("/studio");
+  assert.equal(statusOf(booking.id),"pending");
   assert.deepEqual(await pay(booking.invoice_id, deposit - 1), { ok: true, confirmed: false });
+  assert.equal((await owner(`/bookings/${booking.id}`, { method:"PATCH", body:{ status:"confirmed" } })).status,409);
   assert.equal(statusOf(booking.id), "pending");
   assert.equal(fake.events.size, 0);
   assert.deepEqual(await pay(booking.invoice_id, 1), { ok: true, confirmed: true });
@@ -394,4 +405,22 @@ test("Recording the DP confirms a pending Studio booking and syncs it to Google 
   assert.equal(statusOf(busy.id), "pending");
   assert.equal(db.prepare("SELECT paid FROM invoices WHERE id=?").get(busy.invoice_id).paid, deposit);
   assert.equal(fake.events.size, 2);
+
+  for (const [days, mode] of [[7, "deposit"], [22, "full"]]) {
+    const full = await book(days, "10:00", mode);
+    assert.equal((await pay(full.invoice_id, deposit)).confirmed, false);
+    assert.equal(statusOf(full.id), "pending");
+    assert.equal((await pay(full.invoice_id, total - deposit)).confirmed, true);
+  }
+
+  const corrected = await book(23, "10:00", "deposit");
+  db.prepare("UPDATE settings SET value='0' WHERE key='auth_google_busy_updated'").run();
+  fake.server.once("request", () => {
+    db.prepare("UPDATE payments SET voided_at=CURRENT_TIMESTAMP WHERE invoice_id=?").run(corrected.invoice_id);
+    db.prepare("UPDATE invoices SET paid=0 WHERE id=?").run(corrected.invoice_id);
+  });
+  const stale = await pay(corrected.invoice_id, deposit);
+  assert.equal(db.prepare("SELECT paid FROM invoices WHERE id=?").get(corrected.invoice_id).paid, 0);
+  assert.equal(stale.confirmed, false);
+  assert.equal(statusOf(corrected.id), "pending");
 });

@@ -5,6 +5,7 @@ import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInter
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio from "./portfolio.jsx";
+import { Lookbook } from "./lookbook.jsx";
 import HeroPhotographs, { usePackageHero } from "./package-hero.jsx";
 import { OrbitHero } from "./components/ui/orbit-cards-hero.tsx";
 import HomeGallery from "./home-gallery.jsx";
@@ -107,7 +108,7 @@ function App() {
     );
   if (path.startsWith("/studio") && !data && publicStatus === "error")
     return localize(
-      <div className="loading">
+      <div className="loading studio-loading">
         <Flower2 size={36} aria-hidden="true" />
         <h2>We couldn’t load the studio.</h2>
         <Button type="button" onClick={refresh}>Try again</Button>
@@ -116,13 +117,13 @@ function App() {
   if (!data && publicStatus === "initial" && new URLSearchParams(search).get("hero") !== "orbit" && document.getElementById("catalog-startup")) return null;
   if (!data && path.startsWith("/studio"))
     return localize(
-      <div className="loading">
+      <div className="loading studio-loading">
         <Flower2 size={36} aria-hidden="true" />
-        <p>Making room for a beautiful moment…</p>
+        <p role="status">Opening Studio…</p>
       </div>,
     );
   return path.startsWith("/studio") ? (
-    <Suspense fallback={<p className="loading" role="status">Opening Studio…</p>}>
+    <Suspense fallback={<p className="loading studio-loading" role="status">Opening Studio…</p>}>
       <Studio publicData={data} refreshPublic={refresh} navigate={navigate} />
     </Suspense>
   ) : (
@@ -130,6 +131,7 @@ function App() {
   );
 }
 
+const defaultLocation = "By appointment · Studio & on-location";
 const priceGuides = [
   { key: "bride", title: "The Bride, Engagement and The Family" },
   { key: "graduation", title: "The Graduation", subtitle: "For The Graduate and The Companion" },
@@ -174,7 +176,7 @@ const guideQuotes = {
 };
 function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const { settings: s, services, today } = data || {
-    settings: { businessName: "byriendiaa", tagline: "Your moment, beautifully made.", location: "By appointment · Studio & on-location" },
+    settings: { businessName: "byriendiaa", tagline: "Your moment, beautifully made.", location: defaultLocation },
     services: [],
   };
   const catalogNote = currentBookingNote(s.bookingNote);
@@ -185,7 +187,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const menuToggle = useRef(null);
   const [phone, setPhone] = useState(() => matchMedia("(width < 768px)").matches);
   const [pastHero, setPastHero] = useState(false);
-  const hero = usePackageHero(services, !pastHero && !menu && !selected);
+  const hero = usePackageHero(services, !pastHero && !menu && !selected, data?.portfolio?.find(item => item.hero));
   const params = new URLSearchParams(search);
   const orbit = params.get("hero") === "orbit";
   const roseGold = orbit || params.get("pricing") === "vitra";
@@ -360,7 +362,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 <CampaignHeadline text={s.tagline} />
               </h1>
-              {orbit && <p className="orbit-location">{t(s.location)}</p>}
+              {orbit && <p className="orbit-location">{s.location === defaultLocation ? "In studio or at your location" : s.location}</p>}
             </div>
             <div className="bridal-hero-bottom">
               {heroService ? <button className="button hero-book" type="button"
@@ -434,7 +436,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </div>
             <span className="currency-note">Prices in {s.currency}</span>
           </div>
-          {vitra ? <Suspense fallback={<p role="status">Loading current prices and dates…</p>}>
+          {vitra ? <Suspense fallback={<p role="status">{t("Loading current prices and dates…")}</p>}>
             <VitraCatalog groups={groups} category={currentCategory} currency={s.currency}
               guideQuotes={guideQuotes} onChoose={setSelected} />
           </Suspense> : <div className="service-grid">
@@ -564,6 +566,8 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </p>
           </section>
         </div>
+        {!!data?.portfolio?.length && <Lookbook items={data.portfolio} services={services}
+          choose={(service,event) => fromTrigger(() => setSelected(service))(event)} />}
         <Portfolio />
         <section className="experience-section" id="how-it-works">
           <div className="container">
@@ -579,13 +583,13 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                 ],
                 [
                   "02",
-                  "Pick a date and time",
-                  "See open times, add your details and send a request. No payment is taken at this step.",
+                  "Request a time",
+                  "Choose a date and time, then enter your details. A request doesn’t reserve the slot. Wait for Rien to check availability and send the total, including any travel fee, before you pay.",
                 ],
                 [
                   "03",
-                  "Pay to confirm",
-                  "Rien checks availability, then sends the final price and a transport quote for your location. Your date is confirmed once she receives the 50% deposit, or full payment for bookings less than seven days ahead.",
+                  "Pay after Rien’s quote",
+                  "Pay a 50% deposit and settle the balance at least seven days before your appointment. If your appointment is seven days away or sooner, pay in full. Rien confirms your booking after checking the payment.",
                 ],
               ].map(([n, title, copy]) => (
                 <div className="step" key={n}>
@@ -649,7 +653,6 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       <footer className="footer-band">
         <div className="client-footer container">
           <Logo name={s.businessName} variant="full" tone="light" />
-          <span>Made with care. Worn with confidence.</span>
           <a
             href="/studio"
             onClick={(e) => {

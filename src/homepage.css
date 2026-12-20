@@ -352,7 +352,7 @@ body:has(#root:empty + #catalog-startup) {
 .gallery-book {
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.625rem;
   min-height: 44px;
   min-width: 44px;
@@ -738,7 +738,6 @@ body:has(#root:empty + #catalog-startup) {
   color: var(--home-ink);
 }
 
-.client-app .portfolio-section .section-heading > p,
 .client-app .portfolio-toolbar,
 .client-app .portfolio-footnote {
   color: var(--ink-band-muted, #C7C3BC);
@@ -861,6 +860,7 @@ body:has(#root:empty + #catalog-startup) {
 }
 
 .client-app .steps {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -900,6 +900,13 @@ body:has(#root:empty + #catalog-startup) {
   line-height: 1.6;
   color: var(--home-muted);
   max-width: 60ch;
+}
+
+@container (width < 15rem) {
+  .client-app .step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+  }
 }
 
 /* Recent Requests + Contact Band */

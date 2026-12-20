@@ -19,7 +19,9 @@ export async function api(path, body, method = "POST", signal) {
   let data = {};
   try {
     data = await r.json();
-  } catch {}
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
   if (!r.ok)
     throw new Error(data.error || "Something went wrong. Please try again.");
   return data;

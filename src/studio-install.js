@@ -20,7 +20,7 @@ export function setStudioManifest(path) {
   const href = studio ? "/studio.webmanifest" : publicManifest;
   if (manifest.getAttribute("href") === href) return;
   manifest.setAttribute("href", href);
-  theme.content = studio ? "#EAE3D9" : publicTheme;
+  theme.content = studio ? "#35202E" : publicTheme;
   installPrompt = undefined;
 }
 

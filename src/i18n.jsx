@@ -19,6 +19,53 @@ export function setInterfaceLanguage(studio) {
 export const bookingMessage = (key, values) => bookingText(interfaceLanguage, key, values);
 export const clientBookingMessage = (key) => bookingText(language, key);
 const id = {
+  "Invoice date": "Tanggal tagihan",
+  "Payment date": "Tanggal pembayaran",
+  "Download invoice PDF": "Unduh PDF tagihan",
+  "Remaining after deposit": "Sisa setelah DP",
+  "Payment status": "Status pembayaran",
+  "Appointment location": "Lokasi acara",
+  "Confirmed appointment": "Jadwal dikonfirmasi",
+  "Time": "Waktu",
+  "Quantity": "Kuantitas",
+  "Tax base (DPP)": "Dasar pengenaan pajak (DPP)",
+  "This commercial invoice does not replace an official tax document.": "Tagihan komersial ini tidak menggantikan dokumen pajak resmi.",
+  "Not a substitute for an official tax document.": "Bukan pengganti dokumen pajak resmi.",
+  "Net payable": "Total bersih",
+  "Received from": "Diterima dari",
+  "Payments to date": "Total pembayaran diterima",
+  "Under review": "Menunggu verifikasi",
+  "Final payment due": "Batas pelunasan",
+  "Payment": "Pembayaran",
+  "Client": "Klien",
+  "of": "dari",
+  "Deposit receipt": "Kuitansi DP",
+  "Final payment": "Pelunasan",
+  Discount: "Diskon",
+  "Final receipt": "Kuitansi pelunasan",
+  "Payment receipt": "Kuitansi pembayaran",
+  "Booking confirmation": "Konfirmasi jadwal",
+  "Appointment awaiting confirmation": "Jadwal menunggu konfirmasi",
+  "Balance after payment": "Sisa setelah pembayaran",
+  "Documents": "Dokumen",
+  "Preparing PDF...": "Menyiapkan PDF...",
+  "PDF unavailable. Try again or use Print / save as PDF.": "PDF tidak tersedia. Coba lagi atau pilih Cetak / simpan PDF.",
+  "Upload proof of transfer": "Unggah bukti transfer",
+  "Only the studio owner can review your image. The balance changes after verification.": "Hanya pemilik studio yang dapat memeriksa gambar. Sisa tagihan diperbarui setelah verifikasi.",
+  "Amount (IDR)": "Nominal (IDR)",
+  "Transfer date": "Tanggal transfer",
+  "Transfer image (JPEG, PNG, WebP)": "Bukti transfer (JPEG, PNG, WebP)",
+  "Uploading...": "Mengunggah...",
+  "Submit for review": "Kirim untuk diperiksa",
+  "Upload failed. Refresh the invoice and check the image, amount and date.": "Gagal mengunggah. Muat ulang tagihan lalu cek gambar, nominal, dan tanggal.",
+  "Deposit due now": "DP yang perlu dibayar",
+  "Pay now": "Pembayaran sekarang",
+  "Paid in full": "Lunas",
+  "Appointment confirmed": "Jadwal dikonfirmasi",
+  "Remaining after deposit:": "Sisa setelah DP:",
+  "· Due": "· Jatuh tempo",
+  "Transfer under review. Please do not pay again.": "Bukti transfer sedang diperiksa. Tidak perlu transfer lagi.",
+  "Rien will check availability after verifying full payment.": "Rien akan mengecek jadwal setelah pembayaran penuh diverifikasi.",
   "Pause animation": "Jeda animasi",
   "Resume animation": "Lanjutkan animasi",
   "Package details": "Rincian paket",
@@ -47,9 +94,7 @@ const id = {
   "Extra time or standby beyond the time included in your package costs extra.":
     "Tambahan waktu / standby di luar durasi package akan dikenakan biaya tambahan.",
   "The looks": "Hasil riasan",
-  "A closer look at Rien’s artistry, from soft definition to the final touch.":
-    "Lihat karya Rien lebih dekat, dari riasan lembut hingga sentuhan akhir.",
-  "Eight portraits. Every detail, considered.": "Delapan potret. Setiap detail, sepenuh hati.",
+  "Select a photo to see the makeup up close.": "Pilih foto untuk melihat detail riasan.",
   "Bridal makeup with a lace veil, jasmine flowers and a white beaded kebaya": "Riasan pengantin dengan kerudung renda, bunga melati dan kebaya putih berpayet",
   "Previous portrait": "Potret sebelumnya",
   "Next portrait": "Potret berikutnya",
@@ -65,6 +110,7 @@ const id = {
   "Defined eyes and rose lips, with a black satin outfit": "Riasan mata tegas dan bibir mawar, dengan busana satin hitam",
   "Luminous makeup with an ivory hijab and beaded outfit": "Riasan bercahaya dengan hijab gading dan busana berpayet",
   "Softly sculpted makeup, glossy nude lips and a gold outfit": "Riasan berdimensi lembut, bibir nude mengilap dan busana emas",
+  "Smoky eyes, glossy nude lips and a gold beaded kebaya": "Riasan mata smokey, lipstik nude mengilap, dan kebaya emas berpayet",
   "Rose-toned makeup, a pearl hairpiece and black satin": "Riasan bernuansa mawar, hiasan rambut mutiara dan satin hitam",
   "Shimmering eye makeup and rose lips with an ivory hijab": "Riasan mata berkilau dan bibir mawar dengan hijab gading",
   "Warm radiant makeup with a gold beaded outfit": "Riasan hangat bercahaya dengan busana emas berpayet",
@@ -134,6 +180,8 @@ const id = {
   "Engagement & family": "Lamaran dan keluarga",
   "How to book": "Cara memesan",
   "By appointment · Studio & on-location": "Dengan janji temu · Di studio atau ke lokasi Anda",
+  "In studio or at your location": "Di studio atau di lokasi Anda",
+  "For The Graduate and The Companion": "Untuk The Graduate dan The Companion",
   "Makeup Only": "Makeup saja",
   "With Retouch (max 3 hours)": "Dengan retouch (maks. 3 jam)",
   "Makeup Only with Retouch (max 3 hours)": "Makeup saja + retouch (maks. 3 jam)",
@@ -152,12 +200,12 @@ const id = {
   "Prices in": "Harga dalam",
   "Compare per-person prices and pick the package for your occasion.":
     "Bandingkan harga per orang dan pilih paket sesuai acara Anda.",
-  "Pick a date and time": "Pilih tanggal & jam",
-  "See open times, add your details and send a request. No payment is taken at this step.":
-    "Lihat jam yang masih tersedia, isi data Anda, lalu kirim pengajuan. Belum ada pembayaran di tahap ini.",
-  "Pay to confirm": "Bayar DP untuk konfirmasi",
-  "Rien checks availability, then sends the final price and a transport quote for your location. Your date is confirmed once she receives the 50% deposit, or full payment for bookings less than seven days ahead.":
-    "Rien mengecek jadwal, lalu mengirim harga akhir dan biaya transport sesuai lokasi. Jadwal terkonfirmasi setelah Rien menerima DP 50%, atau pelunasan untuk pemesanan kurang dari tujuh hari sebelum acara.",
+  "Request a time": "Ajukan jadwal",
+  "Choose a date and time, then enter your details. A request doesn’t reserve the slot. Wait for Rien to check availability and send the total, including any travel fee, before you pay.":
+    "Pilih tanggal dan jam, lalu isi data Anda. Pengajuan belum mengunci jadwal. Sebelum membayar, tunggu Rien mengecek jadwal dan mengirim total biaya, termasuk ongkos transport jika ada.",
+  "Pay after Rien’s quote": "Bayar setelah menerima rincian biaya",
+  "Pay a 50% deposit and settle the balance at least seven days before your appointment. If your appointment is seven days away or sooner, pay in full. Rien confirms your booking after checking the payment.":
+    "Bayar DP 50% dan lunasi sisanya paling lambat H-7. Jika acara tinggal tujuh hari atau kurang, bayar penuh. Rien mengonfirmasi jadwal setelah mengecek pembayaran Anda.",
   "Sample services and prices. Customize these in Studio settings before sharing with clients.":
     "Contoh layanan dan harga. Perbarui melalui Pengaturan Studio sebelum dibagikan kepada klien.",
   BRIDAL: "PENGANTIN",
@@ -176,8 +224,6 @@ const id = {
   "Ask Rien about packages, group bookings or areas outside South & Central Jakarta.":
     "Tanyakan langsung ke Rien soal paket, pemesanan grup, atau area di luar Jakarta Selatan & Pusat.",
   "Chat with Rien on WhatsApp": "Chat Rien di WhatsApp",
-  "Made with care. Worn with confidence.":
-    "Dirias sepenuh hati. Tampil percaya diri.",
   "Keep this private status link to check your booking, request a different time, or request a cancellation.":
     "Simpan tautan pribadi ini untuk mengecek jadwal, mengajukan perubahan waktu, atau mengajukan pembatalan.",
   "Making room for a beautiful moment…": "Menyiapkan momen indah Anda…",
@@ -198,7 +244,7 @@ const id = {
   "Select the payment details above to copy":
     "Pilih detail pembayaran di atas untuk menyalin",
   "After transferring, send your receipt with invoice {id} to the studio. Payments are checked and recorded manually; the balance updates after the studio records your payment.":
-    "Setelah transfer, kirim bukti pembayaran beserta nomor invoice {id} ke WhatsApp ya kak. Pembayaran dicek manual, dan sisa tagihan akan diperbarui setelah tercatat.",
+    "Setelah transfer, unggah bukti di bawah atau kirim ke WhatsApp dengan nomor tagihan {id}. Sisa tagihan diperbarui setelah Rien memeriksa pembayaran.",
   "All services": "Semua layanan",
   Services: "Layanan",
   "Studio login": "Masuk studio",
@@ -260,8 +306,8 @@ const id = {
   Change: "Ubah",
   "Request received, not confirmed yet.":
     "Pengajuan diterima, belum dikonfirmasi.",
-  "No payment has been taken. Unconfirmed requests expire after 24 hours. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
-    "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam. Catatan Anda tersimpan di studio, tetapi tidak dimasukkan ke draf WhatsApp demi privasi. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
+  "No payment has been taken. Unconfirmed requests expire after 24 hours unless a payment is recorded or a transfer is under review. Your notes are saved in the studio; they are not included in the WhatsApp draft for privacy. If you have not heard back, contact the studio before requesting again.":
+    "Belum ada pembayaran. Pengajuan tanpa konfirmasi kedaluwarsa setelah 24 jam, kecuali jika pembayaran sudah tercatat atau bukti transfer sedang diperiksa. Catatan Anda tersimpan di studio dan tidak disertakan dalam draf WhatsApp. Hubungi studio jika belum mendapat kabar sebelum mengajukan ulang.",
   "Send the details on WhatsApp (optional)": "Kirim detail via WhatsApp (opsional)",
   "Back to services": "Kembali ke layanan",
   "View booking status": "Lihat status pengajuan",
@@ -278,7 +324,16 @@ const id = {
     "Dengan mengirim pengajuan, Anda setuju dihubungi studio mengenai pemesanan ini. Tidak ada pembayaran di halaman ini.",
   "Print / save as PDF": "Cetak / simpan PDF",
   "Book again / browse services": "Pesan lagi / lihat layanan",
-  "Billed to": "Ditagihkan kepada",
+  "Billed To": "Ditagihkan kepada",
+  "Billed By": "Ditagihkan oleh",
+  "Contract / SPK": "Kontrak / SPK",
+  "Service period": "Periode jasa",
+  "Amount in words": "Terbilang",
+  "Save to calendar": "Simpan ke kalender",
+  "Open Maps": "Buka peta",
+  "Preparation guide": "Panduan persiapan",
+  "Calendar copies do not update when the appointment changes.": "Salinan kalender tidak diperbarui otomatis jika jadwal berubah.",
+  "Refund recorded": "Pengembalian dana tercatat",
   "Hello {studio}, please confirm receipt of our payment for invoice {ref}. Thank you.":
     "Yth. {studio}, mohon konfirmasi penerimaan pembayaran kami untuk invoice {ref}. Terima kasih.",
   "Please include the invoice number with your payment confirmation.":
@@ -354,8 +409,8 @@ const id = {
   "Close dialog": "Tutup dialog",
   "Full screen": "Layar penuh",
   "Show photo": "Tampilkan foto",
-  "To save a copy, choose “Save as PDF” in your print options. On a phone, use your browser’s print or share menu. Turn off “Headers and footers” in print settings to omit the private invoice link from the PDF. Anyone with the link can view this invoice.":
-    "Pilih “Simpan sebagai PDF” pada menu cetak atau berbagi browser. Matikan “Header dan footer” agar tautan pribadi tagihan tidak ikut dicetak. Siapa pun yang memiliki tautan dapat melihat tagihan ini.",
+  "Anyone with the link can view this invoice. When printing, turn off headers and footers to keep the link private.":
+    "Siapa pun yang memiliki tautan bisa melihat tagihan ini. Saat mencetak, matikan “Header dan footer” agar tautan tidak ikut tercetak.",
 };
 const catalogTranslations = [
   [

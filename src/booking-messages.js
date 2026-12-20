@@ -7,7 +7,7 @@ export const bookingMessages = {
     termsTitle: "Booking and preparation terms",
     termsDeposit: "A 50% deposit secures the date. Rien confirms the slot once she receives the deposit.",
     termsPackage: "Choose the package that matches your occasion. If the occasion differs, you must pay the difference for the correct package.",
-    termsPayment: "Pay the balance no later than seven days before the appointment. Bookings less than seven days ahead require full payment.",
+    termsPayment: "Pay the balance no later than seven days before the appointment. If your appointment is seven days away or sooner, pay in full.",
     termsCancellation: "Deposits are non-refundable, as are full payments made more than seven days before the appointment. The deposit is forfeited if you cancel for any reason. Rescheduling depends on availability.",
     termsTiming: "Allow about two hours of makeup per person. Rien works alone and schedules group appointments back to back. Tell Rien when you need everyone’s makeup to be finished.",
     termsSpace: "Please provide a large table about 75 cm high, one or two chairs, easy access to a power outlet and an air-conditioned room without pets.",
@@ -25,7 +25,7 @@ export const bookingMessages = {
     requestReceived: "Thank you, {name}. Your date is not reserved yet. Rien will check availability and send the final price and transport quote. Please wait for them before paying.",
     ownerBookingSaved: "The booking and invoice are saved. Record payment before confirming the booking.",
     pendingStatus: "Not confirmed yet. Unconfirmed requests expire after 24 hours.",
-    quoteRequest: "Hi {studio}, I requested {service} on {date} at {time} {zone}. My name is {name}. Reference: {ref}. Please check availability and send me the final quote. I understand that Rien confirms the slot after receiving the 50% deposit, or full payment for bookings less than seven days ahead.",
+    quoteRequest: "Hi {studio}, I requested {service} on {date} at {time} {zone}. My name is {name}. Reference: {ref}. Please check availability and send me the final total. I understand that Rien confirms the slot after receiving the 50% deposit, or full payment if the appointment is seven days away or sooner.",
   },
   id: {
     bookingConfirmation: bookingConfirmation.id,
@@ -33,7 +33,7 @@ export const bookingMessages = {
     termsTitle: "Ketentuan pemesanan & persiapan",
     termsDeposit: "DP 50% untuk mengamankan tanggal. Rien mengonfirmasi jadwal setelah menerima DP.",
     termsPackage: "Pilih paket sesuai acara. Jika acara berbeda, klien wajib membayar selisih harga yang seharusnya.",
-    termsPayment: "Pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari sebelum acara wajib lunas.",
+    termsPayment: "Pelunasan maksimal H-7. Jika acara tinggal tujuh hari atau kurang, pembayaran wajib lunas.",
     termsCancellation: "DP tidak dapat dikembalikan, begitu juga pembayaran lunas sebelum H-7. DP hangus jika klien membatalkan dengan alasan apa pun. Perubahan jadwal mengikuti ketersediaan.",
     termsTiming: "Estimasi makeup dua jam per orang. Rien bekerja sendiri; grup dijadwalkan berurutan. Informasikan jam selesai makeup kepada Rien.",
     termsSpace: "Siapkan meja luas setinggi ±75 cm, 1–2 kursi, listrik yang mudah dijangkau, ruangan ber-AC dan tanpa hewan peliharaan.",
@@ -51,7 +51,7 @@ export const bookingMessages = {
     requestReceived: "Terima kasih, {name}. Jadwal ini belum terkunci. Rien akan mengecek ketersediaan, lalu mengirim harga akhir dan biaya transport. Tunggu rincian dari Rien sebelum membayar.",
     ownerBookingSaved: "Pemesanan dan tagihan tersimpan. Catat pembayaran sebelum mengonfirmasi pemesanan.",
     pendingStatus: "Belum dikonfirmasi. Pengajuan yang belum dikonfirmasi kedaluwarsa setelah 24 jam.",
-    quoteRequest: "Halo kak Rien, saya {name} mau konfirmasi pengajuan booking ya kak.\n\n*Paket:* {service}\n*Jadwal:* {date} pukul {time} {zone}\n*Ref:* {ref}\n\nMohon info ketersediaan jadwal dan total biaya termasuk transport ya kak. Saya sudah paham jadwal terkunci setelah DP 50% (atau pelunasan jika < H-7).\n\nTerima kasih!",
+    quoteRequest: "Halo kak Rien, saya {name} mau konfirmasi pengajuan booking ya kak.\n\n*Paket:* {service}\n*Jadwal:* {date} pukul {time} {zone}\n*Ref:* {ref}\n\nMohon info ketersediaan jadwal dan total biaya termasuk transport ya kak. Saya sudah paham jadwal terkunci setelah DP 50% (atau pelunasan mulai H-7).\n\nTerima kasih!",
   },
 };
 

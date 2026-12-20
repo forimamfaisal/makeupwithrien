@@ -188,7 +188,7 @@ export default function PublicBooking({ token }) {
           <Badge status={b.status} />
         </div>
         <h2 className="booking-dossier-service">{b.service_name}</h2>
-        {b.status === "pending" && (
+        {b.status === "pending" && !data.paymentStatus && (
           <p className="booking-dossier-next-step">
             <strong>{copy(
               "Wait for Rien to check availability and send the final quote before paying.",
@@ -219,7 +219,7 @@ export default function PublicBooking({ token }) {
           <div>
             <dt>{copy("Payment & transport", "Pembayaran & transport")}</dt>
             <dd>
-              {b.status === "pending" ? (
+              {data.paymentStatus ? copy("Check your private invoice for payment details.","Lihat rincian pembayaran di tagihan privat Anda.") : b.status === "pending" ? (
                 <>
                   {bookingMessage("bookingConfirmation")}{" "}
                   {copy(
@@ -232,8 +232,8 @@ export default function PublicBooking({ token }) {
                 "This booking is cancelled or expired. Please do not make a payment.",
                 "Pemesanan ini dibatalkan atau kedaluwarsa. Mohon tidak melakukan pembayaran.",
               ) : b.status === "confirmed" ? copy(
-                "A 50% deposit confirms the slot; pay the balance by seven days before. Bookings less than seven days ahead pay in full. Transport is quoted separately.",
-                "DP 50% mengonfirmasi jadwal, pelunasan maksimal H-7. Pemesanan kurang dari tujuh hari wajib lunas. Transport dihitung terpisah.",
+                "A 50% deposit confirms the slot; pay the balance by seven days before. Appointments seven days away or sooner require full payment. Transport is quoted separately.",
+                "DP 50% mengonfirmasi jadwal, pelunasan maksimal H-7. Mulai H-7 pembayaran wajib lunas. Transport dihitung terpisah.",
               ) : copy(
                 "50% deposit confirms the slot. Transport is quoted separately.",
                 "DP 50% mengamankan jadwal. Transportasi dihitung terpisah.",
@@ -257,7 +257,9 @@ export default function PublicBooking({ token }) {
         <div className="booking-dossier-status">
           <p>
             {b.status === "pending"
-              ? bookingMessage("pendingStatus")
+              ? data.paymentStatus === "review" ? copy("Rien is checking your transfer. Please do not pay again.","Rien sedang memeriksa transfer Anda. Jangan membayar ulang.")
+                : data.paymentStatus === "received" ? copy("Payment recorded. Your appointment is not yet confirmed.","Pembayaran tercatat. Jadwal Anda belum dikonfirmasi.")
+                  : bookingMessage("pendingStatus")
               : b.status === "cancelled"
                 ? "This request is cancelled or expired. Contact the studio before submitting a new request."
                 : b.status === "confirmed"

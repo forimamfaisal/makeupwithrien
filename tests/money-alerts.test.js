@@ -1,9 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moneyAlerts, monthHistory, monthTotals, shiftMonth } from "../shared/money-alerts.js";
+import { invoicePayment, paymentToConfirm, moneyAlerts, monthHistory, monthTotals, shiftMonth } from "../shared/money-alerts.js";
 import { paymentReminderText, paymentThanksText } from "../src/studio-whatsapp.js";
 
 const today = "2026-12-02";
+test("only the missing deposit is payable before H-7 unless full payment was selected", () => {
+  const i = { amount:800001, paid:100000, appointment_date:"2026-12-10", due:"2026-12-03", payment_mode:"deposit" };
+  assert.equal(invoicePayment(i,today).now,300001);
+  assert.equal(invoicePayment({...i,paid:400001},today).deferred,true);
+  assert.equal(invoicePayment({...i,payment_mode:"full"},today).now,700001);
+  assert.equal(paymentToConfirm(i.amount,i.appointment_date,i.due,"deposit"),800001);
+  for (const date of ["2026-12-03","2026-12-04"]) {
+    assert.equal(invoicePayment(i,date).now,700001);
+    assert.equal(invoicePayment({...i,booking_status:"cancelled"},date).now,0);
+  }
+});
 const booking = (id, date, status = "confirmed", price = 1000000) => ({
   id, date, status, price, time: "08:00", name: "TEST " + id, phone: "+620000000000", service_name: "The Bride",
 });
