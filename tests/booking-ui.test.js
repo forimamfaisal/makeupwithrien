@@ -3885,7 +3885,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await client.getByRole("link", { name: "Back to services" }).getAttribute("href"), "/?lang=en#services");
       await client.getByRole("button", { name: "Try again" }).click();
       await client.getByRole("button", { name: "Request a reschedule" }).click();
-      await client.route(`**/api/booking/${token}/change-availability?*`, unavailable, { times: 1 });
+      await client.route(`${base}/api/booking/${token}/change-availability?date=${proposed}`, unavailable, { times: 1 });
       await client.getByLabel("Proposed date").fill(proposed);
       await client.getByRole("alert").filter({ hasText: "Synthetic booking error" }).waitFor();
       await client.getByRole("button", { name: "Try again" }).click();
