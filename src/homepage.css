@@ -42,6 +42,27 @@ body:has(#root:empty + #catalog-startup) {
   background: var(--home-paper);
 }
 
+#catalog-startup :is(.startup-guides, #catalog-help) {
+  max-width: 62ch;
+  margin-inline: auto;
+  padding: 1.5rem var(--home-gutter);
+  font-size: 1rem;
+}
+
+.startup-guides h2 {
+  font: italic 400 2rem/1.15 var(--campaign-serif);
+  margin: 0;
+}
+
+#catalog-startup nav a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--home-accent);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
 /* Shared editorial container geometry */
 .client-app .container,
 .client-app .gallery-opening.container,

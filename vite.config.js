@@ -1,20 +1,13 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import publicPageAssets from "./scripts/public-pages.jsx";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { proxy: { "/api": "http://localhost:3000" } },
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@jsquash/webp"] },
-  plugins: [{
-    name: "catalog-entry",
-    configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        if (req.url?.split("?")[0] === "/") req.url = "/home.html" + req.url.slice(1);
-        next();
-      });
-    },
-  }],
+  plugins: [publicPageAssets()],
   build: {
     rollupOptions: {
       input: ["index.html", "home.html"].map((page) =>

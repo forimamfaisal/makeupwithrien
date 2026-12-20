@@ -1197,6 +1197,38 @@ test("public and Studio pages only request local fonts and stylesheets", {
   }
 });
 
+test("public metadata follows the language and never persists in Studio", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const canonical = page.locator('head link[rel="canonical"]');
+  const robots = page.locator('head meta[name="robots"]');
+  const schema = page.locator('head script[type="application/ld+json"]');
+  await page.goto(base + "/?lang=id&utm_source=test");
+  await page.locator(".client-footer").waitFor();
+  assert.match(await page.title(), /^MUA Jakarta Selatan/);
+  assert.equal(await page.locator("h1").count(), 1);
+  assert.equal(await canonical.getAttribute("href"), "https://byriendiaa.pages.dev/");
+  await page.locator('.client-footer a[href="/studio"]').click();
+  await page.locator('input[type="password"]').first().waitFor();
+  assert.equal(await robots.getAttribute("content"), "noindex");
+  assert.equal(await canonical.count(), 0);
+  assert.equal(await schema.count(), 0);
+  await page.goBack();
+  await page.locator(".client-footer").waitFor();
+  assert.equal(await robots.count(), 0);
+  assert.equal(await schema.count(), 1);
+  await page.goto(base + "/pricelists/graduation?lang=en");
+  await page.locator(".guide-summary").waitFor();
+  assert.match(await page.title(), /^Graduation makeup in Jakarta/);
+  assert.equal(await canonical.getAttribute("href"), "https://byriendiaa.pages.dev/pricelists/graduation");
+  assert.equal(JSON.parse(await schema.textContent()).description, await page.locator(".guide-summary").textContent());
+});
+
 test("startup hero keeps the Rose Gold portrait and dark text without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,

@@ -1,7 +1,9 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ArrowUpRight, ChevronDown, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, X, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
-import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
+import { bookingMessage, clientLanguage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
+import PageHead from "./page-head.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio from "./portfolio.jsx";
@@ -88,6 +90,14 @@ function App() {
   useEffect(() => {
     if (needsPublicData) refresh();
   }, [needsPublicData]);
+  return <>
+    {createPortal(<PageHead path={path} lang={clientLanguage} />, document.head)}
+    <RouteContent path={path} search={search} data={data} publicStatus={publicStatus}
+      refresh={refresh} navigate={navigate} restoreClientFocus={restoreClientFocus} />
+  </>;
+}
+
+function RouteContent({ path, search, data, publicStatus, refresh, navigate, restoreClientFocus }) {
   if (path.startsWith("/invoice/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
@@ -237,9 +247,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     navigate(url, { scroll: false });
   }
   useEffect(() => {
-    document.title = `${s.businessName} | ${t("Makeup artist in South & Central Jakarta")}`;
-  }, [s.businessName]);
-  useEffect(() => {
+    document.getElementById("catalog-startup")?.remove();
     if (restoreFocus.current) {
       restoreFocus.current = false;
       heading.current?.focus({ preventScroll: true });
@@ -717,4 +725,8 @@ Promise.all([...document.querySelectorAll("[data-catalog-style]")].map(async (sh
     });
   }
   sheet.media = "all";
-})).then(() => createRoot(document.getElementById("root")).render(<App />));
+})).then(() => {
+  // React owns the route metadata after the static HTML hands off to the app.
+  document.head.querySelectorAll("[data-page-head]").forEach(node => node.remove());
+  createRoot(document.getElementById("root")).render(<App />);
+});

@@ -198,11 +198,51 @@ test("the catalog and private routes serve their expected HTML shell", async () 
     assert.match(response.headers.get("content-type"), /text\/html/, path);
     const html = await response.text();
     assert.match(html, /id="root"/, path);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex", path);
+    assert.match(html, /name="robots" content="noindex"/, path);
+    assert.doesNotMatch(html, /rel="canonical"|application\/ld\+json/, path);
     assert.doesNotMatch(html, /id="catalog-startup"|\/looks\/the-bride(?:-portrait)?-\d+\.webp/, path);
   }
   const missing = await fetch(base + "/api/route-parity-example");
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: "Not found." });
+  assert.equal((await fetch(base + "/api/calendar/example.ics")).headers.get("x-robots-tag"), "noindex");
+});
+
+test("search discovery lists only public pages with readable HTML and matching canonicals", async () => {
+  const origin = "https://byriendiaa.pages.dev";
+  const robots = await fetch(base + "/robots.txt");
+  assert.match(robots.headers.get("content-type"), /^text\/plain/);
+  assert.ok((await robots.text()).includes(`Sitemap: ${origin}/sitemap.xml`));
+  const sitemap = await fetch(base + "/sitemap.xml");
+  assert.match(sitemap.headers.get("content-type"), /xml/);
+  const paths = ["/", "/pricelists/bride", "/pricelists/graduation", "/pricelists/guest", "/pricelists/moment"];
+  const urls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+  assert.deepEqual(urls.sort(), paths.map(path => origin + path).sort());
+  const titles = new Set(), descriptions = new Set();
+  for (const path of paths) {
+    const res = await fetch(base + path + "?utm_source=test", { redirect: "manual" });
+    assert.equal(res.status, 200, path);
+    assert.equal(res.headers.get("x-robots-tag"), null);
+    const html = await res.text();
+    assert.doesNotMatch(html, /noindex/);
+    assert.ok(html.includes(`rel="canonical" href="${origin}${path}"`));
+    assert.ok(html.includes(`property="og:url" content="${origin}${path}"`));
+    const schema = JSON.parse(html.match(/type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+    assert.equal(schema.url, origin + path);
+    assert.equal(new URL(schema.image).origin, origin);
+    assert.equal((await fetch(base + new URL(schema.image).pathname, { method: "HEAD" })).status, 200);
+    titles.add(html.match(/<title[^>]*>([^<]+)<\/title>/)[1]);
+    descriptions.add(html.match(/name="description" content="([^"]+)"/)[1]);
+    if (path === "/") {
+      for (const guide of paths.slice(1)) assert.ok(html.includes(`href="${guide}"`));
+    } else {
+      assert.match(html, /<h1>Makeup [^<]*Jakarta/);
+      assert.ok(html.includes(`href="${path}.pdf"`));
+    }
+  }
+  assert.equal(titles.size, paths.length);
+  assert.equal(descriptions.size, paths.length);
 });
 
 test("HTML and API use consistent font and stylesheet CSP directives", async () => {

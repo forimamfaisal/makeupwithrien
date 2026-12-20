@@ -355,6 +355,10 @@ export function createApp({
       crossOriginEmbedderPolicy: false,
     }),
   );
+  app.use(["/api", "/studio", "/booking", "/invoice"], (_req, res, next) => {
+    res.set("X-Robots-Tag", "noindex");
+    next();
+  });
   // Express 5's named wildcard leaves GET /api/auth to the existing Studio session check.
   if (accountHandler) app.all("/api/auth/*splat", accountHandler);
   app.use("/api/studio/tools", auth, express.json({ limit: "512kb" }));

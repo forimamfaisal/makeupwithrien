@@ -4,7 +4,27 @@ Checked `https://byriendiaa.pages.dev` before the footer change (production
 commit `e97c0ed`). Compared HTTP responses with the rendered pages in Chromium.
 Only public routes and invented example paths were used. No Search Console
 data was available. These checks show what a visitor can fetch, not what
-Google has indexed. The recommendations below have not been applied.
+Google has indexed. The findings below describe the pre-change deployment.
+
+## Implementation and release checks
+
+The build now generates a homepage and four guide documents from
+`shared/public-pages.js`. Each document has a canonical on `byriendiaa.pages.dev`,
+an Indonesian summary, an absolute share image and service data. Language and
+package query parameters do not create additional sitemap entries. The English
+interface updates metadata in the browser. Prices still come from Studio.
+
+1. Release the same build to both Pages and Workers. Check `robots.txt` as
+   text and `sitemap.xml` as XML, not just HTTP 200. Follow all five URLs.
+2. Inspect raw HTML and rendered metadata on both hosts. Confirm the matching
+   Pages canonical for each public route. Check `noindex` on Studio, dummy
+   booking and invoice paths and the calendar response. Robots rules must
+   allow crawlers to read these directives.
+3. Verify the URL-prefix property `https://byriendiaa.pages.dev/` in Google
+   Search Console and submit `https://byriendiaa.pages.dev/sitemap.xml`.
+   Inspect `/`, `/pricelists/graduation` and `/pricelists/bride` first.
+   Check Google's chosen canonical after crawling and monitor impressions
+   and clicks by query and page. Never use real private links in external tools.
 
 ## What works
 
