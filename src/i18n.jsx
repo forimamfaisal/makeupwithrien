@@ -172,7 +172,6 @@ const id = {
   "Your moment, beautifully made.": "Riasan sepenuh hati untuk momen Anda.",
   "Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta.":
     "Makeup oleh Rien untuk pengantin, wisuda, dan acara spesial, di studio atau ke lokasi Anda di Jakarta Selatan & Pusat.",
-  "Makeup artist in South & Central Jakarta": "MUA Jakarta Selatan & Pusat untuk Pengantin & Wisuda",
   "Packages & prices": "Paket & harga",
   Packages: "Paket",
   "Page sections": "Bagian halaman",
@@ -248,6 +247,11 @@ const id = {
   "All services": "Semua layanan",
   Services: "Layanan",
   "Studio login": "Masuk studio",
+  "Site directory": "Peta situs",
+  "Back to top": "Kembali ke atas",
+  "South & Central Jakarta": "Jakarta Selatan & Pusat",
+  Explore: "Jelajahi",
+  "Social media": "Media sosial",
     "Explore services": "Lihat layanan",
   "Current prices and dates are unavailable. You can still browse Rien’s looks and original pricelists.":
     "Harga dan jadwal terbaru belum tersedia. Anda tetap bisa melihat hasil riasan dan pricelist asli Rien.",

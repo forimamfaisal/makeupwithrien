@@ -1,7 +1,9 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ArrowUpRight, ChevronDown, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, X, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
-import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
+import { bookingMessage, clientLanguage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
+import PageHead from "./page-head.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio from "./portfolio.jsx";
@@ -88,6 +90,14 @@ function App() {
   useEffect(() => {
     if (needsPublicData) refresh();
   }, [needsPublicData]);
+  return <>
+    {createPortal(<PageHead path={path} lang={clientLanguage} />, document.head)}
+    <RouteContent path={path} search={search} data={data} publicStatus={publicStatus}
+      refresh={refresh} navigate={navigate} restoreClientFocus={restoreClientFocus} />
+  </>;
+}
+
+function RouteContent({ path, search, data, publicStatus, refresh, navigate, restoreClientFocus }) {
   if (path.startsWith("/invoice/"))
     return (
       <Suspense fallback={<p className="loading" role="status">{t("Opening your invoice…")}</p>}>
@@ -133,7 +143,7 @@ function App() {
 
 const defaultLocation = "By appointment · Studio & on-location";
 const priceGuides = [
-  { key: "bride", title: "The Bride, Engagement and The Family" },
+  { key: "bride", title: "The Bride, Engagement and The Family", shortTitle: "The Bride" },
   { key: "graduation", title: "The Graduation", subtitle: "For The Graduate and The Companion" },
   { key: "guest", title: "The Guest" },
   { key: "moment", title: "The Moments" },
@@ -237,9 +247,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     navigate(url, { scroll: false });
   }
   useEffect(() => {
-    document.title = `${s.businessName} | ${t("Makeup artist in South & Central Jakarta")}`;
-  }, [s.businessName]);
-  useEffect(() => {
+    document.getElementById("catalog-startup")?.remove();
     if (restoreFocus.current) {
       restoreFocus.current = false;
       heading.current?.focus({ preventScroll: true });
@@ -280,6 +288,12 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       mq.removeEventListener("change", onMedia);
     };
   }, [menu]);
+  function openStudio(event) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setMenu(false);
+    navigate(event.currentTarget.href);
+  }
   function followSection(event) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const hash = event.currentTarget.hash;
@@ -333,12 +347,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             <a href="#how-it-works" onClick={followSection}>
               How to book
             </a>
-            <a href="/studio" className="text-button" onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              setMenu(false);
-              navigate(event.currentTarget.href);
-            }}>
+            <a href="/studio" className="text-button" onClick={openStudio}>
               Studio login <ArrowUpRight size={15} aria-hidden="true" />
             </a>
             <LanguagePicker className="menu-language" />
@@ -652,18 +661,41 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
         </section>
       </main>
       <footer className="footer-band">
-        <div className="client-footer container">
-          <Logo name={s.businessName} variant="full" tone="light" />
-          <a
-            href="/studio"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/studio");
-            }}
-          >
-            Studio login <LockKeyhole size={13} aria-hidden="true" />
-          </a>
-        </div>
+        <section className="client-footer container" aria-label="Site directory">
+          <header className="footer-identity">
+            <a href="#main-content" onClick={followSection} aria-label="Back to top">
+              <Logo name={s.businessName} />
+            </a>
+            <p>South & Central Jakarta</p>
+          </header>
+          <nav aria-labelledby="footer-explore">
+            <h2 id="footer-explore">Explore</h2>
+            <a href="#services" onClick={followSection}>Packages & prices</a>
+            <a href="#the-looks" onClick={followSection}>The looks</a>
+            <a href="#how-it-works" onClick={followSection}>How to book</a>
+          </nav>
+          <nav aria-labelledby="footer-pricelists">
+            <h2 id="footer-pricelists">Pricelists</h2>
+            {priceGuides.map(guide => (
+              <a key={guide.key} href={`/pricelists/${guide.key}${clientLanguageQuery}`}>
+                {guide.shortTitle || guide.title}
+              </a>
+            ))}
+          </nav>
+          <nav className="footer-social" aria-label="Social media">
+            <h2>@byriendiaa</h2>
+            <a href="https://www.instagram.com/byriendiaa/" target="_blank" rel="noopener noreferrer">
+              Instagram <ArrowUpRight size={16} />
+            </a>
+            <a href="https://www.tiktok.com/@byriendiaa" target="_blank" rel="noopener noreferrer">
+              TikTok <ArrowUpRight size={16} />
+            </a>
+          </nav>
+          <p className="footer-credits">
+            <small>&copy; {new Date().getFullYear()} Riendia Salma</small>
+            <a href="/studio" onClick={openStudio}>Studio login <LockKeyhole size={14} /></a>
+          </p>
+        </section>
       </footer>
       {selected && (
         <Suspense fallback={
@@ -693,4 +725,8 @@ Promise.all([...document.querySelectorAll("[data-catalog-style]")].map(async (sh
     });
   }
   sheet.media = "all";
-})).then(() => createRoot(document.getElementById("root")).render(<App />));
+})).then(() => {
+  // React owns the route metadata after the static HTML hands off to the app.
+  document.head.querySelectorAll("[data-page-head]").forEach(node => node.remove());
+  createRoot(document.getElementById("root")).render(<App />);
+});

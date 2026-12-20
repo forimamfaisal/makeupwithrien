@@ -511,6 +511,12 @@
   margin-top: 0.5rem;
 }
 
+.price-guide .guide-summary {
+  max-width: 62ch;
+  margin-top: 1rem;
+  line-height: 1.55;
+}
+
 .price-guide .guide-meta {
   font-size: 0.8125rem;
   font-weight: 500;

@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft, Download } from "./icons.jsx";
-import { clientBookingMessage, clientGuideDescription, clientLanguageQuery, clientLocale, clientText, LanguagePicker, t } from "./i18n.jsx";
+import { clientBookingMessage, clientGuideDescription, clientLanguage, clientLanguageQuery, clientLocale, clientText, LanguagePicker, t } from "./i18n.jsx";
+import { publicPages } from "../shared/public-pages.js";
 import { bridalAddOns, engagementCategory, guidePrice, packageExclusions, standbyFees } from "../shared/catalog.js";
 import { Button, money, variantLabel } from "./ui-shared.jsx";
 
@@ -217,9 +218,7 @@ function Products() {
 
 export default function PriceGuide({ guide, data, status, retry }) {
   const detail = Object.hasOwn(guides, guide) ? guides[guide] : null;
-  const businessName = data?.settings.businessName || "byriendiaa";
   React.useEffect(() => {
-    document.title = `${detail?.title || t("Pricelists")} | ${businessName}`;
     function followFragment() {
       const target = document.getElementById(location.hash.slice(1));
       target?.scrollIntoView();
@@ -228,7 +227,7 @@ export default function PriceGuide({ guide, data, status, retry }) {
     followFragment();
     window.addEventListener("hashchange", followFragment);
     return () => window.removeEventListener("hashchange", followFragment);
-  }, [detail, businessName]);
+  }, [detail, data]);
   return (
     <main className="price-guide">
       <nav aria-label={t("Pricelists")} className="price-guide-nav">
@@ -243,6 +242,7 @@ export default function PriceGuide({ guide, data, status, retry }) {
           <header className="price-guide-header">
             <h1>{detail.title}</h1>
             <p className="guide-subtitle">{copy(detail.subtitle, { bride: "Lamaran dan keluarga", graduation: "Untuk wisudawan dan pendamping", guest: "Untuk tamu dan acara spesial", moment: "Untuk momen istimewa" }[guide])}</p>
+            <p className="guide-summary">{publicPages[`/pricelists/${guide}`][clientLanguage].description}</p>
             <p className="guide-meta">{copy("Current package prices", "Harga paket terkini")} · @byriendiaa</p>
           </header>
           {!data && <section className="catalog-status" aria-label={copy("Package prices", "Harga paket")}>

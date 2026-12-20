@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://byriendiaa.pages.dev/sitemap.xml

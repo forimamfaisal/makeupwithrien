@@ -1149,7 +1149,7 @@ test("saved brand handles keep supplied artwork after settings load without chan
       await page.locator(".client-app .hero-package p").waitFor();
       for (const [selector, asset] of [
         [".client-header .logo", "/brand/wordmark-dark.svg"],
-        [".client-footer .logo", "/brand/logo-light.svg"],
+        [".client-footer .logo", "/brand/wordmark-dark.svg"],
       ]) {
         const logo = page.locator(selector);
         assert.equal(await logo.locator(".logo-art").count(), artwork ? 1 : 0,
@@ -1195,6 +1195,38 @@ test("public and Studio pages only request local fonts and stylesheets", {
     assert.ok(fonts.some((url) => url.endsWith(".woff2")), `${path}: no local WOFF2 loaded`);
     await page.close();
   }
+});
+
+test("public metadata follows the language and never persists in Studio", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const canonical = page.locator('head link[rel="canonical"]');
+  const robots = page.locator('head meta[name="robots"]');
+  const schema = page.locator('head script[type="application/ld+json"]');
+  await page.goto(base + "/?lang=id&utm_source=test");
+  await page.locator(".client-footer").waitFor();
+  assert.match(await page.title(), /^MUA Jakarta Selatan/);
+  assert.equal(await page.locator("h1").count(), 1);
+  assert.equal(await canonical.getAttribute("href"), "https://byriendiaa.pages.dev/");
+  await page.locator('.client-footer a[href="/studio"]').click();
+  await page.locator('input[type="password"]').first().waitFor();
+  assert.equal(await robots.getAttribute("content"), "noindex");
+  assert.equal(await canonical.count(), 0);
+  assert.equal(await schema.count(), 0);
+  await page.goBack();
+  await page.locator(".client-footer").waitFor();
+  assert.equal(await robots.count(), 0);
+  assert.equal(await schema.count(), 1);
+  await page.goto(base + "/pricelists/graduation?lang=en");
+  await page.locator(".guide-summary").waitFor();
+  assert.match(await page.title(), /^Graduation makeup in Jakarta/);
+  assert.equal(await canonical.getAttribute("href"), "https://byriendiaa.pages.dev/pricelists/graduation");
+  assert.equal(JSON.parse(await schema.textContent()).description, await page.locator(".guide-summary").textContent());
 });
 
 test("startup hero keeps the Rose Gold portrait and dark text without JavaScript", {
@@ -1499,6 +1531,33 @@ test("Vitra carries the selected price and service into booking and returns focu
   assert.ok(await book.evaluate(button => document.activeElement === button));
 });
 
+test("footer links preserve language and focus and link to Rien's profiles", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const footer = page.getByRole("contentinfo");
+  for (const [width, lang] of [[320, "id"], [1440, "en"]]) {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto(`${base}/?lang=${lang}`);
+    await footer.waitFor();
+    for (const [name, url] of [["Instagram", "https://www.instagram.com/byriendiaa/"], ["TikTok", "https://www.tiktok.com/@byriendiaa"]]) {
+      assert.equal(await footer.getByRole("link", { name }).getAttribute("href"), url);
+    }
+    const guides = await footer.locator('a[href^="/pricelists/"]').evaluateAll(links => links.map(link => link.getAttribute("href")));
+    assert.deepEqual(guides, ["bride", "graduation", "guest", "moment"].map(key => `/pricelists/${key}?lang=${lang}`));
+    for (const id of ["services", "the-looks", "how-it-works", "main-content"]) {
+      await footer.locator(`a[href="#${id}"]`).press("Enter");
+      assert.equal(await page.evaluate(() => document.activeElement.closest("[id]:is(main,section)")?.id), id);
+    }
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    assert.ok(await footer.evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+});
+
 test("short phone hero and footer clear the bottom navigation without covering the booking dialog", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
@@ -1525,9 +1584,10 @@ test("short phone hero and footer clear the bottom navigation without covering t
     assert.ok(rect.y >= 0 && rect.y + rect.height <= menu.y, `${label} ends at ${rect.y + rect.height}, menu starts at ${menu.y}`);
   }
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const headerBottom = await page.locator(".client-app > header").evaluate(el => el.getBoundingClientRect().bottom);
   for (const control of await page.locator(".client-footer > *").all()) {
     const rect = await control.boundingBox();
-    assert.ok(rect.y >= 0 && rect.y + rect.height <= menu.y, "Footer content clears the menu at the bottom of the page");
+    assert.ok(rect.y >= headerBottom && rect.y + rect.height <= menu.y, "Footer content clears both fixed menus");
   }
   await saveShot(page, "short-phone-safe-area-footer");
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -3825,7 +3885,7 @@ test("browser booking and Studio regressions", {
       assert.equal(await client.getByRole("link", { name: "Back to services" }).getAttribute("href"), "/?lang=en#services");
       await client.getByRole("button", { name: "Try again" }).click();
       await client.getByRole("button", { name: "Request a reschedule" }).click();
-      await client.route(`**/api/booking/${token}/change-availability?*`, unavailable, { times: 1 });
+      await client.route(`${base}/api/booking/${token}/change-availability?date=${proposed}`, unavailable, { times: 1 });
       await client.getByLabel("Proposed date").fill(proposed);
       await client.getByRole("alert").filter({ hasText: "Synthetic booking error" }).waitFor();
       await client.getByRole("button", { name: "Try again" }).click();

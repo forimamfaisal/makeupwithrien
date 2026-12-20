@@ -264,7 +264,7 @@ createApp({
   previewTesterPush: process.env.STUDIO_PREVIEW_TESTER_PUSH === "1",
   mountAssets(app) {
     app.get("/", (req, res) => res.sendFile("home.html", { root: join(root, "dist") }));
-    app.use(express.static(join(root, "dist")));
+    app.use(express.static(join(root, "dist"), { extensions: ["html"] }));
     app.get("/{*path}", (req, res) =>
       res.sendFile("index.html", { root: join(root, "dist") }),
     );
