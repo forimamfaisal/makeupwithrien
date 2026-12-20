@@ -1,0 +1,211 @@
+.orbit-hero {
+  --orbit-pearl: var(--ivory, #fff4e8);
+  --orbit-ink: var(--text, #35202e);
+  --orbit-light: rgb(255 255 255 / 72%);
+  --orbit-glass: color-mix(in srgb, var(--orbit-pearl) 58%, transparent);
+  --orbit-hairline: rgb(142 90 116 / 46%);
+  --orbit-scene-x: 72%;
+  --orbit-scene-y: 70%;
+  --orbit-portrait-y: 14%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--orbit-ink);
+  background: var(--peach, #fbc9ac) url("/rose-gold.webp") center / 100% 100% no-repeat;
+}
+.orbit-hero.bridal-hero::after { content: none; }
+.orbit-hero .bridal-hero-photo {
+  inset: 3% 0 0 auto;
+  width: 56%;
+  height: 97%;
+  z-index: 0;
+  mask-image: linear-gradient(0deg, transparent, black 12%), linear-gradient(90deg, transparent, black 12%, black 91%, transparent);
+  mask-composite: intersect;
+}
+.orbit-hero .bridal-hero-photo::after { content: none; }
+.orbit-hero .hero-slide { background: transparent; }
+.orbit-hero [data-photo="the-bride-portrait"] { --subject: url("/looks/orbit-bride-mask.png"); }
+.orbit-hero [data-photo="the-graduation-portrait"] { --subject: url("/looks/orbit-graduation-mask.png"); }
+.orbit-hero [data-photo="the-guest-portrait"] { --subject: url("/looks/orbit-guest-mask.png"); }
+.orbit-hero [data-photo="the-moment-portrait"] { --subject: url("/looks/orbit-moment-mask.png"); }
+.orbit-hero .bridal-hero-photo .hero-slide[data-photo] img {
+  width: 100%;
+  object-fit: cover;
+  object-position: 50% var(--orbit-portrait-y);
+  mask-image: var(--subject), radial-gradient(ellipse 55% 74% at 50% 50%, rgb(0 0 0 / 8%) 35%, transparent 94%);
+  mask-size: cover, 100% 100%;
+  mask-position: 50% var(--orbit-portrait-y), center;
+  mask-repeat: no-repeat;
+}
+.orbit-hero.bridal-hero .bridal-hero-content {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.75rem;
+  padding-block: max(8rem, var(--campaign-header-height, 6rem) + 1.5rem) 6rem;
+  padding-inline: max(var(--home-gutter), 5vw);
+  pointer-events: none;
+}
+.orbit-hero .bridal-hero-content :is(a, button) { pointer-events: auto; }
+.orbit-hero.bridal-hero .gallery-intro { max-width: 51%; }
+.orbit-hero.bridal-hero .gallery-intro h1,
+.orbit-demo-copy h1 {
+  max-width: 100%;
+  color: var(--orbit-ink);
+  font: 400 clamp(3rem, 6.65vw, 6.65rem)/.99 var(--home-display);
+  letter-spacing: -.057em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.orbit-hero .gallery-intro h1 em, .orbit-demo-copy h1 em {
+  display: block;
+  color: var(--accent-hover, #512b42);
+  margin-top: .07em;
+  font: italic 400 1.04em/.99 var(--campaign-serif);
+  letter-spacing: -.045em;
+}
+.orbit-hero .gallery-intro .orbit-location {
+  max-width: 32ch;
+  margin: 1.4rem 0 0;
+  color: inherit;
+  font: 400 1.05rem/1.45 var(--home-font);
+}
+.orbit-hero .bridal-hero-bottom { align-items: center; justify-content: flex-start; max-width: 100%; }
+.orbit-hero .orbit-looks, .orbit-demo-copy nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+  font: 500 .95rem/1.3 var(--home-font);
+  text-decoration: underline;
+  text-underline-offset: .3em;
+}
+.orbit-hero .hero-package {
+  position: absolute;
+  left: max(var(--home-gutter), 5vw);
+  bottom: .65rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .3rem 1.15rem;
+  padding: .55rem 1.1rem;
+  max-width: 90%;
+  margin: 0;
+  border: 1px solid var(--orbit-light);
+  border-radius: var(--radius-frame, 1rem);
+  background: var(--orbit-pearl);
+  color: var(--orbit-ink);
+  text-align: left;
+}
+@supports ((backdrop-filter: blur(1rem)) or (-webkit-backdrop-filter: blur(1rem))) {
+  .orbit-hero .hero-package {
+    background: var(--orbit-glass);
+    -webkit-backdrop-filter: blur(.8rem);
+    backdrop-filter: blur(.8rem);
+  }
+}
+.orbit-hero .hero-package > span { font-size: 1.4rem; }
+.orbit-hero .hero-package p { margin: 0; }
+.orbit-hero .silk-motion-toggle { position: absolute; bottom: .65rem; right: max(var(--home-gutter), 5vw); }
+.orbit-demo-copy { position: relative; z-index: 2; width: 48%; padding: 4vw; }
+.orbit-demo-copy h1 { margin-block: .45em; }
+.orbit-demo-copy p { white-space: pre-line; }
+.orbit-demo-copy nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.orbit-demo-pause { position: absolute; z-index: 2; right: 1rem; bottom: 1rem; padding: .75rem 1rem; }
+@media (prefers-reduced-motion: reduce) { .orbit-demo-pause { display: none; } }
+.orbit-demo-photo { position: absolute; inset: 0 0 0 auto; width: 56%; height: 100%; object-fit: cover; mask-image: linear-gradient(90deg, transparent, black 37%); }
+
+.orbit-scene {
+  position: absolute;
+  left: var(--orbit-scene-x);
+  top: var(--orbit-scene-y);
+  z-index: 1;
+  width: 0;
+  height: 0;
+  margin: 0;
+  font-size: clamp(.64rem, 1.02vw, 1.18rem);
+  perspective: 120em;
+  pointer-events: none;
+}
+.orbit-defs, .orbit-tilt, .orbit-spin, .orbit-track, .orbit-slice { position: absolute; }
+.orbit-tilt, .orbit-spin { transform-style: preserve-3d; }
+.orbit-tilt { transform: rotateZ(-9deg) rotateX(-16deg); }
+.orbit-track {
+  width: 42.375em;
+  height: 42.375em;
+  left: -21.1875em;
+  top: -21.1875em;
+  border: .09em solid var(--orbit-hairline);
+  border-radius: 50%;
+  transform: rotateX(90deg);
+  clip-path: inset(50% 0 0);
+}
+.orbit-slice { overflow: hidden; backface-visibility: hidden; max-width: none; }
+.orbit-number { fill: var(--orbit-ink); font: 500 15px var(--home-font); letter-spacing: .1em; }
+.orbit-letter { fill: var(--orbit-ink); font: italic 25px var(--campaign-serif); }
+@media (prefers-reduced-motion: no-preference) {
+  .orbit-spin { animation: orbit-turn var(--orbit-duration) linear infinite paused; }
+  .orbit-hero[data-running="true"] .orbit-spin { animation-play-state: running; }
+}
+@keyframes orbit-turn { to { transform: rotateY(360deg); } }
+@media (max-width: 680px) {
+  .orbit-hero {
+    --orbit-scene-x: 56%;
+    --orbit-portrait-y: 22%;
+    --orbit-photo-height: clamp(15rem, 40svh, 27rem);
+  }
+  .orbit-hero.bridal-hero {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: var(--campaign-header-height, 4.5rem);
+  }
+  .orbit-hero .bridal-hero-photo {
+    position: relative;
+    inset: auto;
+    width: min(100%, var(--orbit-photo-height) * 1.65);
+    align-self: center;
+    height: var(--orbit-photo-height);
+    mask-image: linear-gradient(0deg, transparent, black 23%);
+  }
+  .orbit-hero.bridal-hero .bridal-hero-content {
+    padding: .75rem var(--home-gutter) max(2rem, var(--tubelight-clearance, 0rem));
+    gap: 1rem;
+  }
+  .orbit-hero.bridal-hero .gallery-intro { max-width: 100%; }
+  .orbit-hero.bridal-hero .gallery-intro h1 { font-size: clamp(2rem, 10.3vw, 3.5rem); max-width: 17ch; }
+  .orbit-hero .gallery-intro .orbit-location { margin-top: .7rem; font-size: .96rem; }
+  .orbit-hero .bridal-hero-bottom { gap: .5rem 1.25rem; }
+  .orbit-hero .hero-package {
+    position: static;
+    flex-basis: 100%;
+    max-width: 100%;
+    padding: .6rem 0 0;
+    margin-top: .35rem;
+    background: transparent;
+    backdrop-filter: none;
+    border: none;
+    border-top: 1px solid var(--orbit-hairline);
+    border-radius: 0;
+    color: inherit;
+  }
+  .orbit-scene { font-size: clamp(.39rem, 1.92vw, .73rem); }
+  .orbit-hero.bridal-hero .orbit-scene {
+    top: calc(var(--campaign-header-height, 4.5rem) + var(--orbit-photo-height) * .73);
+    font-size: min(1.92vw, var(--orbit-photo-height) / 38);
+  }
+  .orbit-demo-copy { width: 100%; padding-top: 19rem; }
+  .orbit-demo-photo { width: 100%; height: 19rem; mask-image: linear-gradient(0deg, transparent, black 40%); }
+}
+@media (max-width: 680px) and (max-height: 660px) {
+  .orbit-hero.bridal-hero {
+    --orbit-photo-height: max(11rem, 31svh);
+    --orbit-portrait-y: 18%;
+  }
+  .orbit-hero.bridal-hero .bridal-hero-content { gap: .5rem; }
+  .orbit-hero.bridal-hero .gallery-intro h1 { font-size: clamp(2rem, 10.3vw, 2.5rem); }
+  .orbit-hero .gallery-intro .orbit-location { margin-top: .5rem; }
+  .orbit-hero .hero-package { margin-top: 0; padding-top: .35rem; }
+}

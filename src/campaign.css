@@ -207,6 +207,11 @@ html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
 
 /* Rounded service tiles on warm stone, with the complete rate menu visible. */
 .client-app .services-section { max-width: none; background: var(--border, #D3CFC7); padding: 4.5rem max(var(--home-gutter), calc((100% - var(--home-width)) / 2 + var(--home-gutter))); }
+/* Offset the document's scroll padding so the map meets the fixed header. */
+.client-app #services[data-pricing="vitra"] { scroll-margin-top: -30px; }
+@media (max-width: 1100px) {
+  .client-app #services[data-pricing="vitra"] { scroll-margin-top: calc(var(--campaign-header-height, 5rem) - 30px); }
+}
 .client-app .filter { border-radius: 999px; border-color: var(--control-border, #81776D); color: var(--text, #2A211A); }
 .client-app .filter.active { background: var(--accent, #A22041); border-color: var(--accent, #A22041); color: var(--bg, #FBFBFB); box-shadow: none; }
 .client-app .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; border: 0; }

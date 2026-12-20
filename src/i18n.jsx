@@ -248,6 +248,7 @@ const id = {
     "Tidak ada jam tersisa untuk layanan ini. Coba tanggal terdekat.",
   "Continue to your details": "Lanjutkan ke data diri",
   "Your name": "Nama Anda",
+  "Loading contact form…": "Memuat formulir kontak…",
   "WhatsApp / phone": "WhatsApp / telepon",
   "Email (optional)": "Email (opsional)",
   "Anything you’d like us to know? (optional)":

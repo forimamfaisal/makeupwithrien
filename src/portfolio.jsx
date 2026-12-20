@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import EditorialHeading from "./editorial-heading.jsx";
-import { ArrowLeft, ArrowRight, X } from "./icons.jsx";
+import { ArrowLeft, ArrowRight, Fullscreen, X } from "./icons.jsx";
 import { t } from "./i18n.jsx";
 import usePortraitDrag from "./portrait-drag.js";
 
@@ -106,9 +106,7 @@ export function PortraitButton({ photos, index, rail, children }) {
     <button type="button" className="portrait-open" aria-haspopup="dialog"
       aria-label={t("Full screen") + ": " + t(photos[index].title)} onClick={() => setOpen(true)}>
       {children}
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15" />
-      </svg>
+      <Fullscreen size={18} />
     </button>
     {open && <PortraitViewer photos={photos} start={index} onClose={restorePortrait} />}
   </>;

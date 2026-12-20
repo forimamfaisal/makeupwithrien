@@ -762,6 +762,7 @@ test("phone navigation and header keep every control reachable at 200% text size
       }));
       await page.reload();
       await page.locator(".client-header .logo-name").waitFor();
+      await nav.waitFor();
       await page.evaluate(async () => {
         document.documentElement.style.fontSize = "200%";
         await document.fonts.ready;
@@ -1121,6 +1122,31 @@ test("desktop package hero progressively rotates real photographs and shares pau
   assert.equal(await phone.locator(".hero-slide").count(), 1);
   assert.equal(await phone.locator(".silk-motion-toggle").count(), 0);
   assert.deepEqual(extraHeroPhotos, [], "Phone never requests additional hero images");
+});
+
+test("Vitra carries the selected price and service into booking and returns focus on close", {
+  skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
+  timeout: 30000,
+}, async (t) => {
+  const { base, publicData } = await startStudio(t);
+  const browser = await chromium.launch({ executablePath: chrome });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  await page.goto(`${base}/?hero=orbit&pricing=vitra&lang=id#services`);
+  await page.locator(".vt-category").selectOption("The Bride");
+  const card = page.getByRole("article", { name: "The Bride" });
+  const retouch = publicData.services.find(item => item.category === "The Bride" && item.name.includes("Retouch"));
+  await card.getByRole("radio", { name: /Makeup saja/ }).press("ArrowDown");
+  const price = retouch.price.toLocaleString("id-ID");
+  assert.ok((await card.locator(".vt-amount").innerText()).includes(price));
+  const book = card.getByRole("button", { name: /Cek jadwal: The Bride, Dengan retouch/ });
+  await book.press("Enter");
+  const dialog = page.getByRole("dialog");
+  assert.equal(await dialog.locator("select").first().inputValue(), String(retouch.id));
+  assert.ok((await dialog.locator(".booking-service").innerText()).includes(price));
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await book.evaluate(button => document.activeElement === button));
 });
 
 test("short phone hero and footer clear the bottom navigation without covering the booking dialog", {

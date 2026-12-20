@@ -1,0 +1,62 @@
+.client-app.rose-gold {
+  --ivory: #fff4e8;
+  --peach: #fbc9ac;
+  --rose: #e79ba7;
+  --mauve: #8e5a74;
+  --text: #35202e;
+  --text-muted: #674456;
+  --bg: #fffaf7;
+  --surface-subtle: color-mix(in srgb, var(--ivory) 65%, var(--rose));
+  --border: #e5c6c8;
+  --control-border: var(--mauve);
+  --accent: #704059;
+  --accent-hover: #512b42;
+  --accent-fg: var(--bg);
+  --primary-action: var(--accent);
+  --primary-action-hover: var(--accent-hover);
+  --primary-action-fg: var(--bg);
+  --home-accent: var(--accent);
+  --home-paper: var(--bg);
+  --home-ink: var(--text);
+  --home-muted: var(--text-muted);
+  --home-stone: var(--border);
+  --home-cream: var(--ivory);
+  --home-border: var(--border);
+  --ink-band: var(--text);
+  --ink-band-surface: #281822;
+  --ink-band-border: #533647;
+  --ink-band-text: var(--bg);
+  --ink-band-muted: var(--surface-subtle);
+  accent-color: var(--accent);
+  caret-color: var(--text);
+}
+
+.rose-gold > header[data-orbit] {
+  --home-ink: var(--text);
+  --home-accent: var(--accent-hover);
+  color: var(--text);
+  background: linear-gradient(var(--ivory), transparent);
+}
+.rose-gold > header[data-orbit]::before { content: none; }
+.rose-gold > header[data-orbit] .language-picker select { border-color: currentColor; }
+.rose-gold > header[data-orbit] :focus-visible,
+.rose-gold .orbit-hero.bridal-hero :focus-visible { outline-color: var(--text); }
+.rose-gold .orbit-hero .hero-book, .rose-gold .orbit-hero .silk-motion-toggle {
+  background: var(--primary-action);
+  border-color: var(--primary-action);
+  color: var(--primary-action-fg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .rose-gold .orbit-hero :is(.hero-book, .silk-motion-toggle):hover {
+    background: var(--primary-action-hover);
+    border-color: var(--primary-action-hover);
+    color: var(--primary-action-fg);
+  }
+}
+.rose-gold .silk-backdrop { background-image: url("/rose-gold.webp"); }
+.rose-gold .silk-intro::after { background: color-mix(in srgb, var(--ivory) 57%, transparent); }
+.rose-gold .silk-intro p em { color: var(--accent-hover); }
+.rose-gold .tubelight-nav { background: var(--bg); color: var(--text); }
+.rose-gold .tubelight-nav a[aria-current] { color: var(--accent); }
+.rose-gold .tubelight-lamp { background: color-mix(in srgb, var(--rose) 27%, transparent); }
+.rose-gold .tubelight-lamp::before { background: var(--mauve); box-shadow: none; }

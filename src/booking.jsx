@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useId, useRef } from "react";
+import React, { lazy, Suspense, useState, useEffect, useId, useRef } from "react";
 import { ArrowUpRight, ArrowRight, CalendarDays, Clock3, ChevronLeft, ChevronRight, MessageCircle } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, clientLocale, localize, t } from "./i18n.jsx";
 import { addDays } from "../shared/studio-time.js";
 import { offsetBookingTime } from "./studio-booking-time.js";
 import { api, money, dateLabel, indonesianDateLabel, timezoneLabel, durationLabel, whatsapp, validWhatsApp, messageText, Button, Field, MoneyField, Modal, variantLabel } from "./ui-shared.jsx";
+
+const BookingContact = lazy(() => import("./booking-contact.jsx"));
 
 export function BookingModal({
   service: initialService,
@@ -404,8 +406,8 @@ export function BookingModal({
         </div>
       )}
       </>}
+      <Suspense key={step} fallback={<p role="status">{t("Loading contact form…")}</p>}>
       <form
-        key={step}
         id="booking-request"
         data-step={step}
         hidden={inquiry}
@@ -580,44 +582,8 @@ export function BookingModal({
                 {t("Change date or package")}
               </button>
             </div>
-            <div className="form-grid booking-contact">
-              <Field
-                label={ownerMode ? "Client name" : "Your name"}
-                autoComplete="name"
-                enterKeyHint="next"
-                value={details.name}
-                onChange={(e) =>
-                  setDetails({ ...details, name: e.target.value })
-                }
-                maxLength={100}
-                required
-              />
-              <Field
-                label="WhatsApp / phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                enterKeyHint="next"
-                placeholder="+62 812 3456 7890"
-                value={details.phone}
-                onChange={(e) =>
-                  setDetails({ ...details, phone: e.target.value })
-                }
-                required
-              />
-            </div>
-            <Field
-              label="Email (optional)"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              enterKeyHint="next"
-              value={details.email}
-              onChange={(e) =>
-                setDetails({ ...details, email: e.target.value })
-              }
-            />
+            <BookingContact details={details} ownerMode={ownerMode}
+              onChange={(key, value) => setDetails((prev) => ({ ...prev, [key]: value }))} />
             <BookingLocationFields
               location={details}
               onChange={(field, value) => {
@@ -691,6 +657,7 @@ export function BookingModal({
           <ArrowRight size={17} aria-hidden="true" />
         </Button>}
       </form>
+      </Suspense>
       {step === 0 && (
         <details className="booking-package-details">
           <summary>{t("Package details")}</summary>

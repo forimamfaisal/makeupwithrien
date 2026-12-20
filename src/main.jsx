@@ -1,11 +1,12 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowUpRight, ChevronDown, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
+import { ArrowUpRight, ChevronDown, MapPin, Flower2, MessageCircle, LockKeyhole, Menu, X, Pause, Play, CalendarDays, ReceiptText, Sparkles, ClipboardPaste } from "./icons.jsx";
 import { bookingMessage, clientLanguageQuery, localize, LanguagePicker, setInterfaceLanguage, t } from "./i18n.jsx";
 import { bookingPolicy, currentBookingNote, engagementCategory, packageExclusions, rienCatalog } from "../shared/catalog.js";
 import { api, money, dateLabel, durationLabel, whatsapp, validWhatsApp, messageText, Logo, Button, fromTrigger, Modal, variantLabel } from "./ui-shared.jsx";
 import Portfolio from "./portfolio.jsx";
 import HeroPhotographs, { usePackageHero } from "./package-hero.jsx";
+import { OrbitHero } from "./components/ui/orbit-cards-hero.tsx";
 import HomeGallery from "./home-gallery.jsx";
 import CampaignHeadline from "./campaign-headline.jsx";
 import EditorialHeading from "./editorial-heading.jsx";
@@ -15,8 +16,10 @@ import { setStudioManifest } from "./studio-install.js";
 import "./fonts.css";
 import "./homepage.css";
 import "./campaign.css";
+import "./rose-gold.css";
 
 const PriceGuide = lazy(() => import("./price-guide.jsx"));
+const VitraCatalog = lazy(() => import("./vitra-catalog.jsx"));
 const Studio = lazy(() => import("./studio.jsx"));
 const BookingModal = lazy(() => import("./booking.jsx").then(({ BookingModal }) => ({ default: BookingModal })));
 const PublicInvoice = lazy(() => import("./public-invoice.jsx"));
@@ -110,7 +113,7 @@ function App() {
         <Button type="button" onClick={refresh}>Try again</Button>
       </div>,
     );
-  if (!data && publicStatus === "initial" && document.getElementById("catalog-startup")) return null;
+  if (!data && publicStatus === "initial" && new URLSearchParams(search).get("hero") !== "orbit" && document.getElementById("catalog-startup")) return null;
   if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading">
@@ -182,7 +185,12 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const menuToggle = useRef(null);
   const [phone, setPhone] = useState(() => matchMedia("(width < 768px)").matches);
   const [pastHero, setPastHero] = useState(false);
-  const hero = usePackageHero(services, !pastHero && !menu);
+  const hero = usePackageHero(services, !pastHero && !menu && !selected);
+  const params = new URLSearchParams(search);
+  const orbit = params.get("hero") === "orbit";
+  const roseGold = orbit || params.get("pricing") === "vitra";
+  const vitra = params.get("pricing") === "vitra" && services.length > 0;
+  const Hero = orbit ? OrbitHero : "section";
   let recentBookings = [];
   try {
     const stored = JSON.parse(localStorage.getItem("rien-bookings") || "[]");
@@ -200,9 +208,9 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     "All services",
     ...groups.keys(),
   ];
-  const category = new URLSearchParams(search).get("service");
+  const category = params.get("service");
   const currentCategory = groups.has(category) ? category : "All services";
-  const campaignRoot = useCampaignMotion(data, currentCategory);
+  const campaignRoot = useCampaignMotion(data, currentCategory, roseGold && hero.paused);
   useEffect(() => {
     const root = campaignRoot.current;
     const hero = root.querySelector(".bridal-hero");
@@ -282,8 +290,8 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
     (section.id === "main-content" ? section : section.querySelector("h2"))?.focus({ preventScroll: true });
   }
   return localize(
-    <div className="client-app" ref={campaignRoot}>
-      <header ref={headerRef} data-past-hero={pastHero}>
+    <div className={roseGold ? "client-app rose-gold" : "client-app"} ref={campaignRoot}>
+      <header ref={headerRef} data-past-hero={pastHero} data-orbit={orbit || undefined}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <div className="client-header container">
           <a
@@ -296,7 +304,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             }}
             aria-label="Home"
           >
-            <Logo name={s.businessName} tone={pastHero || menu ? "dark" : "light"} />
+            <Logo name={s.businessName} tone={orbit || pastHero || menu ? "dark" : "light"} />
           </a>
           <button
             type="button"
@@ -307,7 +315,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             ref={menuToggle}
             onClick={() => setMenu(!menu)}
           >
-            <Menu className="menu-glyph" size={24} />
+            {menu ? <X size={24} /> : <Menu size={24} />}
           </button>
           <nav id="booking-navigation" className={menu ? "open" : ""}>
             <a href="#services" onClick={followSection}>
@@ -340,7 +348,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       </header>
       {phone && <Suspense fallback={null}><TubelightNav items={phoneNav} header={headerRef} onNavigate={followSection} /></Suspense>}
       <main id="main-content" tabIndex={-1}>
-        <section className="bridal-hero" aria-labelledby="gallery-heading" onFocusCapture={(event) => {
+        <Hero className="bridal-hero" aria-labelledby="gallery-heading"
+          {...(orbit ? { labels: hero.slides.map((slide) => t(slide.category)),
+            playing: hero.eligible && !hero.paused && !pastHero && !menu && !selected } : {})}
+          onFocusCapture={(event) => {
           if (!event.target.closest(".silk-motion-toggle")) hero.setPaused(true);
         }}>
           <HeroPhotographs hero={hero} />
@@ -349,6 +360,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 <CampaignHeadline text={s.tagline} />
               </h1>
+              {orbit && <p className="orbit-location">{t(s.location)}</p>}
             </div>
             <div className="bridal-hero-bottom">
               {heroService ? <button className="button hero-book" type="button"
@@ -357,6 +369,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               </button> : <a className="button hero-book" href="#services" onClick={followSection}>
                 Check dates <ArrowUpRight size={18} aria-hidden="true" />
               </a>}
+              {orbit && <a className="orbit-looks" href="#the-looks" onClick={followSection}>The looks</a>}
               <div className="hero-package"><span>{hero.slide.category}</span>
                 {heroService && <p>{t("From")} {money(heroService.price, s.currency)}</p>}
               </div>
@@ -368,10 +381,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               </button>}
             </div>
           </div>
-        </section>
+        </Hero>
         <section className="gallery-opening" aria-label={t("The looks")}>
           <div className="silk-intro">
-            <SilkBackdrop paused={hero.paused} />
+            <SilkBackdrop paused={hero.paused} roseGold={roseGold} />
             <div className="container"><p><EditorialHeading text="Makeup by Rien for brides, graduations and special occasions, in the studio or at your location in South & Central Jakarta." /></p></div>
           </div>
           <div className="container">
@@ -379,7 +392,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               onChoose={(service, event) => fromTrigger(() => setSelected(service))(event)} />
           </div>
         </section>
-        <section className="services-section container" id="services">
+        <section className={`services-section container${vitra ? " vt-stage" : ""}`} id="services" data-pricing={params.get("pricing")}>
           <div className="section-heading">
             <div>
               <h2 tabIndex={-1}>
@@ -402,6 +415,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </div>
           ) : <>
           <div className="filter-row">
+            {vitra && <select className="vt-category" aria-label={t("Packages & prices")} value={currentCategory}
+              onChange={event => selectCategory(event.target.value)}>
+              {categories.map(c => <option key={c} value={c}>{c === engagementCategory ? "Engagement & family" : c}</option>)}
+            </select>}
             <div className="category-tabs" role="group" aria-label="Packages & prices">
               {categories.map((c) => (
                 <button
@@ -417,7 +434,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
             </div>
             <span className="currency-note">Prices in {s.currency}</span>
           </div>
-          <div className="service-grid">
+          {vitra ? <Suspense fallback={<p role="status">Loading current prices and dates…</p>}>
+            <VitraCatalog groups={groups} category={currentCategory} currency={s.currency}
+              guideQuotes={guideQuotes} onChoose={setSelected} />
+          </Suspense> : <div className="service-grid">
             {[...groups]
               .filter(([key]) => currentCategory === "All services" || key === currentCategory)
               .map(([key, variants]) => {
@@ -495,7 +515,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
                   </article>
                 );
               })}
-          </div>
+          </div>}
           <p className="booking-note">
             {bookingMessage("policy")}
             {catalogNote && catalogNote !== bookingPolicy && (
@@ -505,6 +525,8 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               </>
             )}
           </p>
+          {vitra && <a className="vt-credit" href="https://www.openstreetmap.org/copyright"
+            target="_blank" rel="noreferrer">&copy; OpenStreetMap contributors</a>}
           </>}
         </section>
 

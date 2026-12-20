@@ -1115,11 +1115,22 @@
   }
 }
 
-@media screen and (max-width: 480px) {
-  .booking-contact {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
+.booking-contact {
+  color-scheme: light;
+  --font-family-body: var(--font);
+  --size-element-lg: var(--spacing-12);
+  --color-text-primary: var(--text);
+  --color-text-secondary: var(--text-muted);
+  --color-background-surface: var(--surface);
+  --color-border-control: var(--control-border);
+  --color-accent: var(--accent);
+  --color-accent-muted: color-mix(in srgb, var(--accent) 16%, transparent);
+  margin-block-end: var(--spacing-6);
+}
+
+.booking-contact input:focus {
+  /* Astryx draws the focus ring around the entire control. */
+  outline: none;
 }
 
 @media (max-width: 360px) {
