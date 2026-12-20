@@ -1,8 +1,8 @@
 # Vitra pricing
 
-Open `/?hero=orbit&pricing=vitra#services` for the combined preview or `/?pricing=vitra&lang=en#services` for English with the original hero. The default `/` keeps the existing rate menu. No Studio setting or migration is required.
+Open `/#services` for Vitra or `/?lang=en#services` for English. The previous rate menu is available at `/?pricing=classic#services`. No Studio setting or migration is required.
 
-## How the preview works
+## How the catalog works
 
 `src/vitra-catalog.jsx` adapts Code and Chill's Vitra glass panes to the public catalog. Each category defaults to its lowest-priced active service. Radio buttons select the actual service ID. Price, duration, description and the booking modal use that same service. Changing category resets the comparison. The selected date still requires a request and studio confirmation.
 

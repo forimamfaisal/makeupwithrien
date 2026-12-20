@@ -16,6 +16,7 @@ export interface OrbitHeroProps extends ComponentPropsWithoutRef<"section"> {
   labels?: readonly string[];
   detailPhotos?: readonly string[];
   playing?: boolean;
+  staticRing?: boolean;
 }
 
 const defaultLabels = ["The Bride", "The Graduate", "The Guest", "The Moments"];
@@ -25,7 +26,7 @@ const radius = 339;
 const radians = Math.PI / 180;
 const em = (units: number) => `${units / 16}em`;
 
-function CardRing({ labels, details, id }: { labels: readonly string[]; details: readonly string[]; id: string }) {
+function CardRing({ labels, details, id, staticRing }: { labels: readonly string[]; details: readonly string[]; id: string; staticRing: boolean }) {
   if (!labels.length) return null;
   const pitch = 360 / Math.max(4, labels.length);
   const arc = Math.min(42, pitch * 0.65);
@@ -68,6 +69,8 @@ function CardRing({ labels, details, id }: { labels: readonly string[]; details:
           {panels.flatMap((panel, i) => Array.from({ length: slices }, (_, n) => {
             // Each narrow SVG shows one window onto the same card, tangent to the cylinder.
             const angle = panel.angle - arc / 2 + step * (n + 0.5);
+            // WebKit can paint mirrored SVG backs even with backface-visibility: hidden.
+            if (staticRing && Math.cos(angle * radians) <= 0) return null;
             const sliceWidth = width / slices;
             return <svg key={`${i}-${n}`} className="orbit-slice"
               viewBox={`${n * sliceWidth - 0.35} 0 ${sliceWidth + 0.7} ${height}`} preserveAspectRatio="none"
@@ -86,12 +89,12 @@ export function OrbitHero({ children, brand = "byriendiaa", titleLine1 = "Makeup
   subtitle, primaryCta = "Cek jadwal", secondaryCta = "Hasil riasan", primaryHref = "#services",
   secondaryHref = "#the-looks", portraitSrc = "/looks/the-bride-portrait-853.webp",
   portraitAlt = "Riasan pengantin oleh Rien", labels = defaultLabels, detailPhotos = defaultDetails, playing,
-  ringSeconds = 46, className = "", style, ...section }: OrbitHeroProps) {
+  ringSeconds = 46, staticRing = false, className = "", style, ...section }: OrbitHeroProps) {
   const id = useId();
   const root = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
-  const enabled = playing ?? !paused;
+  const enabled = !staticRing && (playing ?? !paused);
   useEffect(() => {
     const el = root.current;
     if (!enabled || !el) return;
@@ -114,10 +117,10 @@ export function OrbitHero({ children, brand = "byriendiaa", titleLine1 = "Makeup
           <nav><a href={primaryHref}>{primaryCta}</a><a href={secondaryHref}>{secondaryCta}</a></nav>
         </article>
       </>}
-      {playing === undefined && <button type="button" className="orbit-demo-pause" onClick={() => setPaused(!paused)}>
+      {!staticRing && playing === undefined && <button type="button" className="orbit-demo-pause" onClick={() => setPaused(!paused)}>
         {paused ? "Putar animasi" : "Jeda animasi"}
       </button>}
-      <CardRing labels={labels} details={detailPhotos} id={id} />
+      <CardRing labels={labels} details={detailPhotos} id={id} staticRing={staticRing} />
     </section>
   );
 }

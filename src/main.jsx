@@ -114,7 +114,7 @@ function App() {
         <Button type="button" onClick={refresh}>Try again</Button>
       </div>,
     );
-  if (!data && publicStatus === "initial" && new URLSearchParams(search).get("hero") !== "orbit" && document.getElementById("catalog-startup")) return null;
+  if (!data && publicStatus === "initial" && document.getElementById("catalog-startup")) return null;
   if (!data && path.startsWith("/studio"))
     return localize(
       <div className="loading studio-loading">
@@ -189,9 +189,10 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
   const [pastHero, setPastHero] = useState(false);
   const hero = usePackageHero(services, !pastHero && !menu && !selected, data?.portfolio?.find(item => item.hero));
   const params = new URLSearchParams(search);
-  const orbit = params.get("hero") === "orbit";
-  const roseGold = orbit || params.get("pricing") === "vitra";
-  const vitra = params.get("pricing") === "vitra" && services.length > 0;
+  const orbit = params.get("hero") !== "classic";
+  const pricing = params.get("pricing") === "classic" ? "classic" : "vitra";
+  const roseGold = orbit || pricing === "vitra";
+  const vitra = pricing === "vitra" && services.length > 0;
   const Hero = orbit ? OrbitHero : "section";
   let recentBookings = [];
   try {
@@ -352,7 +353,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
       <main id="main-content" tabIndex={-1}>
         <Hero className="bridal-hero" aria-labelledby="gallery-heading"
           {...(orbit ? { labels: hero.slides.map((slide) => t(slide.category)),
-            playing: hero.eligible && !hero.paused && !pastHero && !menu && !selected } : {})}
+            staticRing: !hero.eligible, playing: !hero.paused && !pastHero && !menu && !selected } : {})}
           onFocusCapture={(event) => {
           if (!event.target.closest(".silk-motion-toggle")) hero.setPaused(true);
         }}>
@@ -362,7 +363,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               <h1 id="gallery-heading" ref={heading} tabIndex={-1}>
                 <CampaignHeadline text={s.tagline} />
               </h1>
-              {orbit && <p className="orbit-location">{s.location === defaultLocation ? "In studio or at your location" : s.location}</p>}
+              {orbit && <p className="orbit-location">In studio or at your location</p>}
             </div>
             <div className="bridal-hero-bottom">
               {heroService ? <button className="button hero-book" type="button"
@@ -394,7 +395,7 @@ function Client({ data, status, retry, navigate, search, restoreFocus }) {
               onChoose={(service, event) => fromTrigger(() => setSelected(service))(event)} />
           </div>
         </section>
-        <section className={`services-section container${vitra ? " vt-stage" : ""}`} id="services" data-pricing={params.get("pricing")}>
+        <section className={`services-section container${vitra ? " vt-stage" : ""}`} id="services" data-pricing={pricing}>
           <div className="section-heading">
             <div>
               <h2 tabIndex={-1}>

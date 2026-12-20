@@ -1,12 +1,12 @@
 # Orbit hero
 
-Open `/?hero=orbit` in the running catalog, or `/?hero=orbit&lang=en` for English. `/` still uses the existing campaign. The variant uses the same catalog, current slide, starting price, booking trigger, language picker and offline pricelist fallback as the default. Selecting a category or pausing an animation does not confirm or reserve a date.
+Open `/` for the Rose Gold homepage with Orbit and Vitra, or `/?lang=en` for English. The initial HTML uses the same portrait and palette while prices load. `/?hero=classic&pricing=classic` shows the previous campaign for comparison. Selecting a category or pausing an animation does not confirm or reserve a date.
 
 ## Component and assets
 
 `?hero=orbit` and `?pricing=vitra` share the Rose Gold palette in `src/rose-gold.css`. The hero background `public/rose-gold.webp` is a local render of the supplied `Rose gold.jsx` FLOW export at its starting frame (2048 x 1410). The gallery intro uses the same four stops and FLOW parameters via the existing `SilkFlow` renderer. The full generator is not bundled. The portrait remains a separate masked layer.
 
-On desktop the Orbit ribbon follows the hero's scroll progress and fades before the portrait leaves. Gallery photos settle into place once, leaving price and booking controls stationary. Reduced motion, Save-Data and the pause control disable these effects. The default campaign and Studio do not use the new palette.
+On desktop the Orbit ribbon follows the hero's scroll progress and fades before the portrait leaves. Gallery photos settle into place once, leaving price and booking controls stationary. Reduced motion, Save-Data and the pause control disable these effects. Studio shares the Rose Gold palette.
 
 The [Orbit Cards Hero by floodesign](https://21st.dev/@floodesign/components/orbit-cards-hero) is the visual reference. The adaptation retains the tilted cylinder, curved card faces, photo tiles and adjustable seconds per turn. It replaces the fixed 1440px stage, HTML injection and per-frame DOM writes with responsive CSS and typed React. Each SVG slice references one card definition. Only the spin container rotates. It stops when paused, out of view or in a hidden tab. Reduced motion has no spinning animation; the booking site also keeps the mobile ring still. The real title, prices and controls do not rotate.
 

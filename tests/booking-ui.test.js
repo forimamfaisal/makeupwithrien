@@ -1148,7 +1148,7 @@ test("saved brand handles keep supplied artwork after settings load without chan
       await page.goto(base);
       await page.locator(".client-app .hero-package p").waitFor();
       for (const [selector, asset] of [
-        [".client-header .logo", "/brand/wordmark-light.svg"],
+        [".client-header .logo", "/brand/wordmark-dark.svg"],
         [".client-footer .logo", "/brand/logo-light.svg"],
       ]) {
         const logo = page.locator(selector);
@@ -1197,7 +1197,7 @@ test("public and Studio pages only request local fonts and stylesheets", {
   }
 });
 
-test("startup hero keeps light text before hydration and without JavaScript", {
+test("startup hero keeps the Rose Gold portrait and dark text without JavaScript", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
 }, async (t) => {
@@ -1211,7 +1211,9 @@ test("startup hero keeps light text before hydration and without JavaScript", {
     if (javaScriptEnabled) await page.route("**/assets/*.js", (route) => route.abort());
     await page.goto(base + "/", { waitUntil: "domcontentloaded" });
     const heading = page.locator("#catalog-startup h1");
-    assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(251, 251, 251)");
+    assert.equal(await heading.evaluate((node) => getComputedStyle(node).color), "rgb(53, 32, 46)");
+    assert.match(await page.locator("#catalog-startup .orbit-hero").evaluate(node => getComputedStyle(node).backgroundImage), /rose-gold\.webp/);
+    assert.match(await page.locator("#catalog-startup picture img").evaluate(node => getComputedStyle(node).maskImage), /orbit-bride-mask/);
     const wordmark = page.locator("#catalog-startup .logo-art");
     await wordmark.evaluate((image) => image.decode());
     const bounds = await wordmark.boundingBox();
@@ -1243,7 +1245,7 @@ test("startup pricelist action reaches an original PDF while the app cannot load
   }
 });
 
-test("mobile navigation overlays the hero then becomes cream after it, including reduced motion", {
+test("mobile navigation overlays Orbit then gains a solid background, including reduced motion", {
   skip: !chrome && !process.env.CI && "Install Chrome or set CHROME_PATH to run browser checks",
   timeout: 30000,
 }, async (t) => {
@@ -1260,7 +1262,7 @@ test("mobile navigation overlays the hero then becomes cream after it, including
     assert.deepEqual(await header.evaluate((node) => {
       const style = getComputedStyle(node);
       return [style.position, style.backgroundColor, style.color];
-    }), ["fixed", "rgba(0, 0, 0, 0)", "rgb(251, 251, 251)"]);
+    }), ["fixed", "rgba(0, 0, 0, 0)", "rgb(53, 32, 46)"]);
     assert.equal(await page.locator(".client-app .bridal-hero").evaluate((node) => node.getBoundingClientRect().top), 0);
     const nav = page.getByRole("navigation", { name: "Page sections" });
     await nav.waitFor();
@@ -1280,7 +1282,7 @@ test("mobile navigation overlays the hero then becomes cream after it, including
     assert.ok(languageControl.centerDifference < 1, "Mobile language chevron is vertically centered");
     await page.evaluate(() => window.scrollTo(0, document.querySelector(".client-app .bridal-hero").offsetHeight + 10));
     await page.waitForFunction(() => document.querySelector(".client-app > header").dataset.pastHero === "true");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor === "rgb(234, 227, 217)");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".client-app > header")).backgroundColor !== "rgba(0, 0, 0, 0)");
     assert.equal(await header.evaluate((node) => node.getBoundingClientRect().top), 0);
     assert.equal(await page.locator(".silk-backdrop canvas").count(), 0);
     if (reducedMotion === "reduce") assert.equal(await header.evaluate((node) => getComputedStyle(node).transitionDuration), "0s");
@@ -1477,7 +1479,10 @@ test("Vitra carries the selected price and service into booking and returns focu
   const browser = await chromium.launch({ executablePath: chrome });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
-  await page.goto(`${base}/?hero=orbit&pricing=vitra&lang=id#services`);
+  await page.goto(base + "/");
+  await page.locator(".client-app .hero-package p").waitFor();
+  assert.ok(await page.locator(".client-app.rose-gold .orbit-hero .orbit-slice").first().isVisible());
+  assert.equal(await page.locator("#services").getAttribute("data-pricing"), "vitra");
   await page.locator(".vt-category").selectOption("The Bride");
   const card = page.getByRole("article", { name: "The Bride" });
   const retouch = publicData.services.find(item => item.category === "The Bride" && item.name.includes("Retouch"));
@@ -1690,7 +1695,7 @@ test("browser booking and Studio regressions", {
       assert.ok(portraitSize.pixelsWide >= portraitSize.width && portraitSize.pixelsTall >= portraitSize.height,
         `The mobile cover portrait must not be upscaled: ${JSON.stringify(portraitSize)}`);
       assert.deepEqual(await page.evaluate((url) => performance.getEntriesByName(url).map(({ initiatorType }) => initiatorType), startupSource), ["link"]);
-      assert.equal(await page.locator(".service-card").count(), 0);
+      assert.equal(await page.locator(".vt-card").count(), 0);
       release();
       await page.locator(".hero-image").waitFor();
       await page.waitForFunction((url) => document.querySelector(".hero-image").currentSrc === url, startupSource,
@@ -1737,7 +1742,7 @@ test("browser booking and Studio regressions", {
       assert.match(await hero.evaluate((node) => getComputedStyle(node).fontFamily), /^"?Neue Montreal"?,/);
       assert.match(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontFamily), /^"?Editorial New"?,/);
       assert.equal(await hero.locator("em").evaluate((node) => getComputedStyle(node).fontStyle), "italic");
-      await page.locator(".service-group-book").first().press("Enter");
+      await page.locator(".vt-cta").first().press("Enter");
       const dialog = page.locator("dialog .date-grid");
       await dialog.waitFor();
       assert.doesNotMatch(await dialog.evaluate((node) => getComputedStyle(node.closest("dialog").querySelector("h2")).fontFamily), /Editorial New/);
@@ -1764,7 +1769,8 @@ test("browser booking and Studio regressions", {
         await page.locator(".hero-package p").waitFor();
         await page.evaluate(() => window.scrollTo(0, 350));
         if (desktopMotion) {
-          assert.equal(await page.locator(".silk-intro").evaluate((node) => getComputedStyle(node, "::after").backgroundColor), "rgba(251, 251, 251, 0.94)", "Desktop overlay keeps the silk faint");
+          const overlay = await page.locator(".silk-intro").evaluate(node => getComputedStyle(node, "::after").backgroundColor);
+          assert.equal(overlay, "color(srgb 1 0.956863 0.909804 / 0.57)", "Desktop silk uses the Rose Gold overlay");
           await page.waitForFunction(() => document.querySelector(".client-app .bridal-hero-photo").style.transform.includes("translate3d"));
           await page.locator(".silk-backdrop canvas").waitFor();
           const bytes = await page.evaluate(silkBytes);
@@ -1799,7 +1805,7 @@ test("browser booking and Studio regressions", {
         }
         assert.equal(await page.locator(".client-app .bridal-hero-photo").evaluate((node) => getComputedStyle(node).transform), "none");
         assert.equal(await page.locator(".silk-motion-toggle").count(), 0);
-        assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /silk-still\.webp/);
+        assert.match(await page.locator(".silk-backdrop").evaluate((node) => getComputedStyle(node).backgroundImage), /rose-gold\.webp/);
         await page.goto(base + "/studio?lang=en");
         await page.getByLabel("Studio password").waitFor();
         assert.equal(await page.evaluate(silkBytes), undefined);
@@ -1818,6 +1824,7 @@ test("browser booking and Studio regressions", {
       await page.goto(base + "/?lang=en");
       const serviceArea = page.locator("#services").getByText(location, { exact: true });
       await serviceArea.waitFor({ state: "visible" });
+      assert.equal(await page.locator(".orbit-location").innerText(), "In studio or at your location");
     } finally {
       await page.context().close();
     }
@@ -1832,13 +1839,13 @@ test("browser booking and Studio regressions", {
       assert.ok(await page.locator(".hero-image").isVisible());
       assert.ok(await page.locator(".portrait-rail").isVisible());
       assert.equal(await page.locator(".pricelist-card a[download]").count(), 4);
-      assert.equal(await page.locator(".service-card").count(), 0);
+      assert.equal(await page.locator(".vt-card").count(), 0);
       assert.equal(await page.locator(".package-gallery button.gallery-book, .gallery-price").count(), 0);
       assert.equal(await page.locator(".package-gallery .portrait-open").count(), 4);
       assert.equal(await page.locator(".package-gallery a").count(), 4);
       await page.unroute(base + "/api/public");
       await page.getByRole("button", { name: "Try again" }).click();
-      await page.locator(".service-card").first().waitFor();
+      await page.locator(".vt-card").first().waitFor();
     } finally {
       await page.context().close();
     }
@@ -1888,9 +1895,8 @@ test("browser booking and Studio regressions", {
       await page.goto(base);
       const hero = page.locator(".client-app .bridal-hero-photo");
       assert.ok(await hero.evaluate((el) => {
-        const mask = getComputedStyle(el, "::after");
-        return mask.backdropFilter.includes("blur") && parseFloat(mask.height) < el.clientHeight / 2 &&
-          getComputedStyle(el.querySelector("img")).filter === "none";
+        const portrait = getComputedStyle(el.querySelector("img"));
+        return portrait.maskImage.includes("orbit-bride-mask") && portrait.filter === "none";
       }));
       const counter = page.locator(".look-position output");
       const gallery = page.locator(".package-gallery");
@@ -1948,7 +1954,7 @@ test("browser booking and Studio regressions", {
   await t.test("phone package comparisons leave prices, durations and booking actions visible", async () => {
     const page = await newPage(390);
     try {
-      await page.goto(base);
+      await page.goto(base + "/?pricing=classic");
       const card = page.locator(".service-card").first();
       const rows = card.locator(".service-variants li");
       await rows.first().waitFor();
@@ -2049,7 +2055,7 @@ test("browser booking and Studio regressions", {
     for (const width of [390, 768, 1440]) {
       const page = await newPage(width);
       try {
-        await page.goto(base + "/?lang=en");
+        await page.goto(base + "/?lang=en&pricing=classic");
         await page.locator(".service-card").first().waitFor();
         const layout = await page.evaluate(() => {
           const edge = (node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft);
@@ -2083,7 +2089,7 @@ test("browser booking and Studio regressions", {
   await t.test("a package's price row opens availability for that exact package", async () => {
     const page = await newPage(390);
     try {
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const bride = publicData.services.filter((item) => item.category === "The Bride");
       const opener = page.locator(".service-card").first().locator(".service-variant-book").nth(1);
       const availability = page.waitForRequest((request) => {
@@ -2138,7 +2144,7 @@ test("browser booking and Studio regressions", {
       assert.ok(box.x + box.width <= 320);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
       for (const control of await page.locator(
-        ".client-header > a:first-child, .service-group-book, .service-variant-book, .contact-band > .button, .tubelight-nav a",
+        ".client-header > a:first-child, .vt-cta, .vt-options label, .contact-band > .button, .tubelight-nav a",
       ).all()) {
         const { width, height } = await control.boundingBox();
         assert.ok(width >= 44 && height >= 44, `Catalog target: ${width} × ${height}`);
@@ -2153,7 +2159,7 @@ test("browser booking and Studio regressions", {
       await page.waitForFunction(() => document.querySelector('.tubelight-nav a[aria-current]')?.hash === "#services");
       await page.locator("#the-looks").evaluate((node) => node.scrollIntoView({ block: "start", behavior: "instant" }));
       await page.waitForFunction(() => document.querySelector('.tubelight-nav a[aria-current]')?.hash === "#the-looks");
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const dates = page.locator(".date-button");
       await dates.first().waitFor();
       assert.equal(await dates.count(), 7);
@@ -2254,7 +2260,7 @@ test("browser booking and Studio regressions", {
         await menu.focus();
         await page.keyboard.press("Enter");
         assert.equal(await nav.isVisible(), false);
-        const book = page.locator(".service-group-book").first();
+        const book = page.locator(".vt-cta").first();
         await book.click();
         const dialog = page.getByRole("dialog");
         await dialog.waitFor();
@@ -2314,7 +2320,7 @@ test("browser booking and Studio regressions", {
     for (const width of [390, 1440]) {
       const page = await newPage(width);
       try {
-        await page.goto(base + "/?lang=en");
+        await page.goto(base + "/?lang=en&pricing=classic");
         const cards = page.locator(".service-card");
         await cards.first().waitFor();
         assert.equal(await cards.count(), coverByGroup.size);
@@ -2343,6 +2349,7 @@ test("browser booking and Studio regressions", {
     const page = await newPage(1440, { reducedMotion: "no-preference" });
     try {
       await page.goto(base + "/?lang=en");
+      await page.locator(".vt-grid").waitFor();
       const card = page.locator(".pricelist-card").first();
       await card.locator("img").hover();
       await page.waitForFunction(() => document.querySelector(".pricelist-card").getAnimations().every((animation) => animation.playState !== "running"));
@@ -2381,7 +2388,7 @@ test("browser booking and Studio regressions", {
           await route.fulfill({ json: { id: "TEST-RECEIPT", token: "test-receipt" } });
         });
         await page.goto(base + "/?lang=en");
-        await page.locator(".service-group-book").first().click();
+        await page.locator(".vt-cta").first().click();
         const dialog = page.getByRole("dialog");
         await dialog.locator('input[type="date"]').fill(day);
         await dialog.locator(".time-button").first().click();
@@ -2458,7 +2465,7 @@ test("browser booking and Studio regressions", {
         await route.continue();
       });
       await page.goto(base + "/?lang=en");
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const loading = page.getByRole("dialog", { name: "Checking availability…" });
       await loading.waitFor();
       assert.deepEqual(await loading.evaluate((node) => [
@@ -2537,9 +2544,9 @@ test("browser booking and Studio regressions", {
       assert.ok(await page.getByText("Pastikan hijab dan ciput sudah disetrika.", { exact: true }).isVisible());
       await page.getByRole("link", { name: "Cek jadwal: The Moments" }).click();
       assert.equal(new URL(page.url()).searchParams.get("lang"), "id");
-      await page.locator(".service-card").first().waitFor();
-      assert.equal(await page.locator(".service-card").count(), 1);
-      assert.equal(await page.locator(".service-card h3").innerText(), "The Moments");
+      await page.locator(".vt-card").first().waitFor();
+      assert.equal(await page.locator(".vt-card").count(), 1);
+      assert.equal(await page.locator(".vt-card h3").innerText(), "The Moments");
     } finally {
       await page.context().close();
     }
@@ -2547,13 +2554,13 @@ test("browser booking and Studio regressions", {
 
   await t.test("service filters follow guide links, Home and browser history", async () => {
     const page = await newPage(390);
-    const cards = page.locator(".service-card h3");
+    const cards = page.locator(".vt-card h3");
     async function expectCategory(category, hash) {
       await page.waitForFunction(({ category, hash }) =>
         new URLSearchParams(location.search).get("service") === category &&
         new URLSearchParams(location.search).get("lang") === "en" &&
         location.hash === hash &&
-        document.querySelector(".filter[aria-pressed=true]")?.textContent === (category || "All services"),
+        document.querySelector(".vt-category")?.value === (category || "All services") && document.querySelector(".vt-card h3"),
       { category, hash });
       if (category) assert.deepEqual(await cards.allTextContents(), [category]);
       else assert.ok((await cards.count()) > 1);
@@ -2566,13 +2573,13 @@ test("browser booking and Studio regressions", {
       await expectCategory(null, "");
       await page.goBack();
       await expectCategory("The Moments", "#services");
-      await page.getByRole("button", { name: "All services", exact: true }).click();
+      await page.locator(".vt-category").selectOption("All services");
       await expectCategory(null, "#services");
       await page.goBack();
       await expectCategory("The Moments", "#services");
       await page.goForward();
       await expectCategory(null, "#services");
-      await page.getByRole("button", { name: "The Guest", exact: true }).click();
+      await page.locator(".vt-category").selectOption("The Guest");
       await expectCategory("The Guest", "#services");
       await page.reload();
       await expectCategory("The Guest", "#services");
@@ -2709,7 +2716,7 @@ test("browser booking and Studio regressions", {
       const page = await newPage(width);
       try {
         await page.goto(base + "/?lang=en");
-        await page.locator(".service-group-book").first().click();
+        await page.locator(".vt-cta").first().click();
         const dialog = page.getByRole("dialog", { name: "Choose a date and time." });
         const date = dialog.getByLabel("Or choose another date");
         const layout = await date.evaluate((input) => {
@@ -2742,7 +2749,7 @@ test("browser booking and Studio regressions", {
   await t.test("show matching slots, expose selection and retry after availability fails", async () => {
     const page = await newPage(390);
     try {
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const card = page.locator(".service-card").first();
       await card.waitFor();
       assert.equal(await card.locator(".service-variants li").count(), 2);
@@ -2821,7 +2828,7 @@ test("browser booking and Studio regressions", {
         ? { ...item, category: "Engagement & Family", name: "Engagement & Family — Makeup only", description: "Custom copy" }
         : item);
       await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const heading = page.getByRole("heading", { name: title, exact: true });
       await heading.waitFor();
       assert.equal(await heading.count(), 1);
@@ -2851,7 +2858,7 @@ test("browser booking and Studio regressions", {
         { ...menu, id: 1001, name: "Custom makeup — Evening", price: 550000, description: "Evening sessions start after five." },
       ];
       await page.route(base + "/api/public", (route) => route.fulfill({ json: { ...publicData, services } }));
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Guest", exact: true }) });
       const inclusion = "Hairdo or hijabdo is included and provided by a professional stylist.";
       const rows = card.locator(".service-variants li");
@@ -2894,7 +2901,7 @@ test("browser booking and Studio regressions", {
       }));
       const card = page.locator(".service-card").filter({ has: page.getByRole("heading", { name: "The Bride", exact: true }) });
       const exclusions = "Accessories, bridal attire, melati and soft lenses are not included.";
-      await page.goto(base + "/?lang=en");
+      await page.goto(base + "/?lang=en&pricing=classic");
       await card.locator("summary").first().click();
       await card.getByText(customCopy, { exact: true }).waitFor();
       assert.equal(await card.locator(".service-variants li").first().getByText(exclusions).count(), 0);
@@ -2922,7 +2929,7 @@ test("browser booking and Studio regressions", {
     const page = await newPage(390);
     try {
       await page.goto(base + "/?lang=en");
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const dialog = page.getByRole("dialog");
       const date = dialog.getByLabel("Or choose another date");
       assert.equal(await date.getAttribute("max"), null);
@@ -2948,7 +2955,7 @@ test("browser booking and Studio regressions", {
       const page = await newPage(390);
       try {
         await page.goto(`${base}/?lang=${locale}`);
-        await page.locator(".service-group-book").first().click();
+        await page.locator(".vt-cta").first().click();
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("combobox", { name: locale === "id" ? "Untuk berapa orang?" : "How many people?" }).selectOption("2");
         const ready = dialog.locator('input[type="time"]');
@@ -2984,7 +2991,7 @@ test("browser booking and Studio regressions", {
         });
         try {
           await page.goto(`${base}/?lang=${locale}`);
-          await page.locator(".service-group-book").first().click();
+          await page.locator(".vt-cta").first().click();
           const dialog = page.getByRole("dialog");
           const next = dialog.getByRole("button", {
             name: locale === "id" ? "Lanjutkan ke data diri" : "Continue to your details",
@@ -3047,7 +3054,7 @@ test("browser booking and Studio regressions", {
     const page = await newPage(320, { viewport: { width: 320, height: 240 }, isMobile: true, hasTouch: true });
     try {
       await page.goto(`${base}/?lang=en`);
-      await page.locator(".service-group-book").first().click();
+      await page.locator(".vt-cta").first().click();
       const dialog = page.getByRole("dialog");
       await dialog.locator('input[type="date"]').fill(day);
       await dialog.locator(".time-button").first().press("Space");
@@ -3075,11 +3082,11 @@ test("browser booking and Studio regressions", {
       const page = await newPage(width);
       try {
         await page.goto(`${base}/?lang=${locale}`);
-        const card = page.locator(".service-card").first();
+        const card = page.locator(".vt-card").first();
         await card.waitFor();
         if (locale === "en") await saveShot(page, "booking-desktop");
-        if (locale === "id") assert.match(await card.locator(".service-quotes").innerText(), /Tanyakan harga kepada Rien/);
-        await card.locator(".service-group-book").click();
+        if (locale === "id") assert.match(await card.locator(".vt-details").textContent(), /Tanyakan harga kepada Rien/);
+        await card.locator(".vt-cta").click();
         const dialog = page.getByRole("dialog");
         const partySize = dialog.getByRole("combobox", {
           name: locale === "id" ? "Untuk berapa orang?" : "How many people?",
@@ -3651,7 +3658,7 @@ test("browser booking and Studio regressions", {
     const pin = "https://maps.app.goo.gl/example";
     try {
       await client.goto(base + "/?lang=en");
-      await client.locator(".service-group-book").first().click();
+      await client.locator(".vt-cta").first().click();
       const dialog = client.getByRole("dialog");
       await dialog.locator('input[type="date"]').fill(addDays(day, 3));
       await dialog.locator(".time-button").first().click();

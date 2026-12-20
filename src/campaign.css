@@ -35,8 +35,7 @@
 .bridal-hero-photo { z-index: -2; }
 .hero-slide { position: absolute; inset: 0; opacity: 0; }
 .hero-slide[data-active="true"] { opacity: 1; }
-.bridal-hero-photo .hero-slide:first-child img,
-#catalog-startup .bridal-hero-photo img {
+.bridal-hero-photo .hero-slide:first-child img {
   left: auto;
   right: 0;
   width: min(86vw, 126svh);
@@ -82,8 +81,7 @@
   padding-block: clamp(3rem, 6vw, 6rem) 2.5rem;
 }
 .bridal-hero .gallery-intro { display: block; margin: 0; }
-.bridal-hero .gallery-intro h1,
-#catalog-startup .bridal-hero .gallery-intro h1 {
+.bridal-hero .gallery-intro h1 {
   font: 500 var(--home-title-size)/0.98 var(--home-font);
   letter-spacing: -0.04em;
   color: inherit;
@@ -390,8 +388,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; overscroll-behavior: none; }
     backdrop-filter: blur(10px);
     mask-image: linear-gradient(to bottom, transparent, rgb(0 0 0 / 55%) 35%, black 72%);
   }
-  .bridal-hero-photo .hero-slide:first-child img,
-  #catalog-startup .bridal-hero-photo img { width: 100%; object-position: 50% 12%; mask-image: none; }
+  .bridal-hero-photo .hero-slide:first-child img { width: 100%; object-position: 50% 12%; mask-image: none; }
   .bridal-hero::after {
     background: linear-gradient(180deg, rgb(24 17 14 / 88%), rgb(24 17 14 / 76%) 4.5rem, transparent 15rem),
       linear-gradient(0deg, rgb(24 17 14 / 94%), rgb(24 17 14 / 78%) 29%, transparent 65%);

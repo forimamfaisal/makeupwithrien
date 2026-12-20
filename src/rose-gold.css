@@ -1,4 +1,4 @@
-.client-app.rose-gold,
+.rose-gold,
 .public-invoice,
 [data-astryx-theme="studio"],
 .studio-loading:not([data-astryx-theme="studio"] *) {
@@ -35,7 +35,7 @@
   --invoice-paper: var(--surface);
 }
 
-.client-app.rose-gold {
+.rose-gold {
   --home-accent: var(--accent);
   --home-paper: var(--bg);
   --home-ink: var(--text);

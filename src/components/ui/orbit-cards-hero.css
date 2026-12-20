@@ -33,8 +33,9 @@
   margin-inline: auto;
   mask-image: linear-gradient(90deg, transparent, black 14%);
 }
-.orbit-hero .bridal-hero-photo .hero-slide[data-photo] img {
+.orbit-hero .bridal-hero-photo :is(.hero-slide,picture)[data-photo] img {
   width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: 50% var(--orbit-portrait-y);
   mask-image: var(--subject), radial-gradient(ellipse 55% 74% at 50% 50%, rgb(0 0 0 / 8%) 35%, transparent 94%);
