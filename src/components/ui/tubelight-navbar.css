@@ -18,6 +18,8 @@
   }
   .client-app:has(.tubelight-nav) .bridal-hero { min-height: 100svh; }
   .client-app:has(.tubelight-nav) .bridal-hero .bridal-hero-content { padding-bottom: var(--tubelight-clearance); }
+  /* The footer clearance already includes the device's bottom inset. */
+  body:has(.client-app .tubelight-nav) { padding-bottom: 0; }
   .client-app:has(.tubelight-nav) .footer-band { padding-bottom: calc(var(--tubelight-clearance) + 0.5rem); }
 
   .tubelight-nav {

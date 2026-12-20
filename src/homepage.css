@@ -954,60 +954,165 @@ body:has(#root:empty + #catalog-startup) {
   border-radius: var(--radius-control, 12px);
 }
 
-/* Lacquer Black Editorial Footer */
 .client-app .footer-band {
-  background: var(--ink-band, #0E0D0C);
-  color: var(--ink-band-text, #FAF9F7);
-  border-top: 1px solid var(--ink-band-border, #2C2A27);
+  color: var(--home-ink);
+  background: url("/brand/invoice-silk.svg") center top / 100% 100% no-repeat,
+    url("/rose-gold.webp") center / cover var(--home-cream);
+  padding-block: clamp(2rem, 5vw, 5rem) 2rem;
+  container-type: inline-size;
 }
 
 .client-app .client-footer {
-  padding-block: 2.25rem;
-  gap: 1.25rem 2rem;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  gap: 1.5rem 2rem;
+  padding-block: 2.5rem .75rem;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.35;
 }
 
-.client-app .client-footer .logo {
-  font-family: var(--home-display);
-  font-weight: var(--home-display-weight);
-  font-size: 1.5rem;
-  letter-spacing: -0.025em;
-  color: var(--ink-band-text, #FAF9F7);
+.client-footer::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--home-gutter) / 3);
+  z-index: -1;
+  border-radius: 1.75rem;
+  border: thin solid var(--home-surface);
+  background: var(--home-paper);
+  box-shadow: 0 1rem 3rem color-mix(in srgb, var(--home-accent) 14%, transparent);
 }
 
-.client-app .client-footer .logo-full {
-  width: 224px;
+@supports ((backdrop-filter: blur(1rem)) or (-webkit-backdrop-filter: blur(1rem))) {
+  .client-footer::before {
+    background: linear-gradient(115deg,
+      color-mix(in srgb, var(--home-paper) 68%, transparent),
+      color-mix(in srgb, var(--home-paper) 50%, transparent));
+    -webkit-backdrop-filter: blur(1rem);
+    backdrop-filter: blur(1rem);
+  }
 }
 
-.client-app .client-footer :is(.logo-mark, .logo small) {
-  display: none;
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .client-footer::before {
+    background: var(--home-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
-.client-app .client-footer > span {
-  color: var(--ink-band-muted, #C7C3BC);
-  font-size: 0.875rem;
+.client-footer nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
 }
 
-.client-app .client-footer > a {
-  color: var(--ink-band-text, #FAF9F7);
-  font-size: 0.875rem;
-  font-weight: 500;
-  min-height: 44px;
+.client-footer nav h2 {
+  font: italic 400 clamp(1.5rem, 2.3vw, 2.25rem)/1.25 var(--campaign-serif);
+  color: var(--accent-hover, var(--home-ink));
+  margin: 0 0 .625rem;
+  letter-spacing: -.025em;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .client-app .client-footer > a:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
+.client-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  max-width: 100%;
+  gap: .5rem;
+  color: inherit;
+  text-decoration: none;
+  scroll-margin-block: 6rem var(--tubelight-clearance, 1rem);
+}
+
+.client-footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.client-footer .logo-wordmark {
+  width: clamp(10rem, 17vw, 15rem);
+}
+
+.client-footer .logo-custom .logo-name {
+  white-space: normal;
+}
+
+.footer-identity p {
+  font-size: .9375rem;
+  margin: .5rem 0 0;
+}
+
+.footer-credits {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  border-top: thin solid color-mix(in srgb, currentColor 25%, transparent);
+  padding-block-start: .75rem;
+  font-size: .875rem;
+}
+
+.footer-credits small { font-size: inherit; }
+
+@container (width < 48rem) {
+  .client-app .client-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding-block: 1.5rem .5rem;
+    font-size: .9375rem;
+  }
+  .footer-identity, .client-footer .footer-social {
+    grid-column: 1 / -1;
+  }
+  .client-footer .footer-social {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0 1rem;
+  }
+  .client-footer nav h2 { margin: 0; }
+  .client-footer .footer-social h2 {
+    font: 500 1rem/1.35 var(--home-font);
+    margin-inline-end: auto;
+  }
+  .footer-credits {
+    padding-block-start: .375rem;
+    font-size: .8125rem;
+  }
+}
+
+@container (width < 19rem) {
+  .client-app .client-footer { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-height: 40rem) {
+  @container (19rem <= width < 48rem) {
+    .client-app .client-footer { row-gap: .5rem; padding-block: 1rem .25rem; }
+    .footer-identity {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    .client-footer .logo-wordmark { width: min(40cqi, 10rem); }
+    .footer-identity p { margin: 0; text-align: end; text-wrap: balance; }
+    .footer-credits { padding-block-start: 0; }
   }
 }
 
 /* Keyboard Focus */
-.client-app :is(.gallery-opening, .services-section, .pricelist-section, .portfolio-section, .experience-section, .recent-bookings, .contact-band) :is(a, button, select, [tabindex]):focus-visible {
+.client-app :is(.gallery-opening, .services-section, .pricelist-section, .portfolio-section, .experience-section, .recent-bookings, .contact-band, .footer-band) :is(a, button, select, [tabindex]):focus-visible {
   outline: 2px solid var(--home-accent);
   outline-offset: 3px;
 }
 
-.client-app :is(.portfolio-section, .footer-band) :is(a, button, [tabindex]):focus-visible {
+.client-app .portfolio-section :is(a, button, [tabindex]):focus-visible {
   outline: 2px solid var(--ink-band-text, #FAF9F7);
   outline-offset: 3px;
 }
@@ -1285,18 +1390,6 @@ body:has(#root:empty + #catalog-startup) {
     padding-block: 2rem 2.5rem;
   }
 
-  .client-app .client-footer {
-    padding-block: 2rem;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
-  }
-
-  .client-app .client-footer > span {
-    width: auto;
-    text-align: start;
-    margin-left: 0;
-  }
 }
 
 @media (max-width: 390px) {

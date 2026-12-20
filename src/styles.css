@@ -844,11 +844,6 @@ img {
   display: none;
 }
 
-.footer-band {
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-
 .service-location {
   display: flex;
   align-items: center;
@@ -1326,41 +1321,6 @@ img {
   margin-left: auto;
 }
 
-.client-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  padding-top: 25px;
-  padding-bottom: 25px;
-}
-
-.client-footer > span,
-.client-footer > a {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.client-footer .logo {
-  font-size: 17px;
-}
-
-.client-footer .logo-mark {
-  width: 29px;
-  height: 34px;
-}
-
-.client-footer .logo-mark svg {
-  width: 22px;
-}
-
-.client-footer > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 8px;
-}
-
 @media (max-width: 1200px) {
   .client-header {
     gap: 18px;
@@ -1623,23 +1583,6 @@ img {
     padding: 9px 16px;
   }
 
-  .client-footer {
-    padding-top: 25px;
-    padding-bottom: 25px;
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-
-  .client-footer .logo {
-    font-size: 15px;
-  }
-
-  .client-footer > span {
-    width: 130px;
-    text-align: right;
-    margin-left: auto;
-  }
-
   .modal {
     --modal-padding: 20px;
     --modal-gutter: 12px;
@@ -1777,9 +1720,6 @@ img {
     margin: 4px 0 -8px;
   }
 
-  .client-footer > span {
-    width: 110px;
-  }
 }
 
 @media screen and (pointer: coarse) {
